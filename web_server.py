@@ -49,6 +49,105 @@ def _get_frames_library_paths() -> tuple[str, str]:
     base_dir = os.path.join(os.path.dirname(__file__), "data")
     return os.path.join(base_dir, "frames.json"), os.path.join(base_dir, "frames.backup.json")
 
+
+def _parse_order_ts_ms(val) -> int | None:
+    if val is None or val == "" or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        if val > 1e12:
+            return int(val)
+        if val > 1e9:
+            return int(val * 1000)
+        return None
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return None
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            return int(dt.timestamp() * 1000)
+        except Exception:
+            try:
+                num = float(s)
+                if num > 1e12:
+                    return int(num)
+                if num > 1e9:
+                    return int(num * 1000)
+            except Exception:
+                return None
+    return None
+
+
+def _mask_customer_name(raw_name: str) -> str:
+    s = str(raw_name or "").strip().lstrip("@").strip()
+    if not s:
+        s = "khach"
+    if len(s) <= 4:
+        return s[0] + "***"
+    return s[:2] + "**" + s[-2:]
+
+
+def _build_recent_purchases(orders: dict | None, limit: int = 8) -> list:
+    if not isinstance(orders, dict):
+        return []
+    allowed_products = ("locket", "spotify", "combo", "locket_spotify", "locket_ai")
+    short_names = {
+        "locket": "Locket Gold",
+        "spotify": "Spotify Premium",
+        "combo": "Combo Duo VIP",
+        "locket_spotify": "Combo Duo VIP",
+        "locket_ai": "VIP All-in-One",
+    }
+    try:
+        prods = getattr(utils, "get_dynamic_products", lambda: config.PRODUCTS)()
+    except Exception:
+        prods = getattr(config, "PRODUCTS", {})
+
+    matched = []
+    for od in orders.values():
+        if not isinstance(od, dict):
+            continue
+        if od.get("status") != "done":
+            continue
+        prod = str(od.get("product") or "").strip()
+        if prod not in allowed_products:
+            continue
+
+        ts_ms = (
+            _parse_order_ts_ms(od.get("activated_at"))
+            or _parse_order_ts_ms(od.get("done_at"))
+            or _parse_order_ts_ms(od.get("created_at"))
+        )
+        sort_fallback = str(od.get("activated_at") or od.get("done_at") or od.get("created_at") or "")
+        matched.append((ts_ms or 0, sort_fallback, od, ts_ms))
+
+    matched.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    purchases = []
+    for _, _, od, ts_ms in matched[:limit]:
+        prod = str(od.get("product") or "").strip()
+        plan_key = str(od.get("plan") or "").strip()
+        raw_user = (
+            od.get("locket_username")
+            or od.get("display_name")
+            or od.get("username")
+            or "khach"
+        )
+        plan_label = str(od.get("plan_label") or "").strip()
+        if not plan_label:
+            plan_label = str(
+                prods.get(prod, {}).get("plans", {}).get(plan_key, {}).get("label")
+                or getattr(config, "PRODUCTS", {}).get(prod, {}).get("plans", {}).get(plan_key, {}).get("label")
+                or ""
+            ).strip()
+        purchases.append({
+            "user": _mask_customer_name(raw_user),
+            "product": short_names.get(prod, prod),
+            "plan": plan_label,
+            "time": ts_ms,
+        })
+    return purchases
+
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -1278,9 +1377,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(502, {"ok": False, "error": str(e_bc)})
             return
 
-        # 3.1 API Danh sách đơn hàng vừa kích hoạt thành công (Đồng bộ máy chủ CTV + Đơn nội bộ)
+        # 3.1 API Danh sách đơn hàng vừa kích hoạt thành công (Lấy từ đơn thật, che tên)
         if path == "/api/recent_purchases":
-            self._send_json(200, {"ok": True, "purchases": []})
+            try:
+                purchases = _build_recent_purchases(db.get_orders())
+                self._send_json(200, {"ok": True, "purchases": purchases})
+            except Exception:
+                self._send_json(200, {"ok": True, "purchases": []})
             return
 
         if path == "/api/order_status":

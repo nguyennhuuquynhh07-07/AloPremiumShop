@@ -41,6 +41,7 @@ from handlers.user_handlers import (
     cb_cmd_setlang, cb_lang, cb_apidocs, cb_get_mobileconfig,
     cb_back_main, cb_back_products, cb_show_qr,
     receive_identifier, cancel_conv, resetspotify_user_cmd, guide_cmd, cb_show_guide, cb_free_locket, cb_user_reset_spotify_menu,
+    troubleshoot_cmd, cb_troubleshoot, cb_quick_check,
     cb_coupon, cb_coupon_info, coupon_cmd, handle_user_coupon_text,
     WAITING_IDENTIFIER,
 )
@@ -200,6 +201,7 @@ async def post_init(application):
         BotCommand("resetspotify", "Reset thiết bị Spotify"),
         BotCommand("support", "Hỗ trợ CSKH"),
         BotCommand("guide", "Hướng dẫn cài đặt iOS"),
+        BotCommand("fix", "Cài rồi chưa lên Gold?"),
         BotCommand("help", "Hướng dẫn sử dụng"),
     ]
 
@@ -303,6 +305,8 @@ def main():
             CallbackQueryHandler(cb_support, pattern=r"^support$"),
             CallbackQueryHandler(cb_zalo_group, pattern=r"^zalo_group$"),
             CallbackQueryHandler(cb_show_guide, pattern=r"^show_guide$"),
+            CallbackQueryHandler(cb_troubleshoot, pattern=r"^troubleshoot$"),
+            CallbackQueryHandler(cb_quick_check, pattern=r"^quick_check$"),
             CallbackQueryHandler(cb_free_locket, pattern=r"^free_locket$"),
             CallbackQueryHandler(cb_my_orders, pattern=r"^my_orders$"),
             CallbackQueryHandler(cb_my_account, pattern=r"^my_account$"),
@@ -327,6 +331,7 @@ def main():
     app.add_handler(CommandHandler("myorders",  myorders_cmd))
     app.add_handler(CommandHandler("support",   support_cmd))
     app.add_handler(CommandHandler("guide",      guide_cmd))
+    app.add_handler(CommandHandler("fix",        troubleshoot_cmd))
     app.add_handler(CommandHandler("resetspotify", resetspotify_user_cmd))
     app.add_handler(CommandHandler("coupon",    coupon_cmd))
     app.add_handler(CommandHandler("magg",      coupon_cmd))
@@ -364,6 +369,8 @@ def main():
 
     # ── Callback người dùng ──────────────────────────────────────────────────
     app.add_handler(CallbackQueryHandler(cb_show_guide,   pattern=r"^show_guide$"))
+    app.add_handler(CallbackQueryHandler(cb_troubleshoot, pattern=r"^troubleshoot$"))
+    app.add_handler(CallbackQueryHandler(cb_quick_check,  pattern=r"^quick_check$"))
     app.add_handler(CallbackQueryHandler(cb_free_locket,  pattern=r"^free_locket$"))
     app.add_handler(CallbackQueryHandler(cb_user_reset_spotify_menu, pattern=r"^user_reset_spotify_menu$"))
     app.add_handler(CallbackQueryHandler(cb_coupon,        pattern=r"^coupon:"))

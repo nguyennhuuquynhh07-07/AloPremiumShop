@@ -147,6 +147,7 @@ async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/account      Tài khoản của tôi\n"
         "/check [user] Kiểm tra gói & IP Spotify\n"
         "/resetspotify Reset thiết bị Spotify\n"
+        "/fix          Cài rồi chưa lên Gold?\n"
         "/apidocs      Tài liệu API\n"
         "/setlang      Đổi ngôn ngữ\n"
         "/help         Hướng dẫn\n"
@@ -1850,6 +1851,21 @@ async def check_account_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         status_lbl = "✅ ĐANG KÍCH HOẠT GOLD" if is_active else "❌ CHƯA KÍCH HOẠT"
         mine_lbl = "AloPremiumShop" if uid_info.get("is_mine") else ("Hệ thống/CTV khác" if is_active and uid_info.get("is_mine") is False else "---")
 
+        web_u = getattr(config, "WEBSITE_URL", "https://alopremium.shop").rstrip("/")
+        if is_active:
+            lk_kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔄 Lấy lại DNS (Đổi máy)", url=f"{web_u}/#reset")],
+                [
+                    InlineKeyboardButton("🛠 Chưa lên Gold?", callback_data="troubleshoot"),
+                    InlineKeyboardButton("📖 Hướng dẫn", callback_data="show_guide"),
+                ],
+            ])
+        else:
+            lk_kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton("👑 Mua Locket Gold", callback_data="product:locket")],
+                [InlineKeyboardButton("🏠 Menu Chính", callback_data="back_main")],
+            ])
+
         await msg.edit_text(
             f"💛 <b>KIỂM TRA TÀI KHOẢN LOCKET</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1861,6 +1877,7 @@ async def check_account_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"🛡 <b>Nguồn quản lý:</b> <i>{mine_lbl}</i>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML,
+            reply_markup=lk_kb,
         )
     except Exception as e:
         await msg.edit_text(
@@ -2070,6 +2087,69 @@ async def cb_show_guide(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text(GUIDE_TEXT, parse_mode=ParseMode.HTML, reply_markup=back_main_kb())
     except Exception:
         await query.edit_message_text(GUIDE_TEXT, parse_mode=ParseMode.HTML, reply_markup=back_main_kb())
+
+
+TROUBLESHOOT_TEXT = (
+    "🛠 <b>CÀI RỒI MÀ CHƯA LÊN GOLD? LÀM LẦN LƯỢT:</b>\n"
+    "━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+    "1️⃣ Kiểm tra đã bật tin cậy chứng nhận (<b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>Giới thiệu</b> → <b>Cài đặt tin cậy chứng nhận</b>).\n"
+    "2️⃣ Xóa toàn bộ DNS/hồ sơ của bên khác trong <b>Quản lý VPN &amp; Thiết bị</b>, chỉ giữ DNS của shop.\n"
+    "3️⃣ Tắt các ứng dụng VPN khác (nếu có).\n"
+    "4️⃣ Xóa app Locket đi tải lại từ App Store.\n"
+    "5️⃣ Vẫn chưa được: gửi <code>/check username</code> để kiểm tra gói, hoặc bấm <b>Hỗ trợ</b>.\n\n"
+    "⚠️ <i>Link cài DNS phải mở bằng Safari, không mở trong Telegram/Zalo/TikTok.</i>"
+)
+
+
+def _troubleshoot_kb() -> InlineKeyboardMarkup:
+    web = getattr(config, "WEBSITE_URL", "https://alopremium.shop").rstrip("/")
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("📖 Hướng dẫn có hình ảnh", url=f"{web}/huong-dan")],
+        [InlineKeyboardButton("🔄 Lấy lại DNS (Đổi máy)", url=f"{web}/#reset")],
+        [
+            InlineKeyboardButton("💬 Hỗ trợ CSKH", callback_data="support"),
+            InlineKeyboardButton("🏠 Menu Chính", callback_data="back_main"),
+        ],
+    ])
+
+
+async def troubleshoot_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Lệnh /fix – Hướng dẫn xử lý khi cài xong nhưng chưa lên Locket Gold."""
+    await update.message.reply_text(
+        TROUBLESHOOT_TEXT,
+        parse_mode=ParseMode.HTML,
+        reply_markup=_troubleshoot_kb(),
+    )
+
+
+async def cb_troubleshoot(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Callback nút 'Cài rồi chưa lên Gold?'."""
+    query = update.callback_query
+    await query.answer()
+    await query.message.reply_text(
+        TROUBLESHOOT_TEXT,
+        parse_mode=ParseMode.HTML,
+        reply_markup=_troubleshoot_kb(),
+    )
+
+
+async def cb_quick_check(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Callback nút 'Kiểm tra Gold & DNS'."""
+    query = update.callback_query
+    await query.answer()
+    web = getattr(config, "WEBSITE_URL", "https://alopremium.shop").rstrip("/")
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🌐 Tra cứu & lấy lại DNS trên Web", url=f"{web}/#lookup")],
+        [InlineKeyboardButton("🏠 Menu Chính", callback_data="back_main")],
+    ])
+    await query.message.reply_text(
+        "🔍 <b>KIỂM TRA TRẠNG THÁI GOLD &amp; DNS</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "Gửi lệnh: <code>/check username_locket</code> hoặc <code>/check link_spotify</code>\n\n"
+        "<i>Ví dụ:</i> <code>/check conlaigii</code>",
+        parse_mode=ParseMode.HTML,
+        reply_markup=kb,
+    )
 
 
 async def cb_user_reset_spotify_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

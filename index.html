@@ -677,6 +677,30 @@
                 </div>
             </div>
 
+            <!-- 4 THẺ CAM KẾT UY TÍN -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white rounded-2xl border-2 border-[#FFE29A] p-4 shadow-sm">
+                    <div class="text-2xl mb-1.5">📵</div>
+                    <h3 class="font-fredoka text-xs sm:text-sm font-black text-[#1E1B18]">Không tải app thứ 3</h3>
+                    <p class="text-[11px] text-[#6E6659] mt-0.5 leading-snug">Cài hồ sơ DNS chuẩn Apple qua Safari, không cài ứng dụng lạ.</p>
+                </div>
+                <div class="bg-white rounded-2xl border-2 border-[#FFE29A] p-4 shadow-sm">
+                    <div class="text-2xl mb-1.5">☁️</div>
+                    <h3 class="font-fredoka text-xs sm:text-sm font-black text-[#1E1B18]">Không đụng tới iCloud</h3>
+                    <p class="text-[11px] text-[#6E6659] mt-0.5 leading-snug">Không đăng nhập Apple ID hay can thiệp dữ liệu trên iPhone.</p>
+                </div>
+                <div class="bg-white rounded-2xl border-2 border-[#FFE29A] p-4 shadow-sm">
+                    <div class="text-2xl mb-1.5">🔑</div>
+                    <h3 class="font-fredoka text-xs sm:text-sm font-black text-[#1E1B18]">Không hỏi mật khẩu</h3>
+                    <p class="text-[11px] text-[#6E6659] mt-0.5 leading-snug">Chỉ dùng Username Locket hoặc Link Spotify để kích hoạt.</p>
+                </div>
+                <div class="bg-white rounded-2xl border-2 border-[#FFE29A] p-4 shadow-sm">
+                    <div class="text-2xl mb-1.5">⚡</div>
+                    <h3 class="font-fredoka text-xs sm:text-sm font-black text-[#1E1B18]">Tự động sau khi chuyển khoản</h3>
+                    <p class="text-[11px] text-[#6E6659] mt-0.5 leading-snug">Xác nhận VietQR tự động 24/7 và cấp link cài DNS ngay lập tức.</p>
+                </div>
+            </div>
+
             <!-- BƯỚC 1: CHỌN GÓI DỊCH VỤ -->
             <div>
                 <div class="flex items-center justify-between mb-3">
@@ -936,6 +960,25 @@
                         <button type="button" onclick="scrollToProductCard('spotify')" id="dot_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Spotify"></button>
                         <button type="button" onclick="scrollToProductCard('locket_spotify')" id="dot_locket_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Combo Duo"></button>
                         <button type="button" onclick="scrollToProductCard('locket_ai')" id="dot_locket_ai" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói All-in-One"></button>
+                    </div>
+                </div>
+
+                <!-- LỐI TẮT CHO KHÁCH CŨ -->
+                <div class="mt-4 pt-3 border-t border-[#F0E4C8]">
+                    <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                            🔄 Cài lại DNS / Đổi máy
+                        </button>
+                        <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                            🎨 Đổi khung viền
+                        </button>
+                        <button type="button" onclick="switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                            📖 Hướng dẫn cài
+                        </button>
+                        <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                            🔍 Tra cứu đơn
+                        </button>
                     </div>
                 </div>
             </div>
@@ -1245,6 +1288,15 @@
                         </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- HOẠT ĐỘNG GẦN ĐÂY (DỮ LIỆU ĐƠN THẬT ĐÃ KÍCH HOẠT) -->
+            <div id="recentActivitySection" class="hidden mt-8 bg-white rounded-[32px] p-6 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
+                <div class="text-center mb-5">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-fredoka font-black mb-2">✅ HỆ THỐNG ĐANG HOẠT ĐỘNG</span>
+                    <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">⚡ Đơn vừa kích hoạt</h3>
+                </div>
+                <div id="recentActivityGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
             </div>
 
             <!-- ============================================================ -->
@@ -2438,6 +2490,10 @@
                     </div>
                 </div>
 
+                <div class="bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-2xl p-4 text-xs mb-6 leading-relaxed">
+                    ⚠️ <strong>Bắt buộc mở link cài đặt bằng Safari.</strong> Không mở trong TikTok / Zalo / Messenger / Telegram. Nếu đang ở trong app, bấm <strong>⋯</strong> → <strong>Mở trong Safari</strong>.
+                </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="p-5 rounded-2xl bg-[#FFF9ED] border border-[#F0E0B8]">
                         <div class="w-8 h-8 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-fredoka font-black text-sm mb-3 shadow-sm">1</div>
@@ -2494,6 +2550,49 @@
                     <a href="/huong-dan" target="_blank" class="px-4 py-2 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-sm transition-all cursor-pointer">
                         📖 Xem Hướng Dẫn 15 Bước Chi Tiết →
                     </a>
+                </div>
+
+                <!-- FAQ XỬ LÝ SỰ CỐ KHI CÀI ĐẶT -->
+                <div class="mt-6 pt-6 border-t border-[#F0E4C8]">
+                    <h3 class="font-fredoka text-lg sm:text-xl font-black text-[#1E1B18] mb-3">🛠 Gặp lỗi khi cài?</h3>
+                    <div class="space-y-3">
+                        <div class="rounded-2xl border border-[#F0E4C8] overflow-hidden bg-[#FFFDF8]">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full py-4 px-5 text-left flex items-center justify-between font-fredoka font-bold text-xs sm:text-sm text-[#1E1B18] hover:bg-[#FFF8E5] transition-all cursor-pointer">
+                                <span>1. Không thấy mục "Đã tải về hồ sơ"?</span>
+                                <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
+                            </button>
+                            <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
+                                Bạn phải mở link cài đặt bằng trình duyệt <strong>Safari</strong>, bấm <strong>"Cho phép" (Allow)</strong>, rồi vào ứng dụng <strong>Cài đặt</strong> ngay. Nếu vẫn không thấy, hãy tải lại link cấu hình từ tab <strong>Tra cứu</strong>.
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#F0E4C8] overflow-hidden bg-[#FFFDF8]">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full py-4 px-5 text-left flex items-center justify-between font-fredoka font-bold text-xs sm:text-sm text-[#1E1B18] hover:bg-[#FFF8E5] transition-all cursor-pointer">
+                                <span>2. Không thấy "Cài đặt tin cậy chứng nhận"?</span>
+                                <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
+                            </button>
+                            <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
+                                Mục này chỉ xuất hiện sau khi bạn đã cài xong hồ sơ ở bước trước. Đường dẫn chuẩn: <strong>Cài đặt</strong> → <strong>Cài đặt chung</strong> → <strong>Giới thiệu</strong> → kéo xuống dưới cùng để mở <strong>Cài đặt tin cậy chứng nhận</strong>.
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#F0E4C8] overflow-hidden bg-[#FFFDF8]">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full py-4 px-5 text-left flex items-center justify-between font-fredoka font-bold text-xs sm:text-sm text-[#1E1B18] hover:bg-[#FFF8E5] transition-all cursor-pointer">
+                                <span>3. Cài rồi mà chưa lên Gold?</span>
+                                <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
+                            </button>
+                            <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
+                                Hãy vào <strong>Cài đặt</strong> → <strong>Cài đặt chung</strong> → <strong>Quản lý VPN &amp; Thiết bị</strong> để <strong>xóa toàn bộ DNS / hồ sơ của bên khác</strong>, chỉ giữ lại duy nhất DNS của shop, tắt các ứng dụng VPN khác nếu có, rồi <strong>xóa app Locket đi tải lại</strong> từ App Store.
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#F0E4C8] overflow-hidden bg-[#FFFDF8]">
+                            <button type="button" onclick="toggleFaq(this)" class="w-full py-4 px-5 text-left flex items-center justify-between font-fredoka font-bold text-xs sm:text-sm text-[#1E1B18] hover:bg-[#FFF8E5] transition-all cursor-pointer">
+                                <span>4. Đổi iPhone mới thì sao?</span>
+                                <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
+                            </button>
+                            <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
+                                Bạn chỉ cần vào tab <strong>"Đổi Máy"</strong> trên website, nhập lại username hoặc link tài khoản đã mua để tải lại cấu hình DNS hoàn toàn miễn phí.
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -6155,6 +6254,7 @@
             });
 
             setTimeout(renderSavedProfiles, 300);
+            setTimeout(loadRecentActivity, 800);
             try {
                 const params = new URLSearchParams(window.location.search);
                 const voucher = params.get('voucher') || params.get('code');
@@ -6415,6 +6515,47 @@
                 content.classList.add('hidden');
                 if (icon) icon.textContent = '▼';
             }
+        }
+
+        function _formatRelativeVn(tsMs) {
+            if (!tsMs) return '';
+            const diffSec = Math.max(0, Math.floor((Date.now() - Number(tsMs)) / 1000));
+            if (diffSec < 60) return 'vừa xong';
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin} phút trước`;
+            const diffHour = Math.floor(diffMin / 60);
+            if (diffHour < 24) return `${diffHour} giờ trước`;
+            const diffDay = Math.floor(diffHour / 24);
+            return `${diffDay} ngày trước`;
+        }
+
+        async function loadRecentActivity() {
+            const sec = document.getElementById('recentActivitySection');
+            const grid = document.getElementById('recentActivityGrid');
+            if (!sec || !grid) return;
+            try {
+                const res = await fetch('/api/recent_purchases');
+                if (!res.ok) return;
+                const data = await res.json();
+                const list = (data && data.ok && Array.isArray(data.purchases)) ? data.purchases : [];
+                if (!list.length) return;
+                grid.innerHTML = list.map(item => {
+                    const userTxt = escapeFeatureHtml(item.user || 'khach');
+                    const prodTxt = escapeFeatureHtml(item.product || '');
+                    const planTxt = item.plan ? ' · ' + escapeFeatureHtml(item.plan) : '';
+                    const relTxt = item.time ? _formatRelativeVn(item.time) : '';
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs font-fredoka font-black text-[#1E1B18] truncate">@${userTxt}</div>
+                                <div class="text-[11px] text-[#6E6659] font-semibold truncate">${prodTxt}${planTxt}</div>
+                            </div>
+                            ${relTxt ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">${escapeFeatureHtml(relTxt)}</span>` : ''}
+                        </div>
+                    `;
+                }).join('');
+                sec.classList.remove('hidden');
+            } catch (e) {}
         }
 
         function toggleSupportWidget() {

@@ -34,6 +34,10 @@ def main_menu_kb() -> InlineKeyboardMarkup:
         InlineKeyboardButton("📦 Đơn hàng của tôi",  callback_data="my_orders"),
     ])
     rows.append([
+        InlineKeyboardButton("🔍 Kiểm tra Gold & DNS",     callback_data="quick_check"),
+        InlineKeyboardButton("🛠 Cài rồi chưa lên Gold?", callback_data="troubleshoot"),
+    ])
+    rows.append([
         InlineKeyboardButton("📖 Hướng dẫn cài đặt iOS", callback_data="show_guide"),
         InlineKeyboardButton("💬 Hỗ trợ CSKH",          callback_data="support"),
     ])
