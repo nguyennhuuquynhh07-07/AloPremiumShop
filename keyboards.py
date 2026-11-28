@@ -61,6 +61,8 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
     for pk, pv in plans.items():
         if pk == "6m":
             label_txt = f"🔥 {pv['label']} (Khuyên dùng) ➔ {fmt_price(pv['price'])}"
+        elif pk == "1y":
+            label_txt = f"🔥 {pv['label']} (Tiết kiệm hơn) ➔ {fmt_price(pv['price'])}"
         else:
             label_txt = f"⚡ {pv['label']} ➔ {fmt_price(pv['price'])}"
         rows.append([InlineKeyboardButton(

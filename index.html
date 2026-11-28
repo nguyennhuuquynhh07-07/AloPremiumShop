@@ -5025,18 +5025,23 @@
                 planKeys.forEach(pk => {
                     const pl = pv.plans[pk];
                     const isBest6m = pk === '6m';
-                    const perMonthHtml = isBest6m && pl.price > 0
-                        ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / 6).toLocaleString('vi-VN')}đ/tháng · Kèm Nhóm VIP</div>`
+                    const isBest1y = pk === '1y';
+                    const isFeaturedPlan = isBest6m || isBest1y;
+                    const monthsCount = isBest6m ? 6 : (isBest1y ? 12 : 0);
+                    const perMonthHtml = monthsCount > 0 && pl.price > 0
+                        ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / monthsCount).toLocaleString('vi-VN')}đ/tháng · Kèm Nhóm VIP</div>`
                         : '';
                     const badgeHtml = isBest6m
                         ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">🔥 Phổ biến nhất</span>`
-                        : '';
+                        : (isBest1y
+                            ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">🔥 Tiết kiệm hơn</span>`
+                            : '');
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = `relative w-full p-3 sm:p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all locket-pill-interactive ${
                         pk === selectedPlan 
                         ? 'border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black shadow-md ring-2 ring-[#FFB800]/40' 
-                        : (isBest6m ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
+                        : (isFeaturedPlan ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
                     }`;
                     btn.innerHTML = `
                         ${badgeHtml}
