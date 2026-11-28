@@ -59,8 +59,12 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
     plans = prods.get(product_key, PRODUCTS[product_key])["plans"]
     rows = []
     for pk, pv in plans.items():
+        if pk == "6m":
+            label_txt = f"🔥 {pv['label']} (Khuyên dùng) ➔ {fmt_price(pv['price'])}"
+        else:
+            label_txt = f"⚡ {pv['label']} ➔ {fmt_price(pv['price'])}"
         rows.append([InlineKeyboardButton(
-            f"⚡ {pv['label']} ➔ {fmt_price(pv['price'])}",
+            label_txt,
             callback_data=f"plan:{product_key}:{pk}"
         )])
     rows.append([

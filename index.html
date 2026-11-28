@@ -995,21 +995,10 @@
                     </span>
                 </div>
 
-                <!-- Gợi ý dùng thử 5.000đ cho khách mới từ TikTok (Ẩn khi chọn Combo hoặc All-in-One) -->
-                <div id="tiktokTrialBanner" class="mb-5 p-3 rounded-2xl bg-gradient-to-r from-[#FFF8E5] via-[#FFF3D1] to-[#FFF8E5] border border-[#FFB800]/60 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-                    <div class="flex items-center gap-2 text-xs text-[#1E1B18] font-medium">
-                        <span class="text-base">🎁</span>
-                        <span>Khách mới từ <b>TikTok</b> muốn test thử độ uy tín trước?</span>
-                    </div>
-                    <button type="button" id="btnQuickTrial5k" onclick="quickSelectTrial5k()" class="px-3.5 py-1.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-sm cursor-pointer transition-all">
-                        ⚡ Dùng Thử 3 Ngày Chỉ 5.000đ →
-                    </button>
-                </div>
-
                 <!-- Bảng chọn thời hạn gói -->
                 <div id="planSelectionContainer" class="mb-6">
-                    <label class="block text-xs font-fredoka font-bold text-[#6E6659] mb-2.5">Chọn thời hạn gói:</label>
-                    <div id="planPills" class="flex overflow-x-auto no-scrollbar gap-2.5 pb-1 sm:grid sm:grid-cols-4 sm:gap-3"></div>
+                    <label class="block text-xs font-fredoka font-bold text-[#6E6659] mb-2">Chọn thời hạn gói:</label>
+                    <div id="planPills" class="flex overflow-x-auto no-scrollbar gap-2.5 pt-3 pb-1 sm:grid sm:grid-cols-4 sm:gap-3"></div>
                 </div>
 
                 <!-- Nhập Username / Link tài khoản -->
@@ -3105,7 +3094,7 @@
         // Global State
         let systemProducts = {};
         let selectedProduct = 'locket';
-        let selectedPlan = 'ltm';
+        let selectedPlan = '6m';
         let verifiedAccountData = null;
         let currentOrderData = null;
         let checkoutSummary = null;
@@ -4847,7 +4836,7 @@
         }
 
         // Chọn sản phẩm (locket / spotify / combo / locket_spotify / locket_ai)
-        function selectProduct(prodKey) {
+        function selectProduct(prodKey, keepPlan = false) {
             const isSwitchingProduct = (selectedProduct !== prodKey);
             selectedProduct = prodKey;
             switchCompareTab(prodKey);
@@ -4932,30 +4921,25 @@
             if (badge) badge.textContent = `Gói đang chọn: ${prodNames[prodKey] || prodKey}`;
 
             const comboSpContainer = document.getElementById('comboSpotifyInputContainer');
-            const tiktokBanner = document.getElementById('tiktokTrialBanner');
 
             if (prodKey === 'locket_ai') {
                 if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (tiktokBanner) tiktokBanner.classList.add('hidden');
                 if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket của bạn (Chỉ điền User, không dán link):';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii (Chỉ nhập tên người dùng Locket)';
             } else if (prodKey === 'spotify') {
                 if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (tiktokBanner) tiktokBanner.classList.remove('hidden');
                 if (btnPasteAcc) btnPasteAcc.classList.remove('hidden');
                 if (inputLabel) inputLabel.textContent = 'Dán Link Profile Spotify của bạn (Chỉ nhận Link Spotify):';
                 if (inputEl) inputEl.placeholder = 'VD: https://open.spotify.com/user/31xxxxxxxxxx...';
             } else if (prodKey === 'locket_spotify' || prodKey === 'combo') {
                 // GÓI COMBO DUO VIP: Hiển thị 2 ô nhập: Dòng 1 Locket User, Dòng 2 Spotify Link
                 if (comboSpContainer) comboSpContainer.classList.remove('hidden');
-                if (tiktokBanner) tiktokBanner.classList.add('hidden');
                 if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
                 if (inputLabel) inputLabel.textContent = '1️⃣ Nhập Username Locket của bạn (Chỉ điền User, không dán link):';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii (Chỉ nhập tên người dùng Locket)';
             } else {
                 if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (tiktokBanner) tiktokBanner.classList.remove('hidden');
                 if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket của bạn (Chỉ điền User, không dán link):';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii (Chỉ nhập tên người dùng Locket)';
@@ -4969,24 +4953,37 @@
                 pillsBox.innerHTML = '';
                 
                 const planKeys = Object.keys(pv.plans);
-                selectedPlan = planKeys.includes(selectedPlan) ? selectedPlan : planKeys[0];
+                if (!keepPlan && planKeys.includes('6m')) {
+                    selectedPlan = '6m';
+                } else {
+                    selectedPlan = planKeys.includes(selectedPlan) ? selectedPlan : (planKeys.includes('6m') ? '6m' : planKeys[0]);
+                }
 
                 planKeys.forEach(pk => {
                     const pl = pv.plans[pk];
+                    const isBest6m = pk === '6m';
+                    const perMonthHtml = isBest6m && pl.price > 0
+                        ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / 6).toLocaleString('vi-VN')}đ/tháng · Kèm Nhóm VIP</div>`
+                        : '';
+                    const badgeHtml = isBest6m
+                        ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">🔥 Phổ biến nhất</span>`
+                        : '';
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `min-w-[130px] flex-1 sm:min-w-0 p-3.5 rounded-2xl border-2 text-center cursor-pointer shrink-0 transition-all locket-pill-interactive ${
+                    btn.className = `relative min-w-[138px] flex-1 sm:min-w-0 p-3.5 rounded-2xl border-2 text-center cursor-pointer shrink-0 transition-all locket-pill-interactive ${
                         pk === selectedPlan 
                         ? 'border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black shadow-md ring-2 ring-[#FFB800]/40' 
-                        : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]'
+                        : (isBest6m ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
                     }`;
                     btn.innerHTML = `
+                        ${badgeHtml}
                         <div class="text-xs font-semibold">${pl.label}</div>
                         <div class="text-sm font-fredoka font-black text-[#D97706] mt-0.5">${pl.price.toLocaleString()}đ</div>
+                        ${perMonthHtml}
                     `;
                     btn.onclick = () => {
                         selectedPlan = pk;
-                        selectProduct(prodKey);
+                        selectProduct(prodKey, true);
                         updatePayAmount();
                     };
                     pillsBox.appendChild(btn);
@@ -5111,21 +5108,6 @@
             document.getElementById('btnClearCoupon').classList.add('hidden');
             document.getElementById('couponStatusMsg').classList.add('hidden');
             updatePayAmount();
-        }
-
-        function quickSelectTrial5k() {
-            selectedPlan = 'test';
-            selectProduct('locket');
-            updatePayAmount();
-            const inp = document.getElementById('accountInput');
-            if (inp) {
-                inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                setTimeout(() => inp.focus(), 400);
-            }
-            const tPlan = systemProducts?.locket?.plans?.test;
-            const tDays = Number(tPlan?.durationDays) || 3;
-            const tPrice = Number(tPlan?.price) || 5000;
-            showToast(`⚡ Đã chọn Gói Dùng Thử Locket Gold ${tDays} Ngày (${tPrice.toLocaleString('vi-VN')}đ)!`);
         }
 
         function openBankApp(appId) {
