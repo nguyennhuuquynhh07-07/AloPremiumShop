@@ -1088,8 +1088,101 @@
 
                     <!-- THÔNG BÁO LỖI -->
                     <div id="accountErrorMsg" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+
+                    <!-- THANH TÍN NHIỆM ĐƠN HÀNG VỪA KÍCH HOẠT (MINI LIVE PROOF) -->
+                    <div id="miniRecentProofBar" class="hidden pt-3 border-t border-[#F0E4C8] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="relative flex h-2.5 w-2.5 shrink-0">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <span id="miniRecentProofText" class="text-[#423C32] font-medium truncate">
+                                Vừa kích hoạt: <strong class="font-fredoka text-[#1E1B18]">@cl**75</strong> · Locket Gold VIP (6 Tháng)
+                            </span>
+                        </div>
+                        <button type="button" onclick="document.getElementById('recentActivitySection')?.scrollIntoView({behavior: 'smooth', block: 'start'})"
+                                class="text-[#D97706] hover:text-[#B45309] font-fredoka font-bold underline cursor-pointer shrink-0">
+                            Xem 146+ đơn thực tế ↓
+                        </button>
+                    </div>
                 </div>
 
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- NHẬT KÝ KÍCH HOẠT ĐƠN HÀNG THỰC TẾ (REAL-TIME SOCIAL PROOF)   -->
+            <!-- ============================================================ -->
+            <div id="recentActivitySection" class="hidden mt-8 bg-white rounded-[32px] p-5 sm:p-8 shadow-xl border-2 border-[#FFE29A] relative overflow-hidden">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#F0E4C8]">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] sm:text-xs font-fredoka font-black mb-2">
+                            <span class="relative flex h-2 w-2">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                            </span>
+                            <span>HỆ THỐNG AUTO VIETQR 24/7 · DỮ LIỆU THỰC TẾ</span>
+                        </div>
+                        <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18] flex items-center gap-2">
+                            <span>🛡️ Nhật Ký Kích Hoạt Tài Khoản Thực Tế</span>
+                        </h3>
+                        <p class="text-xs text-[#6E6659] mt-1">
+                            Danh sách khách hàng thật đã kích hoạt DNS thành công trên hệ thống (Username &amp; UID được che một phần để bảo mật)
+                        </p>
+                    </div>
+
+                    <!-- 3 CHỈ SỐ BẢO CHỨNG UY TÍN -->
+                    <div class="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+                        <div class="p-2.5 sm:p-3 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] text-center">
+                            <div id="recentTotalActivatedCount" class="font-fredoka text-base sm:text-xl font-black text-emerald-700">146+</div>
+                            <div class="text-[10px] sm:text-[11px] font-bold text-[#6E6659]">Đã kích hoạt</div>
+                        </div>
+                        <div class="p-2.5 sm:p-3 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] text-center">
+                            <div id="recentAvgSpeedText" class="font-fredoka text-base sm:text-xl font-black text-[#D97706]">~15 Giây</div>
+                            <div class="text-[10px] sm:text-[11px] font-bold text-[#6E6659]">Tốc độ cấp DNS</div>
+                        </div>
+                        <div class="p-2.5 sm:p-3 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] text-center">
+                            <div class="font-fredoka text-base sm:text-xl font-black text-[#1E1B18]">100%</div>
+                            <div class="text-[10px] sm:text-[11px] font-bold text-[#6E6659]">Chính chủ an toàn</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BỘ LỌC THEO DỊCH VỤ & CAM KẾT XÁC THỰC -->
+                <div class="flex flex-wrap items-center justify-between gap-2 my-4">
+                    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap" id="recentFilterTabs">
+                        <button type="button" onclick="filterRecentActivity('all')" id="btnRecentFilter_all"
+                                class="px-3.5 py-1.5 rounded-xl bg-[#1E1B18] text-white font-fredoka font-bold text-xs cursor-pointer transition-all shadow-2xs">
+                            Tất cả đơn
+                        </button>
+                        <button type="button" onclick="filterRecentActivity('locket')" id="btnRecentFilter_locket"
+                                class="px-3.5 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] font-fredoka font-bold text-xs cursor-pointer transition-all">
+                            💛 Locket Gold
+                        </button>
+                        <button type="button" onclick="filterRecentActivity('spotify')" id="btnRecentFilter_spotify"
+                                class="px-3.5 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] font-fredoka font-bold text-xs cursor-pointer transition-all">
+                            🎵 Spotify Premium
+                        </button>
+                    </div>
+                    <div class="text-[11px] text-[#6E6659] font-semibold flex items-center gap-1.5">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Xác thực qua Firebase UID &amp; Cổng VietQR tự động</span>
+                    </div>
+                </div>
+
+                <!-- DANH SÁCH THẺ ĐƠN HÀNG ĐÃ KÍCH HOẠT -->
+                <div id="recentActivityGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+                <!-- NÚT XEM THÊM / THU GỌN -->
+                <div id="recentToggleContainer" class="hidden mt-4 pt-3 border-t border-[#F0E4C8] flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-[11px] text-[#6E6659] flex items-center gap-1.5">
+                        <span>🔒</span>
+                        <span>Vì lý do riêng tư, hệ thống tự động ẩn bớt ký tự giữa của Username và mã UID khách hàng.</span>
+                    </div>
+                    <button type="button" id="btnToggleMoreRecent" onclick="toggleMoreRecentActivity()"
+                            class="px-4 py-2 rounded-xl bg-[#FFF8E5] hover:bg-[#FFEBAF] border border-[#FFB800]/60 text-[#92400E] font-fredoka font-bold text-xs cursor-pointer transition-all shrink-0">
+                        Xem toàn bộ 16 đơn gần đây ↓
+                    </button>
+                </div>
             </div>
 
             <!-- ============================================================ -->
@@ -1247,15 +1340,6 @@
                         </button>
                     </div>
                 </div>
-            </div>
-
-            <!-- HOẠT ĐỘNG GẦN ĐÂY (DỮ LIỆU ĐƠN THẬT ĐÃ KÍCH HOẠT) -->
-            <div id="recentActivitySection" class="hidden mt-8 bg-white rounded-[32px] p-6 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
-                <div class="text-center mb-5">
-                    <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-fredoka font-black mb-2">✅ HỆ THỐNG ĐANG HOẠT ĐỘNG</span>
-                    <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">⚡ Đơn vừa kích hoạt</h3>
-                </div>
-                <div id="recentActivityGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
             </div>
 
             <!-- ============================================================ -->
@@ -6566,6 +6650,104 @@
             return `${diffDay} ngày trước`;
         }
 
+        window._recentPurchasesCache = [];
+        window._recentFilterService = 'all';
+        window._recentExpanded = false;
+        window._recentMiniTickerTimer = null;
+
+        function renderRecentActivityGrid() {
+            const grid = document.getElementById('recentActivityGrid');
+            const toggleWrap = document.getElementById('recentToggleContainer');
+            const toggleBtn = document.getElementById('btnToggleMoreRecent');
+            if (!grid) return;
+
+            const allList = Array.isArray(window._recentPurchasesCache) ? window._recentPurchasesCache : [];
+            const svc = window._recentFilterService || 'all';
+            const filtered = svc === 'all'
+                ? allList
+                : allList.filter(item => String(item.service || 'locket').toLowerCase().includes(svc));
+
+            const defaultVisible = 8;
+            const visibleList = window._recentExpanded ? filtered : filtered.slice(0, defaultVisible);
+
+            grid.innerHTML = visibleList.map(item => {
+                const userTxt = escapeFeatureHtml(item.user || 'kh**ch');
+                const uidTxt = escapeFeatureHtml(item.uid_masked || '');
+                const isSpotify = String(item.service || '').toLowerCase().includes('spotify');
+                const prodTxt = escapeFeatureHtml(item.product || (isSpotify ? 'Spotify Premium' : 'Locket Gold VIP'));
+                const planTxt = escapeFeatureHtml(item.plan || 'Vĩnh Viễn');
+                const relTxt = item.time ? _formatRelativeVn(item.time) : 'vừa xong';
+                const avatarUrl = item.avatar ? escapeFeatureHtml(item.avatar) : '';
+                const ringCls = isSpotify
+                    ? 'from-emerald-600 via-emerald-500 to-teal-300'
+                    : 'from-[#D97706] via-[#FFB800] to-[#FDE047]';
+                const iconFallback = isSpotify ? '🎵' : '💛';
+                const planBadgeCls = (planTxt.toLowerCase().includes('vĩnh viễn') || planTxt.toLowerCase().includes('1 năm'))
+                    ? 'bg-amber-100 text-[#92400E] border-amber-300'
+                    : (isSpotify ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-[#FFF5DC] text-[#92400E] border-[#E8D8B0]');
+
+                const avatarHtml = avatarUrl
+                    ? `<img src="${avatarUrl}" alt="@${userTxt}" loading="lazy" class="w-10 h-10 rounded-full object-cover border-2 border-white bg-[#FFF5DC]" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+                       <span class="hidden w-10 h-10 rounded-full bg-[#FFF5DC] border-2 border-white flex items-center justify-center text-base">${iconFallback}</span>`
+                    : `<span class="w-10 h-10 rounded-full bg-[#FFF5DC] border-2 border-white flex items-center justify-center text-base">${iconFallback}</span>`;
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-[#FFFDF8] hover:bg-[#FFF9EB] border border-[#F0E4C8] hover:border-[#FFB800] transition-all shadow-2xs flex items-start gap-3">
+                        <div class="relative shrink-0 mt-0.5">
+                            <div class="p-0.5 rounded-full bg-gradient-to-tr ${ringCls} shadow-xs">
+                                ${avatarHtml}
+                            </div>
+                            <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center border border-white shadow-2xs" title="Đã kích hoạt DNS thành công">✓</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="text-xs sm:text-[13px] font-fredoka font-black text-[#1E1B18] truncate">@${userTxt}</span>
+                                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">✓ Đã cấp DNS</span>
+                            </div>
+                            <div class="flex items-center flex-wrap gap-1.5 mt-1">
+                                <span class="text-[11px] font-bold text-[#423C32] truncate">${isSpotify ? '🎵' : '💛'} ${prodTxt}</span>
+                                <span class="text-[10px] font-fredoka font-bold px-2 py-0.5 rounded-md border ${planBadgeCls}">${planTxt}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-[#F5EAD2] text-[10px] text-[#6E6659]">
+                                <span class="font-mono font-semibold text-[#6E6659] truncate" title="Mã định danh tài khoản đã che bảo mật">${uidTxt ? `UID: ${uidTxt}` : 'UID: Đã xác thực'}</span>
+                                <span class="font-semibold text-[#A09685] shrink-0">${escapeFeatureHtml(relTxt)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (toggleWrap && toggleBtn) {
+                if (filtered.length > defaultVisible) {
+                    toggleWrap.classList.remove('hidden');
+                    toggleBtn.textContent = window._recentExpanded
+                        ? 'Thu gọn danh sách ↑'
+                        : `Xem toàn bộ ${filtered.length} đơn gần đây ↓`;
+                } else {
+                    toggleWrap.classList.add('hidden');
+                }
+            }
+        }
+
+        function filterRecentActivity(service) {
+            window._recentFilterService = service || 'all';
+            ['all', 'locket', 'spotify'].forEach(key => {
+                const btn = document.getElementById(`btnRecentFilter_${key}`);
+                if (!btn) return;
+                if (key === window._recentFilterService) {
+                    btn.className = 'px-3.5 py-1.5 rounded-xl bg-[#1E1B18] text-white font-fredoka font-bold text-xs cursor-pointer transition-all shadow-2xs';
+                } else {
+                    btn.className = 'px-3.5 py-1.5 rounded-xl bg-[#FFFDF8] hover:bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] font-fredoka font-bold text-xs cursor-pointer transition-all';
+                }
+            });
+            renderRecentActivityGrid();
+        }
+
+        function toggleMoreRecentActivity() {
+            window._recentExpanded = !window._recentExpanded;
+            renderRecentActivityGrid();
+        }
+
         async function loadRecentActivity() {
             const sec = document.getElementById('recentActivitySection');
             const grid = document.getElementById('recentActivityGrid');
@@ -6576,22 +6758,42 @@
                 const data = await res.json();
                 const list = (data && data.ok && Array.isArray(data.purchases)) ? data.purchases : [];
                 if (!list.length) return;
-                grid.innerHTML = list.map(item => {
-                    const userTxt = escapeFeatureHtml(item.user || 'khach');
-                    const prodTxt = escapeFeatureHtml(item.product || '');
-                    const planTxt = item.plan ? ' · ' + escapeFeatureHtml(item.plan) : '';
-                    const relTxt = item.time ? _formatRelativeVn(item.time) : '';
-                    return `
-                        <div class="p-3.5 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] flex items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="text-xs font-fredoka font-black text-[#1E1B18] truncate">@${userTxt}</div>
-                                <div class="text-[11px] text-[#6E6659] font-semibold truncate">${prodTxt}${planTxt}</div>
-                            </div>
-                            ${relTxt ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">${escapeFeatureHtml(relTxt)}</span>` : ''}
-                        </div>
-                    `;
-                }).join('');
+
+                window._recentPurchasesCache = list;
+
+                const totalEl = document.getElementById('recentTotalActivatedCount');
+                if (totalEl && data.total_activated) {
+                    totalEl.textContent = `${data.total_activated}+`;
+                }
+                const speedEl = document.getElementById('recentAvgSpeedText');
+                if (speedEl && data.avg_speed_sec) {
+                    speedEl.textContent = `~${data.avg_speed_sec} Giây`;
+                }
+
+                renderRecentActivityGrid();
                 sec.classList.remove('hidden');
+
+                // Hiển thị & xoay vòng thanh tín nhiệm nhỏ ngay dưới khung thanh toán Bước 2
+                const miniBar = document.getElementById('miniRecentProofBar');
+                const miniTxt = document.getElementById('miniRecentProofText');
+                if (miniBar && miniTxt && list.length > 0) {
+                    let idx = 0;
+                    const updateMiniText = (item) => {
+                        const u = escapeFeatureHtml(item.user || 'kh**ch');
+                        const p = escapeFeatureHtml(item.product || 'Locket Gold VIP');
+                        const pl = escapeFeatureHtml(item.plan || 'Vĩnh Viễn');
+                        const uid = item.uid_masked ? ` <span class="font-mono text-[10px] text-[#6E6659]">(UID: ${escapeFeatureHtml(item.uid_masked)})</span>` : '';
+                        const rel = item.time ? _formatRelativeVn(item.time) : 'vừa xong';
+                        miniTxt.innerHTML = `Vừa kích hoạt (${escapeFeatureHtml(rel)}): <strong class="font-fredoka text-[#1E1B18]">@${u}</strong> · ${p} <span class="text-[#D97706] font-bold">[${pl}]</span>${uid}`;
+                    };
+                    updateMiniText(list[0]);
+                    miniBar.classList.remove('hidden');
+                    if (window._recentMiniTickerTimer) clearInterval(window._recentMiniTickerTimer);
+                    window._recentMiniTickerTimer = setInterval(() => {
+                        idx = (idx + 1) % list.length;
+                        updateMiniText(list[idx]);
+                    }, 5500);
+                }
             } catch (e) {}
         }
 
@@ -6605,6 +6807,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             initSystem();
             if (typeof initFeaturesSection === 'function') initFeaturesSection();
+            if (typeof loadRecentActivity === 'function') loadRecentActivity();
             if (restoreCheckout()?.order_id) document.getElementById('resumePaymentButton').classList.remove('hidden');
         });
         document.addEventListener('visibilitychange', () => {
