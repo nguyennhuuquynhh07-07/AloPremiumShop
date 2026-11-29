@@ -1322,32 +1322,34 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             try:
                 flt_data = api.ctv_get_filters()
-                sample_luts = []
-                for it in (flt_data.get("sampleLuts", []) or []):
-                    if isinstance(it, dict):
-                        itc = dict(it)
-                        if itc.get("iconUrl"):
-                            itc["iconUrl"] = _proxy_media_url(itc["iconUrl"])
-                        if itc.get("icon"):
-                            itc["icon"] = _proxy_media_url(itc["icon"])
-                        sample_luts.append(itc)
-                custom_luts = []
-                for cf in (flt_data.get("customFilters", []) or []):
-                    if isinstance(cf, dict) and cf.get("enabled", True) is not False:
-                        cfc = dict(cf)
-                        if cfc.get("iconUrl"):
-                            cfc["iconUrl"] = _proxy_media_url(cfc["iconUrl"])
-                        if cfc.get("icon"):
-                            cfc["icon"] = _proxy_media_url(cfc["icon"])
-                        custom_luts.append(cfc)
-                self._send_json(200, {
-                    "ok": True,
-                    "sampleLuts": sample_luts,
-                    "customFilters": custom_luts,
-                    "total": len(sample_luts) + len(custom_luts),
-                })
             except Exception as e_flt:
-                self._send_json(502, {"ok": False, "error": f"Không tải được bộ lọc LUT từ máy chủ Locket: {e_flt}"})
+                logger.warning(f"Upstream ctv_get_filters failed, using standard 28 Vietnamese LUTs fallback: {e_flt}")
+                flt_data = {"sampleLuts": getattr(api, "STANDARD_SAMPLE_LUTS_VN", []), "customFilters": []}
+
+            sample_luts = []
+            for it in (flt_data.get("sampleLuts", []) or []):
+                if isinstance(it, dict) and it.get("enabled", True) is not False:
+                    itc = dict(it)
+                    if itc.get("iconUrl"):
+                        itc["iconUrl"] = _proxy_media_url(itc["iconUrl"])
+                    if itc.get("icon"):
+                        itc["icon"] = _proxy_media_url(itc["icon"])
+                    sample_luts.append(itc)
+            custom_luts = []
+            for cf in (flt_data.get("customFilters", []) or []):
+                if isinstance(cf, dict) and cf.get("enabled", True) is not False:
+                    cfc = dict(cf)
+                    if cfc.get("iconUrl"):
+                        cfc["iconUrl"] = _proxy_media_url(cfc["iconUrl"])
+                    if cfc.get("icon"):
+                        cfc["icon"] = _proxy_media_url(cfc["icon"])
+                    custom_luts.append(cfc)
+            self._send_json(200, {
+                "ok": True,
+                "sampleLuts": sample_luts,
+                "customFilters": custom_luts,
+                "total": len(sample_luts) + len(custom_luts),
+            })
             return
 
         # 3.04 API Brand Captions đang hoạt động của Shop (Yêu cầu VIP/Admin)
@@ -1783,6 +1785,26 @@ class WebAppHandler(BaseHTTPRequestHandler):
             except Exception as e_fl:
                 errors["filters"] = str(e_fl)
 
+            sample_luts_admin = []
+            for it in (filters_data.get("sampleLuts", []) or []):
+                if isinstance(it, dict):
+                    itc = dict(it)
+                    if itc.get("iconUrl"):
+                        itc["iconUrl"] = _proxy_media_url(itc["iconUrl"])
+                    if itc.get("icon"):
+                        itc["icon"] = _proxy_media_url(itc["icon"])
+                    sample_luts_admin.append(itc)
+
+            custom_luts_admin = []
+            for cf in (filters_data.get("customFilters", []) or []):
+                if isinstance(cf, dict):
+                    cfc = dict(cf)
+                    if cfc.get("iconUrl"):
+                        cfc["iconUrl"] = _proxy_media_url(cfc["iconUrl"])
+                    if cfc.get("icon"):
+                        cfc["icon"] = _proxy_media_url(cfc["icon"])
+                    custom_luts_admin.append(cfc)
+
             self._send_json(200, {
                 "ok": True,
                 "account": acc_data,
@@ -1792,8 +1814,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "captions": captions_data.get("captions", []),
                 "captionsMode": captions_data.get("mode", "brand"),
                 "captionsExpiresAt": captions_data.get("expiresAt"),
-                "sampleLuts": filters_data.get("sampleLuts", []),
-                "customFilters": filters_data.get("customFilters", []),
+                "sampleLuts": sample_luts_admin,
+                "customFilters": custom_luts_admin,
                 "filtersExpiresAt": filters_data.get("expiresAt"),
                 "errors": errors,
             })

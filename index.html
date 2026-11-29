@@ -2462,7 +2462,7 @@
                     <div class="p-5 rounded-2xl bg-[#FFF9ED] border border-[#F0E0B8]">
                         <div class="w-8 h-8 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-fredoka font-black text-sm mb-3 shadow-sm">2</div>
                         <h3 class="font-fredoka font-bold text-[#1E1B18] text-sm mb-1">Mở Cài Đặt iPhone</h3>
-                        <p class="text-xs text-[#6E6659]">Vào ứng dụng <strong>Cài đặt (Settings)</strong> trên máy → Chọn mục <strong>"Đã tải về hồ sơ"</strong> xuất hiện ngay dòng đầu tiên dưới tên Apple ID.</p>
+                        <p class="text-xs text-[#6E6659]">Vào ứng dụng <strong>Cài đặt (Settings)</strong> trên máy → Chọn mục <strong>"Đã tải về hồ sơ"</strong> (tên hồ sơ: <strong>AloPremiumShop</strong>) xuất hiện ngay dưới tên Apple ID.</p>
                     </div>
 
                     <div class="p-5 rounded-2xl bg-[#FFF9ED] border border-[#F0E0B8]">
@@ -2474,8 +2474,8 @@
                     <div class="p-5 rounded-2xl bg-[#FFF9ED] border-2 border-[#FFB800]/60 shadow-sm relative overflow-hidden">
                         <div class="absolute top-0 right-0 bg-[#FFB800] text-[#1E1B18] text-[9px] font-black px-2 py-0.5 rounded-bl-lg uppercase tracking-wide">Quan trọng</div>
                         <div class="w-8 h-8 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-fredoka font-black text-sm mb-3 shadow-sm">4</div>
-                        <h3 class="font-fredoka font-bold text-[#1E1B18] text-sm mb-1">Xác Nhận ROOT CA Locket</h3>
-                        <p class="text-xs text-[#6E6659]">Vào <strong>Cài đặt</strong> → <strong>Cài đặt chung</strong> → <strong>Giới thiệu</strong> → kéo xuống dưới cùng chọn <strong>Cài đặt tin cậy chứng nhận</strong> → Gạt bật xanh công tắc <strong>ROOT CA Locket</strong> → Chọn <strong>Tiếp tục</strong>.</p>
+                        <h3 class="font-fredoka font-bold text-[#1E1B18] text-sm mb-1">Bật Tin Cậy Chứng Chỉ LocketGold</h3>
+                        <p class="text-xs text-[#6E6659]">Vào <strong>Cài đặt</strong> → <strong>Cài đặt chung</strong> → <strong>Giới thiệu</strong> → kéo xuống dưới cùng chọn <strong>Cài đặt tin cậy chứng nhận</strong> → Gạt bật xanh công tắc <strong>LocketGold</strong> → Chọn <strong>Tiếp tục</strong>.</p>
                     </div>
 
                     <div class="p-5 rounded-2xl bg-[#FFF9ED] border border-[#F0E0B8]">
@@ -3190,14 +3190,14 @@
         const LOCKET_EMOJIS = ['✨', '❤️', '🔥', '😍', '🥰', '😭', '🤣', '🥺', '👏', '🎉', '🙌', '🥳', '🤩', '🤍', '💛', '💜', '🌈', '☀️', '🌙', '⚡', '🎵', '📸', '☕', '🧋', '🎮', '🎁', '👑', '🫶', '💥', '🍀'];
 
         const GRADIENT_PALETTES = [
-            { name: 'Hồng Cam', hex: ['#FF5E3A', '#FF2A68'] },
-            { name: 'Tím Hồng', hex: ['#D946EF', '#9333EA'] },
-            { name: 'Xanh Dương', hex: ['#00C6FF', '#0072FF'] },
-            { name: 'Lục Bảo', hex: ['#11998E', '#38EF7D'] },
-            { name: 'Vàng Gold', hex: ['#FFB800', '#FF8008'] },
-            { name: 'Tím Than', hex: ['#570AE6', '#2A0845'] },
-            { name: 'Trắng Sáng', hex: ['#F4F4F5', '#D4D4D8'] },
-            { name: 'Đen Huyền', hex: ['#27272A', '#09090B'] }
+            { name: 'Sunset', hex: ['#FF5E3A', '#FF2A68'] },
+            { name: 'Neon Pink', hex: ['#D946EF', '#9333EA'] },
+            { name: 'Cyan Ocean', hex: ['#00C6FF', '#0072FF'] },
+            { name: 'Emerald', hex: ['#11998E', '#38EF7D'] },
+            { name: 'Gold Honey', hex: ['#FFB800', '#FF8008'] },
+            { name: 'Dark Velvet', hex: ['#570AE6', '#2A0845'] },
+            { name: 'Pure White', hex: ['#F4F4F5', '#D4D4D8'] },
+            { name: 'Matte Black', hex: ['#27272A', '#09090B'] }
         ];
 
         const LUT_CATEGORY_META = [
@@ -3292,7 +3292,9 @@
             renderDarkSimGroups();
 
             try {
-                const savedU = localStorage.getItem('alopremium_feature_uid') || '';
+                const urlParams = new URLSearchParams(window.location.search);
+                const urlU = (urlParams.get('u') || urlParams.get('username') || '').trim().replace(/^@/, '');
+                const savedU = urlU || localStorage.getItem('alopremium_feature_uid') || '';
                 const inp = document.getElementById('featureUsernameInput');
                 if (inp && !inp.value && savedU) {
                     inp.value = savedU;
@@ -3804,13 +3806,13 @@
                             <h4 class="font-bold text-xs text-[#1E1B18] truncate" title="${safeName}">${safeName}</h4>
                         </div>
                         <div class="flex gap-1.5 mt-2.5">
-                            <button type="button" onclick="pickGalleryFrameToEditor('${jsImgUrl}', '${jsName}')"
+                            <button type="button" onclick="openTryFrameModal('${jsId}')"
                                     class="flex-1 py-1.5 px-2 rounded-lg bg-[#FFD84D] hover:bg-[#FFC928] border border-[#1E1B18] text-[10px] font-black text-[#1E1B18] cursor-pointer">
-                                ⚡ Chọn Thiết Kế
+                                ⚡ Dùng ngay
                             </button>
-                            <button type="button" onclick="openTryFrameModal('${jsId}')" title="Thử Khung & Nạp"
-                                    class="px-2 py-1.5 rounded-lg bg-white hover:bg-zinc-100 border border-[#1E1B18] text-[10px] font-bold cursor-pointer">
-                                🖼️
+                            <button type="button" onclick="pickGalleryFrameToEditor('${jsImgUrl}', '${jsName}')" title="Nạp vào Canvas Editor để Make Khung riêng"
+                                    class="px-2 py-1.5 rounded-lg bg-white hover:bg-[#FFF5D6] border border-[#1E1B18] text-[10px] font-bold text-[#1E1B18] cursor-pointer">
+                                🎨 Make Khung
                             </button>
                         </div>
                     </div>
@@ -4043,8 +4045,9 @@
                 const isSelected = selectedGradient.hex[0] === grad.hex[0] && selectedGradient.hex[1] === grad.hex[1];
                 return `
                     <button type="button" onclick="selectGradient('${grad.name}', ['${grad.hex[0]}', '${grad.hex[1]}'])" title="${grad.name}"
-                            class="w-7 h-7 rounded-full border-2 ${isSelected ? 'border-[#1E1B18] scale-110 ring-2 ring-amber-400' : 'border-[#1E1B18]/60 hover:scale-105'} cursor-pointer transition-all"
-                            style="background: linear-gradient(135deg, ${grad.hex[0]}, ${grad.hex[1]});">
+                            class="px-2.5 py-1 rounded-full border-2 ${isSelected ? 'border-[#1E1B18] bg-[#FFF5D6] shadow-[2px_2px_0px_#1E1B18] font-black' : 'border-[#1E1B18]/50 bg-white hover:bg-amber-50 font-bold'} text-[11px] text-[#1E1B18] inline-flex items-center gap-1.5 cursor-pointer transition-all">
+                        <span class="w-4 h-4 rounded-full border border-[#1E1B18] shrink-0" style="background: linear-gradient(135deg, ${grad.hex[0]}, ${grad.hex[1]});"></span>
+                        <span>${grad.name}</span>
                     </button>
                 `;
             }).join('');
@@ -4738,8 +4741,18 @@
             } catch (e) {
                 console.warn('Failed to load packages:', e);
             }
-            if (window.location.hash === '#zalo_group') {
+            const h = (window.location.hash || '').toLowerCase();
+            const hasStudioUserParam = new URLSearchParams(window.location.search).has('u');
+            if (h === '#zalo_group' || h === '#section_zalo_group') {
                 switchMainTab('zalo_group');
+            } else if (h === '#section_features' || h === '#features' || hasStudioUserParam) {
+                switchMainTab('features');
+            } else if (h === '#lookup' || h === '#section_lookup') {
+                switchMainTab('lookup');
+            } else if (h === '#reset' || h === '#spotify_reset' || h === '#section_spotify_reset') {
+                switchMainTab('spotify_reset');
+            } else if (h === '#guide' || h === '#section_guide') {
+                switchMainTab('guide');
             }
             selectProduct('locket');
         }

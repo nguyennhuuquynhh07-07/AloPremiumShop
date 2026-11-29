@@ -2672,6 +2672,20 @@
             }
         }
 
+        const CTV_PACKAGE_COST_META = {
+            'LKGT3D':    { baseCoin: 1,  milestoneCoin: 1  },
+            'LKG6M':     { baseCoin: 9,  milestoneCoin: 5  },
+            'LKG1Y':     { baseCoin: 15, milestoneCoin: 9  },
+            'LKGVV':     { baseCoin: 31, milestoneCoin: 25 },
+            'SPT':       { baseCoin: 1,  milestoneCoin: 1  },
+            'SP6M':      { baseCoin: 9,  milestoneCoin: 5  },
+            'SPOTIFY1Y': { baseCoin: 15, milestoneCoin: 9  },
+            'SPVV':      { baseCoin: 31, milestoneCoin: 25 },
+            'COMBO6M':   { baseCoin: 18, milestoneCoin: 10 },
+            'COMBO1Y':   { baseCoin: 30, milestoneCoin: 18 },
+            'COMBOVV':   { baseCoin: 62, milestoneCoin: 50 }
+        };
+
         function renderAdminPrices(products) {
             const grid = document.getElementById('adminPricesGrid');
             if (!grid) return;
@@ -2691,15 +2705,34 @@
                     const plan = plans[planKey];
                     const priceVal = plan.price !== undefined ? plan.price : 0;
                     const pkgCode = plan.packageCode || planKey;
+                    const costMeta = CTV_PACKAGE_COST_META[String(pkgCode).toUpperCase()] || null;
+                    let costProfitHtml = '';
+                    if (costMeta) {
+                        const costVnd = costMeta.milestoneCoin * 1000;
+                        const baseVnd = costMeta.baseCoin * 1000;
+                        const profitVnd = priceVal - costVnd;
+                        const marginPct = priceVal > 0 ? Math.round((profitVnd / priceVal) * 100) : 0;
+                        const discNote = costMeta.milestoneCoin < costMeta.baseCoin
+                            ? ` <span class="text-slate-500 line-through">${costMeta.baseCoin} xu</span>`
+                            : '';
+                        costProfitHtml = `
+                            <div class="text-[11px] text-slate-400 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                                <span>Vốn CTV: <b class="text-cyan-400">${costMeta.milestoneCoin} xu (${formatVND(costVnd)})</b>${discNote}</span>
+                                <span>·</span>
+                                <span>Lãi ròng: <b class="${profitVnd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${profitVnd >= 0 ? '+' : ''}${formatVND(profitVnd)} (${marginPct}%)</b></span>
+                            </div>
+                        `;
+                    }
 
                     return `
                         <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between flex-wrap gap-3 hover:border-slate-700 transition-colors">
-                            <div class="min-w-[120px]">
+                            <div class="min-w-[140px] flex-1">
                                 <div class="font-bold text-white text-xs flex items-center gap-1.5">
                                     <span>${plan.label || planKey}</span>
                                     <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">${pkgCode}</span>
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-0.5">Mã gói: <code class="text-amber-400/80">${planKey}</code></div>
+                                ${costProfitHtml}
                             </div>
                             <div class="flex items-center gap-2">
                                 <div class="relative">
@@ -3461,8 +3494,22 @@
             }
             const sw = document.getElementById('admCapSwatches');
             if (sw) {
-                sw.innerHTML = ADM_SWATCHES.map(c => `
-                    <button type="button" onclick="pickAdminSwatch('${c[0]}', '${c[1]}')" class="w-6 h-6 rounded-full border-2 border-[#1E1B18] cursor-pointer" style="background: linear-gradient(135deg, ${c[0]}, ${c[1]});"></button>
+                const namedPresets = [
+                    { name: 'Sunset', c: ['#FF5E3A', '#FF2A68'] },
+                    { name: 'Neon Pink', c: ['#D946EF', '#9333EA'] },
+                    { name: 'Cyan Ocean', c: ['#00C6FF', '#0072FF'] },
+                    { name: 'Emerald', c: ['#11998E', '#38EF7D'] },
+                    { name: 'Gold Honey', c: ['#FFB800', '#FF8008'] },
+                    { name: 'Dark Velvet', c: ['#570AE6', '#2A0845'] },
+                    { name: 'Pure White', c: ['#F4F4F5', '#D4D4D8'] },
+                    { name: 'Matte Black', c: ['#27272A', '#09090B'] }
+                ];
+                sw.innerHTML = namedPresets.map(p => `
+                    <button type="button" onclick="pickAdminSwatch('${p.c[0]}', '${p.c[1]}')" title="${p.name}"
+                        class="px-2 py-1 rounded-full border-2 border-[#1E1B18] bg-white hover:bg-amber-50 text-[10px] font-bold text-[#1E1B18] inline-flex items-center gap-1 cursor-pointer">
+                        <span class="w-3.5 h-3.5 rounded-full border border-[#1E1B18] shrink-0" style="background: linear-gradient(135deg, ${p.c[0]}, ${p.c[1]});"></span>
+                        <span>${p.name}</span>
+                    </button>
                 `).join('');
             }
         }

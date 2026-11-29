@@ -1876,7 +1876,10 @@ async def check_account_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
         web_u = getattr(config, "WEBSITE_URL", "https://alopremium.shop").rstrip("/")
         if is_active:
+            from urllib.parse import quote
+            studio_deep_link = f"{web_u}/?u={quote(locket_username)}#section_features"
             lk_kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton("🎨 Mở Studio Đổi Khung, Caption & 28 LUT", url=studio_deep_link)],
                 [InlineKeyboardButton("🔄 Lấy lại DNS (Đổi máy)", url=f"{web_u}/#reset")],
                 [
                     InlineKeyboardButton("🛠 Chưa lên Gold?", callback_data="troubleshoot"),
@@ -2011,13 +2014,13 @@ GUIDE_TEXT = """
 
 🔹 <b>BƯỚC 2: Cài đặt hồ sơ vào hệ thống</b>
 • Mở ứng dụng <b>Cài đặt (Settings)</b> trên iPhone.
-• Ở ngay dòng đầu tiên (dưới tên iCloud của bạn), nhấn vào <b>Đã tải về hồ sơ (Profile Downloaded)</b>.
+• Ở ngay dòng đầu tiên (dưới tên iCloud của bạn), nhấn vào <b>Đã tải về hồ sơ (Profile Downloaded)</b> (tên hồ sơ: <b>AloPremiumShop</b>).
 • Nhấn <b>Cài đặt (Install)</b> ở góc trên bên phải → Nhập mật mã mở khóa màn hình iPhone → Tiếp tục nhấn <b>Cài đặt</b> xác nhận.
 
-🔹 <b>BƯỚC 3: Bật tin cậy chứng chỉ (Nếu có)</b>
+🔹 <b>BƯỚC 3: Bật tin cậy chứng chỉ LocketGold</b>
 • Vào <b>Cài đặt (Settings)</b> → <b>Cài đặt chung (General)</b> → <b>Giới thiệu (About)</b>.
 • Kéo xuống dưới cùng, chọn <b>Cài đặt tin cậy chứng nhận (Certificate Trust Settings)</b>.
-• Tại mục <i>"Bật tin cậy hoàn toàn cho các chứng nhận gốc"</i>, tìm dòng <b>Locket Gold Root CA</b> và <b>BẬT XANH CÔNG TẮC (ON)</b>.
+• Tại mục <i>"Bật tin cậy hoàn toàn cho các chứng nhận gốc"</i>, tìm dòng <b>LocketGold</b> và <b>BẬT XANH CÔNG TẮC (ON)</b>.
 • Chọn <b>Tiếp tục (Continue)</b> để xác nhận.
 
 🎉 <b>Hoàn tất!</b> Mở Locket hoặc Spotify lên để tận hưởng trọn vẹn các tính năng VIP!

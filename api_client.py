@@ -246,13 +246,16 @@ def get_account_info(force_refresh: bool = False) -> dict:
     return res
 
 
-def get_packages(service: str = "all") -> dict:
+def get_packages(service: str = "all", include_filter: bool = True) -> dict:
     """
-    GET /api/packages?service=all|spotify|locket (Cache 5s ở upstream)
-    Lấy danh sách các gói cước và giá coin từ máy chủ.
+    GET /api/packages?service=all|spotify|locket&includeFilter=true (Cache 5s ở upstream)
+    Lấy danh sách các gói cước và giá coin từ máy chủ (hỗ trợ cả gói nạp lượt Filter AI).
     """
     url = f"{API_BASE_URL}/api/packages"
-    resp = _client.get(url, params={"service": service}, headers=_headers(), timeout=15)
+    params: dict = {"service": service}
+    if include_filter:
+        params["includeFilter"] = "true"
+    resp = _client.get(url, params=params, headers=_headers(), timeout=15)
     if resp.is_error:
         _raise_api_error(resp)
     return resp.json()
@@ -613,10 +616,107 @@ def ctv_get_symbols(category: str = "all", q: str = "") -> dict:
     return resp.json()
 
 
+STANDARD_SAMPLE_LUTS_VN = [
+    {"id": "lut_iphone_lut_pencilq02_beauty1", "name": "iPhone Beauty 1", "category": "iphone", "categoryLabel": "iPhone LUT", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_iphone_lut_pencilq02_beauty1.png?v=3"},
+    {"id": "lut_iphone_lut_pencilq02_beauty2", "name": "iPhone Beauty 2", "category": "iphone", "categoryLabel": "iPhone LUT", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_iphone_lut_pencilq02_beauty2.png?v=3"},
+    {"id": "lut_skintone_skintone_1", "name": "Da Sáng Hàn Quốc", "category": "skintone", "categoryLabel": "Chân Dung & Da", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_skintone_skintone_1.png?v=3"},
+    {"id": "lut_skintone_skintone_13", "name": "Trắng Sữa Trong Trẻo", "category": "skintone", "categoryLabel": "Chân Dung & Da", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_skintone_skintone_13.png?v=3"},
+    {"id": "lut_skintone_skintone_18", "name": "Skintone Ấm Mịn", "category": "skintone", "categoryLabel": "Chân Dung & Da", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_skintone_skintone_18.png?v=3"},
+    {"id": "lut_pink_pink_10", "name": "Hồng Sữa Pastel", "category": "pink", "categoryLabel": "Tone Hồng Pink", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_pink_pink_10.png?v=3"},
+    {"id": "lut_pink_pink_16", "name": "Hồng Đào Tươi", "category": "pink", "categoryLabel": "Tone Hồng Pink", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_pink_pink_16.png?v=3"},
+    {"id": "lut_pink_pink_2", "name": "Hồng Cánh Hoa", "category": "pink", "categoryLabel": "Tone Hồng Pink", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_pink_pink_2.png?v=3"},
+    {"id": "lut_pink_pink_8", "name": "Hồng Mơ Mộng", "category": "pink", "categoryLabel": "Tone Hồng Pink", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_pink_pink_8.png?v=3"},
+    {"id": "lut_iphone_pencilq02_kodak250d_day", "name": "Kodak 250D Day", "category": "iphone", "categoryLabel": "iPhone LUT", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_iphone_pencilq02_kodak250d_day.png?v=3"},
+    {"id": "lut_film_film_look_10", "name": "Phim Kodak Ấm", "category": "film", "categoryLabel": "Màu Film", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_film_film_look_10.png?v=3"},
+    {"id": "lut_film_film_look_16", "name": "Fuji Classic Chrome", "category": "film", "categoryLabel": "Màu Film", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_film_film_look_16.png?v=3"},
+    {"id": "lut_film_film_look_17", "name": "Phim Nhật Dịu Nhẹ", "category": "film", "categoryLabel": "Màu Film", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_film_film_look_17.png?v=3"},
+    {"id": "lut_vintage_vintage_01", "name": "Vintage Hoài Niệm", "category": "vintage", "categoryLabel": "Vintage Cổ Điển", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_vintage_vintage_01.png?v=3"},
+    {"id": "lut_instagram_instagram_03", "name": "IG Hồng Hào", "category": "instagram", "categoryLabel": "Instagram", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_instagram_instagram_03.png?v=3"},
+    {"id": "lut_instagram_instagram_07", "name": "IG Trong Sáng", "category": "instagram", "categoryLabel": "Instagram", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_instagram_instagram_07.png?v=3"},
+    {"id": "lut_instagram_instagram_11", "name": "IG Cà Phê Trầm", "category": "instagram", "categoryLabel": "Instagram", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_instagram_instagram_11.png?v=3"},
+    {"id": "lut_romance_the_romance_04", "name": "Romance Dịu Mắt", "category": "romance", "categoryLabel": "Lãng Mạn Romance", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_romance_the_romance_04.png?v=3"},
+    {"id": "lut_romance_the_romance_08", "name": "Romance Kem Sáng", "category": "romance", "categoryLabel": "Lãng Mạn Romance", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_romance_the_romance_08.png?v=3"},
+    {"id": "lut_city_city_01", "name": "Phố Cafe Ấm", "category": "city", "categoryLabel": "Thành Phố & Street", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_city_city_01.png?v=3"},
+    {"id": "lut_city_city_02", "name": "Nắng Chiều Đào", "category": "city", "categoryLabel": "Thành Phố & Street", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_city_city_02.png?v=3"},
+    {"id": "lut_city_city_07", "name": "Phố Lạnh Lavender", "category": "city", "categoryLabel": "Thành Phố & Street", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_city_city_07.png?v=3"},
+    {"id": "lut_fashion_fashion_3", "name": "Fashion Editorial", "category": "fashion", "categoryLabel": "Thời Trang Fashion", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_fashion_fashion_3.png?v=3"},
+    {"id": "lut_sunset_sunset_01", "name": "Hoàng Hôn Vàng Óng", "category": "sunset", "categoryLabel": "Hoàng Hôn Sunset", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_sunset_sunset_01.png?v=3"},
+    {"id": "lut_city_city_13", "name": "Trắng Đen Cổ Điển", "category": "city", "categoryLabel": "Thành Phố & Street", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_city_city_13.png?v=3"},
+    {"id": "lut_city_city_12", "name": "Điện Ảnh Trầm Sâu", "category": "city", "categoryLabel": "Thành Phố & Street", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_city_city_12.png?v=3"},
+    {"id": "lut_wedding_luxury_cw_wedding04_003_rec709", "name": "Luxury Sáng Mịn", "category": "wedding_luxury", "categoryLabel": "Cưới & Luxury", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_wedding_luxury_cw_wedding04_003_rec709.png?v=3"},
+    {"id": "lut_wedding_luxury_cw_wedding_07_006", "name": "Luxury Hồng Sang", "category": "wedding_luxury", "categoryLabel": "Cưới & Luxury", "size": 16, "iconUrl": "https://locket.2707226.xyz/uploads/lut_icons/lut_wedding_luxury_cw_wedding_07_006.png?v=3"},
+]
+_STANDARD_LUT_MAP = {it["id"]: it for it in STANDARD_SAMPLE_LUTS_VN}
+
+
+def _normalize_lut_category_code(raw_cat: str, lut_id: str = "") -> str:
+    if lut_id in _STANDARD_LUT_MAP:
+        return _STANDARD_LUT_MAP[lut_id]["category"]
+    s = f"{raw_cat} {lut_id}".lower()
+    if "iphone" in s or "kodak250d" in s:
+        return "iphone"
+    if "skin" in s or "chân dung" in s:
+        return "skintone"
+    if "pink" in s or "hồng" in s:
+        return "pink"
+    if "film" in s:
+        return "film"
+    if "vintage" in s:
+        return "vintage"
+    if "instagram" in s or "ig_" in s:
+        return "instagram"
+    if "romance" in s or "lãng mạn" in s:
+        return "romance"
+    if "wedding" in s or "luxury" in s or "cưới" in s:
+        return "wedding_luxury"
+    if "city" in s or "street" in s or "phố" in s:
+        return "city"
+    if "fashion" in s or "thời trang" in s:
+        return "fashion"
+    if "sunset" in s or "hoàng hôn" in s:
+        return "sunset"
+    return (raw_cat or "vintage").strip().lower()
+
+
+def enrich_sample_luts_vn(raw_samples: list | None) -> list:
+    """Chuẩn hóa danh sách sampleLuts với bộ tên Tiếng Việt, 11 danh mục chuẩn và icon ?v=3 từ locket.2707226.xyz."""
+    upstream_by_id: dict[str, dict] = {}
+    extra_samples: list[dict] = []
+    for it in (raw_samples or []):
+        if not isinstance(it, dict):
+            continue
+        lid = str(it.get("id") or "").strip()
+        if lid in _STANDARD_LUT_MAP:
+            upstream_by_id[lid] = it
+        elif lid:
+            it_copy = dict(it)
+            it_copy["category"] = _normalize_lut_category_code(str(it.get("category") or ""), lid)
+            extra_samples.append(it_copy)
+
+    enriched: list[dict] = []
+    for std in STANDARD_SAMPLE_LUTS_VN:
+        lid = std["id"]
+        up = upstream_by_id.get(lid, {})
+        merged = dict(up)
+        merged.update({
+            "id": lid,
+            "name": std["name"],
+            "category": std["category"],
+            "categoryLabel": std["categoryLabel"],
+            "size": up.get("size") or std["size"],
+            "iconUrl": std["iconUrl"],
+            "enabled": up.get("enabled", True) is not False,
+        })
+        enriched.append(merged)
+
+    return enriched + extra_samples
+
+
 def ctv_get_filters(force_refresh: bool = False) -> dict:
     """
     GET /api/v1/ctv/filters
-    Lấy toàn bộ danh sách bộ lọc màu LUT mẫu (sampleLuts) và LUT tùy biến (customFilters).
+    Lấy toàn bộ danh sách bộ lọc màu LUT mẫu (sampleLuts) và LUT tùy biến (customFilters),
+    được chuẩn hóa với 28 bộ lọc mẫu Tiếng Việt & 11 danh mục chuẩn từ locket.2707226.xyz.
     """
     global _filters_cache, _filters_cache_time
     now = time.time()
@@ -628,6 +728,9 @@ def ctv_get_filters(force_refresh: bool = False) -> dict:
     if resp.is_error:
         raise Exception(parse_api_error(resp))
     data = resp.json()
+    if isinstance(data, dict):
+        data = dict(data)
+        data["sampleLuts"] = enrich_sample_luts_vn(data.get("sampleLuts"))
     _filters_cache = data
     _filters_cache_time = now
     return data
