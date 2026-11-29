@@ -25,8 +25,12 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     for pk, pv in prods.items():
         if pk == "combo":
             continue
+        if pk == "locket_ai":
+            btn_text = f"🚫 {pv['name']} (Tạm đóng)"
+        else:
+            btn_text = f"{pv['emoji']} {pv['name']} (Xem bảng giá)"
         rows.append([InlineKeyboardButton(
-            f"{pv['emoji']} {pv['name']} (Xem bảng giá)",
+            btn_text,
             callback_data=f"product:{pk}"
         )])
     rows.append([

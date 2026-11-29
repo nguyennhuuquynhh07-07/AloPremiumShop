@@ -3673,6 +3673,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"ok": False, "error": "Thiếu thông tin gói hoặc tài khoản khách"})
                     return
 
+                if product == "locket_ai":
+                    self._send_json(400, {"ok": False, "error": "Gói VIP ALL-IN-ONE hiện đang tạm đóng. Quý khách vui lòng chọn gói Locket Gold VIP hoặc Combo Duo VIP!"})
+                    return
+
                 try:
                     db.apply_custom_prices()
                 except Exception:

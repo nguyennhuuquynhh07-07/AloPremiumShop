@@ -648,6 +648,22 @@ async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     product_key = query.data.split(":")[1]
+    if product_key == "locket_ai":
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton("👑 Xem Bảng Giá Locket Gold VIP", callback_data="product:locket")],
+            [InlineKeyboardButton("👑 Xem Gói Combo Duo VIP", callback_data="product:locket_spotify")],
+            [InlineKeyboardButton("🏠 Menu Chính", callback_data="back_main")],
+        ])
+        closed_msg = (
+            "🚫 <b>THÔNG BÁO: GÓI VIP ALL-IN-ONE ĐANG TẠM ĐÓNG</b>\n\n"
+            "⚠️ Gói <b>VIP ALL-IN-ONE</b> hiện đang tạm ngưng nhận đơn mới để bảo trì nâng cấp hệ thống.\n\n"
+            "👉 Quý khách vui lòng chọn gói <b>Locket Gold VIP</b> hoặc <b>Combo Duo VIP (Locket + Spotify)</b> kích hoạt tự động trong 30 giây bên dưới nhé!"
+        )
+        try:
+            await query.edit_message_text(closed_msg, parse_mode=ParseMode.HTML, reply_markup=kb)
+        except Exception:
+            await query.message.reply_text(closed_msg, parse_mode=ParseMode.HTML, reply_markup=kb)
+        return
     ctx.user_data["product"] = product_key
 
     text = utils.build_plan_text(product_key)
@@ -670,6 +686,13 @@ async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     _, product_key, plan_key = query.data.split(":")
+    if product_key == "locket_ai":
+        await query.message.reply_text(
+            "🚫 Gói <b>VIP ALL-IN-ONE</b> hiện đang tạm đóng. Vui lòng chọn gói <b>Locket Gold VIP</b> hoặc <b>Combo Duo VIP</b>!",
+            parse_mode=ParseMode.HTML,
+            reply_markup=main_menu_kb(),
+        )
+        return
 
     ctx.user_data["product"] = product_key
     ctx.user_data["plan"]    = plan_key
