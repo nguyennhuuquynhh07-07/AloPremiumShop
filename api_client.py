@@ -385,8 +385,9 @@ _uids_cache_time = 0.0
 
 def get_activated_uids(force_refresh: bool = False) -> list:
     """
-    GET /api/uid/list
-    Lấy danh sách tài khoản đã kích hoạt trên máy chủ API CTV (có bộ nhớ đệm cache 2 phút tránh nghẽn server).
+    GET /api/uid/list?page=...&pageSize=100&service=locket|spotify
+    Lấy toàn bộ danh sách tài khoản đã kích hoạt trên tất cả các trang (Locket & Spotify) từ máy chủ API CTV
+    (có bộ nhớ đệm cache 2 phút tránh nghẽn server).
     """
     global _uids_cache, _uids_cache_time
     now = time.time()
@@ -394,14 +395,54 @@ def get_activated_uids(force_refresh: bool = False) -> list:
         return _uids_cache
 
     url = f"{API_BASE_URL}/api/uid/list"
+    collected: list[dict] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    def _add_items(items: list, default_svc: str = "locket") -> int:
+        added = 0
+        for it in (items or []):
+            if not isinstance(it, dict):
+                continue
+            svc = str(it.get("service") or default_svc or "locket").strip().lower()
+            ident_key = str(it.get("uidString") or it.get("uid") or it.get("username") or "").strip().lower()
+            if not ident_key:
+                continue
+            dedup_key = (svc, ident_key)
+            if dedup_key not in seen_keys:
+                seen_keys.add(dedup_key)
+                it_copy = dict(it)
+                if not it_copy.get("service"):
+                    it_copy["service"] = svc
+                collected.append(it_copy)
+                added += 1
+        return added
+
     try:
-        resp = _client.get(url, headers=_headers(), timeout=5)
-        if resp.is_success:
-            data = resp.json().get("data", [])
-            if data:
-                _uids_cache = data
-                _uids_cache_time = now
-                return _uids_cache
+        for svc in ("locket", "spotify"):
+            for page in range(1, 25):
+                resp = _client.get(
+                    url,
+                    params={"page": page, "pageSize": 100, "q": "", "service": svc},
+                    headers=_headers(),
+                    timeout=8,
+                )
+                if not resp.is_success:
+                    break
+                payload = resp.json() if hasattr(resp, "json") else {}
+                data = payload.get("data", []) if isinstance(payload, dict) else []
+                if not isinstance(data, list) or not data:
+                    break
+                newly_added = _add_items(data, default_svc=svc)
+                total_pages = payload.get("totalPages") or payload.get("pages")
+                if isinstance(total_pages, int) and page >= total_pages:
+                    break
+                if newly_added == 0 or len(data) < 10:
+                    break
+
+        if collected:
+            _uids_cache = collected
+            _uids_cache_time = now
+            return _uids_cache
     except Exception:
         pass
     return _uids_cache or []
