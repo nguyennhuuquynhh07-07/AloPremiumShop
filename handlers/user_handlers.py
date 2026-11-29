@@ -2000,6 +2000,7 @@ GUIDE_TEXT = """
 🎉 <b>Hoàn tất!</b> Mở Locket hoặc Spotify lên để tận hưởng trọn vẹn các tính năng VIP!
 
 ⚠️ <b>Lưu ý nếu chưa lên full tính năng:</b> Hãy <b>xóa Locket đi tải lại</b> từ App Store, đồng thời vào <i>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</i> để <b>xóa toàn bộ DNS của bên khác</b>, chỉ để lại duy nhất DNS của shop nhé!
+⛔ <b>Lưu ý:</b> Máy dính <b>MDM</b> thì sẽ <b>không cài được</b> hồ sơ DNS.
 """
 
 async def guide_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
