@@ -3068,7 +3068,7 @@
 
     
     <!-- FLOATING SUPPORT WIDGET (ZALO & TELEGRAM) -->
-    <div class="fixed bottom-20 sm:bottom-5 right-4 sm:right-5 z-40 flex flex-col items-end gap-2.5">
+    <div class="fixed bottom-5 right-4 sm:right-5 z-40 flex flex-col items-end gap-2.5">
         <div id="supportOptions" class="hidden flex flex-col gap-2 items-end transition-all transform duration-300">
             <button type="button" onclick="switchMainTab('zalo_group'); toggleSupportWidget(); window.scrollTo({top: 0, behavior: 'smooth'});"
                class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xl hover:scale-105 transition-all cursor-pointer">
@@ -3089,39 +3089,13 @@
         </button>
     </div>
 
-    <!-- THANH ĐIỀU HƯỚNG TIỆN ÍCH CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH ĐIỆN THOẠI -->
-    <nav aria-label="Điều hướng nhanh trên điện thoại" class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF7]/95 backdrop-blur-xl border-t-2 border-[#FFE29A] shadow-[0_-6px_20px_rgba(180,120,20,0.12)] px-1.5 py-1.5">
-        <div class="grid grid-cols-5 gap-1 max-w-md mx-auto">
-            <button type="button" onclick="switchMainTab('store'); window.scrollTo({top:0,behavior:'smooth'});" id="mobNavBtn_store" class="flex flex-col items-center justify-center py-1 px-1 rounded-xl bg-[#FFB800] text-[#1E1B18] font-fredoka font-black text-[10px] transition-all cursor-pointer">
-                <span class="text-sm leading-none mb-0.5">👑</span>
-                <span class="truncate">Mua VIP</span>
-            </button>
-            <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" id="mobNavBtn_features" class="flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-[10px] transition-all cursor-pointer">
-                <span class="text-sm leading-none mb-0.5">🎨</span>
-                <span class="truncate">Studio</span>
-            </button>
-            <button type="button" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" id="mobNavBtn_spotify_reset" class="flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-[10px] transition-all cursor-pointer">
-                <span class="text-sm leading-none mb-0.5">🔄</span>
-                <span class="truncate">Đổi Máy</span>
-            </button>
-            <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});" id="mobNavBtn_lookup" class="flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-[10px] transition-all cursor-pointer">
-                <span class="text-sm leading-none mb-0.5">🔍</span>
-                <span class="truncate">Tra Cứu</span>
-            </button>
-            <button type="button" onclick="switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});" id="mobNavBtn_guide" class="flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-[10px] transition-all cursor-pointer">
-                <span class="text-sm leading-none mb-0.5">📖</span>
-                <span class="truncate">Cài Đặt</span>
-            </button>
-        </div>
-    </nav>
-
     <!-- GLOBAL TOAST NOTIFICATION -->
     <div id="globalToast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B18] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
         Đã sao chép vào bộ nhớ tạm ✓
     </div>
 
     <!-- FOOTER -->
-    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] pt-8 pb-24 sm:py-8 text-center text-xs text-[#6E6659]">
+    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] py-8 text-center text-xs text-[#6E6659]">
         <p class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
         <p class="mt-1.5">Hỗ trợ CSKH 24/7 qua Telegram: <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] underline font-bold">@nguyennhuquynh28</a> • <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a></p>
     </footer>
@@ -3196,14 +3170,8 @@
             ['store', 'free', 'features', 'lookup', 'spotify_reset', 'guide', 'zalo_group'].forEach(k => {
                 const sec = document.getElementById('section_' + k);
                 const btn = document.getElementById('tabBtn_' + k);
-                const mobBtn = document.getElementById('mobNavBtn_' + k);
                 if (sec) sec.classList.toggle('hidden', k !== tabKey);
                 if (btn) btn.classList.toggle('active', k === tabKey);
-                if (mobBtn) {
-                    mobBtn.className = (k === tabKey)
-                        ? 'flex flex-col items-center justify-center py-1 px-1 rounded-xl bg-[#FFB800] text-[#1E1B18] font-fredoka font-black text-[10px] shadow-xs transition-all cursor-pointer'
-                        : 'flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-[10px] transition-all cursor-pointer';
-                }
             });
             if (tabKey === 'features') {
                 if (typeof initFeaturesSection === 'function') {
