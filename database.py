@@ -717,7 +717,7 @@ def update_banner_config(tag: str, text: str, enabled: bool = True) -> dict:
 
 # ── CẤU HÌNH HỆ THỐNG (BẬT / TẮT GÓI FREE 0Đ) ────────────────────────────────
 DEFAULT_SETTINGS = {
-    "free_enabled": False,
+    "free_enabled": True,
 }
 
 
