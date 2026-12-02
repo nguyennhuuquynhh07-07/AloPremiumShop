@@ -18,6 +18,8 @@ DB_CODES = "data/codes.json"
 DB_PRICES = "data/prices.json"
 DB_BANNER = "data/banner.json"
 DB_SETTINGS = "data/settings.json"
+DB_UPSTREAM_SYNC = "data/upstream_sync.json"
+DB_IMPORTED_PACKAGES = "data/imported_packages.json"
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -540,7 +542,46 @@ def _apply_addon_pack_price(packs_map: dict, plan_key: str, val: int) -> None:
         packs_map[plan_key]["price"] = val
 
 
+def apply_imported_packages():
+    items = get_imported_packages()
+    if not isinstance(items, dict) or not items:
+        return
+    import config
+    from config import PRODUCTS
+    filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
+    for pkg_code, entry in items.items():
+        if not isinstance(entry, dict):
+            continue
+        target_prod = str(entry.get("target_product") or "").strip()
+        plan_key = str(entry.get("plan_key") or "").strip()
+        try:
+            price_vnd = int(entry.get("price", 0))
+        except (ValueError, TypeError):
+            continue
+        if not target_prod or not plan_key or price_vnd < 0:
+            continue
+        if target_prod == "filter_topup" and isinstance(filter_packs, dict):
+            filter_packs[plan_key] = {
+                "label": entry.get("label") or f"Gói {plan_key} Lượt Filter AI",
+                "turns": int(entry.get("turns") or (plan_key if plan_key.isdigit() else 0) or 20),
+                "price": price_vnd,
+                "packageCode": pkg_code,
+            }
+        elif target_prod in PRODUCTS and isinstance(PRODUCTS[target_prod].get("plans"), dict):
+            plan_obj = {
+                "label": entry.get("label") or pkg_code,
+                "packageCode": pkg_code,
+                "price": price_vnd,
+            }
+            if entry.get("durationDays"):
+                plan_obj["durationDays"] = int(entry["durationDays"])
+            if entry.get("priceCoin") is not None:
+                plan_obj["priceCoin"] = entry["priceCoin"]
+            PRODUCTS[target_prod]["plans"][plan_key] = plan_obj
+
+
 def apply_custom_prices():
+    apply_imported_packages()
     prices = get_custom_prices()
     import config
     from config import PRODUCTS
@@ -741,6 +782,40 @@ def set_free_tier_enabled(enabled: bool) -> dict:
         cfg["updated_at"] = datetime.now().isoformat()
         _save(DB_SETTINGS, cfg)
         return cfg
+
+
+# ── ĐỒNG BỘ TÍNH NĂNG & GÓI CƯỚC TỪ WEB CHỦ (locket.2707226.xyz) ─────────────
+
+def get_upstream_sync_state() -> dict:
+    cfg = _load(DB_UPSTREAM_SYNC, None)
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def save_upstream_sync_state(state: dict) -> dict:
+    with _db_lock:
+        data = dict(state or {})
+        _save(DB_UPSTREAM_SYNC, data)
+        return data
+
+
+def get_imported_packages() -> dict:
+    cfg = _load(DB_IMPORTED_PACKAGES, None)
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def upsert_imported_package(pkg_code: str, entry: dict) -> dict:
+    code_clean = str(pkg_code or "").strip().upper()
+    if not code_clean:
+        return {}
+    with _db_lock:
+        items = get_imported_packages()
+        rec = dict(entry or {})
+        rec["packageCode"] = code_clean
+        rec["updated_at"] = datetime.now().isoformat()
+        items[code_clean] = rec
+        _save(DB_IMPORTED_PACKAGES, items)
+        apply_custom_prices()
+        return rec
 
 # Tự động đồng bộ bảng giá tuỳ chỉnh ngay khi nạp module
 try:

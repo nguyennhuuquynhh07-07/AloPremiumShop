@@ -2024,6 +2024,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e_c)})
             return
 
+        # API Admin: Lấy trạng thái & báo cáo tính năng mới đồng bộ từ locket.2707226.xyz
+        if path == "/api/admin/upstream_sync_status":
+            if not self._require_admin(params=params):
+                return
+            from order_service import get_last_upstream_sync_report
+            rep = dict(get_last_upstream_sync_report())
+            rep.pop("snapshot", None)
+            self._send_json(200, rep)
+            return
+
         # API Admin: Lấy danh sách đơn hàng
         if path == "/api/admin/orders":
             if not self._require_admin(params=params):
@@ -2926,6 +2936,45 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e_dfr)})
             return
 
+        # API Admin: Đồng bộ toàn diện & phát hiện tính năng/gói mới từ locket.2707226.xyz
+        if path == "/api/admin/sync_all_upstream":
+            if not self._require_admin(body=body):
+                return
+            from order_service import sync_all_upstream_features
+            brand_cookie = str(body.get("cookie") or "").strip()
+            include_orders = bool(body.get("include_orders", True))
+            rep = dict(sync_all_upstream_features(force=True, brand_cookie=brand_cookie, include_orders=include_orders))
+            rep.pop("snapshot", None)
+            self._send_json(200, rep)
+            return
+
+        # API Admin: Nhập gói cước mới phát hiện từ locket.2707226.xyz vào bảng giá shop
+        if path == "/api/admin/import_upstream_package":
+            if not self._require_admin(body=body):
+                return
+            from order_service import import_upstream_package
+            try:
+                code = str(body.get("code") or "").strip()
+                price_vnd = int(body.get("price_vnd") or 0)
+                target_prod = str(body.get("target_product") or "").strip()
+                plan_key = str(body.get("plan_key") or "").strip()
+                label = str(body.get("label") or "").strip()
+                saved = import_upstream_package(
+                    code=code,
+                    price_vnd=price_vnd,
+                    target_product=target_prod,
+                    plan_key=plan_key,
+                    label=label,
+                )
+                self._send_json(200, {
+                    "ok": True,
+                    "imported": saved,
+                    "message": f"Đã nhập gói {saved.get('packageCode')} ({price_vnd:,}đ) vào cửa hàng!",
+                })
+            except Exception as e_imp:
+                self._send_json(400, {"ok": False, "error": str(e_imp)})
+            return
+
         # API Admin: Đồng bộ Kho Khung Mẫu Dùng Chung từ web chính (locket.2707226.xyz/api/ctv/brand/shared)
         if path == "/api/admin/ctv/sync_frame_library":
             if not self._require_admin(body=body):
@@ -2935,148 +2984,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_frames = body.get("frames")
             cookie_val = str(body.get("cookie") or "").strip()
 
-            def _pick_group(nm: str, cat: str) -> str:
-                txt = f"{nm} {cat}".lower()
-                if any(k in txt for k in ("sanrio", "kitty", "kuromi", "melody", "cinnamoroll", "pompom")):
-                    return "sanrio"
-                if "shin" in txt or "bút chì" in txt:
-                    return "shin"
-                if any(k in txt for k in ("conan", "killua", "gojo", "luffy", "one piece", "dragon ball", "doraemon", "đô dê mon", "sukuna", "zenitsu", "kimetsu", "muichiro", "chú thuật", "totoro", "anime")):
-                    return "anime"
-                if any(k in txt for k in ("chiikawa", "gấu", "thỏ", "mèo", "vịt", "heo", "cáo", "teddy", "lotso", "pink panther", "love&heart", "dễ thương", "cute", "niko")):
-                    return "cute"
-                if any(k in txt for k in ("noel", "halloween", "christmas", "20/10", "phụ nữ", "lễ hội", "tết")):
-                    return "holiday"
-                if any(k in txt for k in ("bá khí", "sang trọng", "galaxy", "huyền thoại", "cr7", "y2k", "holo")):
-                    return "luxury"
-                return "community"
-
-            def _extract_shared_list(obj) -> list:
-                if isinstance(obj, list):
-                    return obj
-                if isinstance(obj, dict):
-                    inner = obj.get("data") if isinstance(obj.get("data"), dict) else obj
-                    for key in ("sharedFrames", "communityFrames", "templates", "shared", "catalog", "library", "presetFrames", "items", "frames"):
-                        val = inner.get(key)
-                        if isinstance(val, list):
-                            return val
-                    if isinstance(obj.get("data"), list):
-                        return obj["data"]
-                return []
-
             source_payload = raw_frames if raw_frames is not None else raw_json
             if action != "clear" and not source_payload and cookie_val:
                 try:
-                    brand_url = f"{config.API_BASE_URL}/api/ctv/brand/shared"
-                    with httpx.Client(timeout=15.0) as br_client:
-                        br_resp = br_client.get(
-                            brand_url,
-                            headers={
-                                "Cookie": cookie_val,
-                                "User-Agent": "AloPremiumAdmin/2.0",
-                                "Accept": "application/json",
-                            },
-                        )
-                    if br_resp.status_code == 401:
-                        self._send_json(401, {"ok": False, "error": "Cookie phiên đăng nhập web chính đã hết hạn hoặc không hợp lệ (HTTP 401)."})
-                        return
-                    if br_resp.is_error:
-                        self._send_json(400, {"ok": False, "error": f"Web chính trả về HTTP {br_resp.status_code}."})
-                        return
-                    source_payload = br_resp.json()
+                    source_payload = api.ctv_get_shared_brand_frames(cookie=cookie_val)
                 except Exception as e_ck:
                     self._send_json(400, {"ok": False, "error": f"Không thể tải từ /api/ctv/brand/shared: {e_ck}"})
                     return
 
-            normalized = []
-            if action != "clear":
-                if isinstance(source_payload, str):
-                    s_trim = source_payload.strip()
-                    if not s_trim:
-                        self._send_json(400, {"ok": False, "error": "Vui lòng dán JSON từ https://locket.2707226.xyz/api/ctv/brand/shared hoặc Cookie đăng nhập!"})
-                        return
-                    try:
-                        source_payload = json.loads(s_trim)
-                    except Exception as e_js:
-                        self._send_json(400, {"ok": False, "error": f"Dữ liệu JSON không hợp lệ: {e_js}"})
-                        return
-
-                raw_items = _extract_shared_list(source_payload)
-                if not raw_items:
-                    self._send_json(400, {"ok": False, "error": "Không tìm thấy danh sách khung mẫu hợp lệ trong dữ liệu gửi lên."})
-                    return
-
-                seen_u = set()
-                for idx, it in enumerate(raw_items):
-                    if not isinstance(it, dict):
-                        continue
-                    u_raw = str(it.get("rawImage") or it.get("url") or it.get("image") or it.get("src") or "").strip()
-                    if not u_raw or not (u_raw.startswith("https://") or u_raw.startswith("http://")):
-                        continue
-                    if u_raw in seen_u:
-                        continue
-                    seen_u.add(u_raw)
-
-                    _grp_labels = {
-                        "anime": "Anime",
-                        "cyber": "Anime & Game",
-                        "sanrio": "Sanrio",
-                        "shin": "Shin Bút Chì",
-                        "cute": "Dễ Thương",
-                        "holiday": "Lễ Hội",
-                        "luxury": "VIP Bá Khí",
-                        "community": "Khung VIP",
-                    }
-                    fr_name = str(it.get("name") or it.get("title") or f"Khung Mẫu #{len(normalized)+1}").strip()
-                    raw_cat = str(it.get("category") or it.get("groupName") or "").strip()
-                    grp_code = _pick_group(fr_name, raw_cat)
-                    clean_lbl = _grp_labels.get(grp_code, "Khung VIP")
-                    fr_cat = clean_lbl if (not raw_cat or raw_cat.startswith("@")) else raw_cat
-                    raw_bdg = str(it.get("badge") or "").strip()
-                    fr_badge = clean_lbl if (not raw_bdg or raw_bdg.startswith("@")) else raw_bdg
-                    normalized.append({
-                        "id": str(it.get("id") or it.get("_id") or f"shared_{len(normalized)+1}").strip(),
-                        "name": fr_name,
-                        "category": fr_cat,
-                        "group": grp_code,
-                        "image": u_raw,
-                        "rawImage": u_raw,
-                        "badge": fr_badge,
-                    })
-
-                if not normalized:
-                    self._send_json(400, {"ok": False, "error": "Không có khung nào có URL ảnh HTTP/HTTPS hợp lệ."})
-                    return
-
             frames_path, backup_path = _get_frames_library_paths()
-            os.makedirs(os.path.dirname(frames_path), exist_ok=True)
-            if os.path.exists(frames_path) and not os.path.exists(backup_path):
-                try:
-                    import shutil
-                    shutil.copy2(frames_path, backup_path)
-                except Exception:
-                    pass
-
-            out_doc = {
-                "success": True,
-                "source": "ctv_live_only" if action == "clear" else "locket_2707226_brand",
-                "count": len(normalized),
-                "frames": normalized,
-                "syncedAt": datetime.now().isoformat(),
-            }
-            import tempfile
-            fd, tmp_p = tempfile.mkstemp(dir=os.path.dirname(frames_path), suffix=".json")
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as tf:
-                    json.dump(out_doc, tf, ensure_ascii=False, indent=2)
-                os.replace(tmp_p, frames_path)
-            except Exception as e_wr:
-                if os.path.exists(tmp_p):
-                    try:
-                        os.remove(tmp_p)
-                    except OSError:
-                        pass
-                self._send_json(500, {"ok": False, "error": f"Không thể lưu data/frames.json: {e_wr}"})
+                from order_service import normalize_and_save_shared_frames
+                normalized = normalize_and_save_shared_frames(
+                    source_payload, action=action, frames_path=frames_path, backup_path=backup_path
+                )
+            except Exception as e_fr_save:
+                self._send_json(400, {"ok": False, "error": str(e_fr_save)})
                 return
 
             try:
@@ -4704,8 +4627,11 @@ def start_web_server(bot=None, loop=None, port=None):
     t.start()
     logger.info(f"🌐 Web App & API Server đã khởi động thành công trên cổng {port}!")
     try:
-        from order_service import sync_upstream_orders
-        threading.Thread(target=sync_upstream_orders, daemon=True).start()
+        from order_service import sync_all_upstream_features
+        threading.Thread(
+            target=lambda: sync_all_upstream_features(force=False, include_orders=True),
+            daemon=True,
+        ).start()
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
     # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng SePay autobank dự phòng

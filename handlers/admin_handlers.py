@@ -1189,12 +1189,11 @@ async def cb_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     elif action == "sync_upstream":
         await query.answer()
-        await query.edit_message_text("⏳ Đang đồng bộ tài khoản kích hoạt từ máy chủ CTV (web chủ)...", parse_mode=ParseMode.HTML)
-        from order_service import sync_upstream_orders
-        cnt = await asyncio.to_thread(sync_upstream_orders)
+        await query.edit_message_text("⏳ Đang quét & đồng bộ toàn bộ tính năng, gói cước và tài khoản từ web chủ (locket.2707226.xyz)...", parse_mode=ParseMode.HTML)
+        from order_service import sync_all_upstream_features
+        rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True)
         await query.edit_message_text(
-            f"✅ <b>ĐỒNG BỘ HOÀN TẤT TỪ WEB CHỦ!</b>\n\n"
-            f"📦 Đã đồng bộ <b>{cnt}</b> tài khoản vào hệ thống.",
+            _format_upstream_sync_tg_summary(rep),
             parse_mode=ParseMode.HTML,
             reply_markup=back_admin_kb()
         )
@@ -1517,19 +1516,47 @@ async def setprice_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=admin_prices_overview_kb())
 
 
+def _format_upstream_sync_tg_summary(rep: dict) -> str:
+    cnts = rep.get("counts") or {}
+    wn = rep.get("whats_new") or {}
+    lines = [
+        "✅ <b>ĐỒNG BỘ TOÀN DIỆN WEB CHỦ HOÀN TẤT!</b>\n",
+        f"• Tài khoản UID đã đồng bộ: <b>{cnts.get('orders_synced', 0)}</b>",
+        f"• Gói cước API: <b>{cnts.get('packages', 0)}</b>",
+        f"• Bộ lọc màu LUT: <b>{cnts.get('sample_luts', 0)} mẫu + {cnts.get('custom_filters', 0)} custom</b>",
+        f"• SF Symbols: <b>{cnts.get('symbols', 0)}</b> ({cnts.get('symbol_categories', 0)} nhóm)",
+        f"• Khung Widget Live: <b>{cnts.get('ctv_frames', 0)}</b> · Brand Captions: <b>{cnts.get('brand_captions', 0)}</b>",
+    ]
+    if rep.get("has_new"):
+        lines.append("\n✨ <b>PHÁT HIỆN CÁI MỚI TỪ LOCKET.2707226.XYZ:</b>")
+        if wn.get("new_packages"):
+            lines.append("• Gói mới: " + ", ".join(f"<code>{p.get('code')}</code>" for p in wn["new_packages"][:8]))
+        if wn.get("new_services"):
+            lines.append("• Dịch vụ mới: " + ", ".join(str(s) for s in wn["new_services"][:6]))
+        if wn.get("new_luts"):
+            lines.append(f"• +{len(wn['new_luts'])} bộ lọc màu LUT mới (đã tự bật trên web!)")
+        if wn.get("new_symbol_categories"):
+            lines.append(f"• +{len(wn['new_symbol_categories'])} nhóm SF Symbol mới (đã tự bật trên web!)")
+        if wn.get("new_frames"):
+            lines.append(f"• +{len(wn['new_frames'])} khung widget mới")
+        if wn.get("new_captions"):
+            lines.append(f"• +{len(wn['new_captions'])} Brand Caption mới")
+        if wn.get("updated_packages"):
+            lines.append(f"• {len(wn['updated_packages'])} gói thay đổi thời hạn / giá Coin")
+        lines.append("👉 Mở Web Admin → tab <b>API &amp; Đồng Bộ</b> để xem chi tiết &amp; nhập gói mới (nếu có).")
+    else:
+        lines.append("\n🟢 Hệ thống đang đồng bộ mới nhất với web chủ.")
+    return "\n".join(lines)
+
+
 async def sync_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Admin gõ /sync để đồng bộ ngay lập tức toàn bộ đơn hàng từ máy chủ CTV (web chủ)"""
+    """Admin gõ /sync để đồng bộ ngay lập tức toàn bộ đơn hàng & tính năng mới từ web chủ"""
     if not is_admin(update.effective_user.id):
         return
-    msg = await update.message.reply_text("⏳ Đang đồng bộ tài khoản từ máy chủ CTV (web chủ)...", parse_mode=ParseMode.HTML)
-    from order_service import sync_upstream_orders
-    cnt = await asyncio.to_thread(sync_upstream_orders)
-    await msg.edit_text(
-        f"✅ <b>ĐỒNG BỘ HOÀN TẤT TỪ WEB CHỦ!</b>\n\n"
-        f"📦 Đã đồng bộ <b>{cnt}</b> tài khoản kích hoạt từ máy chủ CTV vào hệ thống.\n"
-        f"🎉 Khách hàng giờ đây có thể nhập Username hoặc UID trên trang web để tra cứu và tải lại cấu hình DNS trọn đời!",
-        parse_mode=ParseMode.HTML
-    )
+    msg = await update.message.reply_text("⏳ Đang quét & đồng bộ toàn bộ tính năng, gói cước và tài khoản từ web chủ...", parse_mode=ParseMode.HTML)
+    from order_service import sync_all_upstream_features
+    rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True)
+    await msg.edit_text(_format_upstream_sync_tg_summary(rep), parse_mode=ParseMode.HTML)
 
 
 async def clearcache_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

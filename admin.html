@@ -275,6 +275,7 @@
             <button onclick="switchTab('api')" id="tabBtn_api"
                 class="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap text-slate-400 hover:text-white flex items-center gap-1.5">
                 <span>🔗</span> API CTV &amp; Coin
+                <span id="apiNewBadge" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black">MỚI</span>
             </button>
             <button onclick="switchTab('ctv_features')" id="tabBtn_ctv_features"
                 class="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap text-slate-400 hover:text-white flex items-center gap-1.5">
@@ -853,6 +854,67 @@
                         <span id="serverSyncBadge"
                             class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold"></span>
                     </div>
+                </div>
+            </div>
+
+            <!-- ĐỒNG BỘ TOÀN DIỆN & PHÁT HIỆN TÍNH NĂNG MỚI TỪ LOCKET.2707226.XYZ -->
+            <div class="bg-slate-900/90 border border-emerald-500/30 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2 flex-wrap">
+                            <span>🚀 Đồng Bộ Tính Năng &amp; Dữ Liệu Mới Từ Web Chủ</span>
+                            <span id="upstreamSyncTimeBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Chưa đồng bộ</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Tự động kéo mới nhất từ <code>https://locket.2707226.xyz/</code>: Gói cước, Bộ lọc LUT, 449+ SF Symbols, Khung Widget, Brand Captions &amp; phát hiện tính năng/gói mới.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button type="button" onclick="syncAllUpstreamFeatures()" id="btnSyncAllUpstream"
+                            class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition-all">
+                            🔄 Quét &amp; Đồng Bộ Tất Cả
+                        </button>
+                    </div>
+                </div>
+
+                <details class="text-xs text-slate-400">
+                    <summary class="cursor-pointer font-bold text-slate-300 hover:text-amber-400 select-none">
+                        🍪 Tùy chọn: Nhập Cookie đăng nhập locket.2707226.xyz nếu muốn kéo luôn Kho Khung Mẫu Dùng Chung
+                    </summary>
+                    <input type="password" id="upstreamBrandCookieInput" autocomplete="off"
+                        placeholder="Dán chuỗi Cookie (tùy chọn, không lưu lại) để tự động đồng bộ thêm /api/ctv/brand/shared..."
+                        class="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400">
+                </details>
+
+                <div id="upstreamSyncCountsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">Gói cước API</div>
+                        <div class="font-black text-white text-base" id="upCntPackages">--</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">Bộ lọc LUT</div>
+                        <div class="font-black text-amber-400 text-base" id="upCntFilters">--</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">SF Symbols</div>
+                        <div class="font-black text-cyan-400 text-base" id="upCntSymbols">--</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">Khung Live CTV</div>
+                        <div class="font-black text-emerald-400 text-base" id="upCntFrames">--</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">Brand Captions</div>
+                        <div class="font-black text-pink-400 text-base" id="upCntCaptions">--</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <div class="text-slate-400 text-[11px]">UID đã đồng bộ</div>
+                        <div class="font-black text-white text-base" id="upCntOrders">--</div>
+                    </div>
+                </div>
+
+                <div id="upstreamWhatsNewBox" class="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-3">
+                    <div class="text-slate-400">Đang kiểm tra trạng thái đồng bộ với máy chủ locket.2707226.xyz...</div>
                 </div>
             </div>
 
@@ -2997,6 +3059,7 @@
                     badgeSync.classList.remove('hidden');
                 }
                 showAdminToast(`✅ Đã đồng bộ thành công (${currentApiSvcFilter})! Nhận ${(data.packages || []).length} gói cước & ${cachedActivatedUids.length} tài khoản.`);
+                loadUpstreamSyncStatus();
             } catch (err) {
                 console.error(err);
                 showAdminToast(`❌ Lỗi đồng bộ: ${err.message}`);
@@ -4497,6 +4560,205 @@
             } catch (err) {
                 alert('❌ ' + err.message);
                 loadSystemInfo();
+            }
+        }
+
+        // ==========================================
+        // 6. ĐỒNG BỘ TOÀN DIỆN & PHÁT HIỆN CÁI MỚI TỪ WEB CHỦ
+        // ==========================================
+        async function loadUpstreamSyncStatus() {
+            try {
+                const res = await fetch('/api/admin/upstream_sync_status', { headers: adminHeaders() });
+                const data = await res.json();
+                if (data && data.ok) {
+                    renderUpstreamSyncReport(data);
+                }
+            } catch (e) { }
+        }
+
+        async function syncAllUpstreamFeatures() {
+            const btn = document.getElementById('btnSyncAllUpstream');
+            const cookieVal = (document.getElementById('upstreamBrandCookieInput')?.value || '').trim();
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Đang quét & đồng bộ tất cả...';
+            }
+            try {
+                const res = await fetch('/api/admin/sync_all_upstream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal, include_orders: true })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Đồng bộ toàn diện thất bại');
+                if (document.getElementById('upstreamBrandCookieInput')) {
+                    document.getElementById('upstreamBrandCookieInput').value = '';
+                }
+                renderUpstreamSyncReport(data);
+                showAdminToast(data.has_new
+                    ? '✨ Đã đồng bộ & phát hiện cập nhật mới từ locket.2707226.xyz!'
+                    : '✅ Đã đồng bộ toàn bộ tính năng mới nhất từ locket.2707226.xyz!');
+                syncApiData();
+                loadAdminPrices();
+                loadOrders();
+                if (data.shared_frames_synced) {
+                    loadAdminPresetFrames(true);
+                }
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '🔄 Quét & Đồng Bộ Tất Cả';
+                }
+            }
+        }
+
+        function renderUpstreamSyncReport(rep) {
+            const cnts = rep.counts || {};
+            const wn = rep.whats_new || {};
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setTxt('upCntPackages', cnts.packages !== undefined ? cnts.packages : '--');
+            const fTotal = (cnts.sample_luts || 0) + (cnts.custom_filters || 0);
+            setTxt('upCntFilters', cnts.sample_luts !== undefined ? `${fTotal}` : '--');
+            setTxt('upCntSymbols', cnts.symbols !== undefined ? `${cnts.symbols}` : '--');
+            setTxt('upCntFrames', cnts.ctv_frames !== undefined ? `${cnts.ctv_frames}` : '--');
+            setTxt('upCntCaptions', cnts.brand_captions !== undefined ? `${cnts.brand_captions}` : '--');
+            setTxt('upCntOrders', cnts.orders_synced !== undefined ? `${cnts.orders_synced}` : '--');
+
+            const timeBadge = document.getElementById('upstreamSyncTimeBadge');
+            if (timeBadge) {
+                timeBadge.textContent = rep.synced_at
+                    ? `Cập nhật: ${new Date(rep.synced_at).toLocaleString('vi-VN')}`
+                    : 'Chưa quét lần nào';
+            }
+
+            const tabBadge = document.getElementById('apiNewBadge');
+            if (tabBadge) tabBadge.classList.toggle('hidden', !rep.has_new);
+
+            const box = document.getElementById('upstreamWhatsNewBox');
+            if (!box) return;
+
+            if (!rep.synced_at) {
+                box.innerHTML = '<div class="text-slate-400">Bấm nút <b>"Quét &amp; Đồng Bộ Tất Cả"</b> để kiểm tra và đồng bộ mọi tính năng mới từ <code>locket.2707226.xyz</code>.</div>';
+                return;
+            }
+
+            const blocks = [];
+            if (rep.shared_frames_synced) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-bold">🖼️ Đã đồng bộ tự động ${Number(cnts.shared_frames || 0)} khung mẫu dùng chung vào Kho Khung Studio!</div>`);
+            }
+
+            if (Array.isArray(wn.new_services) && wn.new_services.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-bold">🆕 Dịch vụ mới từ web chủ: ${wn.new_services.map(s => `<code>${escapeAdminHtml(s)}</code>`).join(', ')}</div>`);
+            }
+
+            if (Array.isArray(wn.new_luts) && wn.new_luts.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"><b>🎨 +${wn.new_luts.length} bộ lọc LUT mới đã tự động cập nhật ra web:</b> ${wn.new_luts.slice(0, 10).map(x => escapeAdminHtml(x.name || x.id)).join(', ')}</div>`);
+            }
+
+            if (Array.isArray(wn.new_lut_categories) && wn.new_lut_categories.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300"><b>🏷️ Danh mục LUT mới đã tự thêm:</b> ${wn.new_lut_categories.map(c => escapeAdminHtml(c)).join(', ')}</div>`);
+            }
+
+            if (Array.isArray(wn.new_symbol_categories) && wn.new_symbol_categories.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300"><b>✨ Nhóm SF Symbols mới đã tự cập nhật:</b> ${wn.new_symbol_categories.map(c => escapeAdminHtml(c.name || c.id)).join(', ')}</div>`);
+            } else if (Number(wn.symbol_delta || 0) > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300"><b>✨ Đã cập nhật thêm +${Number(wn.symbol_delta)} biểu tượng SF Symbols mới!</b></div>`);
+            }
+
+            if (Array.isArray(wn.new_frames) && wn.new_frames.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"><b>🖼️ +${wn.new_frames.length} khung widget mới:</b> ${wn.new_frames.slice(0, 6).map(f => escapeAdminHtml(f.name || f.id)).join(', ')}</div>`);
+            }
+
+            if (Array.isArray(wn.new_captions) && wn.new_captions.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-pink-500/10 border border-pink-500/30 text-pink-300"><b>💬 +${wn.new_captions.length} Brand Captions mới</b> đã sẵn sàng trên Studio.</div>`);
+            }
+
+            if (Array.isArray(wn.updated_packages) && wn.updated_packages.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1"><b>📦 Thay đổi gói hiện có (đã tự đồng bộ thời hạn/Coin):</b>${wn.updated_packages.map(u => `<div>• <code>${escapeAdminHtml(u.code)}</code>: ${(u.changes || []).map(escapeAdminHtml).join(' | ')}</div>`).join('')}</div>`);
+            }
+
+            if (Array.isArray(wn.new_packages) && wn.new_packages.length > 0) {
+                const pkgRows = wn.new_packages.map((p, i) => {
+                    const safeCode = escapeAdminHtml(p.code || '');
+                    const jsCode = escapeAdminJsAttr(p.code || '');
+                    const svcLow = String(p.service || '').toLowerCase();
+                    const defProd = svcLow.includes('filter') ? 'filter_topup' : (svcLow.includes('spotify') ? 'spotify' : (svcLow.includes('combo') ? 'locket_spotify' : 'locket'));
+                    const daysTxt = Number(p.durationDays || 0) >= 9999 ? 'Vĩnh viễn' : (p.durationDays ? `${p.durationDays} ngày` : '---');
+                    const coinTxt = p.priceCoin !== undefined && p.priceCoin !== null ? `${p.priceCoin} Coin` : '---';
+                    const sugVnd = Number(p.priceCoin || 0) > 0 ? Math.max(5000, Math.round(Number(p.priceCoin) * 1500)) : 50000;
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-900 border border-amber-500/40 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                            <div>
+                                <div class="font-bold text-white flex items-center gap-2 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[11px]">${safeCode}</span>
+                                    <span>${escapeAdminHtml(p.name || p.code)}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">
+                                    Dịch vụ: <b>${escapeAdminHtml(p.service || 'other')}</b> · Thời hạn: <b>${escapeAdminHtml(daysTxt)}</b> · Giá sỉ/Coin: <b class="text-amber-400">${escapeAdminHtml(coinTxt)}</b>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <select id="impProd_${i}" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] font-bold">
+                                    <option value="locket" ${defProd === 'locket' ? 'selected' : ''}>💛 Locket Gold</option>
+                                    <option value="spotify" ${defProd === 'spotify' ? 'selected' : ''}>🎵 Spotify</option>
+                                    <option value="locket_spotify" ${defProd === 'locket_spotify' ? 'selected' : ''}>👑 Combo Duo</option>
+                                    <option value="filter_topup" ${defProd === 'filter_topup' ? 'selected' : ''}>🎭 Filter AI</option>
+                                </select>
+                                <input type="number" id="impPrice_${i}" value="${sugVnd}" min="0" step="1000"
+                                    class="w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-400 font-mono font-bold text-[11px]"
+                                    title="Giá bán lẻ VNĐ trên shop">
+                                <button type="button" onclick="importUpstreamPackageToShop('${jsCode}', 'impPrice_${i}', 'impProd_${i}')"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] cursor-pointer">
+                                    ➕ Nhập Vào Shop
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                blocks.push(`<div class="space-y-2"><div class="font-bold text-amber-300">🆕 Phát hiện ${wn.new_packages.length} gói mới trên locket.2707226.xyz chưa có trên shop:</div>${pkgRows}</div>`);
+            }
+
+            if (Array.isArray(wn.new_account_fields) && wn.new_account_fields.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300">ℹ️ Trường/tính năng API tài khoản CTV mới: ${wn.new_account_fields.map(k => `<code>${escapeAdminHtml(k)}</code>`).join(', ')}</div>`);
+            }
+
+            const errEntries = Object.entries(rep.errors || {});
+            if (errEntries.length > 0) {
+                blocks.push(`<div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300">⚠️ Một số mục chưa lấy được: ${errEntries.map(([k, v]) => `<b>${escapeAdminHtml(k)}</b> (${escapeAdminHtml(String(v))})`).join('; ')}</div>`);
+            }
+
+            if (blocks.length === 0) {
+                blocks.push('<div class="text-emerald-400 font-bold">🟢 Tất cả gói cước, bộ lọc LUT, SF Symbols, khung widget và Brand Captions đang khớp mới nhất với <code>locket.2707226.xyz</code>.</div>');
+            }
+            box.innerHTML = blocks.join('');
+        }
+
+        async function importUpstreamPackageToShop(code, priceInputId, prodSelectId) {
+            const priceVnd = Number(document.getElementById(priceInputId)?.value || 0);
+            const targetProd = document.getElementById(prodSelectId)?.value || '';
+            if (!Number.isFinite(priceVnd) || priceVnd < 0) {
+                alert('Vui lòng nhập giá bán VNĐ hợp lệ!');
+                return;
+            }
+            if (!confirm(`Xác nhận nhập gói [${code}] vào nhóm [${targetProd}] với giá bán ${priceVnd.toLocaleString('vi-VN')}đ?`)) return;
+            try {
+                const res = await fetch('/api/admin/import_upstream_package', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin, code, price_vnd: priceVnd, target_product: targetProd })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể nhập gói mới');
+                showAdminToast('✅ ' + (data.message || 'Đã nhập gói mới vào cửa hàng!'));
+                loadUpstreamSyncStatus();
+                loadAdminPrices();
+            } catch (err) {
+                alert('❌ ' + err.message);
             }
         }
     </script>

@@ -622,7 +622,7 @@ def ctv_delete_caption(caption_id: str, uid: str = "") -> dict:
     return resp.json()
 
 
-def ctv_get_symbols(category: str = "all", q: str = "") -> dict:
+def ctv_get_symbols(category: str = "all", q: str = "", force_refresh: bool = False) -> dict:
     """
     GET /api/v1/ctv/captions/symbols?category=...&q=...
     Lấy thư viện 446+ Apple SF Symbols (hỗ trợ cache CDN nội bộ).
@@ -633,7 +633,7 @@ def ctv_get_symbols(category: str = "all", q: str = "") -> dict:
     now = time.time()
 
     # Tận dụng cache danh sách đầy đủ khi tìm kiếm/lọc thông thường để phản hồi tức thì
-    if _symbols_all_cache is None or (now - _symbols_cache_time >= 1800):
+    if force_refresh or _symbols_all_cache is None or (now - _symbols_cache_time >= 1800):
         url_all = f"{API_BASE_URL}/api/v1/ctv/captions/symbols"
         resp_all = _client.get(url_all, params={"category": "all"}, timeout=15)
         if resp_all.is_error:
@@ -719,6 +719,30 @@ def _normalize_lut_category_code(raw_cat: str, lut_id: str = "") -> str:
     return (raw_cat or "vintage").strip().lower()
 
 
+_LUT_CATEGORY_LABELS = {
+    "vintage": "Vintage Cổ Điển",
+    "film": "Màu Film",
+    "instagram": "Instagram",
+    "iphone": "iPhone LUT",
+    "skintone": "Chân Dung & Da",
+    "wedding_luxury": "Cưới & Luxury",
+    "city": "Thành Phố & Street",
+    "pink": "Tone Hồng Pink",
+    "sunset": "Hoàng Hôn Sunset",
+    "fashion": "Thời Trang Fashion",
+    "romance": "Lãng Mạn Romance",
+}
+
+
+def _resolve_upstream_asset_url(raw_url: str | None) -> str:
+    val = str(raw_url or "").strip()
+    if not val:
+        return ""
+    if val.startswith("/"):
+        return f"{API_BASE_URL}{val}"
+    return val
+
+
 def enrich_sample_luts_vn(raw_samples: list | None) -> list:
     """Chuẩn hóa danh sách sampleLuts với bộ tên Tiếng Việt, 11 danh mục chuẩn và icon ?v=3 từ locket.2707226.xyz."""
     upstream_by_id: dict[str, dict] = {}
@@ -731,7 +755,14 @@ def enrich_sample_luts_vn(raw_samples: list | None) -> list:
             upstream_by_id[lid] = it
         elif lid:
             it_copy = dict(it)
-            it_copy["category"] = _normalize_lut_category_code(str(it.get("category") or ""), lid)
+            cat_code = _normalize_lut_category_code(str(it.get("category") or ""), lid)
+            it_copy["category"] = cat_code
+            if not it_copy.get("categoryLabel"):
+                it_copy["categoryLabel"] = _LUT_CATEGORY_LABELS.get(cat_code) or str(it.get("category") or cat_code).strip()
+            if it_copy.get("iconUrl"):
+                it_copy["iconUrl"] = _resolve_upstream_asset_url(it_copy["iconUrl"])
+            if it_copy.get("icon"):
+                it_copy["icon"] = _resolve_upstream_asset_url(it_copy["icon"])
             extra_samples.append(it_copy)
 
     enriched: list[dict] = []
@@ -893,3 +924,19 @@ def ctv_upload_filter_from_url(external_url: str, name: str = "") -> dict:
 
     fname = (name.strip().replace(" ", "_") or "external_lut") + ".cube"
     return ctv_upload_filter(file_bytes=raw_bytes, filename=fname, name=name)
+
+
+def ctv_get_shared_brand_frames(cookie: str = "") -> dict:
+    """
+    GET /api/ctv/brand/shared
+    Thử tải kho khung mẫu dùng chung từ web chính (dùng Cookie nếu có, hoặc API key CTV).
+    """
+    url = f"{API_BASE_URL}/api/ctv/brand/shared"
+    req_headers = dict(_headers())
+    req_headers["User-Agent"] = "AloPremiumAdmin/2.0"
+    if cookie and cookie.strip():
+        req_headers["Cookie"] = cookie.strip()
+    resp = _client.get(url, headers=req_headers, timeout=15)
+    if resp.is_error:
+        raise Exception(parse_api_error(resp))
+    return resp.json()

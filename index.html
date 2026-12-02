@@ -4001,7 +4001,7 @@
                 if (res.ok) {
                     const data = await res.json();
                     if (data && data.ok) {
-                        if (Array.isArray(data.categories) && data.categories.length > 0 && symbolCategoriesCache.length === 0) {
+                        if (Array.isArray(data.categories) && data.categories.length > 0 && (!category || category === 'all' || symbolCategoriesCache.length === 0)) {
                             symbolCategoriesCache = data.categories;
                             renderSymbolCategoriesBar();
                         }
@@ -4573,14 +4573,25 @@
             const bar = document.getElementById('lutCategoryPills');
             if (!bar) return;
             const samplesOnly = allFiltersLive.filter(x => !x.isCustom);
-            bar.innerHTML = LUT_CATEGORY_META.map(m => {
+            const knownIds = new Set(LUT_CATEGORY_META.map(m => m.id));
+            const dynamicCats = [...LUT_CATEGORY_META];
+            samplesOnly.forEach(x => {
+                const cid = String(x.category || '').trim().toLowerCase();
+                if (cid && !knownIds.has(cid)) {
+                    knownIds.add(cid);
+                    dynamicCats.push({ id: cid, label: x.categoryLabel || cid });
+                }
+            });
+            bar.innerHTML = dynamicCats.map(m => {
                 const cnt = m.id === 'all' ? samplesOnly.length : samplesOnly.filter(x => String(x.category || '').toLowerCase() === m.id).length;
                 if (m.id !== 'all' && cnt === 0) return '';
                 const isAct = currentLutCategory === m.id;
+                const jsCid = String(m.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                const safeLbl = escapeFeatureHtml(m.label);
                 return `
-                    <button type="button" onclick="selectLutCategory('${m.id}')"
+                    <button type="button" onclick="selectLutCategory('${jsCid}')"
                             class="px-3 py-1 rounded-lg border-2 border-[#1E1B18] font-bold cursor-pointer transition-all ${isAct ? 'bg-[#FFD84D] text-[#1E1B18] shadow-[1px_1px_0px_#1E1B18]' : 'bg-white text-[#1E1B18] hover:bg-[#FFF5D6]'}">
-                        ${m.label} (${cnt})
+                        ${safeLbl} (${cnt})
                     </button>
                 `;
             }).join('');

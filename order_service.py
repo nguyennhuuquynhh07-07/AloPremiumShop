@@ -897,11 +897,26 @@ def cancel_expired_pending_orders() -> list[str]:
 _pkg_sync_lock = threading.Lock()
 _last_pkg_sync_ts = 0.0
 _PKG_SYNC_TTL = 300.0
+_feature_sync_lock = threading.Lock()
+_last_feature_sync_report: dict | None = None
+
+
+def _known_package_codes() -> set[str]:
+    codes: set[str] = set()
+    for prod_val in config.PRODUCTS.values():
+        for plan_val in (prod_val.get("plans") or {}).values():
+            if isinstance(plan_val, dict) and plan_val.get("packageCode"):
+                codes.add(str(plan_val["packageCode"]).strip().upper())
+    for pack_val in getattr(config, "FILTER_TOPUP_PACKS", {}).values():
+        if isinstance(pack_val, dict) and pack_val.get("packageCode"):
+            codes.add(str(pack_val["packageCode"]).strip().upper())
+    return codes
 
 
 def sync_upstream_package_specs(force: bool = False) -> bool:
     """
-    Đồng bộ thời hạn (durationDays) và tên gói Test từ web chính (https://locket.2707226.xyz/api/packages?service=all)
+    Đồng bộ thời hạn (durationDays), giá Coin nhập, và tên gói Test từ web chính
+    (https://locket.2707226.xyz/api/packages?service=all&includeFilter=true)
     về config.PRODUCTS trong RAM (giữ nguyên giá bán lẻ VNĐ của shop).
     """
     global _last_pkg_sync_ts
@@ -913,8 +928,9 @@ def sync_upstream_package_specs(force: bool = False) -> bool:
     try:
         if not force and (time.time() - _last_pkg_sync_ts) < _PKG_SYNC_TTL:
             return False
+        db.apply_custom_prices()
         import api_client
-        res = api_client.get_packages("all")
+        res = api_client.get_packages("all", include_filter=True)
         items = res.get("data") or []
         if not isinstance(items, list) or not items:
             return False
@@ -945,6 +961,27 @@ def sync_upstream_package_specs(force: bool = False) -> bool:
                             updated = True
                 if "priceCoin" in upstream:
                     plan_val["priceCoin"] = upstream.get("priceCoin", 0)
+                if "wholesaleCoin" in upstream:
+                    plan_val["wholesaleCoin"] = upstream.get("wholesaleCoin", 0)
+
+        # Đồng bộ thông số gói nạp lượt Filter AI (nếu upstream trả về trong includeFilter=true)
+        filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            svc = str(item.get("service") or "").strip().lower()
+            code = str(item.get("code") or "").strip().upper()
+            if "filter" in svc or code.startswith("FILTER"):
+                turns_val = item.get("turns") or item.get("quota") or item.get("amount")
+                if not turns_val:
+                    m_t = re.search(r"(\d+)", code)
+                    if m_t:
+                        turns_val = int(m_t.group(1))
+                if turns_val and str(turns_val) in filter_packs:
+                    fp = filter_packs[str(turns_val)]
+                    fp["packageCode"] = code or fp.get("packageCode")
+                    if "priceCoin" in item:
+                        fp["priceCoin"] = item.get("priceCoin", 0)
         _last_pkg_sync_ts = time.time()
         if updated:
             logger.info("🔄 Đã đồng bộ nhãn & thời hạn gói Test từ web chính API.")
@@ -1063,3 +1100,492 @@ def sync_upstream_orders() -> int:
     except Exception as e:
         logger.error(f"Lỗi đồng bộ từ web chủ: {e}")
         return 0
+
+
+def _pick_frame_group(nm: str, cat: str) -> str:
+    txt = f"{nm} {cat}".lower()
+    if any(k in txt for k in ("sanrio", "kitty", "kuromi", "melody", "cinnamoroll", "pompom")):
+        return "sanrio"
+    if "shin" in txt or "bút chì" in txt:
+        return "shin"
+    if any(k in txt for k in ("conan", "killua", "gojo", "luffy", "one piece", "dragon ball", "doraemon", "đô dê mon", "sukuna", "zenitsu", "kimetsu", "muichiro", "chú thuật", "totoro", "anime")):
+        return "anime"
+    if any(k in txt for k in ("chiikawa", "gấu", "thỏ", "mèo", "vịt", "heo", "cáo", "teddy", "lotso", "pink panther", "love&heart", "dễ thương", "cute", "niko")):
+        return "cute"
+    if any(k in txt for k in ("noel", "halloween", "christmas", "20/10", "phụ nữ", "lễ hội", "tết")):
+        return "holiday"
+    if any(k in txt for k in ("bá khí", "sang trọng", "galaxy", "huyền thoại", "cr7", "y2k", "holo")):
+        return "luxury"
+    return "community"
+
+
+def _extract_shared_frames_list(obj) -> list:
+    if isinstance(obj, list):
+        return obj
+    if isinstance(obj, dict):
+        inner = obj.get("data") if isinstance(obj.get("data"), dict) else obj
+        for key in ("sharedFrames", "communityFrames", "templates", "shared", "catalog", "library", "presetFrames", "items", "frames"):
+            val = inner.get(key)
+            if isinstance(val, list):
+                return val
+        if isinstance(obj.get("data"), list):
+            return obj["data"]
+    return []
+
+
+def normalize_and_save_shared_frames(source_payload, action: str = "sync", frames_path: str = "", backup_path: str = "") -> list[dict]:
+    """Chuẩn hóa và lưu danh sách khung mẫu dùng chung vào data/frames.json an toàn."""
+    import json, os, shutil, tempfile
+
+    if not frames_path:
+        frames_path = os.path.join("data", "frames.json")
+        backup_path = os.path.join("data", "frames.backup.json")
+
+    normalized: list[dict] = []
+    if action != "clear":
+        if isinstance(source_payload, str):
+            s_trim = source_payload.strip()
+            if not s_trim:
+                raise ValueError("Vui lòng dán JSON từ https://locket.2707226.xyz/api/ctv/brand/shared hoặc Cookie đăng nhập!")
+            source_payload = json.loads(s_trim)
+
+        raw_items = _extract_shared_frames_list(source_payload)
+        if not raw_items:
+            raise ValueError("Không tìm thấy danh sách khung mẫu hợp lệ trong dữ liệu gửi lên.")
+
+        grp_labels = {
+            "anime": "Anime",
+            "cyber": "Anime & Game",
+            "sanrio": "Sanrio",
+            "shin": "Shin Bút Chì",
+            "cute": "Dễ Thương",
+            "holiday": "Lễ Hội",
+            "luxury": "VIP Bá Khí",
+            "community": "Khung VIP",
+        }
+        seen_u = set()
+        for it in raw_items:
+            if not isinstance(it, dict):
+                continue
+            u_raw = str(it.get("rawImage") or it.get("url") or it.get("image") or it.get("src") or "").strip()
+            if not u_raw or not (u_raw.startswith("https://") or u_raw.startswith("http://")):
+                continue
+            if u_raw in seen_u:
+                continue
+            seen_u.add(u_raw)
+
+            fr_name = str(it.get("name") or it.get("title") or f"Khung Mẫu #{len(normalized)+1}").strip()
+            raw_cat = str(it.get("category") or it.get("groupName") or "").strip()
+            grp_code = _pick_frame_group(fr_name, raw_cat)
+            clean_lbl = grp_labels.get(grp_code, "Khung VIP")
+            fr_cat = clean_lbl if (not raw_cat or raw_cat.startswith("@")) else raw_cat
+            raw_bdg = str(it.get("badge") or "").strip()
+            fr_badge = clean_lbl if (not raw_bdg or raw_bdg.startswith("@")) else raw_bdg
+            normalized.append({
+                "id": str(it.get("id") or it.get("_id") or f"shared_{len(normalized)+1}").strip(),
+                "name": fr_name,
+                "category": fr_cat,
+                "group": grp_code,
+                "image": u_raw,
+                "rawImage": u_raw,
+                "badge": fr_badge,
+            })
+
+        if not normalized:
+            raise ValueError("Không có khung nào có URL ảnh HTTP/HTTPS hợp lệ.")
+
+    os.makedirs(os.path.dirname(frames_path), exist_ok=True)
+    if os.path.exists(frames_path) and backup_path and not os.path.exists(backup_path):
+        try:
+            shutil.copy2(frames_path, backup_path)
+        except Exception:
+            pass
+
+    out_doc = {
+        "success": True,
+        "source": "ctv_live_only" if action == "clear" else "locket_2707226_brand",
+        "count": len(normalized),
+        "frames": normalized,
+        "syncedAt": datetime.now().isoformat(),
+    }
+    fd, tmp_p = tempfile.mkstemp(dir=os.path.dirname(frames_path), suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tf:
+            json.dump(out_doc, tf, ensure_ascii=False, indent=2)
+        os.replace(tmp_p, frames_path)
+    except Exception:
+        if os.path.exists(tmp_p):
+            try:
+                os.remove(tmp_p)
+            except OSError:
+                pass
+        raise
+    return normalized
+
+
+def _get_known_services() -> set[str]:
+    svcs = {"locket", "spotify", "combo", "locket_spotify", "locket_ai", "filter", "filter_topup"}
+    for pv in config.PRODUCTS.values():
+        if isinstance(pv, dict) and pv.get("service"):
+            svcs.add(str(pv["service"]).strip().lower())
+    return svcs
+
+
+def sync_all_upstream_features(
+    force: bool = True,
+    brand_cookie: str = "",
+    include_orders: bool = True,
+) -> dict:
+    """
+    Quét & đồng bộ toàn diện mọi dữ liệu, tính năng mới từ https://locket.2707226.xyz/:
+      1. Gói cước & dịch vụ (/api/packages?service=all&includeFilter=true)
+      2. Danh sách UID kích hoạt (/api/uid/list -> orders)
+      3. Bộ lọc màu 3D LUT (/api/v1/ctv/filters)
+      4. Thư viện Apple SF Symbols & Danh mục (/api/v1/ctv/captions/symbols)
+      5. Khung Widget Live CTV (/api/v1/ctv/frames)
+      6. Brand Captions CTV (/api/v1/ctv/captions)
+      7. Khung mẫu dùng chung (/api/ctv/brand/shared nếu cookie/key được chấp nhận)
+    Đồng thời so sánh với dữ liệu hiện tại & lần đồng bộ trước để phát hiện "Cái Mới".
+    """
+    global _last_feature_sync_report
+    with _feature_sync_lock:
+        import api_client
+
+        prev_state = db.get_upstream_sync_state()
+        prev_snap = prev_state.get("snapshot") if isinstance(prev_state.get("snapshot"), dict) else {}
+
+        if force:
+            api_client.clear_all_caches()
+        db.apply_custom_prices()
+
+        errors: dict[str, str] = {}
+        synced_uids_count = 0
+        if include_orders:
+            try:
+                synced_uids_count = sync_upstream_orders()
+            except Exception as e_o:
+                errors["orders"] = str(e_o)
+        else:
+            sync_upstream_package_specs(force=force)
+
+        # 1. Lấy thông tin gói cước & dịch vụ upstream
+        upstream_packages: list[dict] = []
+        try:
+            pkg_res = api_client.get_packages("all", include_filter=True)
+            if isinstance(pkg_res.get("data"), list):
+                upstream_packages = [p for p in pkg_res["data"] if isinstance(p, dict)]
+        except Exception as e_p:
+            errors["packages"] = str(e_p)
+
+        # 2. Lấy bộ lọc màu LUT
+        sample_luts: list[dict] = []
+        custom_luts: list[dict] = []
+        try:
+            flt_res = api_client.ctv_get_filters(force_refresh=force)
+            sample_luts = [x for x in (flt_res.get("sampleLuts") or []) if isinstance(x, dict)]
+            custom_luts = [x for x in (flt_res.get("customFilters") or []) if isinstance(x, dict)]
+        except Exception as e_f:
+            errors["filters"] = str(e_f)
+
+        # 3. Lấy Apple SF Symbols & danh mục
+        symbols_list: list = []
+        symbol_categories: list[dict] = []
+        symbol_total = 0
+        try:
+            sym_res = api_client.ctv_get_symbols(category="all", q="", force_refresh=force)
+            if isinstance(sym_res, dict):
+                symbols_list = sym_res.get("symbols") or []
+                symbol_categories = [c for c in (sym_res.get("categories") or []) if isinstance(c, dict)]
+                symbol_total = int(sym_res.get("total") or len(symbols_list))
+        except Exception as e_s:
+            errors["symbols"] = str(e_s)
+
+        # 4. Lấy Khung Widget Live CTV
+        ctv_frames: list[dict] = []
+        try:
+            fr_res = api_client.ctv_get_frames(force_refresh=force)
+            ctv_frames = [f for f in (fr_res.get("frames") or []) if isinstance(f, dict)]
+        except Exception as e_fr:
+            errors["frames"] = str(e_fr)
+
+        # 5. Lấy Brand Captions
+        ctv_captions: list[dict] = []
+        try:
+            cp_res = api_client.ctv_get_captions()
+            ctv_captions = [c for c in (cp_res.get("captions") or []) if isinstance(c, dict)]
+        except Exception as e_cp:
+            errors["captions"] = str(e_cp)
+
+        # 6. Lấy thông tin tài khoản CTV (để phát hiện quyền/trường tính năng mới)
+        acc_data: dict = {}
+        try:
+            acc_data = (api_client.get_account_info(force_refresh=force) or {}).get("data") or {}
+        except Exception as e_ac:
+            errors["account"] = str(e_ac)
+
+        # 7. Thử đồng bộ Kho Khung Dùng Chung nếu admin cung cấp cookie (hoặc nếu upstream mở với key)
+        shared_frames_synced = False
+        shared_frames_count = None
+        shared_frames_note = ""
+        try:
+            shared_payload = api_client.ctv_get_shared_brand_frames(cookie=brand_cookie)
+            saved_shared = normalize_and_save_shared_frames(shared_payload, action="sync")
+            shared_frames_synced = True
+            shared_frames_count = len(saved_shared)
+        except Exception as e_sh:
+            if brand_cookie and brand_cookie.strip():
+                errors["shared_frames"] = str(e_sh)
+            else:
+                shared_frames_note = "Kho khung dùng chung cần Cookie web chính nếu muốn kéo tự động (có thể dán Cookie/JSON ở mục Kho Khung Mẫu)."
+
+        # ── Phát hiện "Cái Mới" so với baseline & lần quét trước ────────────
+        known_codes = _known_package_codes()
+        known_services = _get_known_services()
+        std_lut_ids = {it["id"] for it in getattr(api_client, "STANDARD_SAMPLE_LUTS_VN", [])}
+        std_lut_cats = set(getattr(api_client, "_LUT_CATEGORY_LABELS", {}).keys())
+
+        prev_pkg_meta = prev_snap.get("packages_meta") if isinstance(prev_snap.get("packages_meta"), dict) else {}
+        prev_lut_ids = set(prev_snap.get("lut_ids") or std_lut_ids)
+        prev_sym_cats = set(prev_snap.get("symbol_categories") or [])
+        prev_frame_ids = set(prev_snap.get("frame_ids") or [])
+        prev_caption_ids = set(prev_snap.get("caption_ids") or [])
+        prev_acc_keys = set(prev_snap.get("account_keys") or [])
+
+        new_packages: list[dict] = []
+        new_services: list[str] = []
+        updated_packages: list[dict] = []
+        cur_pkg_meta: dict[str, dict] = {}
+
+        for p in upstream_packages:
+            code = str(p.get("code") or "").strip().upper()
+            if not code:
+                continue
+            svc = str(p.get("service") or "").strip().lower()
+            meta = {
+                "code": code,
+                "name": str(p.get("name") or code).strip(),
+                "service": svc,
+                "durationDays": p.get("durationDays"),
+                "priceCoin": p.get("priceCoin"),
+                "wholesaleCoin": p.get("wholesaleCoin"),
+                "description": str(p.get("description") or "").strip(),
+            }
+            cur_pkg_meta[code] = meta
+            if svc and svc not in known_services and svc not in new_services:
+                new_services.append(svc)
+            if code not in known_codes:
+                new_packages.append(meta)
+            elif code in prev_pkg_meta:
+                old_m = prev_pkg_meta[code]
+                diffs = []
+                for fld, lbl in (("durationDays", "Thời hạn"), ("priceCoin", "Giá Coin"), ("wholesaleCoin", "Giá Sỉ")):
+                    if old_m.get(fld) != meta.get(fld):
+                        diffs.append(f"{lbl}: {old_m.get(fld)} → {meta.get(fld)}")
+                if diffs:
+                    updated_packages.append({**meta, "changes": diffs})
+
+        cur_lut_ids: set[str] = set()
+        new_luts: list[dict] = []
+        new_lut_categories: list[str] = []
+        for lt in sample_luts + custom_luts:
+            lid = str(lt.get("id") or "").strip()
+            if not lid:
+                continue
+            cur_lut_ids.add(lid)
+            cat = str(lt.get("category") or "").strip().lower()
+            if cat and cat not in std_lut_cats and cat not in new_lut_categories:
+                new_lut_categories.append(cat)
+            if lid not in std_lut_ids and lid not in prev_lut_ids:
+                new_luts.append({
+                    "id": lid,
+                    "name": lt.get("name") or lid,
+                    "category": cat,
+                    "categoryLabel": lt.get("categoryLabel") or cat,
+                })
+            elif prev_snap.get("lut_ids") and lid not in prev_lut_ids:
+                new_luts.append({
+                    "id": lid,
+                    "name": lt.get("name") or lid,
+                    "category": cat,
+                    "categoryLabel": lt.get("categoryLabel") or cat,
+                })
+
+        cur_sym_cats = {str(c.get("id") or "").strip() for c in symbol_categories if c.get("id")}
+        new_symbol_categories = [
+            {"id": c.get("id"), "name": c.get("name") or c.get("id"), "count": c.get("count", 0)}
+            for c in symbol_categories
+            if prev_sym_cats and str(c.get("id") or "").strip() not in prev_sym_cats
+        ]
+        prev_sym_total = int(prev_snap.get("symbol_total") or 0)
+        symbol_delta = (symbol_total - prev_sym_total) if prev_sym_total > 0 else 0
+
+        cur_frame_ids = {str(f.get("id") or f.get("_id") or f.get("url") or "").strip() for f in ctv_frames if f.get("id") or f.get("_id") or f.get("url")}
+        new_frames = [
+            {"id": f.get("id") or f.get("_id"), "name": f.get("name") or "Khung CTV"}
+            for f in ctv_frames
+            if prev_frame_ids and str(f.get("id") or f.get("_id") or f.get("url") or "").strip() not in prev_frame_ids
+        ]
+
+        cur_caption_ids = {str(c.get("id") or c.get("_id") or c.get("text") or "").strip() for c in ctv_captions if c.get("id") or c.get("_id") or c.get("text")}
+        new_captions = [
+            {"id": c.get("id") or c.get("_id"), "text": c.get("text") or ""}
+            for c in ctv_captions
+            if prev_caption_ids and str(c.get("id") or c.get("_id") or c.get("text") or "").strip() not in prev_caption_ids
+        ]
+
+        cur_acc_keys = {str(k) for k in acc_data.keys()} if isinstance(acc_data, dict) else set()
+        new_account_fields = sorted(cur_acc_keys - prev_acc_keys) if prev_acc_keys else []
+
+        whats_new = {
+            "new_packages": new_packages,
+            "new_services": new_services,
+            "updated_packages": updated_packages,
+            "new_luts": new_luts,
+            "new_lut_categories": new_lut_categories,
+            "new_symbol_categories": new_symbol_categories,
+            "symbol_delta": symbol_delta,
+            "new_frames": new_frames,
+            "new_captions": new_captions,
+            "new_account_fields": new_account_fields,
+        }
+        has_new = any([
+            new_packages,
+            new_services,
+            updated_packages,
+            new_luts,
+            new_lut_categories,
+            new_symbol_categories,
+            symbol_delta > 0,
+            new_frames,
+            new_captions,
+            new_account_fields,
+        ])
+
+        counts = {
+            "packages": len(upstream_packages),
+            "orders_synced": synced_uids_count,
+            "sample_luts": len(sample_luts),
+            "custom_filters": len(custom_luts),
+            "symbols": symbol_total,
+            "symbol_categories": len(symbol_categories),
+            "ctv_frames": len(ctv_frames),
+            "brand_captions": len(ctv_captions),
+            "shared_frames": shared_frames_count,
+        }
+
+        report = {
+            "ok": True,
+            "synced_at": datetime.now().isoformat(),
+            "has_new": has_new,
+            "whats_new": whats_new,
+            "counts": counts,
+            "shared_frames_synced": shared_frames_synced,
+            "shared_frames_note": shared_frames_note,
+            "errors": errors,
+            "snapshot": {
+                "packages_meta": cur_pkg_meta,
+                "lut_ids": sorted(cur_lut_ids),
+                "symbol_categories": sorted(cur_sym_cats),
+                "symbol_total": symbol_total,
+                "frame_ids": sorted(cur_frame_ids),
+                "caption_ids": sorted(cur_caption_ids),
+                "account_keys": sorted(cur_acc_keys),
+            },
+        }
+        _last_feature_sync_report = report
+        try:
+            db.save_upstream_sync_state(report)
+        except Exception as e_st:
+            logger.debug(f"Could not persist upstream_sync_state: {e_st}")
+
+        if has_new:
+            logger.info(
+                "✨ [UPSTREAM SYNC] Phát hiện cập nhật mới từ locket.2707226.xyz: "
+                f"gói mới={len(new_packages)}, LUT mới={len(new_luts)}, danh mục symbol mới={len(new_symbol_categories)}"
+            )
+        return report
+
+
+def get_last_upstream_sync_report() -> dict:
+    if isinstance(_last_feature_sync_report, dict) and _last_feature_sync_report:
+        return _last_feature_sync_report
+    saved = db.get_upstream_sync_state()
+    if isinstance(saved, dict) and saved:
+        return saved
+    return {
+        "ok": True,
+        "synced_at": None,
+        "has_new": False,
+        "whats_new": {
+            "new_packages": [],
+            "new_services": [],
+            "updated_packages": [],
+            "new_luts": [],
+            "new_lut_categories": [],
+            "new_symbol_categories": [],
+            "symbol_delta": 0,
+            "new_frames": [],
+            "new_captions": [],
+            "new_account_fields": [],
+        },
+        "counts": {},
+        "errors": {},
+    }
+
+
+def import_upstream_package(
+    code: str,
+    price_vnd: int,
+    target_product: str = "",
+    plan_key: str = "",
+    label: str = "",
+) -> dict:
+    """Nhập một gói cước mới phát hiện từ locket.2707226.xyz vào config.PRODUCTS / FILTER_TOPUP_PACKS để bán trên web."""
+    import api_client
+    code_clean = str(code or "").strip().upper()
+    if not code_clean:
+        raise ValueError("Thiếu mã gói (packageCode) cần nhập.")
+    price_int = int(price_vnd)
+    if price_int < 0:
+        raise ValueError("Giá bán VNĐ không hợp lệ.")
+
+    pkg_res = api_client.get_packages("all", include_filter=True)
+    items = [p for p in (pkg_res.get("data") or []) if isinstance(p, dict)]
+    matched = next((p for p in items if str(p.get("code") or "").strip().upper() == code_clean), None)
+    if not matched:
+        raise ValueError(f"Không tìm thấy mã gói {code_clean} trên máy chủ locket.2707226.xyz.")
+
+    svc = str(matched.get("service") or "").strip().lower()
+    if not target_product:
+        if "filter" in svc or code_clean.startswith("FILTER"):
+            target_product = "filter_topup"
+        elif "spotify" in svc or code_clean.startswith("SP"):
+            target_product = "spotify"
+        elif "combo" in svc:
+            target_product = "locket_spotify"
+        else:
+            target_product = "locket"
+
+    if target_product != "filter_topup" and target_product not in config.PRODUCTS:
+        raise ValueError(f"Nhóm sản phẩm '{target_product}' chưa hỗ trợ tự nhập.")
+
+    if not plan_key:
+        plan_key = re.sub(r"[^a-z0-9_]+", "_", code_clean.lower()).strip("_") or code_clean.lower()
+    else:
+        plan_key = re.sub(r"[^a-z0-9_]+", "_", plan_key.strip().lower()).strip("_")
+
+    days = int(matched.get("durationDays") or 0)
+    final_label = (label or matched.get("name") or code_clean).strip()
+    entry = {
+        "packageCode": code_clean,
+        "target_product": target_product,
+        "plan_key": plan_key,
+        "label": final_label,
+        "price": price_int,
+        "durationDays": days,
+        "priceCoin": matched.get("priceCoin", 0),
+        "service": svc,
+    }
+    saved = db.upsert_imported_package(code_clean, entry)
+    sync_all_upstream_features(force=False, include_orders=False)
+    return saved
