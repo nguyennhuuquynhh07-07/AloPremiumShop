@@ -2031,6 +2031,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             from order_service import get_last_upstream_sync_report
             rep = dict(get_last_upstream_sync_report())
             rep.pop("snapshot", None)
+            rep.pop("approved_snapshot", None)
             self._send_json(200, rep)
             return
 
@@ -2943,8 +2944,40 @@ class WebAppHandler(BaseHTTPRequestHandler):
             from order_service import sync_all_upstream_features
             brand_cookie = str(body.get("cookie") or "").strip()
             include_orders = bool(body.get("include_orders", True))
-            rep = dict(sync_all_upstream_features(force=True, brand_cookie=brand_cookie, include_orders=include_orders))
+            apply_changes = bool(body.get("apply_changes", False))
+            notify_admin = bool(body.get("notify_admin", False))
+            rep = dict(sync_all_upstream_features(
+                force=True,
+                brand_cookie=brand_cookie,
+                include_orders=include_orders,
+                apply_changes=apply_changes,
+                notify_admin=notify_admin,
+            ))
             rep.pop("snapshot", None)
+            rep.pop("approved_snapshot", None)
+            self._send_json(200, rep)
+            return
+
+        # API Admin: Xác nhận duyệt & áp dụng các cập nhật mới từ locket.2707226.xyz lên web
+        if path == "/api/admin/approve_upstream_sync":
+            if not self._require_admin(body=body):
+                return
+            from order_service import approve_and_apply_upstream_sync
+            brand_cookie = str(body.get("cookie") or "").strip()
+            rep = dict(approve_and_apply_upstream_sync(brand_cookie=brand_cookie))
+            rep.pop("snapshot", None)
+            rep.pop("approved_snapshot", None)
+            self._send_json(200, rep)
+            return
+
+        # API Admin: Đánh dấu đã xem thông báo cái mới (không áp dụng tự động)
+        if path == "/api/admin/dismiss_upstream_alert":
+            if not self._require_admin(body=body):
+                return
+            from order_service import dismiss_upstream_alert
+            rep = dict(dismiss_upstream_alert())
+            rep.pop("snapshot", None)
+            rep.pop("approved_snapshot", None)
             self._send_json(200, rep)
             return
 
@@ -4629,7 +4662,12 @@ def start_web_server(bot=None, loop=None, port=None):
     try:
         from order_service import sync_all_upstream_features
         threading.Thread(
-            target=lambda: sync_all_upstream_features(force=False, include_orders=True),
+            target=lambda: sync_all_upstream_features(
+                force=False,
+                include_orders=True,
+                apply_changes=False,
+                notify_admin=(bot is None),
+            ),
             daemon=True,
         ).start()
     except Exception as e_sync:

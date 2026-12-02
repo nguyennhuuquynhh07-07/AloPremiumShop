@@ -247,7 +247,7 @@ async def post_init(application):
         from order_service import sync_all_upstream_features
         while True:
             try:
-                await asyncio.to_thread(sync_all_upstream_features, True, "", True)
+                await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, True)
             except Exception as e_s:
                 logger.warning(f"Sync upstream worker error: {e_s}")
             await asyncio.sleep(600)  # Lặp lại mỗi 10 phút

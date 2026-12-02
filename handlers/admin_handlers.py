@@ -1189,13 +1189,40 @@ async def cb_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     elif action == "sync_upstream":
         await query.answer()
-        await query.edit_message_text("⏳ Đang quét & đồng bộ toàn bộ tính năng, gói cước và tài khoản từ web chủ (locket.2707226.xyz)...", parse_mode=ParseMode.HTML)
+        await query.edit_message_text("⏳ Đang quét kiểm tra tính năng, gói cước mới từ web chủ (locket.2707226.xyz)...", parse_mode=ParseMode.HTML)
         from order_service import sync_all_upstream_features
-        rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True)
+        rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, False)
+        kb_rows = []
+        if rep.get("pending_approval") or rep.get("has_new"):
+            kb_rows.append([InlineKeyboardButton("✅ Duyệt & Áp Dụng Lên Web Ngay", callback_data="admin:approve_upstream_sync")])
+            kb_rows.append([InlineKeyboardButton("🔕 Đã xem / Bỏ qua", callback_data="admin:dismiss_upstream_alert")])
+        kb_rows.append([InlineKeyboardButton("🔙 Bảng điều khiển Admin", callback_data="admin:back")])
         await query.edit_message_text(
             _format_upstream_sync_tg_summary(rep),
             parse_mode=ParseMode.HTML,
-            reply_markup=back_admin_kb()
+            reply_markup=InlineKeyboardMarkup(kb_rows),
+        )
+
+    elif action == "approve_upstream_sync":
+        await query.answer()
+        await query.edit_message_text("⏳ Đang duyệt và áp dụng toàn bộ cập nhật từ web chủ lên website...", parse_mode=ParseMode.HTML)
+        from order_service import approve_and_apply_upstream_sync
+        rep = await asyncio.to_thread(approve_and_apply_upstream_sync)
+        await query.edit_message_text(
+            "✅ <b>ĐÃ DUYỆT &amp; ĐỒNG BỘ LÊN WEBSITE THÀNH CÔNG!</b>\n\n" + _format_upstream_sync_tg_summary(rep),
+            parse_mode=ParseMode.HTML,
+            reply_markup=back_admin_kb(),
+        )
+
+    elif action == "dismiss_upstream_alert":
+        from order_service import dismiss_upstream_alert
+        await asyncio.to_thread(dismiss_upstream_alert)
+        await query.answer("🔕 Đã đánh dấu đã xem!", show_alert=False)
+        await query.edit_message_text(
+            "🔕 <b>Đã đánh dấu đã xem thông báo cập nhật mới từ locket.2707226.xyz.</b>\n"
+            "<i>Thông số gói trên shop vẫn được giữ nguyên. Khi nào muốn đồng bộ, hãy dùng lệnh /sync hoặc vào Web Admin.</i>",
+            parse_mode=ParseMode.HTML,
+            reply_markup=back_admin_kb(),
         )
 
     elif action == "clear_cache":
@@ -1528,35 +1555,44 @@ def _format_upstream_sync_tg_summary(rep: dict) -> str:
         f"• Khung Widget Live: <b>{cnts.get('ctv_frames', 0)}</b> · Brand Captions: <b>{cnts.get('brand_captions', 0)}</b>",
     ]
     if rep.get("has_new"):
-        lines.append("\n✨ <b>PHÁT HIỆN CÁI MỚI TỪ LOCKET.2707226.XYZ:</b>")
+        if rep.get("pending_approval"):
+            lines.append("\n🔔 <b>PHÁT HIỆN CÁI MỚI (ĐANG CHỜ BẠN XÁC NHẬN TRƯỚC KHI ÁP DỤNG):</b>")
+        else:
+            lines.append("\n✨ <b>PHÁT HIỆN CÁI MỚI TỪ LOCKET.2707226.XYZ:</b>")
         if wn.get("new_packages"):
             lines.append("• Gói mới: " + ", ".join(f"<code>{p.get('code')}</code>" for p in wn["new_packages"][:8]))
         if wn.get("new_services"):
             lines.append("• Dịch vụ mới: " + ", ".join(str(s) for s in wn["new_services"][:6]))
         if wn.get("new_luts"):
-            lines.append(f"• +{len(wn['new_luts'])} bộ lọc màu LUT mới (đã tự bật trên web!)")
+            lines.append(f"• +{len(wn['new_luts'])} bộ lọc màu LUT mới")
         if wn.get("new_symbol_categories"):
-            lines.append(f"• +{len(wn['new_symbol_categories'])} nhóm SF Symbol mới (đã tự bật trên web!)")
+            lines.append(f"• +{len(wn['new_symbol_categories'])} nhóm SF Symbol mới")
         if wn.get("new_frames"):
             lines.append(f"• +{len(wn['new_frames'])} khung widget mới")
         if wn.get("new_captions"):
             lines.append(f"• +{len(wn['new_captions'])} Brand Caption mới")
         if wn.get("updated_packages"):
             lines.append(f"• {len(wn['updated_packages'])} gói thay đổi thời hạn / giá Coin")
-        lines.append("👉 Mở Web Admin → tab <b>API &amp; Đồng Bộ</b> để xem chi tiết &amp; nhập gói mới (nếu có).")
+        lines.append("👉 Bấm nút Duyệt hoặc mở Web Admin → tab <b>API CTV &amp; Coin</b> để xem chi tiết.")
     else:
         lines.append("\n🟢 Hệ thống đang đồng bộ mới nhất với web chủ.")
     return "\n".join(lines)
 
 
 async def sync_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Admin gõ /sync để đồng bộ ngay lập tức toàn bộ đơn hàng & tính năng mới từ web chủ"""
+    """Admin gõ /sync để quét kiểm tra cái mới & đồng bộ tài khoản từ web chủ"""
     if not is_admin(update.effective_user.id):
         return
-    msg = await update.message.reply_text("⏳ Đang quét & đồng bộ toàn bộ tính năng, gói cước và tài khoản từ web chủ...", parse_mode=ParseMode.HTML)
+    msg = await update.message.reply_text("⏳ Đang quét kiểm tra tính năng, gói cước mới từ web chủ...", parse_mode=ParseMode.HTML)
     from order_service import sync_all_upstream_features
-    rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True)
-    await msg.edit_text(_format_upstream_sync_tg_summary(rep), parse_mode=ParseMode.HTML)
+    rep = await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, False)
+    kb = None
+    if rep.get("pending_approval") or rep.get("has_new"):
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton("✅ Duyệt & Áp Dụng Lên Web Ngay", callback_data="admin:approve_upstream_sync")],
+            [InlineKeyboardButton("🔕 Đã xem", callback_data="admin:dismiss_upstream_alert")],
+        ])
+    await msg.edit_text(_format_upstream_sync_tg_summary(rep), parse_mode=ParseMode.HTML, reply_markup=kb)
 
 
 async def clearcache_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

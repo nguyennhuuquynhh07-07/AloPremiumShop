@@ -1000,12 +1000,13 @@ def trigger_upstream_package_sync_bg() -> None:
     threading.Thread(target=sync_upstream_package_specs, daemon=True).start()
 
 
-def sync_upstream_orders() -> int:
+def sync_upstream_orders(sync_specs: bool = True) -> int:
     """
     Đồng bộ toàn bộ danh sách tài khoản đã kích hoạt từ máy chủ API CTV (web chủ)
     vào cơ sở dữ liệu nội bộ để khách hàng cũ có thể tra cứu và tải lại DNS bất cứ lúc nào.
     """
-    sync_upstream_package_specs(force=True)
+    if sync_specs:
+        sync_upstream_package_specs(force=True)
     try:
         import api_client
         uids = api_client.get_activated_uids(force_refresh=True)
@@ -1235,6 +1236,8 @@ def sync_all_upstream_features(
     force: bool = True,
     brand_cookie: str = "",
     include_orders: bool = True,
+    apply_changes: bool = True,
+    notify_admin: bool = False,
 ) -> dict:
     """
     Quét & đồng bộ toàn diện mọi dữ liệu, tính năng mới từ https://locket.2707226.xyz/:
@@ -1245,16 +1248,21 @@ def sync_all_upstream_features(
       5. Khung Widget Live CTV (/api/v1/ctv/frames)
       6. Brand Captions CTV (/api/v1/ctv/captions)
       7. Khung mẫu dùng chung (/api/ctv/brand/shared nếu cookie/key được chấp nhận)
-    Đồng thời so sánh với dữ liệu hiện tại & lần đồng bộ trước để phát hiện "Cái Mới".
+    Nếu apply_changes=False, chỉ quét phát hiện cái mới và giữ ở trạng thái chờ Admin duyệt
+    trước khi áp dụng thay đổi bảng giá/thông số gói ra web.
     """
     global _last_feature_sync_report
     with _feature_sync_lock:
         import api_client
 
         prev_state = db.get_upstream_sync_state()
-        prev_snap = prev_state.get("snapshot") if isinstance(prev_state.get("snapshot"), dict) else {}
+        if not prev_state and isinstance(_last_feature_sync_report, dict):
+            prev_state = _last_feature_sync_report
+        prev_snap = prev_state.get("approved_snapshot")
+        if not isinstance(prev_snap, dict):
+            prev_snap = prev_state.get("snapshot") if isinstance(prev_state.get("snapshot"), dict) else {}
 
-        if force:
+        if force and apply_changes:
             api_client.clear_all_caches()
         db.apply_custom_prices()
 
@@ -1262,10 +1270,10 @@ def sync_all_upstream_features(
         synced_uids_count = 0
         if include_orders:
             try:
-                synced_uids_count = sync_upstream_orders()
+                synced_uids_count = sync_upstream_orders(sync_specs=apply_changes)
             except Exception as e_o:
                 errors["orders"] = str(e_o)
-        else:
+        elif apply_changes:
             sync_upstream_package_specs(force=force)
 
         # 1. Lấy thông tin gói cước & dịch vụ upstream
@@ -1323,20 +1331,21 @@ def sync_all_upstream_features(
         except Exception as e_ac:
             errors["account"] = str(e_ac)
 
-        # 7. Thử đồng bộ Kho Khung Dùng Chung nếu admin cung cấp cookie (hoặc nếu upstream mở với key)
+        # 7. Thử đồng bộ Kho Khung Dùng Chung nếu admin cung cấp cookie (chỉ ghi khi apply_changes=True)
         shared_frames_synced = False
         shared_frames_count = None
         shared_frames_note = ""
-        try:
-            shared_payload = api_client.ctv_get_shared_brand_frames(cookie=brand_cookie)
-            saved_shared = normalize_and_save_shared_frames(shared_payload, action="sync")
-            shared_frames_synced = True
-            shared_frames_count = len(saved_shared)
-        except Exception as e_sh:
-            if brand_cookie and brand_cookie.strip():
-                errors["shared_frames"] = str(e_sh)
-            else:
-                shared_frames_note = "Kho khung dùng chung cần Cookie web chính nếu muốn kéo tự động (có thể dán Cookie/JSON ở mục Kho Khung Mẫu)."
+        if apply_changes:
+            try:
+                shared_payload = api_client.ctv_get_shared_brand_frames(cookie=brand_cookie)
+                saved_shared = normalize_and_save_shared_frames(shared_payload, action="sync")
+                shared_frames_synced = True
+                shared_frames_count = len(saved_shared)
+            except Exception as e_sh:
+                if brand_cookie and brand_cookie.strip():
+                    errors["shared_frames"] = str(e_sh)
+                else:
+                    shared_frames_note = "Kho khung dùng chung cần Cookie web chính nếu muốn kéo tự động (có thể dán Cookie/JSON ở mục Kho Khung Mẫu)."
 
         # ── Phát hiện "Cái Mới" so với baseline & lần quét trước ────────────
         known_codes = _known_package_codes()
@@ -1346,12 +1355,14 @@ def sync_all_upstream_features(
 
         prev_pkg_meta = prev_snap.get("packages_meta") if isinstance(prev_snap.get("packages_meta"), dict) else {}
         prev_lut_ids = set(prev_snap.get("lut_ids") or std_lut_ids)
+        prev_lut_cats = set(prev_snap.get("lut_categories") or std_lut_cats)
         prev_sym_cats = set(prev_snap.get("symbol_categories") or [])
         prev_frame_ids = set(prev_snap.get("frame_ids") or [])
         prev_caption_ids = set(prev_snap.get("caption_ids") or [])
         prev_acc_keys = set(prev_snap.get("account_keys") or [])
 
         new_packages: list[dict] = []
+        unseen_new_package_codes: list[str] = []
         new_services: list[str] = []
         updated_packages: list[dict] = []
         cur_pkg_meta: dict[str, dict] = {}
@@ -1375,6 +1386,8 @@ def sync_all_upstream_features(
                 new_services.append(svc)
             if code not in known_codes:
                 new_packages.append(meta)
+                if code not in prev_pkg_meta:
+                    unseen_new_package_codes.append(code)
             elif code in prev_pkg_meta:
                 old_m = prev_pkg_meta[code]
                 diffs = []
@@ -1385,6 +1398,7 @@ def sync_all_upstream_features(
                     updated_packages.append({**meta, "changes": diffs})
 
         cur_lut_ids: set[str] = set()
+        cur_lut_cats: set[str] = set(std_lut_cats)
         new_luts: list[dict] = []
         new_lut_categories: list[str] = []
         for lt in sample_luts + custom_luts:
@@ -1393,7 +1407,9 @@ def sync_all_upstream_features(
                 continue
             cur_lut_ids.add(lid)
             cat = str(lt.get("category") or "").strip().lower()
-            if cat and cat not in std_lut_cats and cat not in new_lut_categories:
+            if cat:
+                cur_lut_cats.add(cat)
+            if cat and cat not in std_lut_cats and cat not in prev_lut_cats and cat not in new_lut_categories:
                 new_lut_categories.append(cat)
             if lid not in std_lut_ids and lid not in prev_lut_ids:
                 new_luts.append({
@@ -1448,8 +1464,8 @@ def sync_all_upstream_features(
             "new_captions": new_captions,
             "new_account_fields": new_account_fields,
         }
-        has_new = any([
-            new_packages,
+        has_unreviewed = any([
+            unseen_new_package_codes,
             new_services,
             updated_packages,
             new_luts,
@@ -1460,6 +1476,7 @@ def sync_all_upstream_features(
             new_captions,
             new_account_fields,
         ])
+        has_new = has_unreviewed or bool(new_packages)
 
         counts = {
             "packages": len(upstream_packages),
@@ -1473,25 +1490,67 @@ def sync_all_upstream_features(
             "shared_frames": shared_frames_count,
         }
 
+        import hashlib, json as _json
+        fp_obj = {
+            "new_packages": sorted(unseen_new_package_codes),
+            "new_services": sorted(new_services),
+            "updated_packages": sorted((u["code"], tuple(u.get("changes") or [])) for u in updated_packages),
+            "new_luts": sorted(x["id"] for x in new_luts),
+            "new_lut_categories": sorted(new_lut_categories),
+            "new_symbol_categories": sorted(str(c.get("id") or "") for c in new_symbol_categories),
+            "new_frames": sorted(str(f.get("id") or "") for f in new_frames),
+            "new_captions": sorted(str(c.get("id") or "") for c in new_captions),
+            "new_account_fields": sorted(new_account_fields),
+        }
+        alert_fingerprint = hashlib.sha256(_json.dumps(fp_obj, sort_keys=True).encode("utf-8")).hexdigest()[:16] if has_unreviewed else ""
+
+        prev_approved_fp = str(prev_state.get("approved_fingerprint") or "")
+        prev_notified_fp = str(prev_state.get("last_notified_fingerprint") or "")
+        notified_at = prev_state.get("notified_at")
+
+        if apply_changes:
+            approved_fp = alert_fingerprint
+            pending_approval = False
+        else:
+            approved_fp = prev_approved_fp
+            pending_approval = bool(has_unreviewed and alert_fingerprint != prev_approved_fp)
+
+        cur_snap = {
+            "packages_meta": cur_pkg_meta,
+            "lut_ids": sorted(cur_lut_ids),
+            "lut_categories": sorted(cur_lut_cats),
+            "symbol_categories": sorted(cur_sym_cats),
+            "symbol_total": symbol_total,
+            "frame_ids": sorted(cur_frame_ids),
+            "caption_ids": sorted(cur_caption_ids),
+            "account_keys": sorted(cur_acc_keys),
+        }
+        approved_snap = cur_snap if (apply_changes or (not prev_snap and not has_unreviewed)) else prev_snap
+
         report = {
             "ok": True,
             "synced_at": datetime.now().isoformat(),
             "has_new": has_new,
+            "pending_approval": pending_approval,
+            "applied": bool(apply_changes),
+            "alert_fingerprint": alert_fingerprint,
+            "approved_fingerprint": approved_fp,
+            "last_notified_fingerprint": prev_notified_fp,
+            "notified_at": notified_at,
             "whats_new": whats_new,
             "counts": counts,
             "shared_frames_synced": shared_frames_synced,
             "shared_frames_note": shared_frames_note,
             "errors": errors,
-            "snapshot": {
-                "packages_meta": cur_pkg_meta,
-                "lut_ids": sorted(cur_lut_ids),
-                "symbol_categories": sorted(cur_sym_cats),
-                "symbol_total": symbol_total,
-                "frame_ids": sorted(cur_frame_ids),
-                "caption_ids": sorted(cur_caption_ids),
-                "account_keys": sorted(cur_acc_keys),
-            },
+            "snapshot": cur_snap,
+            "approved_snapshot": approved_snap,
         }
+
+        if has_unreviewed and notify_admin and alert_fingerprint and alert_fingerprint != prev_notified_fp:
+            if notify_admins_upstream_telegram(report):
+                report["last_notified_fingerprint"] = alert_fingerprint
+                report["notified_at"] = datetime.now().isoformat()
+
         _last_feature_sync_report = report
         try:
             db.save_upstream_sync_state(report)
@@ -1501,9 +1560,108 @@ def sync_all_upstream_features(
         if has_new:
             logger.info(
                 "✨ [UPSTREAM SYNC] Phát hiện cập nhật mới từ locket.2707226.xyz: "
-                f"gói mới={len(new_packages)}, LUT mới={len(new_luts)}, danh mục symbol mới={len(new_symbol_categories)}"
+                f"gói mới={len(new_packages)}, LUT mới={len(new_luts)}, danh mục symbol mới={len(new_symbol_categories)} "
+                f"(pending_approval={pending_approval})"
             )
         return report
+
+
+def notify_admins_upstream_telegram(report: dict) -> bool:
+    """Gửi thông báo ngay cho Admin qua Telegram Bot khi phát hiện tính năng/gói mới từ locket.2707226.xyz."""
+    bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
+    admin_ids = list(getattr(config, "ADMIN_IDS", []) or [])
+    if not bot_token or not admin_ids:
+        return False
+
+    wn = report.get("whats_new") or {}
+    lines = [
+        "🔔 <b>PHÁT HIỆN CẬP NHẬT MỚI TỪ LOCKET.2707226.XYZ!</b>",
+        "⏳ <i>Hệ thống đã giữ thay đổi ở trạng thái chờ bạn xác nhận trước khi áp dụng ra web.</i>\n",
+    ]
+    if wn.get("new_services"):
+        lines.append("🆕 <b>Dịch vụ mới:</b> " + ", ".join(f"<code>{s}</code>" for s in wn["new_services"][:8]))
+    if wn.get("new_packages"):
+        pkg_txt = ", ".join(f"<code>{p.get('code')}</code> ({p.get('name')})" for p in wn["new_packages"][:6])
+        lines.append(f"📦 <b>Gói cước mới ({len(wn['new_packages'])}):</b> {pkg_txt}")
+    if wn.get("updated_packages"):
+        upd_txt = "; ".join(f"<code>{u.get('code')}</code>: {', '.join(u.get('changes') or [])}" for u in wn["updated_packages"][:5])
+        lines.append(f"🔄 <b>Thay đổi gói hiện có:</b> {upd_txt}")
+    if wn.get("new_luts"):
+        lines.append(f"🎨 <b>+{len(wn['new_luts'])} bộ lọc màu LUT mới:</b> " + ", ".join(str(x.get("name") or x.get("id")) for x in wn["new_luts"][:6]))
+    if wn.get("new_lut_categories"):
+        lines.append("🏷️ <b>Danh mục LUT mới:</b> " + ", ".join(str(c) for c in wn["new_lut_categories"][:6]))
+    if wn.get("new_symbol_categories"):
+        lines.append("✨ <b>Nhóm SF Symbols mới:</b> " + ", ".join(str(c.get("name") or c.get("id")) for c in wn["new_symbol_categories"][:6]))
+    elif int(wn.get("symbol_delta") or 0) > 0:
+        lines.append(f"✨ <b>+{wn['symbol_delta']} biểu tượng SF Symbols mới</b>")
+    if wn.get("new_frames"):
+        lines.append(f"🖼️ <b>+{len(wn['new_frames'])} khung widget CTV mới</b>")
+    if wn.get("new_captions"):
+        lines.append(f"💬 <b>+{len(wn['new_captions'])} Brand Captions mới</b>")
+    if wn.get("new_account_fields"):
+        lines.append("ℹ️ <b>Thuộc tính tài khoản CTV mới:</b> " + ", ".join(f"<code>{k}</code>" for k in wn["new_account_fields"][:6]))
+
+    lines.append("\n👉 Bấm <b>Duyệt &amp; Đồng Bộ Lên Web</b> bên dưới hoặc mở Web Admin để kiểm tra chi tiết.")
+    web_url = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
+    reply_markup = {
+        "inline_keyboard": [
+            [{"text": "✅ Duyệt & Đồng Bộ Lên Web", "callback_data": "admin:approve_upstream_sync"}],
+            [
+                {"text": "🌐 Mở Web Admin", "url": f"{web_url}/admin"},
+                {"text": "🔕 Đã xem", "callback_data": "admin:dismiss_upstream_alert"},
+            ],
+        ]
+    }
+    sent_any = False
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    try:
+        with httpx.Client(timeout=8.0) as client:
+            for aid in admin_ids:
+                try:
+                    r = client.post(url, json={
+                        "chat_id": aid,
+                        "text": "\n".join(lines),
+                        "parse_mode": "HTML",
+                        "reply_markup": reply_markup,
+                    })
+                    if r.status_code == 200:
+                        sent_any = True
+                except Exception:
+                    pass
+    except Exception as e_tg:
+        logger.warning(f"Failed sending upstream alert to Telegram Admin: {e_tg}")
+    return sent_any
+
+
+def approve_and_apply_upstream_sync(brand_cookie: str = "") -> dict:
+    """Admin xác nhận duyệt & đồng bộ toàn bộ tính năng/gói mới phát hiện lên website."""
+    return sync_all_upstream_features(
+        force=True,
+        brand_cookie=brand_cookie,
+        include_orders=True,
+        apply_changes=True,
+        notify_admin=False,
+    )
+
+
+def dismiss_upstream_alert() -> dict:
+    """Đánh dấu đã xem thông báo cái mới từ web chủ mà chưa áp dụng thay đổi bảng giá/gói."""
+    global _last_feature_sync_report
+    with _feature_sync_lock:
+        rep = dict(get_last_upstream_sync_report())
+        fp = str(rep.get("alert_fingerprint") or "")
+        if fp:
+            rep["approved_fingerprint"] = fp
+        if isinstance(rep.get("snapshot"), dict):
+            rep["approved_snapshot"] = rep["snapshot"]
+        rep["pending_approval"] = False
+        rep["dismissed_at"] = datetime.now().isoformat()
+        _last_feature_sync_report = rep
+        try:
+            db.save_upstream_sync_state(rep)
+        except Exception:
+            pass
+        return rep
 
 
 def get_last_upstream_sync_report() -> dict:

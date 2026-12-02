@@ -247,6 +247,32 @@
     <!-- MAIN ADMIN DASHBOARD -->
     <main id="dashboardSection" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 hidden">
 
+        <!-- BANNER THÔNG BÁO CÓ CẬP NHẬT MỚI TỪ WEB CHỦ CHỜ XÁC NHẬN -->
+        <div id="upstreamPendingAlertBanner"
+            class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-amber-500/20 border border-amber-400/50 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="space-y-0.5 text-xs">
+                <div class="font-black text-amber-300 text-sm flex items-center gap-2">
+                    <span>🔔</span>
+                    <span>Phát hiện tính năng / gói mới từ <code>locket.2707226.xyz</code> — đang chờ bạn xác nhận!</span>
+                </div>
+                <div id="upstreamPendingAlertSummary" class="text-slate-200 font-medium"></div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <button type="button" onclick="switchTab('api')"
+                    class="px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-white text-xs font-bold cursor-pointer">
+                    🔍 Xem Chi Tiết
+                </button>
+                <button type="button" onclick="approveUpstreamSync()" id="btnBannerApproveUpstream"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer shadow-md">
+                    ✅ Duyệt &amp; Áp Dụng Lên Web
+                </button>
+                <button type="button" onclick="dismissUpstreamAlert()"
+                    class="px-3 py-2 rounded-xl bg-slate-900/60 hover:bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                    🔕 Đã xem
+                </button>
+            </div>
+        </div>
+
         <!-- NAVIGATION TABS -->
         <div
             class="flex items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 overflow-x-auto custom-scrollbar">
@@ -870,9 +896,13 @@
                         </p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                        <button type="button" onclick="syncAllUpstreamFeatures()" id="btnSyncAllUpstream"
+                        <button type="button" onclick="approveUpstreamSync()" id="btnApproveUpstreamSync"
+                            class="hidden px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition-all">
+                            ✅ Duyệt &amp; Áp Dụng Lên Web
+                        </button>
+                        <button type="button" onclick="syncAllUpstreamFeatures(false)" id="btnSyncAllUpstream"
                             class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg cursor-pointer transition-all">
-                            🔄 Quét &amp; Đồng Bộ Tất Cả
+                            🔍 Quét Kiểm Tra Cái Mới
                         </button>
                     </div>
                 </div>
@@ -4576,30 +4606,33 @@
             } catch (e) { }
         }
 
-        async function syncAllUpstreamFeatures() {
+        async function syncAllUpstreamFeatures(applyChanges = false) {
             const btn = document.getElementById('btnSyncAllUpstream');
             const cookieVal = (document.getElementById('upstreamBrandCookieInput')?.value || '').trim();
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = '⏳ Đang quét & đồng bộ tất cả...';
+                btn.textContent = '⏳ Đang quét kiểm tra...';
             }
             try {
                 const res = await fetch('/api/admin/sync_all_upstream', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal, include_orders: true })
+                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal, include_orders: true, apply_changes: Boolean(applyChanges) })
                 });
                 const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Đồng bộ toàn diện thất bại');
-                if (document.getElementById('upstreamBrandCookieInput')) {
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Quét kiểm tra web chủ thất bại');
+                if (applyChanges && document.getElementById('upstreamBrandCookieInput')) {
                     document.getElementById('upstreamBrandCookieInput').value = '';
                 }
                 renderUpstreamSyncReport(data);
-                showAdminToast(data.has_new
-                    ? '✨ Đã đồng bộ & phát hiện cập nhật mới từ locket.2707226.xyz!'
-                    : '✅ Đã đồng bộ toàn bộ tính năng mới nhất từ locket.2707226.xyz!');
+                if (data.pending_approval) {
+                    showAdminToast('🔔 Phát hiện cập nhật mới từ locket.2707226.xyz — đang chờ bạn duyệt!');
+                } else {
+                    showAdminToast(data.has_new
+                        ? '✨ Đã đồng bộ & phát hiện cập nhật mới từ locket.2707226.xyz!'
+                        : '✅ Đã kiểm tra: hệ thống khớp mới nhất với locket.2707226.xyz!');
+                }
                 syncApiData();
-                loadAdminPrices();
                 loadOrders();
                 if (data.shared_frames_synced) {
                     loadAdminPresetFrames(true);
@@ -4609,9 +4642,57 @@
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = '🔄 Quét & Đồng Bộ Tất Cả';
+                    btn.textContent = '🔍 Quét Kiểm Tra Cái Mới';
                 }
             }
+        }
+
+        async function approveUpstreamSync() {
+            const btn = document.getElementById('btnApproveUpstreamSync');
+            const btnBan = document.getElementById('btnBannerApproveUpstream');
+            const cookieVal = (document.getElementById('upstreamBrandCookieInput')?.value || '').trim();
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang áp dụng...'; }
+            if (btnBan) { btnBan.disabled = true; btnBan.textContent = '⏳ Đang áp dụng...'; }
+            try {
+                const res = await fetch('/api/admin/approve_upstream_sync', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể duyệt đồng bộ');
+                if (document.getElementById('upstreamBrandCookieInput')) {
+                    document.getElementById('upstreamBrandCookieInput').value = '';
+                }
+                renderUpstreamSyncReport(data);
+                showAdminToast('✅ Đã duyệt & áp dụng toàn bộ cập nhật từ web chủ lên website!');
+                syncApiData();
+                loadAdminPrices();
+                loadOrders();
+                if (data.shared_frames_synced) {
+                    loadAdminPresetFrames(true);
+                }
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '✅ Duyệt & Áp Dụng Lên Web'; }
+                if (btnBan) { btnBan.disabled = false; btnBan.textContent = '✅ Duyệt & Áp Dụng Lên Web'; }
+            }
+        }
+
+        async function dismissUpstreamAlert() {
+            try {
+                const res = await fetch('/api/admin/dismiss_upstream_alert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: currentPin })
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    renderUpstreamSyncReport(data);
+                    showAdminToast('🔕 Đã đánh dấu đã xem thông báo cập nhật mới.');
+                }
+            } catch (err) { }
         }
 
         function renderUpstreamSyncReport(rep) {
@@ -4632,12 +4713,33 @@
             const timeBadge = document.getElementById('upstreamSyncTimeBadge');
             if (timeBadge) {
                 timeBadge.textContent = rep.synced_at
-                    ? `Cập nhật: ${new Date(rep.synced_at).toLocaleString('vi-VN')}`
+                    ? `Quét lúc: ${new Date(rep.synced_at).toLocaleString('vi-VN')}${rep.pending_approval ? ' · ⏳ Chờ duyệt' : ''}`
                     : 'Chưa quét lần nào';
             }
 
             const tabBadge = document.getElementById('apiNewBadge');
-            if (tabBadge) tabBadge.classList.toggle('hidden', !rep.has_new);
+            if (tabBadge) tabBadge.classList.toggle('hidden', !(rep.pending_approval || rep.has_new));
+
+            const btnApp = document.getElementById('btnApproveUpstreamSync');
+            if (btnApp) btnApp.classList.toggle('hidden', !rep.pending_approval);
+
+            const banner = document.getElementById('upstreamPendingAlertBanner');
+            const bannerSum = document.getElementById('upstreamPendingAlertSummary');
+            if (banner) {
+                const showBanner = Boolean(rep.pending_approval && rep.has_new);
+                banner.classList.toggle('hidden', !showBanner);
+                if (showBanner && bannerSum) {
+                    const parts = [];
+                    if (wn.new_packages && wn.new_packages.length) parts.push(`${wn.new_packages.length} gói mới`);
+                    if (wn.new_services && wn.new_services.length) parts.push(`${wn.new_services.length} dịch vụ mới`);
+                    if (wn.updated_packages && wn.updated_packages.length) parts.push(`${wn.updated_packages.length} gói đổi thông số`);
+                    if (wn.new_luts && wn.new_luts.length) parts.push(`+${wn.new_luts.length} bộ lọc LUT`);
+                    if (wn.new_symbol_categories && wn.new_symbol_categories.length) parts.push(`+${wn.new_symbol_categories.length} nhóm SF Symbol`);
+                    if (wn.new_frames && wn.new_frames.length) parts.push(`+${wn.new_frames.length} khung mới`);
+                    if (wn.new_captions && wn.new_captions.length) parts.push(`+${wn.new_captions.length} caption mới`);
+                    bannerSum.textContent = parts.length ? ('Phát hiện: ' + parts.join(' · ')) : 'Có cập nhật mới từ web chủ.';
+                }
+            }
 
             const box = document.getElementById('upstreamWhatsNewBox');
             if (!box) return;
