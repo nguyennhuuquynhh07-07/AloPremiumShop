@@ -1637,6 +1637,10 @@
                             class="px-3.5 py-2 rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] bg-white hover:bg-[#FFF5D6] text-[#1E1B18] font-bold text-xs cursor-pointer transition-all">
                         Bộ Lọc LUT (<span id="subTabFilterCount">28</span>)
                     </button>
+                    <button type="button" onclick="refreshStudioFeatures()" id="btnRefreshStudioAll"
+                            class="ml-auto px-3 py-2 rounded-lg border-2 border-[#1E1B18] bg-emerald-100 hover:bg-emerald-200 text-emerald-950 font-black text-xs cursor-pointer transition-all">
+                        🔄 Đồng bộ
+                    </button>
                 </div>
             </div>
 
@@ -2054,6 +2058,19 @@
                         <div id="liveCaptionsList" class="space-y-2.5">
                             <p class="text-xs text-[#6E6659] py-4 text-center">Bạn chưa tạo Caption nào (tặng sẵn 5 Caption miễn phí).</p>
                         </div>
+                    </div>
+
+                    <!-- MẪU BRAND CAPTION ĐỒNG BỘ TỪ WEB CHỦ -->
+                    <div id="brandCaptionsSection" class="hidden bg-[#FFFDF5] rounded-2xl border-2 border-[#1E1B18] shadow-[4px_4px_0px_#1E1B18] p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h4 class="font-bold text-xs sm:text-sm text-[#1E1B18]">
+                                ✨ Mẫu Caption Gợi Ý Từ Shop (<span id="brandCaptionsCount">0</span>)
+                            </h4>
+                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 border border-[#1E1B18] text-[10px] font-black text-amber-950">
+                                Đồng bộ Web Chủ
+                            </span>
+                        </div>
+                        <div id="brandCaptionsList" class="space-y-2"></div>
                     </div>
                 </div>
 
@@ -3313,23 +3330,39 @@
             }
         }
 
-        async function ensureStudioDataLoaded() {
+        async function ensureStudioDataLoaded(forceRefresh = false) {
             if (!connectedAccount || !connectedAccount.is_vip || !connectedAccount.username) {
                 studioDataLoaded = false;
                 return;
             }
             const uid = String(connectedAccount.username || '').trim().toLowerCase();
-            if (studioDataLoaded && lastLoadedStudioUid === uid) return;
+            if (!forceRefresh && studioDataLoaded && lastLoadedStudioUid === uid) return;
             const results = await Promise.all([
-                loadLiveFrames(),
-                loadLiveSymbols('all', ''),
-                loadLiveFilters()
+                loadLiveFrames(forceRefresh),
+                loadLiveSymbols('all', '', forceRefresh),
+                loadLiveFilters(forceRefresh),
+                loadBrandCaptions()
             ]);
-            if (results.every(Boolean)) {
+            if (results.slice(0, 3).every(Boolean)) {
                 studioDataLoaded = true;
                 lastLoadedStudioUid = uid;
             } else {
                 studioDataLoaded = false;
+            }
+        }
+
+        async function refreshStudioFeatures() {
+            const btn = document.getElementById('btnRefreshStudioAll');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang đồng bộ...'; }
+            try {
+                studioDataLoaded = false;
+                await connectFeatureAccount(true);
+                await ensureStudioDataLoaded(true);
+                showToast('🔄 Đã đồng bộ mới nhất tất cả tính năng từ hệ thống Locket Live!');
+            } catch (e) {
+                showToast('⚠️ Không thể đồng bộ lại lúc này, vui lòng thử lại.');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🔄 Đồng bộ'; }
             }
         }
 
@@ -3993,11 +4026,11 @@
             updateCaptionLivePreview();
         }
 
-        async function loadLiveSymbols(category = 'all', q = '') {
+        async function loadLiveSymbols(category = 'all', q = '', forceRefresh = false) {
             const ident = (connectedAccount && connectedAccount.username) ? connectedAccount.username : '';
             if (!ident) return false;
             try {
-                const res = await fetch(`/api/features/symbols?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}&identifier=${encodeURIComponent(ident)}`);
+                const res = await fetch(`/api/features/symbols?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}&identifier=${encodeURIComponent(ident)}${forceRefresh ? '&refresh=1' : ''}`);
                 if (res.ok) {
                     const data = await res.json();
                     if (data && data.ok) {
@@ -4372,8 +4405,7 @@
             }
         }
 
-        function applyPresetCaptionToComposer(idx) {
-            const cp = customerCaptionsLive[idx];
+        function populateComposerFromCaption(cp, isEdit = false) {
             if (!cp) return;
             document.getElementById('captionTextInput').value = cp.text || '';
             const grpSel = document.getElementById('captionGroupSelect');
@@ -4396,11 +4428,74 @@
             }
             const c0 = (cp.colors && cp.colors[0]) || '#FF5E3A';
             const c1 = (cp.colors && cp.colors[1]) || '#FF2A68';
-            editingCaptionId = cp.id || '';
+            editingCaptionId = isEdit ? (cp.id || '') : '';
             selectGradient('Mẫu chọn', [c0, c1]);
             updateCaptionQuotaUI();
             document.getElementById('captionTextInput')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function applyPresetCaptionToComposer(idx) {
+            const cp = customerCaptionsLive[idx];
+            if (!cp) return;
+            populateComposerFromCaption(cp, true);
             showToast('✏️ Đã đưa Caption riêng của bạn vào khung soạn!');
+        }
+
+        function applyBrandCaptionToComposer(idx) {
+            const cp = brandCaptionsLive[idx];
+            if (!cp) return;
+            populateComposerFromCaption(cp, false);
+            showToast('✨ Đã điền mẫu Caption từ Shop — bấm Lưu để nạp vào Locket!');
+        }
+
+        async function loadBrandCaptions() {
+            const ident = (connectedAccount && connectedAccount.username) ? connectedAccount.username : '';
+            if (!ident) return false;
+            try {
+                const res = await fetch(`/api/features/brand_captions?identifier=${encodeURIComponent(ident)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.ok && Array.isArray(data.captions)) {
+                        brandCaptionsLive = data.captions;
+                        renderBrandCaptionsList();
+                        return true;
+                    }
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function renderBrandCaptionsList() {
+            const sec = document.getElementById('brandCaptionsSection');
+            const box = document.getElementById('brandCaptionsList');
+            const cnt = document.getElementById('brandCaptionsCount');
+            if (!sec || !box) return;
+            if (!Array.isArray(brandCaptionsLive) || brandCaptionsLive.length === 0) {
+                sec.classList.add('hidden');
+                return;
+            }
+            sec.classList.remove('hidden');
+            if (cnt) cnt.textContent = `${brandCaptionsLive.length}`;
+            box.innerHTML = brandCaptionsLive.map((cp, idx) => {
+                const c0 = (cp.colors && cp.colors[0]) || '#FF5E3A';
+                const c1 = (cp.colors && cp.colors[1]) || '#FF2A68';
+                const symImg = cp.symbolPreviewUrl
+                    ? `<img src="${escapeFeatureHtml(cp.symbolPreviewUrl)}" class="w-3.5 h-3.5 object-contain brightness-0 invert">`
+                    : (cp.icon && cp.icon.trim() && cp.icon !== '\u200b' ? `<span>${escapeFeatureHtml(cp.icon)}</span>` : '');
+                return `
+                    <div class="p-2 rounded-xl border border-[#1E1B18] bg-white flex items-center justify-between gap-2">
+                        <div class="px-3 py-1.5 rounded-full font-black text-[11px] text-white inline-flex items-center gap-1.5 shadow-xs min-w-0"
+                             style="background: linear-gradient(135deg, ${escapeFeatureHtml(c0)}, ${escapeFeatureHtml(c1)});">
+                            ${symImg}
+                            <span class="truncate">${escapeFeatureHtml(cp.text)}</span>
+                        </div>
+                        <button type="button" onclick="applyBrandCaptionToComposer(${idx})"
+                                class="px-2.5 py-1 rounded-lg border border-[#1E1B18] bg-[#FFD84D] hover:bg-[#FFC928] text-[10px] font-black text-[#1E1B18] cursor-pointer shrink-0">
+                            📋 Dùng mẫu
+                        </button>
+                    </div>
+                `;
+            }).join('');
         }
 
         function renderDarkSimGroups() {
@@ -4531,11 +4626,11 @@
         // ══════════════════════════════════════════════════════════════
         // SUB-TAB 5: THƯ VIỆN 28 BỘ LỌC MÀU LUT (ẢNH 5 VERBATIM)
         // ══════════════════════════════════════════════════════════════
-        async function loadLiveFilters() {
+        async function loadLiveFilters(forceRefresh = false) {
             const ident = (connectedAccount && connectedAccount.username) ? connectedAccount.username : '';
             if (!ident) return false;
             try {
-                const res = await fetch(`/api/features/filters?identifier=${encodeURIComponent(ident)}`);
+                const res = await fetch(`/api/features/filters?identifier=${encodeURIComponent(ident)}${forceRefresh ? '&refresh=1' : ''}`);
                 if (res.ok) {
                     const data = await res.json();
                     if (data && data.ok) {
@@ -4547,7 +4642,7 @@
                         const c2 = document.getElementById('lutTotalSamplePill');
                         const c3 = document.getElementById('lutTotalCustomPill');
                         const c4 = document.getElementById('liveFiltersTotalCountLabel');
-                        if (c1) c1.textContent = samples.length;
+                        if (c1) c1.textContent = samples.length + customs.length;
                         if (c2) c2.textContent = samples.length;
                         if (c3) c3.textContent = customs.length;
                         if (c4) c4.textContent = samples.length;
@@ -4565,6 +4660,7 @@
 
         function getLutCatLabel(rawCat) {
             const key = String(rawCat || '').toLowerCase();
+            if (key === 'custom') return '✨ Độc Quyền Shop';
             const found = LUT_CATEGORY_META.find(m => m.id === key);
             return found ? found.label : (rawCat || 'LUT Filter');
         }
@@ -4573,8 +4669,13 @@
             const bar = document.getElementById('lutCategoryPills');
             if (!bar) return;
             const samplesOnly = allFiltersLive.filter(x => !x.isCustom);
+            const customsOnly = allFiltersLive.filter(x => x.isCustom);
             const knownIds = new Set(LUT_CATEGORY_META.map(m => m.id));
             const dynamicCats = [...LUT_CATEGORY_META];
+            if (customsOnly.length > 0 && !knownIds.has('custom')) {
+                knownIds.add('custom');
+                dynamicCats.splice(1, 0, { id: 'custom', label: '✨ Độc Quyền Shop' });
+            }
             samplesOnly.forEach(x => {
                 const cid = String(x.category || '').trim().toLowerCase();
                 if (cid && !knownIds.has(cid)) {
@@ -4583,7 +4684,9 @@
                 }
             });
             bar.innerHTML = dynamicCats.map(m => {
-                const cnt = m.id === 'all' ? samplesOnly.length : samplesOnly.filter(x => String(x.category || '').toLowerCase() === m.id).length;
+                const cnt = m.id === 'all'
+                    ? allFiltersLive.length
+                    : (m.id === 'custom' ? customsOnly.length : samplesOnly.filter(x => String(x.category || '').toLowerCase() === m.id).length);
                 if (m.id !== 'all' && cnt === 0) return '';
                 const isAct = currentLutCategory === m.id;
                 const jsCid = String(m.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -4610,7 +4713,9 @@
 
             const filtered = allFiltersLive.filter(it => {
                 const catLow = String(it.category || '').toLowerCase();
-                const matchCat = currentLutCategory === 'all' || catLow === currentLutCategory;
+                const matchCat = currentLutCategory === 'all'
+                    || (currentLutCategory === 'custom' && it.isCustom)
+                    || (!it.isCustom && catLow === currentLutCategory);
                 const matchKw = !kw || (it.name && it.name.toLowerCase().includes(kw)) || getLutCatLabel(catLow).toLowerCase().includes(kw);
                 return matchCat && matchKw;
             });

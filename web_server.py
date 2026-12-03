@@ -1478,8 +1478,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             category = params.get("category", ["all"])[0].strip()
             q_kw = params.get("q", [""])[0].strip()
+            force_ref = params.get("refresh", [""])[0].strip() in ("1", "true", "yes")
             try:
-                sym_data = api.ctv_get_symbols(category=category, q=q_kw)
+                sym_data = api.ctv_get_symbols(category=category, q=q_kw, force_refresh=force_ref)
                 if isinstance(sym_data, dict) and isinstance(sym_data.get("symbols"), list):
                     sym_copy = dict(sym_data)
                     masked_syms = []
@@ -1504,8 +1505,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/features/filters":
             if not self._require_vip_or_admin(params=params):
                 return
+            force_ref = params.get("refresh", [""])[0].strip() in ("1", "true", "yes")
             try:
-                flt_data = api.ctv_get_filters()
+                flt_data = api.ctv_get_filters(force_refresh=force_ref)
             except Exception as e_flt:
                 logger.warning(f"Upstream ctv_get_filters failed, using standard 28 Vietnamese LUTs fallback: {e_flt}")
                 flt_data = {"sampleLuts": getattr(api, "STANDARD_SAMPLE_LUTS_VN", []), "customFilters": []}
@@ -1523,10 +1525,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
             for cf in (flt_data.get("customFilters", []) or []):
                 if isinstance(cf, dict) and cf.get("enabled", True) is not False:
                     cfc = dict(cf)
-                    if cfc.get("iconUrl"):
-                        cfc["iconUrl"] = _proxy_media_url(cfc["iconUrl"])
-                    if cfc.get("icon"):
-                        cfc["icon"] = _proxy_media_url(cfc["icon"])
+                    raw_icon_u = cfc.get("iconUrl") or cfc.get("icon")
+                    if raw_icon_u:
+                        proxied_u = _proxy_media_url(raw_icon_u)
+                        cfc["iconUrl"] = proxied_u
+                        cfc["icon"] = proxied_u
                     custom_luts.append(cfc)
             self._send_json(200, {
                 "ok": True,
@@ -1557,6 +1560,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             "symbolName": cp.get("symbolName"),
                             "symbolPreviewUrl": _proxy_media_url(cp.get("symbolPreviewUrl")),
                             "colors": cp.get("colors") or ["#FFB800", "#FF8008"],
+                            "groupName": cp.get("groupName", ""),
                         })
                 self._send_json(200, {"ok": True, "captions": public_caps, "total": len(public_caps)})
             except Exception as e_bc:
