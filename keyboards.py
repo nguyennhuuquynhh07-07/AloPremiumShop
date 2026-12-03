@@ -25,7 +25,7 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     for pk, pv in prods.items():
         if pk == "combo":
             continue
-        if pk == "locket_ai":
+        if pk == "locket_ai" or not db.is_product_enabled(pk):
             btn_text = f"🚫 {pv['name']} (Tạm đóng)"
         else:
             btn_text = f"{pv['emoji']} {pv['name']} (Xem bảng giá)"
@@ -57,12 +57,15 @@ def main_menu_kb() -> InlineKeyboardMarkup:
 # ── CHỌN GÓI ─────────────────────────────────────────────────────────────────
 
 def plan_kb(product_key: str) -> InlineKeyboardMarkup:
+    import database as db
     import utils
     from utils import fmt_price
     prods = getattr(utils, "get_dynamic_products", lambda: PRODUCTS)()
     plans = prods.get(product_key, PRODUCTS[product_key])["plans"]
     rows = []
     for pk, pv in plans.items():
+        if not db.is_plan_enabled(product_key, pk):
+            continue
         if pk == "6m":
             label_txt = f"🔥 {pv['label']} (Khuyên dùng) ➔ {fmt_price(pv['price'])}"
         elif pk == "1y":
@@ -73,6 +76,8 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
             label_txt,
             callback_data=f"plan:{product_key}:{pk}"
         )])
+    if not rows:
+        rows.append([InlineKeyboardButton("🚫 Hiện chưa có gói mở bán", callback_data="back_products")])
     rows.append([
         InlineKeyboardButton("🔙 Đổi dịch vụ khác", callback_data="back_products"),
         InlineKeyboardButton("🏠 Về trang chủ",      callback_data="back_main")
@@ -94,12 +99,13 @@ def back_to_plan_kb(product_key: str) -> InlineKeyboardMarkup:
 # ── XÁC NHẬN THANH TOÁN (Khách) ──────────────────────────────────────────────
 
 def payment_kb(order_id: str, applied_coupon: str = None) -> InlineKeyboardMarkup:
+    import database as db
     rows = [
         [InlineKeyboardButton("✅ Tôi đã chuyển khoản", callback_data=f"paid:{order_id}")],
     ]
     if applied_coupon:
         rows.append([InlineKeyboardButton(f"🎟 Đã áp mã: {applied_coupon} ✓", callback_data=f"coupon_info:{order_id}")])
-    else:
+    elif db.is_feature_enabled("coupon"):
         rows.append([InlineKeyboardButton("🎟 Nhập mã giảm giá", callback_data=f"coupon:{order_id}")])
     rows.extend([
         [
@@ -229,13 +235,14 @@ def success_kb(dns_link: str = None, service: str = "locket") -> InlineKeyboardM
 
 
 def orders_kb(has_done_order: bool = False, has_spotify: bool = False) -> InlineKeyboardMarkup:
+    import database as db
     web_url = getattr(config, "WEBSITE_URL", "https://alopremium.shop")
     rows = []
     if has_done_order:
         rows.append([
             InlineKeyboardButton("📷 Tạo Mã QR DNS", callback_data="show_qr")
         ])
-    if has_spotify:
+    if has_spotify and db.is_feature_enabled("reset_device"):
         rows.append([InlineKeyboardButton("🔄 Reset thiết bị Spotify", callback_data="user_reset_spotify_menu")])
     rows.append([
         InlineKeyboardButton("📖 Hướng dẫn cài đặt iOS", callback_data="show_guide"),

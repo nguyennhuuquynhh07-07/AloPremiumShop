@@ -262,6 +262,9 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                     "total_tables": db_info.get("total_tables", 0),
                     "total_kb": db_info.get("total_kb", 0),
                     "invalid_files": db_info.get("invalid_files", 0),
+                    "is_persistent_mount": db_info.get("is_persistent_mount", False),
+                    "on_render": db_info.get("on_render", False),
+                    "storage_mode": db_info.get("storage_mode", "local_filesystem"),
                 },
                 "apis": {
                     "locket": _svc_status("locket_api", bool(getattr(config, "SECRET_KEY", ""))),
@@ -539,15 +542,16 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
     import web_server
 
     if path == "/api/admin/logout":
+        actor = handler._require_permission("", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
         auth = handler.headers.get("Authorization", "")
         if auth.lower().startswith("bearer "):
             adm_sec.revoke_session_token(auth[7:].strip())
-        actor = handler._authenticate_admin_request(params=params, body=body, silent=True)
-        if actor:
-            adm_sec.record_audit_log(
-                actor=actor["username"], role=actor["role"], action="admin_logout",
-                module="auth", result="ok", ip=handler._get_client_ip(),
-            )
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="admin_logout",
+            module="auth", result="ok", ip=handler._get_client_ip(),
+        )
         handler._send_json(200, {"ok": True})
         return True
 

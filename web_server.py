@@ -50,7 +50,7 @@ def set_bot_context(bot, loop):
 
 
 def _get_frames_library_paths() -> tuple[str, str]:
-    base_dir = os.path.join(os.path.dirname(__file__), "data")
+    base_dir = getattr(config, "DATA_DIR", os.path.join(os.path.dirname(__file__), "data"))
     return os.path.join(base_dir, "frames.json"), os.path.join(base_dir, "frames.backup.json")
 
 
@@ -351,6 +351,8 @@ _IP_BANNED = {}
 _ADMIN_PIN_FAILS = defaultdict(list)
 _ADMIN_PIN_BANNED = {}
 _UPLOAD_REQUESTS = defaultdict(list)
+DB_AUTH_BRUTEFORCE = os.path.join(getattr(config, "DATA_DIR", os.path.join(os.path.dirname(__file__), "data")), "auth_bruteforce.json")
+_AUTH_BF_CACHE_KEY: tuple[str, float] | None = None
 
 _MEDIA_SECRET_SEED = (
     str(getattr(config, "SECRET_KEY", "") or "")
@@ -566,6 +568,74 @@ def _get_admin_pin() -> str:
     return str(getattr(config, "ADMIN_PIN", "") or "").strip()
 
 
+def _sync_bruteforce_state_locked(now: float) -> None:
+    global _AUTH_BF_CACHE_KEY
+    try:
+        mtime = os.path.getmtime(DB_AUTH_BRUTEFORCE) if os.path.exists(DB_AUTH_BRUTEFORCE) else -1.0
+    except OSError:
+        mtime = -1.0
+    key = (DB_AUTH_BRUTEFORCE, mtime)
+    if _AUTH_BF_CACHE_KEY != key:
+        _ADMIN_PIN_FAILS.clear()
+        _ADMIN_PIN_BANNED.clear()
+        try:
+            with open(DB_AUTH_BRUTEFORCE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            data = {}
+        if isinstance(data, dict):
+            fails = data.get("fails") or {}
+            banned = data.get("banned") or {}
+            if isinstance(fails, dict):
+                for ip_k, ts_list in fails.items():
+                    if isinstance(ts_list, list):
+                        valid = [float(t) for t in ts_list if now - float(t) < 900]
+                        if valid:
+                            _ADMIN_PIN_FAILS[str(ip_k)] = valid
+            if isinstance(banned, dict):
+                for ip_k, until_ts in banned.items():
+                    try:
+                        if float(until_ts) > now:
+                            _ADMIN_PIN_BANNED[str(ip_k)] = float(until_ts)
+                    except Exception:
+                        pass
+        _AUTH_BF_CACHE_KEY = key
+
+
+def _save_bruteforce_state_locked(now: float) -> None:
+    global _AUTH_BF_CACHE_KEY
+    import tempfile
+    parent = os.path.dirname(DB_AUTH_BRUTEFORCE)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    clean_fails = {
+        k: [t for t in v if now - t < 900]
+        for k, v in _ADMIN_PIN_FAILS.items()
+        if any(now - t < 900 for t in v)
+    }
+    clean_banned = {k: v for k, v in _ADMIN_PIN_BANNED.items() if v > now}
+    _ADMIN_PIN_FAILS.clear()
+    _ADMIN_PIN_FAILS.update(clean_fails)
+    _ADMIN_PIN_BANNED.clear()
+    _ADMIN_PIN_BANNED.update(clean_banned)
+    payload = {"fails": clean_fails, "banned": clean_banned}
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent or ".", delete=False) as tf:
+            tmp = tf.name
+            try:
+                json.dump(payload, tf, ensure_ascii=False, indent=2)
+                tf.close()
+                os.replace(tmp, DB_AUTH_BRUTEFORCE)
+            finally:
+                if not tf.closed:
+                    tf.close()
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+        _AUTH_BF_CACHE_KEY = (DB_AUTH_BRUTEFORCE, os.path.getmtime(DB_AUTH_BRUTEFORCE))
+    except Exception:
+        _AUTH_BF_CACHE_KEY = None
+
+
 def check_ip_rate_limit(ip: str, max_requests: int = 60, window_secs: int = 60) -> tuple[bool, str]:
     now = time.time()
     with _RATE_LIMIT_LOCK:
@@ -578,10 +648,14 @@ def check_ip_rate_limit(ip: str, max_requests: int = 60, window_secs: int = 60) 
         timestamps = [t for t in _IP_REQUESTS[ip] if now - t < window_secs]
         timestamps.append(now)
         _IP_REQUESTS[ip] = timestamps
-        if len(_IP_REQUESTS) > 2000:
+        if len(_IP_REQUESTS) > 500:
             stale = [k for k, v in _IP_REQUESTS.items() if not v or (now - v[-1] > 300)]
             for k in stale:
                 del _IP_REQUESTS[k]
+        if len(_IP_BANNED) > 500:
+            stale_b = [k for k, v in _IP_BANNED.items() if v <= now]
+            for k in stale_b:
+                del _IP_BANNED[k]
         if len(timestamps) > max_requests:
             _IP_BANNED[ip] = now + 900
             return False, "Tần suất yêu cầu bất thường. IP của bạn đã bị tạm khóa 15 phút để đảm bảo an toàn."
@@ -592,21 +666,27 @@ def check_ip_rate_limit(ip: str, max_requests: int = 60, window_secs: int = 60) 
 def check_admin_pin_bruteforce(ip: str) -> tuple[bool, str]:
     now = time.time()
     with _RATE_LIMIT_LOCK:
+        _sync_bruteforce_state_locked(now)
         ban_until = _ADMIN_PIN_BANNED.get(ip, 0)
         if ban_until > now:
             rem = int(ban_until - now)
-            return False, f"Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau {rem} giây."
+            return False, f"Bạn đã nhập sai thông tin đăng nhập quá nhiều lần. Vui lòng thử lại sau {rem} giây."
         if ip in _ADMIN_PIN_BANNED:
             del _ADMIN_PIN_BANNED[ip]
+            _save_bruteforce_state_locked(now)
         return True, ""
 
 
 def record_admin_pin_result(ip: str, success: bool) -> None:
     now = time.time()
     with _RATE_LIMIT_LOCK:
+        _sync_bruteforce_state_locked(now)
         if success:
+            changed = (ip in _ADMIN_PIN_FAILS) or (ip in _ADMIN_PIN_BANNED)
             _ADMIN_PIN_FAILS.pop(ip, None)
             _ADMIN_PIN_BANNED.pop(ip, None)
+            if changed:
+                _save_bruteforce_state_locked(now)
             return
         fails = [t for t in _ADMIN_PIN_FAILS[ip] if now - t < 900]
         fails.append(now)
@@ -614,6 +694,7 @@ def record_admin_pin_result(ip: str, success: bool) -> None:
         if len(fails) >= 5:
             _ADMIN_PIN_BANNED[ip] = now + 900
             _ADMIN_PIN_FAILS.pop(ip, None)
+        _save_bruteforce_state_locked(now)
 
 
 def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 600) -> tuple[bool, str]:
@@ -624,6 +705,10 @@ def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 6
             return False, "Bạn đã tải lên quá nhiều ảnh trong thời gian ngắn. Vui lòng thử lại sau ít phút."
         times.append(now)
         _UPLOAD_REQUESTS[ip] = times
+        if len(_UPLOAD_REQUESTS) > 500:
+            stale_u = [k for k, v in _UPLOAD_REQUESTS.items() if not v or (now - v[-1] > window_secs)]
+            for k in stale_u:
+                del _UPLOAD_REQUESTS[k]
         return True, ""
 
 
@@ -734,10 +819,64 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return cf_ip.strip()
         return self.client_address[0] if self.client_address else "127.0.0.1"
 
+    def _is_admin_route(self) -> bool:
+        try:
+            req_path = urlparse(getattr(self, "path", "") or "").path or ""
+        except Exception:
+            req_path = ""
+        return req_path == "/api/admin" or req_path.startswith("/api/admin/")
+
+    def _resolve_allowed_admin_origin(self) -> str:
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return ""
+        try:
+            p = urlparse(origin)
+        except Exception:
+            return ""
+        if p.scheme not in ("http", "https") or not p.netloc:
+            return ""
+        host_only = p.hostname.lower() if p.hostname else ""
+        netloc_l = p.netloc.lower()
+
+        req_host = (self.headers.get("Host") or "").strip().lower()
+        if req_host and netloc_l == req_host:
+            return origin
+
+        base_web = str(getattr(config, "WEBSITE_URL", "") or "").strip()
+        if base_web:
+            try:
+                web_p = urlparse(base_web)
+                web_host = (web_p.hostname or "").lower()
+                if web_host and (host_only == web_host or host_only == f"www.{web_host}" or f"www.{host_only}" == web_host):
+                    return origin
+            except Exception:
+                pass
+
+        extra = str(os.getenv("ALLOWED_ADMIN_ORIGINS", "") or "").strip()
+        if extra:
+            for item in extra.split(","):
+                it = item.strip().rstrip("/")
+                if it and origin.rstrip("/").lower() == it.lower():
+                    return origin
+
+        if host_only in ("localhost", "127.0.0.1") or host_only.endswith(".onrender.com"):
+            return origin
+        return ""
+
     def _send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Admin-Pin, X-Admin-PIN, X-CSRF-Token, X-Locket-User")
+        if self._is_admin_route():
+            allowed_origin = self._resolve_allowed_admin_origin()
+            if allowed_origin:
+                self.send_header("Access-Control-Allow-Origin", allowed_origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Credentials", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token")
+        else:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token, X-Locket-User")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-XSS-Protection", "1; mode=block")
@@ -746,15 +885,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "geolocation=(), camera=(), microphone=(), payment=()")
 
     def _extract_admin_pin(self, params: dict | None = None, body: dict | None = None, explicit_pin: str = "") -> str:
-        hdr_pin = (self.headers.get("X-Admin-PIN") or self.headers.get("X-Admin-Pin") or "").strip()
-        if hdr_pin:
-            return hdr_pin
-        if explicit_pin:
-            return explicit_pin.strip()
-        if isinstance(body, dict) and body.get("pin") is not None:
-            return str(body.get("pin") or "").strip()
-        if isinstance(params, dict):
-            return str(params.get("pin", [""])[0] or "").strip()
+        # Không cho phép truyền PIN qua query string, body JSON hoặc header cho API quản trị (trừ /api/admin/login)
         return ""
 
     def _is_valid_admin_pin(self, pin: str) -> bool:
@@ -786,29 +917,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._current_admin_actor = actor
                 return actor
             if not silent:
-                self._send_json(401, {"ok": False, "error": err_tok or "Phiên đăng nhập hết hạn."})
+                self._send_json(401, {"ok": False, "error": err_tok or "Phiên đăng nhập hết hạn hoặc đã bị thu hồi."})
             return None
 
-        pin = self._extract_admin_pin(params=params, body=body, explicit_pin=explicit_pin)
-        if not self._is_valid_admin_pin(pin):
-            if pin:
-                record_admin_pin_result(client_ip, False)
-            if not silent:
-                self._send_json(401, {"ok": False, "error": "Chưa đăng nhập hoặc mã PIN không chính xác."})
-            return None
-
-        record_admin_pin_result(client_ip, True)
-        actor = {
-            "username": "superadmin",
-            "display_name": "Super Admin Master",
-            "role": adm_sec.ROLE_SUPER_ADMIN,
-            "permissions": list(adm_sec.ALL_MODULES),
-            "is_active": True,
-            "auth_type": "pin",
-            "csrf": "",
-        }
-        self._current_admin_actor = actor
-        return actor
+        if not silent:
+            self._send_json(401, {"ok": False, "error": "Yêu cầu xác thực Bearer Session Token hợp lệ."})
+        return None
 
     def _require_permission(
         self,
@@ -821,7 +935,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         actor = self._authenticate_admin_request(params=params, body=body, explicit_pin=explicit_pin)
         if not actor:
             return None
-        if require_csrf and actor.get("auth_type") == "session":
+        if require_csrf:
             csrf_hdr = (self.headers.get("X-CSRF-Token") or "").strip()
             expected_csrf = str(actor.get("csrf") or "")
             if not expected_csrf or not csrf_hdr or not hmac.compare_digest(csrf_hdr.encode("utf-8"), expected_csrf.encode("utf-8")):
@@ -857,9 +971,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         )
 
     def _require_vip_or_admin(self, params: dict | None = None) -> bool:
-        hdr_pin = (self.headers.get("X-Admin-PIN") or self.headers.get("X-Admin-Pin") or "").strip()
-        param_pin = str((params or {}).get("pin", [""])[0] or "").strip()
-        if hdr_pin or param_pin:
+        auth_hdr = (self.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
             return self._require_admin(params=params)
         ident = ""
         if isinstance(params, dict):
@@ -1472,6 +1585,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "footer_text": sys_cfg.get("footer_text", ""),
                     "hero_notice": sys_cfg.get("hero_notice", ""),
                     "menu_links": sys_cfg.get("menu_links", []),
+                    "disabled_products": sys_cfg.get("disabled_products", []),
                     "disabled_features": sys_cfg.get("disabled_features", []),
                 },
                 "zalo_group_url": getattr(config, "ZALO_GROUP_URL", "").strip(),
@@ -2495,9 +2609,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # API Admin: Thông tin cấu hình hệ thống
+        # API Admin: Thông tin cấu hình hệ thống (chỉ quyền system_settings / SUPER_ADMIN)
         if path == "/api/admin/system_info":
-            if not self._require_permission("analytics", params=params):
+            if not self._require_permission("system_settings", params=params):
                 return
 
             self._send_json(200, {
@@ -2583,14 +2697,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
         # Xử lý riêng Upload Multipart/JSON cho file 3D LUT (.cube) trước khi đọc body JSON
         ctype = self.headers.get("Content-Type", "")
         if path == "/api/admin/ctv/filters/upload" and "multipart/form-data" in ctype.lower():
-            pin_header = (self.headers.get("X-Admin-PIN") or self.headers.get("X-Admin-Pin") or params.get("pin", [""])[0] or "").strip()
+            if not self._require_permission("api_ops", params=params, require_csrf=True):
+                return
             try:
                 fields, file_bytes, filename = self._read_multipart_form()
             except ValueError as e_mp:
                 self._send_json(400, {"ok": False, "error": str(e_mp)})
-                return
-            pin = (pin_header or fields.get("pin") or "").strip()
-            if not self._require_permission("api_ops", params=params, explicit_pin=pin, require_csrf=True):
                 return
             if not file_bytes or not filename.lower().endswith(".cube"):
                 self._send_json(400, {"ok": False, "error": "Vui lòng tải lên file 3D LUT định dạng .cube (tối đa 20MB)."})
@@ -2598,8 +2710,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
             lut_name = fields.get("name", "").strip()
             try:
                 res = api.ctv_upload_filter(file_bytes=file_bytes, filename=filename, name=lut_name)
+                self._audit_admin("ctv_upload_filter", "api_ops", filename, {"name": lut_name})
                 self._send_json(200, res)
             except Exception as e_up:
+                self._audit_admin("ctv_upload_filter", "api_ops", filename, {"error": str(e_up)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_up)})
             return
 
@@ -2756,6 +2870,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             created_items = db.add_codes_batch(code_list, discount_pct, max_uses)
+            self._audit_admin(
+                "add_code", "codes",
+                ",".join([it["code"] for it in created_items])[:120],
+                {"count": len(created_items), "discount_pct": discount_pct, "max_uses": max_uses},
+            )
             self._send_json(200, {
                 "ok": True, 
                 "count": len(created_items),
@@ -2878,6 +2997,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         service="spotify",
                         note=note or f"Admin manual combo Spotify for {sp_target}"
                     )
+                    self._audit_admin(
+                        "manual_activate", "api_ops",
+                        f"{lk_target}|{sp_target}",
+                        {"service": "combo", "packages": [lk_pkg, sp_pkg]},
+                    )
                     self._send_json(200, {
                         "ok": True,
                         "data": {"locket": res_lk, "spotify": res_sp},
@@ -2894,12 +3018,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         service=service,
                         note=note or f"Admin manual activation for {clean_target}"
                     )
+                    self._audit_admin(
+                        "manual_activate", "api_ops", clean_target,
+                        {"service": service, "package_code": package_code},
+                    )
                     self._send_json(200, {
                         "ok": True,
                         "data": res,
                         "message": f"Kích hoạt thành công {clean_target} lên gói {package_code} ({service}) trên máy chủ!"
                     })
             except Exception as e:
+                self._audit_admin("manual_activate", "api_ops", username, {"error": str(e)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e)})
             return
 
@@ -3034,6 +3163,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             db.update_order(order_id, **upd)
             if not approve_now:
+                self._audit_admin("update_order_account", "orders", f"ORDER_{order_id}", {"new_account": clean_acc, "approve": False})
                 self._send_json(200, {"ok": True, "message": f"Đã cập nhật tài khoản đơn ORDER_{order_id} thành {clean_acc}!"})
                 return
 
@@ -3048,11 +3178,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 else:
                     ok_act, msg_act = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
+                self._audit_admin(
+                    "update_order_account", "orders", f"ORDER_{order_id}",
+                    {"new_account": clean_acc, "approve": True, "ok": ok_act, "msg": str(msg_act)[:120]},
+                    result="ok" if ok_act else "error",
+                )
                 if ok_act:
                     self._send_json(200, {"ok": True, "message": f"Đã sửa thành [{clean_acc}] và kích hoạt thành công đơn ORDER_{order_id}!"})
                 else:
                     self._send_json(400, {"ok": False, "error": f"Đã lưu [{clean_acc}] nhưng lỗi kích hoạt API: {msg_act}"})
             except Exception as e_act:
+                self._audit_admin("update_order_account", "orders", f"ORDER_{order_id}", {"new_account": clean_acc, "error": str(e_act)}, result="error")
                 self._send_json(500, {"ok": False, "error": f"Đã lưu [{clean_acc}], lỗi kích hoạt: {e_act}"})
             return
 
@@ -3182,6 +3318,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         }
                         for tx in txs[:5]
                     ]
+                    self._audit_admin("test_sepay", "api_ops", "sepay_api", {"tx_count": len(txs)}, result="ok")
                     self._send_json(200, {
                         "ok": True,
                         "sepay_ok": True,
@@ -3192,6 +3329,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "message": f"SePay Live 200 OK · Nhận {len(txs)} giao dịch gần nhất!",
                     })
             except Exception as e_sp:
+                self._audit_admin("test_sepay", "api_ops", "sepay_api", {"error": str(e_sp)}, result="error")
                 self._send_json(200, {
                     "ok": False,
                     "sepay_ok": False,
@@ -3304,8 +3442,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     active=active,
                     frame_id=frame_id,
                 )
+                self._audit_admin("ctv_save_frame", "api_ops", frame_id or name or url_img[:80], {"target_uid": target_uid, "active": active})
                 self._send_json(200, res)
             except Exception as e_fr:
+                self._audit_admin("ctv_save_frame", "api_ops", frame_id or name, {"error": str(e_fr)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_fr)})
             return
 
@@ -3319,8 +3459,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             try:
                 res = api.ctv_delete_frame(frame_id)
+                self._audit_admin("ctv_delete_frame", "api_ops", frame_id)
                 self._send_json(200, res)
             except Exception as e_dfr:
+                self._audit_admin("ctv_delete_frame", "api_ops", frame_id, {"error": str(e_dfr)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_dfr)})
             return
 
@@ -3342,6 +3484,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             ))
             rep.pop("snapshot", None)
             rep.pop("approved_snapshot", None)
+            self._audit_admin("sync_all_upstream", "api_ops", "locket.2707226.xyz", {"apply_changes": apply_changes, "ok": rep.get("ok")})
             self._send_json(200, rep)
             return
 
@@ -3366,6 +3509,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             rep = dict(dismiss_upstream_alert())
             rep.pop("snapshot", None)
             rep.pop("approved_snapshot", None)
+            self._audit_admin("dismiss_upstream_alert", "api_ops", "locket.2707226.xyz")
             self._send_json(200, rep)
             return
 
@@ -3434,6 +3578,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if action == "clear"
                 else f"Đã đồng bộ thành công {len(normalized)} khung mẫu từ web chính!"
             )
+            self._audit_admin("sync_frame_library", "api_ops", action, {"count": len(normalized)})
             self._send_json(200, {
                 "ok": True,
                 "count": len(normalized),
@@ -3467,8 +3612,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     caption_id=str(body.get("caption_id") or body.get("id") or "").strip(),
                     group_name=str(body.get("groupName") or "").strip(),
                 )
+                self._audit_admin("ctv_save_caption", "api_ops", text_val[:80], {"target_uid": target_uid or uid_val, "active": bool(body.get("active", True))})
                 self._send_json(200, res)
             except Exception as e_cp:
+                self._audit_admin("ctv_save_caption", "api_ops", text_val[:80], {"error": str(e_cp)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_cp)})
             return
 
@@ -3483,8 +3630,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             try:
                 res = api.ctv_delete_caption(caption_id, uid=uid_val)
+                self._audit_admin("ctv_delete_caption", "api_ops", caption_id, {"uid": uid_val})
                 self._send_json(200, res)
             except Exception as e_dcp:
+                self._audit_admin("ctv_delete_caption", "api_ops", caption_id, {"error": str(e_dcp)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_dcp)})
             return
 
@@ -3499,8 +3648,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             try:
                 res = api.ctv_toggle_filter(filter_id=filter_id, enabled=enabled)
+                self._audit_admin("ctv_toggle_filter", "api_ops", filter_id, {"enabled": enabled})
                 self._send_json(200, res)
             except Exception as e_tg:
+                self._audit_admin("ctv_toggle_filter", "api_ops", filter_id, {"error": str(e_tg)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_tg)})
             return
 
@@ -3522,8 +3673,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self._send_json(413, {"ok": False, "error": "Dung lượng file vượt quá 20MB!"})
                     return
                 res = api.ctv_upload_filter(file_bytes=file_bytes, filename=filename, name=lut_name)
+                self._audit_admin("ctv_upload_filter", "api_ops", filename, {"name": lut_name})
                 self._send_json(200, res)
             except Exception as e_b64:
+                self._audit_admin("ctv_upload_filter", "api_ops", filename, {"error": str(e_b64)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_b64)})
             return
 
@@ -3538,15 +3691,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             try:
                 res = api.ctv_upload_filter_from_url(external_url=ext_url, name=lut_name)
+                self._audit_admin("ctv_upload_filter_url", "api_ops", ext_url[:120], {"name": lut_name})
                 self._send_json(200, res)
             except Exception as e_u:
+                self._audit_admin("ctv_upload_filter_url", "api_ops", ext_url[:120], {"error": str(e_u)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e_u)})
             return
 
         # API Upload ảnh khung PNG từ máy tính (Admin RBAC hoặc Khách VIP đã xác thực)
         if path == "/api/upload_frame_image":
-            pin = self._extract_admin_pin(params=params, body=body)
-            has_admin_auth = bool(pin or (self.headers.get("Authorization") or "").lower().startswith("bearer "))
+            has_admin_auth = (self.headers.get("Authorization") or "").strip().lower().startswith("bearer ")
             ident = str(body.get("identifier", "")).strip()
             if has_admin_auth:
                 if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):

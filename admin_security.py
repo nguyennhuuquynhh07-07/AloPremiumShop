@@ -20,9 +20,18 @@ import config
 
 _SEC_LOCK = threading.RLock()
 
-DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+DATA_DIR = getattr(config, "DATA_DIR", os.path.join(os.path.dirname(__file__), "data"))
 DB_ADMIN_ACCOUNTS = os.path.join(DATA_DIR, "admin_accounts.json")
 DB_AUDIT_LOGS = os.path.join(DATA_DIR, "audit_logs.json")
+DB_REVOKED_TOKENS = os.path.join(DATA_DIR, "revoked_tokens.json")
+
+
+def security_lock() -> threading.RLock:
+    return _SEC_LOCK
+
+
+def sync_env_super_admin() -> dict:
+    return get_admin_accounts_raw()
 
 ROLE_SUPER_ADMIN = "SUPER_ADMIN"
 ROLE_ADMIN = "ADMIN"
@@ -71,6 +80,7 @@ DEFAULT_ROLE_PERMISSIONS = {
 }
 
 _REVOKED_TOKENS: dict[str, float] = {}
+_REVOKED_CACHE_KEY: tuple[str, float] | None = None
 _SESSION_TTL_SECONDS = 8 * 3600
 
 # Ring-buffer log hệ thống và API telemetry
@@ -374,6 +384,11 @@ def save_admin_account(
         rec["updated_at"] = now_iso
         if password:
             rec["password_hash"] = hash_password(password)
+            rec["tokens_valid_after"] = time.time()
+        if existing and existing.get("is_active", True) and not rec["is_active"]:
+            rec["tokens_valid_after"] = time.time()
+        if existing and existing.get("role") != role_u:
+            rec["tokens_valid_after"] = time.time()
 
         accounts[uname] = rec
         _save_json(DB_ADMIN_ACCOUNTS, accounts)
@@ -460,14 +475,47 @@ def _signing_key() -> bytes:
     return hashlib.sha256(seed.encode("utf-8")).digest()
 
 
+def _sync_revoked_tokens_locked() -> dict[str, float]:
+    global _REVOKED_CACHE_KEY
+    try:
+        mtime = os.path.getmtime(DB_REVOKED_TOKENS) if os.path.exists(DB_REVOKED_TOKENS) else -1.0
+    except OSError:
+        mtime = -1.0
+    key = (DB_REVOKED_TOKENS, mtime)
+    if _REVOKED_CACHE_KEY != key:
+        disk_data = _load_json(DB_REVOKED_TOKENS, {})
+        now = time.time()
+        cleaned: dict[str, float] = {}
+        if isinstance(disk_data, dict):
+            for k, v in disk_data.items():
+                try:
+                    fv = float(v)
+                    if fv >= now:
+                        cleaned[str(k)] = fv
+                except Exception:
+                    pass
+        for k, v in list(_REVOKED_TOKENS.items()):
+            try:
+                if float(v) >= now:
+                    cleaned[str(k)] = max(cleaned.get(str(k), 0.0), float(v))
+            except Exception:
+                pass
+        _REVOKED_TOKENS.clear()
+        _REVOKED_TOKENS.update(cleaned)
+        _REVOKED_CACHE_KEY = key
+    return _REVOKED_TOKENS
+
+
 def issue_admin_session(user_view: dict) -> dict:
-    now = int(time.time())
+    now_f = time.time()
+    now = int(now_f)
     csrf_tok = secrets.token_urlsafe(24)
     jti = secrets.token_hex(12)
     payload = {
         "sub": user_view["username"],
         "role": user_view["role"],
         "iat": now,
+        "iat_ts": now_f,
         "exp": now + _SESSION_TTL_SECONDS,
         "jti": jti,
         "csrf": csrf_tok,
@@ -484,6 +532,7 @@ def issue_admin_session(user_view: dict) -> dict:
 
 
 def revoke_session_token(token: str) -> None:
+    global _REVOKED_CACHE_KEY
     if not token or "." not in token:
         return
     try:
@@ -494,10 +543,16 @@ def revoke_session_token(token: str) -> None:
         exp = float(payload.get("exp") or time.time() + 3600)
         if jti:
             with _SEC_LOCK:
+                _sync_revoked_tokens_locked()
                 _REVOKED_TOKENS[jti] = exp
                 now = time.time()
-                for k in [kk for kk, v in _REVOKED_TOKENS.items() if v < now]:
+                for k in [kk for kk, v in _REVOKED_TOKENS.items() if float(v) < now]:
                     del _REVOKED_TOKENS[k]
+                _save_json(DB_REVOKED_TOKENS, _REVOKED_TOKENS)
+                try:
+                    _REVOKED_CACHE_KEY = (DB_REVOKED_TOKENS, os.path.getmtime(DB_REVOKED_TOKENS))
+                except OSError:
+                    _REVOKED_CACHE_KEY = None
     except Exception:
         pass
 
@@ -519,12 +574,18 @@ def verify_session_token(token: str) -> tuple[bool, dict | None, str]:
             return False, None, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
         jti = payload.get("jti")
         with _SEC_LOCK:
-            if jti and jti in _REVOKED_TOKENS:
+            revoked = _sync_revoked_tokens_locked()
+            if jti and jti in revoked:
                 return False, None, "Phiên đăng nhập đã bị thu hồi."
 
         acc = get_admin_account(payload.get("sub", ""))
         if not acc or not acc.get("is_active", True):
             return False, None, "Tài khoản quản trị đã bị khóa hoặc không tồn tại."
+
+        tva = float(acc.get("tokens_valid_after") or 0)
+        tok_ts = float(payload.get("iat_ts") or payload.get("iat") or 0)
+        if tva > 0 and tok_ts < tva:
+            return False, None, "Phiên đăng nhập đã bị thu hồi do thay đổi bảo mật tài khoản."
 
         view = _sanitize_account_view(acc)
         view["csrf"] = payload.get("csrf", "")

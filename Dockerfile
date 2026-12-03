@@ -11,5 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Sao chép mã nguồn
 COPY . .
 
-# Chạy bot Telegram
+# Khai báo port web server mặc định (Render truyền $PORT) và mount point cho Persistent Disk
+EXPOSE 8080
+VOLUME ["/var/data"]
+
+# Chạy bot Telegram + HTTP Server
 CMD ["python", "-u", "bot.py"]

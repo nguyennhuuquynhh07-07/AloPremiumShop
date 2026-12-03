@@ -7,6 +7,15 @@ services:
     healthCheckPath: /health
     buildCommand: pip install -r requirements.txt
     startCommand: python bot.py
+    # Lưu ý Render Persistent Disk (Starter+ plan trở lên mới hỗ trợ disk):
+    # Không bật mặc định trong repo để tránh tự ý phát sinh chi phí.
+    # Khi nâng cấp Starter plan, bỏ comment block bên dưới và đổi DATA_DIR thành /var/data:
+    # disk:
+    #   name: premiumstores-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: DATA_DIR
+        value: data

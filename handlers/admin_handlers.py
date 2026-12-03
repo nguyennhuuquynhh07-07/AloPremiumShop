@@ -60,7 +60,17 @@ def build_admin_menu_text() -> tuple[str, int]:
         header += f"🔔 <b>Đang có {pending_count} đơn hàng chờ xử lý!</b> Bấm nút 'Duyệt đơn chờ' để kích hoạt ngay.\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
 
     free_state = "🟢 <b>ĐANG MỞ</b> (Khách có thể tải Free 0đ)" if db.is_free_tier_enabled() else "🚫 <b>TẠM ĐÓNG</b> (Đang ẩn/chặn tải Free 0đ)"
-    header += f"🎁 Gói Locket Gold Free (0đ): {free_state}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    sys_cfg = db.get_system_settings()
+    web_txt = "🔴 TẮT" if not sys_cfg.get("website_enabled", True) else ("🛠️ BẢO TRÌ" if sys_cfg.get("maintenance_mode", False) else "🟢 BẬT")
+    bot_txt = "🟢 BẬT" if sys_cfg.get("bot_enabled", True) else "🔴 TẮT"
+    pay_txt = "🟢 BẬT" if sys_cfg.get("payments_enabled", True) else "⏸️ TẠM NGƯNG"
+    db_ov = db.get_db_overview()
+    disk_txt = "💾 Disk" if db_ov.get("is_persistent_mount") else ("⚠️ Ephemeral" if db_ov.get("on_render") else "📁 Local")
+    header += (
+        f"🎁 Gói Locket Gold Free (0đ): {free_state}\n"
+        f"⚙️ Web: {web_txt} | 🤖 Bot: {bot_txt} | 💳 Thanh toán: {pay_txt} | {disk_txt}\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    )
 
     admin_controls = (
         "<b>Lệnh quản trị nhanh</b>\n"

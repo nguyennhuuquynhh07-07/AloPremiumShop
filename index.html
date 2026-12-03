@@ -941,7 +941,7 @@
                 <div class="mt-4 pt-3 border-t border-[#F0E4C8]">
                     <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button type="button" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" id="quickResetShortcutBtn" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🔄 Cài lại DNS / Đổi máy
                         </button>
                         <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
@@ -1061,7 +1061,7 @@
                     </button>
 
                     <!-- Ô NHẬP MÃ GIẢM GIÁ (COUPON) -->
-                    <div class="pt-3 border-t border-[#F0E4C8]">
+                    <div id="couponBoxWrapper" class="pt-3 border-t border-[#F0E4C8]">
                         <label class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2 flex items-center justify-between">
                             <span class="flex items-center gap-1.5">
                                 <span>🎟️</span> Mã giảm giá:
@@ -3114,6 +3114,7 @@
     <!-- FOOTER -->
     <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] py-8 text-center text-xs text-[#6E6659]">
         <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
+        <div id="footerMenuLinks" class="hidden mt-2 flex flex-wrap items-center justify-center gap-3 text-xs"></div>
         <p class="mt-1.5">Hỗ trợ CSKH 24/7 qua Telegram: <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] underline font-bold">@nguyennhuquynh28</a> • <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a></p>
     </footer>
 
@@ -4892,15 +4893,86 @@
                     }
                     syncZaloGroupElements(data.zalo_group_url, data.zalo_group_qr);
 
-                    // Đồng bộ cấu hình Website Management (SEO, Footer, Thông báo, Sản phẩm bật/tắt)
+                    // Đồng bộ cấu hình Website Management (SEO, Footer, Thông báo, Sản phẩm/Tính năng bật/tắt)
                     if (data.website_meta) {
                         const wm = data.website_meta;
+                        window.websiteMetaConfig = wm;
                         if (wm.seo_title) document.title = wm.seo_title;
+                        if (wm.seo_description) {
+                            const metaDesc = document.querySelector('meta[name="description"]');
+                            if (metaDesc) metaDesc.setAttribute('content', wm.seo_description);
+                        }
                         const ftEl = document.getElementById('footerBrandText');
                         if (ftEl && wm.footer_text) ftEl.textContent = wm.footer_text;
                         if (wm.hero_notice && document.getElementById('topPromoText')) {
                             const tpEl = document.getElementById('topPromoText');
                             if (tpEl && !data.banner?.text) tpEl.textContent = wm.hero_notice;
+                        }
+                        const disFeatures = Array.isArray(wm.disabled_features) ? wm.disabled_features : [];
+                        const resetDisabled = disFeatures.includes('reset_device');
+                        const btnResetTab = document.getElementById('tabBtn_spotify_reset');
+                        const btnResetShort = document.getElementById('quickResetShortcutBtn');
+                        if (btnResetTab) btnResetTab.classList.toggle('hidden', resetDisabled);
+                        if (btnResetShort) btnResetShort.classList.toggle('hidden', resetDisabled);
+
+                        const couponDisabled = disFeatures.includes('coupon');
+                        const couponWrap = document.getElementById('couponBoxWrapper');
+                        if (couponWrap) couponWrap.classList.toggle('hidden', couponDisabled);
+                        if (couponDisabled && typeof clearCoupon === 'function') clearCoupon();
+
+                        if (disFeatures.includes('free_tier')) {
+                            syncFreeTierUI(false);
+                        }
+
+                        const studioDisabled = disFeatures.includes('studio');
+                        const btnFeatTab = document.getElementById('tabBtn_features');
+                        if (btnFeatTab) btnFeatTab.classList.toggle('hidden', studioDisabled);
+
+                        const disProducts = Array.isArray(wm.disabled_products) ? wm.disabled_products : [];
+                        ['locket', 'spotify', 'locket_spotify', 'locket_ai'].forEach(pk => {
+                            const isDis = disProducts.includes(pk);
+                            ['card_', 'quickTab_', 'dot_'].forEach(prefix => {
+                                const el = document.getElementById(prefix + pk);
+                                if (el) el.classList.toggle('hidden', isDis);
+                            });
+                        });
+
+                        if (wm.payments_enabled === false) {
+                            const payBtn = document.getElementById('btnOpenPayment');
+                            if (payBtn) {
+                                payBtn.disabled = true;
+                                payBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                            }
+                            const errMsg = document.getElementById('accountErrorMsg');
+                            if (errMsg) {
+                                errMsg.textContent = '⏸ Hệ thống đang tạm ngưng nhận thanh toán mới. Vui lòng thử lại sau.';
+                                errMsg.classList.remove('hidden');
+                            }
+                        }
+                        if (Array.isArray(wm.menu_links)) {
+                            const fMenu = document.getElementById('footerMenuLinks');
+                            if (fMenu) {
+                                const validLinks = wm.menu_links.filter(it => it && typeof it.label === 'string' && it.label.trim());
+                                if (validLinks.length) {
+                                    fMenu.innerHTML = '';
+                                    validLinks.forEach(it => {
+                                        const rawHref = String(it.href || '#').trim();
+                                        const safeHref = (/^(https?:\/\/|\/|#)/i.test(rawHref) && !rawHref.startsWith('//')) ? rawHref : '#';
+                                        const a = document.createElement('a');
+                                        a.href = safeHref;
+                                        if (safeHref.startsWith('http')) {
+                                            a.target = '_blank';
+                                            a.rel = 'noopener noreferrer';
+                                        }
+                                        a.className = 'text-[#D97706] hover:underline font-bold';
+                                        a.textContent = it.label.trim();
+                                        fMenu.appendChild(a);
+                                    });
+                                    fMenu.classList.remove('hidden');
+                                } else {
+                                    fMenu.classList.add('hidden');
+                                }
+                            }
                         }
                     }
 
@@ -4930,11 +5002,17 @@
             } else if (h === '#lookup' || h === '#section_lookup') {
                 switchMainTab('lookup');
             } else if (h === '#reset' || h === '#spotify_reset' || h === '#section_spotify_reset') {
-                switchMainTab('spotify_reset');
+                const disF = Array.isArray(window.websiteMetaConfig?.disabled_features) ? window.websiteMetaConfig.disabled_features : [];
+                if (disF.includes('reset_device')) {
+                    if (typeof showToast === 'function') showToast('🚫 Tính năng Reset thiết bị hiện đang tạm đóng.');
+                } else {
+                    switchMainTab('spotify_reset');
+                }
             } else if (h === '#guide' || h === '#section_guide') {
                 switchMainTab('guide');
             }
-            selectProduct('locket');
+            const firstAvailProd = ['locket', 'locket_spotify', 'spotify'].find(k => Boolean(systemProducts[k])) || Object.keys(systemProducts)[0] || 'locket';
+            selectProduct(firstAvailProd);
         }
 
         // Chọn sản phẩm (locket / spotify / combo / locket_spotify / locket_ai)
@@ -5030,6 +5108,13 @@
             if (prodKey === 'locket_ai') {
                 if (typeof showToast === 'function') {
                     showToast('🚫 Gói VIP ALL-IN-ONE hiện đang tạm đóng! Bạn vui lòng chọn Locket Gold VIP hoặc Combo Duo VIP nhé.');
+                }
+                return;
+            }
+            const disProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
+            if (disProds.includes(prodKey) || (Object.keys(systemProducts || {}).length > 0 && !systemProducts[prodKey])) {
+                if (typeof showToast === 'function') {
+                    showToast('🚫 Sản phẩm này hiện đang tạm đóng bởi Admin. Vui lòng chọn sản phẩm khác!');
                 }
                 return;
             }
@@ -5567,6 +5652,10 @@
 
         // Mở Modal Thanh Toán
         async function openPaymentModal() {
+            if (window.websiteMetaConfig?.payments_enabled === false) {
+                alert('⏸ Hệ thống đang tạm ngưng nhận thanh toán mới. Vui lòng thử lại sau!');
+                return;
+            }
             if (!verifiedAccountData) {
                 alert('Vui lòng bấm nút Kiểm tra tài khoản trước khi thanh toán!');
                 return;

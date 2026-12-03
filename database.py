@@ -11,21 +11,23 @@ from datetime import datetime
 _db_lock = threading.RLock()
 UNPAID_ORDER_STATUSES = ("pending", "waiting_payment", "pending_approval")
 
-from config import DB_ORDERS, DB_STATS
+from config import DATA_DIR, DB_ORDERS, DB_STATS
 
-DB_USERS = "data/users.json"
-DB_CODES = "data/codes.json"
-DB_PRICES = "data/prices.json"
-DB_BANNER = "data/banner.json"
-DB_SETTINGS = "data/settings.json"
-DB_UPSTREAM_SYNC = "data/upstream_sync.json"
-DB_IMPORTED_PACKAGES = "data/imported_packages.json"
+DB_USERS = os.path.join(DATA_DIR, "users.json")
+DB_CODES = os.path.join(DATA_DIR, "codes.json")
+DB_PRICES = os.path.join(DATA_DIR, "prices.json")
+DB_BANNER = os.path.join(DATA_DIR, "banner.json")
+DB_SETTINGS = os.path.join(DATA_DIR, "settings.json")
+DB_UPSTREAM_SYNC = os.path.join(DATA_DIR, "upstream_sync.json")
+DB_IMPORTED_PACKAGES = os.path.join(DATA_DIR, "imported_packages.json")
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 def _ensure(path: str):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
 
 
 def _load(path: str, default):
@@ -371,7 +373,7 @@ def find_all(query: str) -> dict:
 
 # ── TRANSACTIONS (CHỐNG REPLAY ATTACK & GIAN LẬN THANH TOÁN) ──────────────────
 
-DB_TX = "data/used_transactions.json"
+DB_TX = os.path.join(DATA_DIR, "used_transactions.json")
 
 def get_used_tx_ids() -> dict:
     return _load(DB_TX, {})
@@ -432,7 +434,7 @@ def recover_order_payments() -> None:
 
 # ── CAPTION QUOTA MANAGEMENT (5 MIỄN PHÍ + MUA THÊM 10/30 CAPTION) ──────────
 
-DB_CAPTION_QUOTAS = "data/caption_quotas.json"
+DB_CAPTION_QUOTAS = os.path.join(DATA_DIR, "caption_quotas.json")
 
 
 def _normalize_caption_quota_keys(uid: str = "", username: str = "") -> tuple[str, str]:
@@ -899,16 +901,29 @@ def is_feature_enabled(feature: str) -> bool:
 
 
 def is_free_tier_enabled() -> bool:
-    return bool(get_system_settings().get("free_enabled", False))
+    cfg = get_system_settings()
+    if "free_tier" in set(cfg.get("disabled_features") or []):
+        return False
+    return bool(cfg.get("free_enabled", False))
 
 
 def set_free_tier_enabled(enabled: bool) -> dict:
-    return update_system_settings({"free_enabled": bool(enabled)})
+    with _db_lock:
+        cfg = get_system_settings()
+        df = set(cfg.get("disabled_features") or [])
+        if enabled:
+            df.discard("free_tier")
+        else:
+            df.add("free_tier")
+        return update_system_settings({
+            "free_enabled": bool(enabled),
+            "disabled_features": sorted(df),
+        })
 
 
 # ── GHI CHÚ HỖ TRỢ USER (CRM NOTES) ───────────────────────────────────────────
 
-DB_USER_NOTES = "data/user_notes.json"
+DB_USER_NOTES = os.path.join(DATA_DIR, "user_notes.json")
 
 
 def get_all_user_notes() -> dict:
@@ -935,7 +950,7 @@ def set_user_note(user_id: int | str, note: str, support_status: str = "normal")
 
 # ── QUẢN LÝ DATABASE, BACKUP & RESTORE AN TOÀN ────────────────────────────────
 
-DATA_DIR_PATH = os.path.dirname(DB_ORDERS) or "data"
+DATA_DIR_PATH = DATA_DIR
 BACKUPS_DIR = os.path.join(DATA_DIR_PATH, "backups")
 
 
@@ -977,9 +992,22 @@ def get_db_overview() -> dict:
                 "error": err_msg,
                 "updated_at": mtime,
             })
+    is_persistent_mount = False
+    try:
+        is_persistent_mount = bool(os.name != "nt" and os.path.ismount(data_dir))
+    except Exception:
+        is_persistent_mount = False
+    on_render = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
+    storage_mode = (
+        "persistent_disk" if is_persistent_mount
+        else ("render_ephemeral_warning" if on_render else "local_filesystem")
+    )
     return {
         "engine": "JSON File Store (Thread-Safe RLock + Atomic Replace)",
         "data_dir": data_dir,
+        "is_persistent_mount": is_persistent_mount,
+        "on_render": on_render,
+        "storage_mode": storage_mode,
         "connected": os.path.isdir(data_dir) and invalid_count == 0,
         "invalid_files": invalid_count,
         "total_tables": len(tables),
@@ -1059,13 +1087,28 @@ def resolve_safe_backup_path(filename: str) -> str | None:
     return full if os.path.isfile(full) else None
 
 
-def restore_db_backup(filename: str, actor: str = "superadmin") -> tuple[bool, str, dict]:
+def restore_db_backup(
+    filename: str,
+    actor: str = "superadmin",
+    restore_admin_accounts: bool = False,
+) -> tuple[bool, str, dict]:
     import zipfile
+    import admin_security
+
     zpath = resolve_safe_backup_path(filename)
     if not zpath:
         return False, "File sao lưu không tồn tại hoặc tên file không hợp lệ.", {}
 
+    protected_files = {
+        "audit_logs.json",
+        "revoked_tokens.json",
+        "auth_bruteforce.json",
+    }
+    if not restore_admin_accounts:
+        protected_files.add("admin_accounts.json")
+
     parsed_files: dict[str, bytes] = {}
+    skipped_files: list[str] = []
     try:
         with zipfile.ZipFile(zpath, "r") as zf:
             for member in zf.namelist():
@@ -1074,44 +1117,53 @@ def restore_db_backup(filename: str, actor: str = "superadmin") -> tuple[bool, s
                     continue
                 if "/" in member or "\\" in member or not base_name.endswith(".json"):
                     continue
+                if base_name in protected_files:
+                    skipped_files.append(base_name)
+                    continue
                 raw = zf.read(member)
                 json.loads(raw.decode("utf-8"))  # Kiểm tra JSON hợp lệ trước khi đụng dữ liệu thật
                 parsed_files[base_name] = raw
     except Exception as e:
         return False, f"File sao lưu bị lỗi hoặc không hợp lệ: {e}", {}
 
-    if not parsed_files:
+    if not parsed_files and not skipped_files:
         return False, "File sao lưu không chứa bảng dữ liệu JSON nào.", {}
 
     # Bắt buộc sao lưu trạng thái hiện tại trước khi khôi phục
     pre_backup = create_db_backup(actor=actor, label="pre_restore")
 
-    with _db_lock:
-        for fname, raw_bytes in parsed_files.items():
-            # Không ghi đè audit_logs.json để giữ tính bất biến lịch sử kiểm toán
-            if fname == "audit_logs.json":
-                continue
-            target = os.path.join(DATA_DIR_PATH, fname)
-            with tempfile.NamedTemporaryFile(
-                mode="wb", dir=DATA_DIR_PATH, delete=False
-            ) as tf:
-                tmp = tf.name
-                try:
-                    tf.write(raw_bytes)
-                    tf.close()
-                    os.replace(tmp, target)
-                finally:
-                    if not tf.closed:
+    sec_lock = admin_security.security_lock()
+    with sec_lock:
+        with _db_lock:
+            for fname, raw_bytes in parsed_files.items():
+                if fname in protected_files:
+                    continue
+                target = os.path.join(DATA_DIR_PATH, fname)
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", dir=DATA_DIR_PATH, delete=False
+                ) as tf:
+                    tmp = tf.name
+                    try:
+                        tf.write(raw_bytes)
                         tf.close()
-                    if os.path.exists(tmp):
-                        os.unlink(tmp)
-        try:
-            apply_custom_prices()
-        except Exception:
-            pass
+                        os.replace(tmp, target)
+                    finally:
+                        if not tf.closed:
+                            tf.close()
+                        if os.path.exists(tmp):
+                            os.unlink(tmp)
+            try:
+                apply_custom_prices()
+            except Exception:
+                pass
+            try:
+                admin_security.sync_env_super_admin()
+            except Exception:
+                pass
 
-    return True, f"Đã khôi phục {len(parsed_files)} bảng dữ liệu (đã tự sao lưu trước đó vào {pre_backup['filename']}).", {
-        "restored_files": sorted(k for k in parsed_files if k != "audit_logs.json"),
+    return True, f"Đã khôi phục {len(parsed_files)} bảng dữ liệu (đã bảo vệ {len(skipped_files)} file bảo mật, tự sao lưu trước đó vào {pre_backup['filename']}).", {
+        "restored_files": sorted(parsed_files.keys()),
+        "skipped_protected_files": sorted(skipped_files),
         "pre_restore_backup": pre_backup["filename"],
     }
 

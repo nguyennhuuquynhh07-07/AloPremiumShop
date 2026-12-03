@@ -19,7 +19,7 @@
 
             function _wipeSensitiveData() {
                 try {
-                    ['cachedOrders', 'cachedUsers', 'currentPin'].forEach(function (k) {
+                    ['cachedOrders', 'cachedUsers', 'currentSessionToken', 'currentCsrfToken'].forEach(function (k) {
                         try { window[k] = null; } catch (e) {}
                     });
                 } catch (e) {}
@@ -543,7 +543,7 @@
                 <button onclick="switchTab('logs')" id="tabBtn_logs" data-module="logs_view" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🛡️</span> <span>Audit &amp; Error Logs</span></span>
                 </button>
-                <button onclick="switchTab('system')" id="tabBtn_system" data-module="analytics" class="sidebar-nav-btn">
+                <button onclick="switchTab('system')" id="tabBtn_system" data-module="system_settings" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>⚙️</span> <span>System &amp; Phân quyền</span></span>
                 </button>
             </nav>
@@ -2159,7 +2159,7 @@
 
     <!-- JAVASCRIPT LOGIC -->
     <script data-protected="1">
-        let currentPin = sessionStorage.getItem('admin_pin') || '';
+        try { sessionStorage.removeItem('admin_pin'); } catch (e) {}
         let currentSessionToken = sessionStorage.getItem('admin_session_token') || '';
         let currentCsrfToken = sessionStorage.getItem('admin_csrf_token') || '';
         let currentAdminUser = null;
@@ -2176,31 +2176,27 @@
         let currentLogType = 'audit';
         let currentLogsPage = 1;
 
-        // Fetch wrapper tự động đính kèm Session Bearer Token + CSRF Token cho mọi /api/admin/*
+        // Fetch wrapper tự động đính kèm Session Bearer Token + CSRF Token (tuyệt đối không dùng PIN)
         (function () {
             const _nativeFetch = window.fetch.bind(window);
             window.fetch = function (input, init) {
                 const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                if (urlStr.includes('/api/admin/')) {
+                const needsAdminAuth = urlStr.includes('/api/admin/') || urlStr.includes('/api/upload_frame_image') || urlStr.includes('/api/features/');
+                if (needsAdminAuth && currentSessionToken) {
                     const opts = Object.assign({}, init || {});
                     const hdrs = new Headers(opts.headers || {});
-                    if (currentSessionToken) {
-                        hdrs.set('Authorization', 'Bearer ' + currentSessionToken);
-                        if (currentCsrfToken) hdrs.set('X-CSRF-Token', currentCsrfToken);
-                    } else if (currentPin) {
-                        hdrs.set('X-Admin-PIN', currentPin);
-                    }
+                    if (!hdrs.has('Authorization')) hdrs.set('Authorization', 'Bearer ' + currentSessionToken);
+                    if (currentCsrfToken && !hdrs.has('X-CSRF-Token')) hdrs.set('X-CSRF-Token', currentCsrfToken);
                     opts.headers = hdrs;
                     if (urlStr.includes('/api/admin/') && !urlStr.includes('/api/admin/login')) {
                         return _nativeFetch(input, opts).then(resp => {
-                            if (resp && resp.status === 401 && (currentSessionToken || currentPin)) {
+                            if (resp && resp.status === 401 && currentSessionToken) {
                                 sessionStorage.removeItem('admin_session_token');
                                 sessionStorage.removeItem('admin_csrf_token');
                                 sessionStorage.removeItem('admin_user_json');
                                 sessionStorage.removeItem('admin_pin');
                                 currentSessionToken = '';
                                 currentCsrfToken = '';
-                                currentPin = '';
                                 currentAdminUser = null;
                                 const ds = document.getElementById('dashboardSection');
                                 const ls = document.getElementById('loginSection');
@@ -2262,12 +2258,39 @@
             }
         }
 
+        const ADMIN_TAB_MODULE_MAP = [
+            ['analytics', 'analytics'],
+            ['orders', 'orders'],
+            ['users', 'users'],
+            ['prices', 'prices'],
+            ['codes', 'codes'],
+            ['website', 'website'],
+            ['bot', 'bot_view'],
+            ['api', 'api_ops'],
+            ['database', 'db_manage'],
+            ['logs', 'logs_view'],
+            ['system', 'system_settings'],
+        ];
+
         function hasAdminPermission(mod) {
-            if (!currentAdminUser) return Boolean(currentPin);
+            if (!currentAdminUser) return false;
             if (currentAdminUser.role === 'SUPER_ADMIN') return true;
             if (!mod) return true;
             if (mod === 'admin_manage' || mod === 'system_settings') return false;
             return Array.isArray(currentAdminUser.permissions) && currentAdminUser.permissions.includes(mod);
+        }
+
+        function isAdminTabAllowed(tab) {
+            if (tab === 'system') {
+                return hasAdminPermission('system_settings') || hasAdminPermission('admin_manage') || hasAdminPermission('bot_control');
+            }
+            const pair = ADMIN_TAB_MODULE_MAP.find(p => p[0] === tab);
+            return pair ? hasAdminPermission(pair[1]) : true;
+        }
+
+        function getFirstPermittedTab() {
+            const found = ADMIN_TAB_MODULE_MAP.find(p => isAdminTabAllowed(p[0]));
+            return found ? found[0] : 'orders';
         }
 
         function applyRbacUi() {
@@ -2288,7 +2311,11 @@
 
             document.querySelectorAll('#adminSidebar [data-module]').forEach(btn => {
                 const mod = btn.getAttribute('data-module');
-                btn.classList.toggle('hidden', !hasAdminPermission(mod));
+                if (btn.id === 'tabBtn_system') {
+                    btn.classList.toggle('hidden', !isAdminTabAllowed('system'));
+                } else {
+                    btn.classList.toggle('hidden', !hasAdminPermission(mod));
+                }
             });
 
             const sysCard = document.getElementById('systemSwitchesCard');
@@ -2302,11 +2329,11 @@
             if (tgPanel) tgPanel.classList.toggle('hidden', !hasAdminPermission('bot_control'));
         }
 
-        // Tự động kiểm tra đăng nhập khi mở trang
+        // Tự động kiểm tra Session Bearer khi mở trang (không tự đăng nhập lại bằng PIN)
         document.addEventListener('DOMContentLoaded', () => {
             applySavedAdminTheme();
-            if (currentSessionToken || currentPin) {
-                verifyAndLoad(currentPin);
+            if (currentSessionToken) {
+                verifySessionAndLoad();
             }
         });
 
@@ -2342,14 +2369,11 @@
         }
 
         function adminHeaders(extra = {}) {
-            if (currentSessionToken) {
-                return {
-                    'Authorization': 'Bearer ' + currentSessionToken,
-                    ...(currentCsrfToken ? { 'X-CSRF-Token': currentCsrfToken } : {}),
-                    ...extra,
-                };
-            }
-            return { 'X-Admin-PIN': currentPin, ...extra };
+            return {
+                ...(currentSessionToken ? { 'Authorization': 'Bearer ' + currentSessionToken } : {}),
+                ...(currentCsrfToken ? { 'X-CSRF-Token': currentCsrfToken } : {}),
+                ...extra,
+            };
         }
 
         async function handleLogin(e) {
@@ -2383,13 +2407,8 @@
                     sessionStorage.setItem('admin_session_token', currentSessionToken);
                     sessionStorage.setItem('admin_csrf_token', currentCsrfToken);
                     sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
-                    if (payload.pin) {
-                        currentPin = payload.pin;
-                        sessionStorage.setItem('admin_pin', payload.pin);
-                    } else {
-                        currentPin = '';
-                        sessionStorage.removeItem('admin_pin');
-                    }
+                    sessionStorage.removeItem('admin_pin');
+                    if (document.getElementById('pinInput')) document.getElementById('pinInput').value = '';
                     showDashboard();
                     loadAdminData();
                 } else {
@@ -2402,45 +2421,25 @@
             }
         }
 
-        async function verifyAndLoad(pin) {
+        async function verifySessionAndLoad() {
             try {
-                if (currentSessionToken) {
-                    const resMe = await fetch('/api/admin/me');
-                    const dataMe = await resMe.json();
-                    if (resMe.ok && dataMe.ok && dataMe.user) {
-                        currentAdminUser = dataMe.user;
-                        sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
-                        showDashboard();
-                        loadAdminData();
-                        return;
-                    }
-                    sessionStorage.removeItem('admin_session_token');
-                    sessionStorage.removeItem('admin_csrf_token');
-                    sessionStorage.removeItem('admin_user_json');
-                    currentSessionToken = '';
-                    currentCsrfToken = '';
-                    currentAdminUser = null;
-                }
-                if (!pin) return;
-                const res = await fetch('/api/admin/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin })
-                });
-                const data = await res.json();
-                if (data.ok && data.session_token) {
-                    currentSessionToken = data.session_token;
-                    currentCsrfToken = data.csrf_token || '';
-                    currentAdminUser = data.user || null;
-                    sessionStorage.setItem('admin_session_token', currentSessionToken);
-                    sessionStorage.setItem('admin_csrf_token', currentCsrfToken);
+                if (!currentSessionToken) return;
+                const resMe = await fetch('/api/admin/me');
+                const dataMe = await resMe.json();
+                if (resMe.ok && dataMe.ok && dataMe.user) {
+                    currentAdminUser = dataMe.user;
                     sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
                     showDashboard();
                     loadAdminData();
-                } else {
-                    sessionStorage.removeItem('admin_pin');
-                    currentPin = '';
+                    return;
                 }
+                sessionStorage.removeItem('admin_session_token');
+                sessionStorage.removeItem('admin_csrf_token');
+                sessionStorage.removeItem('admin_user_json');
+                sessionStorage.removeItem('admin_pin');
+                currentSessionToken = '';
+                currentCsrfToken = '';
+                currentAdminUser = null;
             } catch (err) {
                 console.error(err);
             }
@@ -2503,7 +2502,7 @@
         function startRealtimePolling() {
             if (realtimePollTimer) clearInterval(realtimePollTimer);
             realtimePollTimer = setInterval(() => {
-                if (!realtimePollingEnabled || (!currentSessionToken && !currentPin) || document.hidden) return;
+                if (!realtimePollingEnabled || !currentSessionToken || document.hidden) return;
                 if (currentTab === 'analytics') {
                     loadStats();
                     loadOverviewHealth();
@@ -2567,6 +2566,9 @@
             document.getElementById('dashboardSection').classList.remove('hidden');
             document.getElementById('headerActions').classList.remove('hidden');
             applyRbacUi();
+            if (!isAdminTabAllowed(currentTab)) {
+                switchTab(getFirstPermittedTab());
+            }
             startRealtimePolling();
         }
 
@@ -2578,7 +2580,6 @@
             sessionStorage.removeItem('admin_session_token');
             sessionStorage.removeItem('admin_csrf_token');
             sessionStorage.removeItem('admin_user_json');
-            currentPin = '';
             currentSessionToken = '';
             currentCsrfToken = '';
             currentAdminUser = null;
@@ -2624,8 +2625,10 @@
             if (tab === 'database') loadDatabaseOverview();
             if (tab === 'logs') loadAdminLogs();
             if (tab === 'system') {
-                loadSystemInfo();
-                loadSystemSettingsCard();
+                if (hasAdminPermission('system_settings')) {
+                    loadSystemInfo();
+                    loadSystemSettingsCard();
+                }
                 if (hasAdminPermission('admin_manage')) loadRbacAdmins();
             }
         }
@@ -3008,7 +3011,7 @@
                 const res = await fetch('/api/admin/approve_order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, order_id: orderId })
+                    body: JSON.stringify({ order_id: orderId })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3032,7 +3035,7 @@
                 const res = await fetch('/api/admin/reject_order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, order_id: orderId, reason })
+                    body: JSON.stringify({ order_id: orderId, reason })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3182,7 +3185,7 @@
                 const res = await fetch('/api/admin/update_order_account', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, order_id: orderId, new_account: newAcc, spotify_account: spAcc, approve: true })
+                    body: JSON.stringify({ order_id: orderId, new_account: newAcc, spotify_account: spAcc, approve: true })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Kích hoạt thất bại');
@@ -3280,7 +3283,7 @@
                 const res = await fetch('/api/admin/toggle_ban', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, user_id: userId, ban: shouldBan })
+                    body: JSON.stringify({ user_id: userId, ban: shouldBan })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3380,7 +3383,7 @@
                 const res = await fetch('/api/admin/add_code', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, code, discount_pct: discount, max_uses: limit })
+                    body: JSON.stringify({ code, discount_pct: discount, max_uses: limit })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3415,7 +3418,7 @@
                 const res = await fetch('/api/admin/del_code', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, code })
+                    body: JSON.stringify({ code })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3612,7 +3615,6 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        pin: currentPin,
                         product: prodKey,
                         plan: planKey,
                         price: newPrice
@@ -3662,7 +3664,6 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        pin: currentPin,
                         prices: pricesMap
                     })
                 });
@@ -3693,7 +3694,7 @@
                 const res = await fetch('/api/admin/reset_prices', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin })
+                    body: JSON.stringify({})
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -3727,7 +3728,6 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        pin: currentPin,
                         enabled: enabled,
                         tag: tag,
                         text: text
@@ -3887,7 +3887,7 @@
                 const res = await fetch('/api/admin/check_uid', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, identifier: ident, service: svc })
+                    body: JSON.stringify({ identifier: ident, service: svc })
                 });
                 const data = await res.json();
                 if (data.ok && data.data) {
@@ -4014,7 +4014,7 @@
                 const res = await fetch('/api/admin/reset_spotify', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, uid: uidOrLink })
+                    body: JSON.stringify({ uid: uidOrLink })
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -4044,7 +4044,6 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        pin: currentPin,
                         username: username,
                         package_code: pkgCode,
                         service: svc
@@ -4109,7 +4108,7 @@
                 const res = await fetch('/api/admin/manual_activate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, service: svc, package_code: pkgCode, username: target, spotify_username: spTarget, note })
+                    body: JSON.stringify({ service: svc, package_code: pkgCode, username: target, spotify_username: spTarget, note })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Kích hoạt thất bại');
@@ -4136,7 +4135,7 @@
                 const res = await fetch('/api/admin/reset_spotify', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, uid: raw })
+                    body: JSON.stringify({ uid: raw })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Reset IP thất bại');
@@ -4239,7 +4238,7 @@
             try {
                 const res = await fetch('/api/admin/clear_cache', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin })
+                    body: JSON.stringify({})
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Xóa cache thất bại');
@@ -4263,7 +4262,7 @@
             try {
                 const res = await fetch('/api/admin/test_sepay', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin })
+                    body: JSON.stringify({})
                 });
                 const data = await res.json();
                 if (!data.sepay_ok) {
@@ -4315,7 +4314,7 @@
             try {
                 const res = await fetch('/api/admin/telegram_send', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, mode, user_id: userId, message })
+                    body: JSON.stringify({ mode, user_id: userId, message })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Gửi thất bại');
@@ -4383,7 +4382,7 @@
                 const res = await fetch('/api/admin/toggle_free', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, enabled: targetState })
+                    body: JSON.stringify({ enabled: targetState })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể cập nhật trạng thái Gói Free');
@@ -4419,7 +4418,7 @@
                 const res = await fetch('/api/admin/sync_all_upstream', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal, include_orders: true, apply_changes: Boolean(applyChanges) })
+                    body: JSON.stringify({ cookie: cookieVal, include_orders: true, apply_changes: Boolean(applyChanges) })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Quét kiểm tra web chủ thất bại');
@@ -4456,7 +4455,7 @@
                 const res = await fetch('/api/admin/approve_upstream_sync', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, cookie: cookieVal })
+                    body: JSON.stringify({ cookie: cookieVal })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể duyệt đồng bộ');
@@ -4481,7 +4480,7 @@
                 const res = await fetch('/api/admin/dismiss_upstream_alert', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin })
+                    body: JSON.stringify({})
                 });
                 const data = await res.json();
                 if (res.ok && data.ok) {
@@ -4648,7 +4647,7 @@
                 const res = await fetch('/api/admin/import_upstream_package', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin: currentPin, code, price_vnd: priceVnd, target_product: targetProd })
+                    body: JSON.stringify({ code, price_vnd: priceVnd, target_product: targetProd })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể nhập gói mới');
@@ -4700,12 +4699,13 @@
                     `;
                     const webOk = h.website?.enabled && !h.website?.maintenance_mode;
                     const botOk = h.bot?.online && h.bot?.enabled;
-                    const dbOk = h.database?.connected;
+                    const isEphWarn = h.database?.storage_mode === 'render_ephemeral_warning';
+                    const dbOk = h.database?.connected && !isEphWarn;
                     const apiOk = h.apis?.locket?.ok !== false && h.apis?.sepay?.ok !== false;
                     strip.innerHTML =
                         cardItem('🌐 Website', webOk, h.website?.maintenance_mode ? 'Đang bật chế độ bảo trì' : (h.website?.enabled ? 'Hoạt động bình thường' : 'Đang tắt Website')) +
                         cardItem('🤖 Telegram Bot', botOk, `${h.bot?.username || ''} · ${h.bot?.messages_handled || 0} msg`) +
-                        cardItem('🗄️ Database JSON', dbOk, `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`) +
+                        cardItem('🗄️ Database JSON', dbOk, isEphWarn ? 'Ephemeral Disk! Cần gắn /var/data' : `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`) +
                         cardItem('⚠️ Lỗi Hệ Thống', (h.system_errors_count || 0) === 0, `${h.system_errors_count || 0} lỗi gần nhất · API ${apiOk ? 'OK' : 'Kiểm tra'}`);
                 }
 
@@ -5153,7 +5153,14 @@
                 if (!res.ok || !data.ok || !data.db) return;
                 const d = data.db;
                 const sumEl = document.getElementById('dbEngineSummary');
-                if (sumEl) sumEl.textContent = `${d.engine} · ${d.total_tables} bảng · Tổng ${d.total_kb} KB · ${d.invalid_files === 0 ? '🟢 Tất cả JSON hợp lệ' : '🔴 Có file lỗi!'}`;
+                if (sumEl) {
+                    const storageTag = d.storage_mode === 'persistent_disk'
+                        ? '💾 Persistent Disk'
+                        : (d.storage_mode === 'render_ephemeral_warning'
+                            ? '⚠️ Render Ephemeral (chưa gắn Disk /var/data!)'
+                            : '📁 Local Storage');
+                    sumEl.textContent = `${d.engine} · ${storageTag} · ${d.total_tables} bảng · Tổng ${d.total_kb} KB · ${d.invalid_files === 0 ? '🟢 Tất cả JSON hợp lệ' : '🔴 Có file lỗi!'}`;
+                }
 
                 const tbody = document.getElementById('dbTablesBody');
                 if (tbody) {
@@ -5405,7 +5412,7 @@
                                     <td class="py-2.5 px-3">${a.is_active ? '<span class="text-emerald-400 font-bold">Hoạt động</span>' : '<span class="text-rose-400 font-bold">Đã khóa</span>'}</td>
                                     <td class="py-2.5 px-3 text-right space-x-1">
                                         <button type="button" onclick="editRbacAdminByUsername('${escapeAdminJsAttr(a.username)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold cursor-pointer">✏️ Sửa</button>
-                                        ${a.username !== 'superadmin' ? `<button type="button" onclick="deleteRbacAdminAccount('${escapeAdminJsAttr(a.username)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 font-bold cursor-pointer">🗑 Xóa</button>` : ''}
+                                        ${a.role !== 'SUPER_ADMIN' ? `<button type="button" onclick="deleteRbacAdminAccount('${escapeAdminJsAttr(a.username)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 font-bold cursor-pointer">🗑 Xóa</button>` : ''}
                                     </td>
                                 </tr>
                             `).join('')}

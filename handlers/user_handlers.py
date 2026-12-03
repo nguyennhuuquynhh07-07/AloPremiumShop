@@ -1944,6 +1944,13 @@ def _has_paid_spotify_access(sp_uid: str, raw_target: str = "") -> bool:
 
 async def resetspotify_user_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Khách hàng tự reset thiết bị Spotify khi đổi điện thoại / cài lại app (POST /api/spotify/reset)."""
+    if not db.is_feature_enabled("reset_device"):
+        await update.message.reply_text(
+            "🚫 <b>Tính năng Reset thiết bị hiện đang tạm bảo trì bởi Admin.</b>\n"
+            "Vui lòng thử lại sau hoặc nhắn /support nếu cần hỗ trợ.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
     if not ctx.args:
         await update.message.reply_text(
             "🔄 <b>TỰ ĐỘNG RESET THIẾT BỊ SPOTIFY</b>\n\n"
@@ -2189,6 +2196,9 @@ async def cb_quick_check(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def cb_user_reset_spotify_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Khách bấm nút Reset thiết bị Spotify trong menu đơn hàng (hỗ trợ cả đơn Spotify & Combo Duo)."""
     query = update.callback_query
+    if not db.is_feature_enabled("reset_device"):
+        await query.answer("🚫 Tính năng Reset thiết bị hiện đang tạm đóng.", show_alert=True)
+        return
     await query.answer()
     user_id = query.from_user.id
     orders = db.get_user_orders(user_id)
@@ -2251,6 +2261,9 @@ async def cb_user_reset_spotify_menu(update: Update, ctx: ContextTypes.DEFAULT_T
 # ═══════════════════════════════════════════════════════════════════════════════
 
 async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TYPE, order_id: str, code: str):
+    if not db.is_feature_enabled("coupon"):
+        await update.message.reply_text("🚫 Tính năng mã giảm giá hiện đang tạm đóng bởi Admin.")
+        return
     order = db.get_order(order_id)
     if not order:
         await update.message.reply_text("❌ Không tìm thấy thông tin đơn hàng!")
@@ -2336,6 +2349,9 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
 
 async def cb_coupon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not db.is_feature_enabled("coupon"):
+        await query.answer("🚫 Tính năng mã giảm giá hiện đang tạm đóng.", show_alert=True)
+        return
     await query.answer()
     order_id = query.data.split(":")[1]
     order = db.get_order(order_id)
@@ -2375,6 +2391,9 @@ async def cb_coupon_info(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def coupon_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Lệnh /coupon hoặc /magg <MÃ> để áp mã giảm giá vào đơn hàng chờ thanh toán."""
+    if not db.is_feature_enabled("coupon"):
+        await update.message.reply_text("🚫 Tính năng mã giảm giá hiện đang tạm đóng bởi Admin.")
+        return
     user = update.effective_user
     if not ctx.args:
         await update.message.reply_text(

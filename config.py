@@ -138,7 +138,56 @@ CAPTION_TOPUP_PACKS = {
 }
 
 # ============================================================
-#  6. ĐƯỜNG DẪN DỮ LIỆU
+#  6. ĐƯỜNG DẪN DỮ LIỆU (UNIFIED DATA_DIR FOR RENDER DISK)
 # ============================================================
-DB_ORDERS = "data/orders.json"  
-DB_STATS  = "data/stats.json"
+import shutil as _shutil
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_REPO_DATA_DIR = os.path.join(BASE_DIR, "data")
+
+
+def resolve_data_dir() -> str:
+    """Xác định thư mục DATA_DIR thống nhất.
+
+    Ưu tiên:
+    1. Biến môi trường DATA_DIR (ví dụ /var/data trên Render Persistent Disk).
+    2. Tự động nhận diện /var/data nếu thực sự được mount disk.
+    3. Fallback về thư mục data/ trong repo.
+    """
+    env_dir = (os.getenv("DATA_DIR") or "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    if os.name != "nt" and os.path.ismount("/var/data"):
+        return "/var/data"
+    return _REPO_DATA_DIR
+
+
+DATA_DIR = resolve_data_dir()
+
+
+def ensure_data_dir_seeded(target_dir: str | None = None) -> str:
+    """Đảm bảo thư mục DATA_DIR tồn tại và seed file .json mặc định còn thiếu (không ghi đè)."""
+    dest = os.path.abspath(target_dir or DATA_DIR)
+    os.makedirs(dest, exist_ok=True)
+    os.makedirs(os.path.join(dest, "backups"), exist_ok=True)
+
+    # Non-destructive seed: chỉ chép file cấu hình/tài nguyên .json từ repo data/ nếu đích chưa có
+    if os.path.isdir(_REPO_DATA_DIR) and os.path.abspath(_REPO_DATA_DIR) != dest:
+        for fname in os.listdir(_REPO_DATA_DIR):
+            if not fname.endswith(".json"):
+                continue
+            src_file = os.path.join(_REPO_DATA_DIR, fname)
+            dst_file = os.path.join(dest, fname)
+            if os.path.isfile(src_file) and not os.path.exists(dst_file):
+                try:
+                    _shutil.copy2(src_file, dst_file)
+                except Exception:
+                    pass
+    return dest
+
+
+ensure_data_dir_seeded(DATA_DIR)
+
+DB_ORDERS = os.path.join(DATA_DIR, "orders.json")
+DB_STATS  = os.path.join(DATA_DIR, "stats.json")
+
