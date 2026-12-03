@@ -341,31 +341,133 @@
         .admin-light-panel .shadow-lg {
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
         }
+
+        /* Dark Mode support (html.admin-dark) */
+        html.admin-dark body,
+        html.admin-dark #loginSection,
+        html.admin-dark #dashboardSection,
+        html.admin-dark #dashboardMainWorkspace {
+            background-color: #0B1120 !important;
+            color: #F1F5F9 !important;
+        }
+
+        html.admin-dark #dashboardMainWorkspace header,
+        html.admin-dark #dashboardMainWorkspace footer {
+            background-color: rgba(15, 23, 42, 0.92) !important;
+            border-color: #1E293B !important;
+            color: #94A3B8 !important;
+        }
+
+        html.admin-dark .kpi-card,
+        html.admin-dark .admin-light-panel .bg-slate-900\/90,
+        html.admin-dark .admin-light-panel .bg-slate-900\/80,
+        html.admin-dark .admin-light-panel .bg-slate-900,
+        html.admin-dark .admin-light-panel .bg-white,
+        html.admin-dark #loginSection .bg-white,
+        html.admin-dark #tabContent_analytics .bg-white {
+            background-color: #111827 !important;
+            border-color: #1E293B !important;
+            color: #F1F5F9 !important;
+        }
+
+        html.admin-dark .admin-light-panel .bg-slate-950\/90,
+        html.admin-dark .admin-light-panel .bg-slate-950\/80,
+        html.admin-dark .admin-light-panel .bg-slate-950\/70,
+        html.admin-dark .admin-light-panel .bg-slate-950,
+        html.admin-dark #tabContent_analytics .bg-slate-50,
+        html.admin-dark .admin-light-panel .bg-slate-50 {
+            background-color: #0B1220 !important;
+            border-color: #1E293B !important;
+        }
+
+        html.admin-dark .text-slate-900,
+        html.admin-dark .admin-light-panel .text-white,
+        html.admin-dark .admin-light-panel .text-slate-900 {
+            color: #F8FAFC !important;
+        }
+
+        html.admin-dark .text-slate-700,
+        html.admin-dark .text-slate-600,
+        html.admin-dark .admin-light-panel .text-slate-200,
+        html.admin-dark .admin-light-panel .text-slate-300 {
+            color: #CBD5E1 !important;
+        }
+
+        html.admin-dark .text-slate-500,
+        html.admin-dark .admin-light-panel .text-slate-400 {
+            color: #94A3B8 !important;
+        }
+
+        html.admin-dark .admin-light-panel .text-amber-400,
+        html.admin-dark .admin-light-panel .text-amber-300 {
+            color: #FBBF24 !important;
+        }
+
+        html.admin-dark .admin-light-panel .text-emerald-400,
+        html.admin-dark .admin-light-panel .text-emerald-300 {
+            color: #34D399 !important;
+        }
+
+        html.admin-dark .admin-light-panel input,
+        html.admin-dark .admin-light-panel select,
+        html.admin-dark .admin-light-panel textarea,
+        html.admin-dark #loginSection input {
+            background-color: #0B1220 !important;
+            color: #F8FAFC !important;
+            border-color: #334155 !important;
+        }
+
+        html.admin-dark .admin-light-panel tbody tr:hover {
+            background-color: rgba(30, 41, 59, 0.6) !important;
+        }
     </style>
 </head>
 
 <body class="bg-[#F4F6FB] text-slate-900 min-h-screen flex flex-col antialiased selection:bg-amber-400 selection:text-slate-950">
 
-    <!-- LOGIN SCREEN (KHI CHƯA XÁC THỰC MÃ PIN) -->
+    <!-- LOGIN SCREEN (ĐA TÀI KHOẢN RBAC HOẶC MÃ PIN SUPER ADMIN) -->
     <div id="loginSection" class="flex-1 min-h-screen flex items-center justify-center p-4 bg-[#F4F6FB]">
         <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xl">
-            <div class="text-center mb-6">
-                <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl shadow-sm">
+            <div class="text-center mb-5">
+                <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl shadow-sm">
                     👑
                 </div>
                 <div class="inline-flex items-center gap-1.5 mb-2">
                     <span class="font-extrabold text-base tracking-tight text-slate-900">AloPremium<span class="text-amber-500">.Shop</span></span>
-                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black border border-amber-300">ADMIN MASTER</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black border border-amber-300">SUPER ADMIN CENTER</span>
                 </div>
                 <h2 class="text-xl font-black text-slate-900">Xác Thực Quản Trị Viên</h2>
-                <p class="text-xs text-slate-500 mt-1">Nhập mã PIN quản trị để mở bảng điều khiển AloPremium.Shop</p>
+                <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng tài khoản phân quyền (RBAC) hoặc mã PIN Super Admin</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 mb-4 text-xs">
+                <button type="button" onclick="switchLoginMode('pin')" id="loginTab_pin"
+                    class="py-2 rounded-lg font-extrabold bg-white text-slate-900 shadow-2xs cursor-pointer">
+                    🔑 Mã PIN Super Admin
+                </button>
+                <button type="button" onclick="switchLoginMode('account')" id="loginTab_account"
+                    class="py-2 rounded-lg font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+                    👤 Tài Khoản &amp; Mật Khẩu
+                </button>
             </div>
 
             <form onsubmit="handleLogin(event)" class="space-y-4">
-                <div>
+                <div id="loginMode_pin">
                     <label class="block text-xs font-bold text-slate-700 mb-2">Mã PIN Quản Trị Viên:</label>
-                    <input type="password" id="pinInput" placeholder="••••" required autofocus
+                    <input type="password" id="pinInput" placeholder="••••" autofocus
                         class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-300 text-center text-2xl tracking-[0.3em] text-amber-600 font-mono font-bold focus:outline-none focus:border-amber-500 focus:bg-white transition-all">
+                </div>
+                <div id="loginMode_account" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Tên đăng nhập (Username):</label>
+                        <input type="text" id="loginUsernameInput" placeholder="VD: superadmin hoặc staff01" autocomplete="username"
+                            class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu (hoặc PIN nếu là superadmin):</label>
+                        <input type="password" id="loginPasswordInput" placeholder="Nhập mật khẩu..." autocomplete="current-password"
+                            class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-amber-500">
+                    </div>
                 </div>
                 <div id="loginError"
                     class="hidden text-xs text-rose-700 font-semibold text-center p-2.5 rounded-xl bg-rose-50 border border-rose-200">
@@ -378,7 +480,7 @@
         </div>
     </div>
 
-    <!-- MAIN ADMIN DASHBOARD (SIDEBAR + LIGHT WORKSPACE) -->
+    <!-- MAIN ADMIN DASHBOARD (SIDEBAR + LIGHT/DARK WORKSPACE) -->
     <div id="dashboardSection" class="hidden min-h-screen flex bg-[#F4F6FB]">
 
         <!-- MOBILE SIDEBAR BACKDROP -->
@@ -398,36 +500,51 @@
                         <div class="font-extrabold text-sm text-white leading-tight truncate">
                             AloPremium<span class="text-amber-400">.Shop</span>
                         </div>
-                        <div class="text-[10px] text-slate-400 font-semibold truncate">Admin Master Panel</div>
+                        <div class="text-[10px] text-amber-300 font-bold truncate" id="sidebarRoleSubtitle">Super Admin Center</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeAdminSidebar()" class="lg:hidden text-slate-400 hover:text-white text-lg px-1">✕</button>
             </div>
 
             <!-- Sidebar Menu Links -->
-            <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
-                <button onclick="switchTab('analytics')" id="tabBtn_analytics" class="sidebar-nav-btn sidebar-nav-active">
+            <nav class="flex-1 px-3 py-3 space-y-1 overflow-y-auto custom-scrollbar">
+                <div class="px-2 pt-1 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">Kinh Doanh</div>
+                <button onclick="switchTab('analytics')" id="tabBtn_analytics" data-module="analytics" class="sidebar-nav-btn sidebar-nav-active">
                     <span class="flex items-center gap-2.5"><span>📊</span> <span>Tổng quan</span></span>
                 </button>
-                <button onclick="switchTab('orders')" id="tabBtn_orders" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>📦</span> <span>Đơn hàng</span></span>
+                <button onclick="switchTab('orders')" id="tabBtn_orders" data-module="orders" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>📦</span> <span>Đơn hàng &amp; SePay</span></span>
                     <span id="pendingBadgeHeader" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
                 </button>
-                <button onclick="switchTab('users')" id="tabBtn_users" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>👥</span> <span>Khách hàng</span></span>
+                <button onclick="switchTab('users')" id="tabBtn_users" data-module="users" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>👥</span> <span>Khách hàng CRM</span></span>
                 </button>
-                <button onclick="switchTab('prices')" id="tabBtn_prices" class="sidebar-nav-btn">
+                <button onclick="switchTab('prices')" id="tabBtn_prices" data-module="prices" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🏷️</span> <span>Sản phẩm &amp; giá</span></span>
                 </button>
-                <button onclick="switchTab('codes')" id="tabBtn_codes" class="sidebar-nav-btn">
+                <button onclick="switchTab('codes')" id="tabBtn_codes" data-module="codes" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🎟️</span> <span>Mã giảm giá</span></span>
                 </button>
-                <button onclick="switchTab('api')" id="tabBtn_api" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>🔗</span> <span>Công cụ API</span></span>
+
+                <div class="px-2 pt-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">Hệ Thống &amp; Bảo Mật</div>
+                <button onclick="switchTab('website')" id="tabBtn_website" data-module="website" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🌐</span> <span>Quản lý Website</span></span>
+                </button>
+                <button onclick="switchTab('bot')" id="tabBtn_bot" data-module="bot_view" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🤖</span> <span>Quản lý Bot</span></span>
+                </button>
+                <button onclick="switchTab('api')" id="tabBtn_api" data-module="api_ops" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🔗</span> <span>API &amp; Đồng bộ</span></span>
                     <span id="apiNewBadge" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black">MỚI</span>
                 </button>
-                <button onclick="switchTab('system')" id="tabBtn_system" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>⚙️</span> <span>Cài đặt</span></span>
+                <button onclick="switchTab('database')" id="tabBtn_database" data-module="db_manage" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🗄️</span> <span>Database &amp; Backup</span></span>
+                </button>
+                <button onclick="switchTab('logs')" id="tabBtn_logs" data-module="logs_view" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🛡️</span> <span>Audit &amp; Error Logs</span></span>
+                </button>
+                <button onclick="switchTab('system')" id="tabBtn_system" data-module="analytics" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>⚙️</span> <span>System &amp; Phân quyền</span></span>
                 </button>
             </nav>
 
@@ -448,7 +565,7 @@
             </div>
         </aside>
 
-        <!-- RIGHT MAIN WORKSPACE (OFF-WHITE) -->
+        <!-- RIGHT MAIN WORKSPACE -->
         <div id="dashboardMainWorkspace" class="flex-1 lg:pl-60 min-w-0 flex flex-col min-h-screen">
 
             <!-- TOP SLIM HEADER -->
@@ -465,6 +582,14 @@
                 </div>
 
                 <div id="headerActions" class="flex items-center gap-2 hidden shrink-0">
+                    <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                        <span class="font-extrabold text-slate-800" id="headerAdminName">superadmin</span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px]" id="headerAdminRoleBadge">SUPER_ADMIN</span>
+                    </div>
+                    <button type="button" onclick="toggleAdminTheme()" id="btnToggleTheme" title="Đổi giao diện Sáng / Tối"
+                        class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-bold text-slate-700 transition-all cursor-pointer">
+                        🌙
+                    </button>
                     <button onclick="refreshCurrentTab()" title="Làm mới dữ liệu"
                         class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-all cursor-pointer flex items-center gap-1.5">
                         <span>🔄</span> <span class="hidden sm:inline">Làm mới</span>
@@ -766,6 +891,29 @@
                                 <div class="col-span-7 py-8 text-center text-xs text-slate-400">Đang tải biểu đồ 7 ngày...</div>
                             </div>
                         </div>
+
+                        <!-- TRẠNG THÁI HỆ THỐNG LIVE + HOẠT ĐỘNG GẦN ĐÂY -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                    <h3 class="text-sm font-black text-slate-900">🛡️ Sức Khỏe Hệ Thống Realtime</h3>
+                                    <span id="ovActive24hBadge" class="px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200 text-[11px] font-bold">0 user 24h</span>
+                                </div>
+                                <div id="ovHealthStrip" class="grid grid-cols-2 gap-2.5 text-xs">
+                                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">Đang kiểm tra trạng thái...</div>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                    <h3 class="text-sm font-black text-slate-900">🕒 Hoạt Động Quản Trị Gần Đây</h3>
+                                    <button type="button" onclick="switchTab('logs')" class="text-[11px] font-bold text-amber-600 hover:underline cursor-pointer">Xem toàn bộ Audit Logs ➔</button>
+                                </div>
+                                <div id="ovRecentActivityList" class="space-y-1.5 text-xs max-h-48 overflow-y-auto custom-scrollbar">
+                                    <div class="text-slate-400 py-4 text-center">Chưa có hoạt động nào được ghi nhận.</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- SUB-VIEW B: PHÂN TÍCH CHI TIẾT THEO SẢN PHẨM -->
@@ -943,15 +1091,40 @@
                             Hủy</button>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="orderProductFilter" onchange="loadOrders(1)"
+                            class="px-3 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none">
+                            <option value="all">Tất cả dịch vụ</option>
+                            <option value="locket">💛 Locket Gold</option>
+                            <option value="spotify">🎵 Spotify VIP</option>
+                            <option value="locket_spotify">👑 Combo Duo</option>
+                            <option value="filter_topup">🎭 Filter AI</option>
+                            <option value="caption_pack">💬 Caption VIP</option>
+                        </select>
                         <input type="text" id="orderSearchInput" oninput="searchOrders()"
-                            placeholder="🔍 Tìm theo mã đơn, khách, UID..."
-                            class="px-4 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 w-full md:w-64">
+                            placeholder="🔍 Tìm mã đơn, khách, UID, TX..."
+                            class="px-4 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 w-full md:w-56">
                         <button onclick="loadOrders()"
                             class="px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition-all cursor-pointer shrink-0">
                             🔄 Làm Mới
                         </button>
+                        <button type="button" onclick="toggleSepayReconcilePanel()"
+                            class="px-3 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition-all cursor-pointer shrink-0">
+                            🏦 Đối Soát SePay Live
+                        </button>
                     </div>
+                </div>
+
+                <!-- ĐỐI SOÁT GIAO DỊCH SEPAY LIVE -->
+                <div id="sepayReconcileBox" class="hidden p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <h4 class="font-black text-white text-sm">🏦 Giao Dịch Ngân Hàng SePay Gần Nhất &amp; Đối Soát Đơn</h4>
+                            <p class="text-[11px] text-slate-400">Tự động đối chiếu 20 giao dịch SePay mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
+                        </div>
+                        <button type="button" onclick="loadSepayReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét SePay Ngay</button>
+                    </div>
+                    <div id="sepayReconcileList" class="overflow-x-auto custom-scrollbar text-xs">Đang tải...</div>
                 </div>
 
                 <!-- ORDERS TABLE -->
@@ -977,6 +1150,7 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="ordersPaginationBar" class="flex items-center justify-between gap-2 text-xs text-slate-500 pt-1"></div>
 
             </div>
         </div>
@@ -994,7 +1168,13 @@
                         <p class="text-xs text-slate-400 mt-0.5">Khách hàng từng bấm /start trên Bot hoặc tạo đơn hàng
                         </p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="userStatusFilter" onchange="loadUsers(1)"
+                            class="px-3 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none">
+                            <option value="all">Tất cả trạng thái</option>
+                            <option value="active">Bình thường</option>
+                            <option value="banned">Đang bị khóa</option>
+                        </select>
                         <input type="text" id="userSearchInput" oninput="searchUsers()"
                             placeholder="🔍 Tìm theo ID, Username, Tên..."
                             class="px-4 py-2 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 w-full sm:w-60">
@@ -1027,6 +1207,7 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="usersPaginationBar" class="flex items-center justify-between gap-2 text-xs text-slate-500 pt-1"></div>
             </div>
         </div>
 
@@ -1539,12 +1720,257 @@
                     </table>
                 </div>
             </div>
+
+            <!-- GIÁM SÁT TÍCH HỢP API & CẤU HÌNH TIMEOUT / RETRY -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">🔌 Giám Sát API Tích Hợp, Timeout &amp; Request Logs</h3>
+                        <p class="text-xs text-slate-400">Kiểm tra sức khỏe API ngoài (đã che Secret/Token) &amp; cấu hình Timeout / Retry thực tế.</p>
+                    </div>
+                    <button type="button" onclick="loadIntegrationsPanel()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Làm Mới Monitor</button>
+                </div>
+                <div id="integrationsHealthGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">API Timeout (giây):</label>
+                        <input type="number" id="cfgApiTimeout" min="3" max="60" value="12" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Số lần Retry GET:</label>
+                        <input type="number" id="cfgApiRetry" min="0" max="3" value="1" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit GET/phút:</label>
+                        <input type="number" id="cfgRlGet" min="10" max="600" value="60" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit POST/phút:</label>
+                        <input type="number" id="cfgRlPost" min="5" max="300" value="40" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                    </div>
+                    <button type="button" onclick="saveIntegrationConfig()" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Cấu Hình API</button>
+                </div>
+                <div id="integrationsCallLogs" class="overflow-x-auto custom-scrollbar max-h-64 text-xs"></div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB: QUẢN LÝ WEBSITE (SEO, NỘI DUNG, BẬT/TẮT SP & BẢO TRÌ)   -->
+        <!-- ============================================================ -->
+        <div id="tabContent_website" class="admin-light-panel space-y-6 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                    <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🌐 Cấu Hình SEO, Trang Chủ &amp; Chân Trang</h3>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Tiêu đề SEO (&lt;title&gt; Website):</label>
+                            <input type="text" id="webSeoTitle" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Mô tả SEO (Meta Description):</label>
+                            <textarea id="webSeoDesc" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Thông báo Hero đầu trang (tuỳ chọn):</label>
+                            <input type="text" id="webHeroNotice" placeholder="Hiển thị khi banner mặc định trống..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Nội dung Footer Website:</label>
+                            <input type="text" id="webFooterText" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Thông báo khi Website Bảo Trì:</label>
+                            <textarea id="webMaintMsg" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
+                        </div>
+                        <button type="button" onclick="saveWebsiteConfig()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                            💾 Lưu &amp; Áp Dụng Cấu Hình Website
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                    <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🎛️ Bật / Tắt Sản Phẩm &amp; Tính Năng Web/Bot</h3>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <div class="font-bold text-slate-300 mb-2">Trạng thái bán từng Dịch Vụ (ẩn khỏi Storefront &amp; chặn đặt mới khi tắt):</div>
+                            <div id="webProductTogglesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-800">
+                            <div class="font-bold text-slate-300 mb-2">Tính năng Website:</div>
+                            <div id="webFeatureTogglesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB: QUẢN LÝ BOT TELEGRAM TOÀN QUYỀN (BOT MANAGEMENT)         -->
+        <!-- ============================================================ -->
+        <div id="tabContent_bot" class="admin-light-panel space-y-6 hidden">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>🤖 Quản Lý Bot Telegram</span>
+                            <span id="botLiveBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-400">Đang kiểm tra...</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Điều khiển nhận lệnh Bot, chu kỳ quét SePay, phản hồi tự động và theo dõi log Bot thật.</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="controlBotAction('ping_telegram')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">📡 Ping Telegram getMe</button>
+                        <button type="button" onclick="toggleBotEnabled()" id="btnBotTogglePower" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer">⚡ Bật / Tắt Bot</button>
+                    </div>
+                </div>
+                <div id="botMetricsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                    <h4 class="font-black text-white text-sm border-b border-slate-800 pb-2">⚙️ Cấu Hình Tự Động &amp; Phản Hồi Bot</h4>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Chu kỳ Worker quét SePay (giây):</label>
+                            <input type="number" id="botCheckIntervalInput" min="2" max="120" value="4" class="w-full px-3 py-2 rounded-xl border font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Tin nhắn khi Bot Tạm Tắt / Bảo Trì:</label>
+                            <textarea id="botMaintReplyInput" rows="2" class="w-full px-3 py-2 rounded-xl border"></textarea>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Chân trang Hỗ Trợ Bot:</label>
+                            <input type="text" id="botSupportFooterInput" class="w-full px-3 py-2 rounded-xl border">
+                        </div>
+                        <button type="button" onclick="saveBotConfig()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Cấu Hình Bot</button>
+                    </div>
+                    <div class="pt-3 border-t border-slate-800">
+                        <h5 class="font-black text-white text-xs mb-2">📜 Danh Sách Lệnh Đã Đăng Ký</h5>
+                        <div id="botCommandsList" class="space-y-1 max-h-48 overflow-y-auto custom-scrollbar text-[11px]"></div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-black text-white text-sm">🪵 Nhật Ký Hoạt Động &amp; Lỗi Bot Gần Nhất</h4>
+                        <button type="button" onclick="loadBotManagement()" class="text-xs font-bold text-amber-400 hover:underline cursor-pointer">🔄 Tải lại</button>
+                    </div>
+                    <div id="botLogsBox" class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar text-xs"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB: QUẢN LÝ DATABASE, BACKUP & RESTORE                      -->
+        <!-- ============================================================ -->
+        <div id="tabContent_database" class="admin-light-panel space-y-6 hidden">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">🗄️ Quản Lý Cơ Sở Dữ Liệu JSON (`data/`)</h3>
+                        <p class="text-xs text-slate-400" id="dbEngineSummary">Kiểm tra tình trạng từng bảng JSON, dung lượng, tạo bản sao lưu và khôi phục an toàn.</p>
+                    </div>
+                    <button type="button" onclick="createDbBackupNow()" id="btnCreateDbBackup"
+                        class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shrink-0">
+                        💾 Tạo Backup Ngay (.zip)
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase text-[11px]">
+                                <th class="py-3 px-4">Tên Bảng (JSON)</th>
+                                <th class="py-3 px-4 text-center">Số Bản Ghi</th>
+                                <th class="py-3 px-4 text-right">Dung Lượng</th>
+                                <th class="py-3 px-4 text-center">Toàn Vẹn</th>
+                                <th class="py-3 px-4 text-right">Cập Nhật Cuối</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dbTablesBody" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <h4 class="font-black text-white text-sm">📦 Danh Sách Bản Sao Lưu (Khôi phục yêu cầu quyền SUPER_ADMIN &amp; Xác nhận 2 bước)</h4>
+                <div id="dbBackupsList" class="space-y-2 text-xs"></div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- TAB: AUDIT LOGS & SYSTEM MONITORING                          -->
+        <!-- ============================================================ -->
+        <div id="tabContent_logs" class="admin-light-panel space-y-6 hidden">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex items-center gap-1.5 p-1 bg-slate-950 rounded-2xl border border-slate-800 text-xs">
+                        <button type="button" onclick="switchLogType('audit')" id="logTabBtn_audit" class="px-3.5 py-1.5 rounded-xl font-black bg-amber-500 text-slate-950 cursor-pointer">🛡️ Audit Logs (Bất Biến)</button>
+                        <button type="button" onclick="switchLogType('system')" id="logTabBtn_system" class="px-3.5 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white cursor-pointer">⚠️ Lỗi &amp; Log Hệ Thống</button>
+                        <button type="button" onclick="switchLogType('api')" id="logTabBtn_api" class="px-3.5 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white cursor-pointer">🔌 API Request Logs</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="logSearchInput" oninput="loadAdminLogs(1)" placeholder="🔍 Lọc theo user, action, IP..." class="px-3.5 py-2 rounded-xl border text-xs w-56">
+                        <button type="button" onclick="loadAdminLogs()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer">🔄 Làm Mới</button>
+                    </div>
+                </div>
+                <div id="adminLogsContainer" class="overflow-x-auto custom-scrollbar text-xs"></div>
+                <div id="logsPaginationBar" class="flex items-center justify-between text-xs text-slate-500"></div>
+            </div>
         </div>
 
         <!-- ============================================================ -->
         <!-- TAB 6: CẤU HÌNH HỆ THỐNG (SYSTEM) -->
         <!-- ============================================================ -->
         <div id="tabContent_system" class="admin-light-panel space-y-6 hidden">
+            <!-- BỘ CÔNG TẮC SYSTEM SETTINGS THỰC THI TẠI BACKEND (SUPER_ADMIN) -->
+            <div id="systemSwitchesCard" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">🎛️ System Settings — Điều Khiển Toàn Hệ Thống (Chỉ SUPER_ADMIN)</h3>
+                        <p class="text-xs text-slate-400">Mọi công tắc dưới đây tác động trực tiếp tới Website, API thanh toán, Tự động giao hàng và Bot Telegram.</p>
+                    </div>
+                    <button type="button" onclick="saveSystemSettingsSwitches()" id="btnSaveSysSwitches" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                        💾 Lưu Toàn Bộ Công Tắc
+                    </button>
+                </div>
+                <div id="systemSwitchesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+            </div>
+
+            <!-- QUẢN LÝ TÀI KHOẢN ADMIN & PHÂN QUYỀN RBAC (CHỈ SUPER_ADMIN) -->
+            <div id="rbacAdminsSection" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">🔐 Quản Lý Tài Khoản &amp; Phân Quyền RBAC</h3>
+                        <p class="text-xs text-slate-400">Cấp quyền chi tiết cho ADMIN &amp; STAFF. Không ai có thể sửa/xóa tài khoản SUPER_ADMIN gốc.</p>
+                    </div>
+                    <button type="button" onclick="loadRbacAdmins()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải lại DS Admin</button>
+                </div>
+
+                <form onsubmit="saveRbacAdminAccount(event)" class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="text" id="rbacUsernameInput" required placeholder="Username (VD: staff01)" class="px-3 py-2 rounded-xl border font-bold">
+                        <input type="text" id="rbacDisplayNameInput" placeholder="Tên hiển thị (VD: NV Trực Đơn)" class="px-3 py-2 rounded-xl border">
+                        <select id="rbacRoleSelect" onchange="onRbacRoleChange()" class="px-3 py-2 rounded-xl border font-bold">
+                            <option value="STAFF">STAFF (Giới hạn)</option>
+                            <option value="ADMIN">ADMIN (Vận hành)</option>
+                            <option value="SUPER_ADMIN">SUPER_ADMIN (Tối cao)</option>
+                        </select>
+                        <input type="password" id="rbacPasswordInput" placeholder="Mật khẩu mới (bỏ trống nếu giữ cũ)" class="px-3 py-2 rounded-xl border">
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-400 mb-1.5">Module được phép truy cập:</div>
+                        <div id="rbacPermsCheckboxes" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-2 font-bold text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="rbacActiveCheckbox" checked class="w-4 h-4"> Kích hoạt tài khoản
+                        </label>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer">➕ Lưu / Cấp Quyền Tài Khoản</button>
+                    </div>
+                </form>
+
+                <div id="rbacAdminsTableWrap" class="overflow-x-auto custom-scrollbar text-xs"></div>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Thông tin ngân hàng & thanh toán -->
                 <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
@@ -1612,7 +2038,7 @@
 
             <!-- BẢO TRÌ CACHE, SEPAY LIVE & GỬI TIN NHẮN BOT TELEGRAM -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div id="sysMaintCard" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                     <h3 class="text-base font-black text-white flex items-center gap-2 border-b border-slate-800 pb-3">
                         <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra SePay Live
                     </h3>
@@ -1692,17 +2118,194 @@
         </div>
     </div>
 
+    <!-- MODAL CHI TIẾT KHÁCH HÀNG & GHI CHÚ HỖ TRỢ -->
+    <div id="userDetailModal"
+        class="admin-light-panel fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-white border border-slate-200 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="font-black text-slate-900 text-base">👤 Hồ Sơ Khách Hàng <span id="userDetailModalId" class="font-mono text-amber-600"></span></h3>
+                <button onclick="document.getElementById('userDetailModal').classList.add('hidden')" class="text-slate-500 hover:text-slate-900 text-lg font-bold p-1 cursor-pointer">✕</button>
+            </div>
+            <div id="userDetailModalBody" class="space-y-4 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- MODAL XÁC NHẬN KHÔI PHỤC DATABASE (MULTI-STEP VERIFY) -->
+    <div id="dbRestoreModal"
+        class="admin-light-panel fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-white border-2 border-rose-400 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 class="font-black text-rose-700 text-base">⚠️ Xác Nhận Khôi Phục Database</h3>
+                <button onclick="document.getElementById('dbRestoreModal').classList.add('hidden')" class="text-slate-500 text-lg font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="text-xs text-slate-700 space-y-2">
+                <p>Bạn sắp khôi phục dữ liệu từ bản sao lưu: <b id="restoreTargetFilename" class="font-mono text-amber-700"></b></p>
+                <p class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">Hệ thống sẽ tự động tạo thêm 1 bản sao lưu an toàn (<code>pre_restore</code>) trước khi ghi đè, và vẫn giữ nguyên <code>audit_logs.json</code>.</p>
+                <div>
+                    <label class="block font-bold mb-1">Bước 1: Nhập chính xác chữ <code>RESTORE</code>:</label>
+                    <input type="text" id="restoreConfirmPhraseInput" placeholder="RESTORE" class="w-full px-3 py-2 rounded-xl border font-mono font-bold">
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Bước 2: Nhập lại Mật khẩu hoặc PIN Super Admin:</label>
+                    <input type="password" id="restoreReauthInput" placeholder="Mật khẩu / PIN Super Admin..." class="w-full px-3 py-2 rounded-xl border font-mono font-bold">
+                </div>
+            </div>
+            <div class="flex items-center gap-2 pt-2">
+                <button type="button" onclick="document.getElementById('dbRestoreModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
+                <button type="button" onclick="submitDbRestore()" id="btnSubmitDbRestore" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-black text-xs cursor-pointer">✅ Xác Nhận Khôi Phục</button>
+            </div>
+        </div>
+    </div>
+
     <!-- JAVASCRIPT LOGIC -->
     <script data-protected="1">
         let currentPin = sessionStorage.getItem('admin_pin') || '';
+        let currentSessionToken = sessionStorage.getItem('admin_session_token') || '';
+        let currentCsrfToken = sessionStorage.getItem('admin_csrf_token') || '';
+        let currentAdminUser = null;
+        try {
+            currentAdminUser = JSON.parse(sessionStorage.getItem('admin_user_json') || 'null');
+        } catch (e) { currentAdminUser = null; }
+        let currentLoginMode = 'pin';
         let currentTab = 'analytics';
         let cachedOrders = [];
         let cachedUsers = [];
         let currentOrderFilter = 'all';
+        let currentOrdersPage = 1;
+        let currentUsersPage = 1;
+        let currentLogType = 'audit';
+        let currentLogsPage = 1;
+
+        // Fetch wrapper tự động đính kèm Session Bearer Token + CSRF Token cho mọi /api/admin/*
+        (function () {
+            const _nativeFetch = window.fetch.bind(window);
+            window.fetch = function (input, init) {
+                const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                if (urlStr.includes('/api/admin/')) {
+                    const opts = Object.assign({}, init || {});
+                    const hdrs = new Headers(opts.headers || {});
+                    if (currentSessionToken) {
+                        hdrs.set('Authorization', 'Bearer ' + currentSessionToken);
+                        if (currentCsrfToken) hdrs.set('X-CSRF-Token', currentCsrfToken);
+                    } else if (currentPin) {
+                        hdrs.set('X-Admin-PIN', currentPin);
+                    }
+                    opts.headers = hdrs;
+                    if (urlStr.includes('/api/admin/') && !urlStr.includes('/api/admin/login')) {
+                        return _nativeFetch(input, opts).then(resp => {
+                            if (resp && resp.status === 401 && (currentSessionToken || currentPin)) {
+                                sessionStorage.removeItem('admin_session_token');
+                                sessionStorage.removeItem('admin_csrf_token');
+                                sessionStorage.removeItem('admin_user_json');
+                                sessionStorage.removeItem('admin_pin');
+                                currentSessionToken = '';
+                                currentCsrfToken = '';
+                                currentPin = '';
+                                currentAdminUser = null;
+                                const ds = document.getElementById('dashboardSection');
+                                const ls = document.getElementById('loginSection');
+                                const errB = document.getElementById('loginError');
+                                if (ds) ds.classList.add('hidden');
+                                if (ls) ls.classList.remove('hidden');
+                                if (errB) {
+                                    errB.textContent = 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại!';
+                                    errB.classList.remove('hidden');
+                                }
+                            }
+                            return resp;
+                        });
+                    }
+                    return _nativeFetch(input, opts);
+                }
+                return _nativeFetch(input, init);
+            };
+        })();
+
+        function applySavedAdminTheme() {
+            const saved = localStorage.getItem('admin_theme') || 'light';
+            const isDark = saved === 'dark';
+            document.documentElement.classList.toggle('admin-dark', isDark);
+            const btn = document.getElementById('btnToggleTheme');
+            if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+        }
+
+        function toggleAdminTheme() {
+            const isDark = !document.documentElement.classList.contains('admin-dark');
+            document.documentElement.classList.toggle('admin-dark', isDark);
+            localStorage.setItem('admin_theme', isDark ? 'dark' : 'light');
+            const btn = document.getElementById('btnToggleTheme');
+            if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+        }
+
+        function switchLoginMode(mode) {
+            currentLoginMode = mode === 'account' ? 'account' : 'pin';
+            const btnPin = document.getElementById('loginTab_pin');
+            const btnAcc = document.getElementById('loginTab_account');
+            const boxPin = document.getElementById('loginMode_pin');
+            const boxAcc = document.getElementById('loginMode_account');
+            const pinInp = document.getElementById('pinInput');
+            const userInp = document.getElementById('loginUsernameInput');
+            if (currentLoginMode === 'pin') {
+                if (btnPin) btnPin.className = 'py-2 rounded-lg font-extrabold bg-white text-slate-900 shadow-2xs cursor-pointer';
+                if (btnAcc) btnAcc.className = 'py-2 rounded-lg font-bold text-slate-600 hover:text-slate-900 cursor-pointer';
+                if (boxPin) boxPin.classList.remove('hidden');
+                if (boxAcc) boxAcc.classList.add('hidden');
+                if (pinInp) pinInp.required = true;
+                if (userInp) userInp.required = false;
+            } else {
+                if (btnAcc) btnAcc.className = 'py-2 rounded-lg font-extrabold bg-white text-slate-900 shadow-2xs cursor-pointer';
+                if (btnPin) btnPin.className = 'py-2 rounded-lg font-bold text-slate-600 hover:text-slate-900 cursor-pointer';
+                if (boxAcc) boxAcc.classList.remove('hidden');
+                if (boxPin) boxPin.classList.add('hidden');
+                if (pinInp) pinInp.required = false;
+                if (userInp) userInp.required = true;
+            }
+        }
+
+        function hasAdminPermission(mod) {
+            if (!currentAdminUser) return Boolean(currentPin);
+            if (currentAdminUser.role === 'SUPER_ADMIN') return true;
+            if (!mod) return true;
+            if (mod === 'admin_manage' || mod === 'system_settings') return false;
+            return Array.isArray(currentAdminUser.permissions) && currentAdminUser.permissions.includes(mod);
+        }
+
+        function applyRbacUi() {
+            const u = currentAdminUser || { username: 'superadmin', role: 'SUPER_ADMIN', permissions: [] };
+            const nameEl = document.getElementById('headerAdminName');
+            const roleEl = document.getElementById('headerAdminRoleBadge');
+            const subEl = document.getElementById('sidebarRoleSubtitle');
+            if (nameEl) nameEl.textContent = u.display_name || u.username || 'superadmin';
+            if (roleEl) {
+                roleEl.textContent = u.role || 'SUPER_ADMIN';
+                roleEl.className = u.role === 'SUPER_ADMIN'
+                    ? 'px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px]'
+                    : (u.role === 'ADMIN'
+                        ? 'px-1.5 py-0.5 rounded-md bg-sky-500 text-white font-black text-[10px]'
+                        : 'px-1.5 py-0.5 rounded-md bg-slate-600 text-white font-black text-[10px]');
+            }
+            if (subEl) subEl.textContent = `${u.role} · ${u.username}`;
+
+            document.querySelectorAll('#adminSidebar [data-module]').forEach(btn => {
+                const mod = btn.getAttribute('data-module');
+                btn.classList.toggle('hidden', !hasAdminPermission(mod));
+            });
+
+            const sysCard = document.getElementById('systemSwitchesCard');
+            const rbacCard = document.getElementById('rbacAdminsSection');
+            const maintCard = document.getElementById('sysMaintCard');
+            const tgPanel = document.getElementById('tgSendPanel');
+            const isSuper = u.role === 'SUPER_ADMIN';
+            if (sysCard) sysCard.classList.toggle('hidden', !isSuper);
+            if (rbacCard) rbacCard.classList.toggle('hidden', !isSuper);
+            if (maintCard) maintCard.classList.toggle('hidden', !(hasAdminPermission('api_ops') || hasAdminPermission('website')));
+            if (tgPanel) tgPanel.classList.toggle('hidden', !hasAdminPermission('bot_control'));
+        }
 
         // Tự động kiểm tra đăng nhập khi mở trang
         document.addEventListener('DOMContentLoaded', () => {
-            if (currentPin) {
+            applySavedAdminTheme();
+            if (currentSessionToken || currentPin) {
                 verifyAndLoad(currentPin);
             }
         });
@@ -1739,29 +2342,58 @@
         }
 
         function adminHeaders(extra = {}) {
+            if (currentSessionToken) {
+                return {
+                    'Authorization': 'Bearer ' + currentSessionToken,
+                    ...(currentCsrfToken ? { 'X-CSRF-Token': currentCsrfToken } : {}),
+                    ...extra,
+                };
+            }
             return { 'X-Admin-PIN': currentPin, ...extra };
         }
 
         async function handleLogin(e) {
             e.preventDefault();
-            const pin = document.getElementById('pinInput').value.trim();
             const errBox = document.getElementById('loginError');
             errBox.classList.add('hidden');
+            const payload = {};
+            if (currentLoginMode === 'account') {
+                payload.username = (document.getElementById('loginUsernameInput')?.value || '').trim();
+                payload.password = (document.getElementById('loginPasswordInput')?.value || '').trim();
+                if (!payload.username || !payload.password) {
+                    errBox.textContent = 'Vui lòng nhập đủ tên đăng nhập và mật khẩu!';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+            } else {
+                payload.pin = (document.getElementById('pinInput')?.value || '').trim();
+            }
 
             try {
                 const res = await fetch('/api/admin/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
-                if (data.ok) {
-                    currentPin = pin;
-                    sessionStorage.setItem('admin_pin', pin);
+                if (data.ok && data.session_token) {
+                    currentSessionToken = data.session_token;
+                    currentCsrfToken = data.csrf_token || '';
+                    currentAdminUser = data.user || null;
+                    sessionStorage.setItem('admin_session_token', currentSessionToken);
+                    sessionStorage.setItem('admin_csrf_token', currentCsrfToken);
+                    sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
+                    if (payload.pin) {
+                        currentPin = payload.pin;
+                        sessionStorage.setItem('admin_pin', payload.pin);
+                    } else {
+                        currentPin = '';
+                        sessionStorage.removeItem('admin_pin');
+                    }
                     showDashboard();
                     loadAdminData();
                 } else {
-                    errBox.textContent = data.error || 'Mã PIN không đúng!';
+                    errBox.textContent = data.error || 'Thông tin đăng nhập không đúng!';
                     errBox.classList.remove('hidden');
                 }
             } catch (err) {
@@ -1772,13 +2404,37 @@
 
         async function verifyAndLoad(pin) {
             try {
+                if (currentSessionToken) {
+                    const resMe = await fetch('/api/admin/me');
+                    const dataMe = await resMe.json();
+                    if (resMe.ok && dataMe.ok && dataMe.user) {
+                        currentAdminUser = dataMe.user;
+                        sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
+                        showDashboard();
+                        loadAdminData();
+                        return;
+                    }
+                    sessionStorage.removeItem('admin_session_token');
+                    sessionStorage.removeItem('admin_csrf_token');
+                    sessionStorage.removeItem('admin_user_json');
+                    currentSessionToken = '';
+                    currentCsrfToken = '';
+                    currentAdminUser = null;
+                }
+                if (!pin) return;
                 const res = await fetch('/api/admin/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ pin })
                 });
                 const data = await res.json();
-                if (data.ok) {
+                if (data.ok && data.session_token) {
+                    currentSessionToken = data.session_token;
+                    currentCsrfToken = data.csrf_token || '';
+                    currentAdminUser = data.user || null;
+                    sessionStorage.setItem('admin_session_token', currentSessionToken);
+                    sessionStorage.setItem('admin_csrf_token', currentCsrfToken);
+                    sessionStorage.setItem('admin_user_json', JSON.stringify(currentAdminUser));
                     showDashboard();
                     loadAdminData();
                 } else {
@@ -1791,13 +2447,17 @@
         }
 
         const ADMIN_TAB_TITLES = {
-            analytics: ['Tổng quan', 'Theo dõi doanh thu, đơn hàng và trạng thái hệ thống AloPremium.Shop'],
-            orders: ['Quản lý đơn hàng', 'Duyệt đơn thủ công, xem lịch sử kích hoạt và đối soát VietQR'],
-            users: ['Khách hàng (CRM)', 'Danh sách người dùng Telegram & Website cùng chi tiêu thực tế'],
+            analytics: ['Tổng quan', 'Theo dõi doanh thu, sức khỏe hệ thống, Bot & Database realtime'],
+            orders: ['Đơn hàng & SePay', 'Quản lý đơn hàng phân trang, đối soát SePay Live & xử lý hoàn tiền'],
+            users: ['Khách hàng (CRM)', 'Danh sách người dùng Bot & Web, lịch sử mua hàng & ghi chú CSKH'],
             prices: ['Sản phẩm & bảng giá', 'Đồng bộ giá bán Web + Bot Telegram, banner & gói Free 0đ'],
             codes: ['Mã giảm giá', 'Tạo, theo dõi lượt sử dụng và quản lý mã khuyến mãi'],
-            api: ['Công cụ API & Đồng bộ', 'Số dư Coin CTV, kích hoạt tay, reset Spotify và đồng bộ locket.2707226.xyz'],
-            system: ['Cài đặt hệ thống', 'Thông tin VietQR, bảo trì cache, test SePay và Broadcast Telegram']
+            website: ['Quản lý Website', 'Chỉnh SEO, nội dung Footer/Hero, bật/tắt sản phẩm & bảo trì trang web'],
+            bot: ['Quản lý Bot Telegram', 'Giám sát Online/Offline, log bot, auto-reply và bật/tắt Bot an toàn'],
+            api: ['API & Đồng bộ', 'Coin CTV, kích hoạt tay, telemetry request & đồng bộ locket.2707226.xyz'],
+            database: ['Database & Backup', 'Thống kê bảng JSON, tạo backup .zip & khôi phục đa bước an toàn'],
+            logs: ['Audit & System Logs', 'Nhật ký hoạt động quản trị bất biến, lỗi backend và API logs'],
+            system: ['System Settings & RBAC', 'Công tắc vận hành toàn hệ thống, quản lý tài khoản Admin & Telegram Broadcast']
         };
 
         let realtimePollingEnabled = true;
@@ -1843,9 +2503,10 @@
         function startRealtimePolling() {
             if (realtimePollTimer) clearInterval(realtimePollTimer);
             realtimePollTimer = setInterval(() => {
-                if (!realtimePollingEnabled || !currentPin || document.hidden) return;
+                if (!realtimePollingEnabled || (!currentSessionToken && !currentPin) || document.hidden) return;
                 if (currentTab === 'analytics') {
                     loadStats();
+                    loadOverviewHealth();
                 }
             }, 8000);
         }
@@ -1905,18 +2566,28 @@
             document.getElementById('loginSection').classList.add('hidden');
             document.getElementById('dashboardSection').classList.remove('hidden');
             document.getElementById('headerActions').classList.remove('hidden');
+            applyRbacUi();
             startRealtimePolling();
         }
 
-        function logoutAdmin() {
+        async function logoutAdmin() {
+            try {
+                await fetch('/api/admin/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            } catch (e) {}
             sessionStorage.removeItem('admin_pin');
+            sessionStorage.removeItem('admin_session_token');
+            sessionStorage.removeItem('admin_csrf_token');
+            sessionStorage.removeItem('admin_user_json');
             currentPin = '';
+            currentSessionToken = '';
+            currentCsrfToken = '';
+            currentAdminUser = null;
             location.reload();
         }
 
         function switchTab(tab, subFilter) {
             currentTab = tab;
-            const tabs = ['analytics', 'orders', 'users', 'codes', 'prices', 'api', 'system'];
+            const tabs = ['analytics', 'orders', 'users', 'codes', 'prices', 'website', 'bot', 'api', 'database', 'logs', 'system'];
 
             tabs.forEach(t => {
                 const btn = document.getElementById(`tabBtn_${t}`);
@@ -1931,7 +2602,7 @@
                 }
             });
 
-            const meta = ADMIN_TAB_TITLES[tab] || ['Admin Dashboard', 'AloPremium.Shop'];
+            const meta = ADMIN_TAB_TITLES[tab] || ['Super Admin Center', 'AloPremium.Shop'];
             const titleEl = document.getElementById('adminPageTitle');
             const subEl = document.getElementById('adminPageSubtitle');
             if (titleEl) titleEl.textContent = meta[0];
@@ -1939,7 +2610,7 @@
 
             closeAdminSidebar();
 
-            if (tab === 'analytics') loadStats();
+            if (tab === 'analytics') { loadStats(); loadOverviewHealth(); }
             if (tab === 'orders') {
                 if (subFilter) filterOrders(subFilter);
                 else loadOrders();
@@ -1947,8 +2618,16 @@
             if (tab === 'users') loadUsers();
             if (tab === 'codes') loadCodes();
             if (tab === 'prices') loadAdminPrices();
-            if (tab === 'api') syncApiData();
-            if (tab === 'system') loadSystemInfo();
+            if (tab === 'website') loadWebsiteConfig();
+            if (tab === 'bot') loadBotManagement();
+            if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); }
+            if (tab === 'database') loadDatabaseOverview();
+            if (tab === 'logs') loadAdminLogs();
+            if (tab === 'system') {
+                loadSystemInfo();
+                loadSystemSettingsCard();
+                if (hasAdminPermission('admin_manage')) loadRbacAdmins();
+            }
         }
 
         function refreshCurrentTab() {
@@ -1956,11 +2635,11 @@
         }
 
         async function loadAdminData() {
-            loadStats();
-            loadOrders();
-            loadCodes();
-            loadAdminPrices();
-            syncApiData();
+            if (hasAdminPermission('analytics')) { loadStats(); loadOverviewHealth(); }
+            if (hasAdminPermission('orders')) loadOrders();
+            if (hasAdminPermission('codes')) loadCodes();
+            if (hasAdminPermission('prices')) loadAdminPrices();
+            if (hasAdminPermission('api_ops')) syncApiData();
         }
 
         // ==========================================
@@ -2169,15 +2848,26 @@
         // ==========================================
         // 2. ORDERS MANAGEMENT
         // ==========================================
-        async function loadOrders() {
+        async function loadOrders(page = currentOrdersPage || 1) {
             const tbody = document.getElementById('ordersTableBody');
+            currentOrdersPage = Math.max(1, Number(page) || 1);
+            const prod = document.getElementById('orderProductFilter')?.value || 'all';
+            const q = (document.getElementById('orderSearchInput')?.value || '').trim();
             try {
-                const res = await fetch('/api/admin/orders', { headers: adminHeaders() });
+                const qs = new URLSearchParams({
+                    page: String(currentOrdersPage),
+                    limit: '25',
+                    status: currentOrderFilter || 'all',
+                    product: prod,
+                    q,
+                });
+                const res = await fetch('/api/admin/orders?' + qs.toString(), { headers: adminHeaders() });
                 const data = await res.json();
                 if (!data.ok) return;
 
                 cachedOrders = data.orders || [];
                 renderOrdersTable();
+                renderPaginationBar('ordersPaginationBar', data.page || 1, data.total_pages || 1, data.total || cachedOrders.length, 'loadOrders');
             } catch (err) {
                 tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-red-400">Lỗi tải đơn: ${escapeAdminHtml(err.message)}</td></tr>`;
             }
@@ -2194,11 +2884,13 @@
                     btn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white';
                 }
             });
-            renderOrdersTable();
+            loadOrders(1);
         }
 
+        let _orderSearchTimer = null;
         function searchOrders() {
-            renderOrdersTable();
+            clearTimeout(_orderSearchTimer);
+            _orderSearchTimer = setTimeout(() => loadOrders(1), 220);
         }
 
         function renderOrdersTable() {
@@ -2443,6 +3135,19 @@
                     <div>Ngày tạo: <span class="text-slate-300 font-mono">${safeCreated}</span></div>
                     <div>Hoàn thành: <span class="text-slate-300 font-mono">${safeDone}</span></div>
                 </div>
+                ${order.refund_status ? `
+                    <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
+                        💸 <b>Đã ghi nhận hoàn tiền</b> (${escapeAdminHtml(order.refund_by || '')} · ${escapeAdminHtml(String(order.refund_at || '').substring(0, 16))}): ${escapeAdminHtml(order.refund_reason || '')}
+                    </div>
+                ` : (isDone && hasAdminPermission('orders_refund') ? `
+                    <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                        <div class="text-xs font-bold text-slate-300">💸 Ghi Nhận Hoàn Tiền (Giữ nguyên sổ gốc + Lưu Audit Log)</div>
+                        <div class="flex gap-2">
+                            <input type="text" id="refundReasonInput" placeholder="Lý do hoàn tiền..." class="flex-1 px-3 py-1.5 rounded-xl border text-xs">
+                            <button type="button" onclick="markOrderRefund('${safeOid}')" class="px-3 py-1.5 rounded-xl bg-rose-500 text-white font-bold text-xs cursor-pointer">Ghi nhận</button>
+                        </div>
+                    </div>
+                ` : '')}
             `;
 
             const actions = document.getElementById('modalOrderActions');
@@ -2495,38 +3200,41 @@
         }
 
         // ==========================================
-        // 3. USERS CRM
+        // 3. USERS CRM (PHÂN TRANG & CHI TIẾT)
         // ==========================================
-        async function loadUsers() {
+        async function loadUsers(page = currentUsersPage || 1) {
             const tbody = document.getElementById('usersTableBody');
+            currentUsersPage = Math.max(1, Number(page) || 1);
+            const q = (document.getElementById('userSearchInput')?.value || '').trim();
+            const statusF = document.getElementById('userStatusFilter')?.value || 'all';
             try {
-                const res = await fetch('/api/admin/users', { headers: adminHeaders() });
+                const qs = new URLSearchParams({
+                    page: String(currentUsersPage),
+                    limit: '25',
+                    q,
+                    status: statusF,
+                });
+                const res = await fetch('/api/admin/users?' + qs.toString(), { headers: adminHeaders() });
                 const data = await res.json();
                 if (!data.ok) return;
 
                 cachedUsers = data.users || [];
                 renderUsersTable();
+                renderPaginationBar('usersPaginationBar', data.page || 1, data.total_pages || 1, data.total || cachedUsers.length, 'loadUsers');
             } catch (err) {
                 tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-red-400">Lỗi tải user: ${escapeAdminHtml(err.message)}</td></tr>`;
             }
         }
 
+        let _userSearchTimer = null;
         function searchUsers() {
-            renderUsersTable();
+            clearTimeout(_userSearchTimer);
+            _userSearchTimer = setTimeout(() => loadUsers(1), 220);
         }
 
         function renderUsersTable() {
             const tbody = document.getElementById('usersTableBody');
-            const search = (document.getElementById('userSearchInput').value || '').toLowerCase().trim();
-
-            let filtered = cachedUsers;
-            if (search) {
-                filtered = filtered.filter(u => {
-                    return String(u.user_id || '').toLowerCase().includes(search) ||
-                        String(u.username || '').toLowerCase().includes(search) ||
-                        String(u.first_name || '').toLowerCase().includes(search);
-                });
-            }
+            const filtered = cachedUsers;
 
             if (filtered.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-slate-500">Không tìm thấy khách hàng nào.</td></tr>';
@@ -2544,6 +3252,7 @@
                 const safeFirst = escapeAdminHtml(u.first_name || 'Khách Hàng');
                 const safeUname = escapeAdminHtml(u.username ? '@' + u.username : '---');
                 const jsDisp = escapeAdminJsAttr(u.username ? '@' + u.username : (u.first_name || u.user_id));
+                const viewBtn = `<button onclick="openUserDetailModal('${jsUserId}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 font-bold text-xs transition-all cursor-pointer">👁 Hồ sơ</button>`;
                 const toggleBtn = isBanned
                     ? `<button onclick="toggleBanUser('${jsUserId}', false)" class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-bold text-xs transition-all cursor-pointer">Mở Khóa</button>`
                     : `<button onclick="toggleBanUser('${jsUserId}', true)" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-xs transition-all cursor-pointer">Chặn</button>`;
@@ -2551,13 +3260,13 @@
 
                 return `
                     <tr class="hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-4 font-mono font-bold text-slate-300">${safeUserId}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-slate-300">${safeUserId}${u.has_note ? ' 📝' : ''}</td>
                         <td class="py-3 px-4 font-bold text-white">${safeFirst}</td>
                         <td class="py-3 px-4 font-mono text-amber-400 font-semibold">${safeUname}</td>
                         <td class="py-3 px-4 text-center font-bold text-slate-200">${u.orders_count || 0}</td>
                         <td class="py-3 px-4 text-right font-mono font-black text-amber-400">${formatVND(u.total_spent)}</td>
                         <td class="py-3 px-4 text-center">${statusBadge}</td>
-                        <td class="py-3 px-4 text-right"><div class="flex items-center justify-end gap-1.5">${dmBtn}${toggleBtn}</div></td>
+                        <td class="py-3 px-4 text-right"><div class="flex items-center justify-end gap-1.5">${viewBtn}${dmBtn}${toggleBtn}</div></td>
                     </tr>
                 `;
             }).join('');
@@ -3949,6 +4658,829 @@
             } catch (err) {
                 alert('❌ ' + err.message);
             }
+        }
+
+        // ==========================================
+        // 7. SUPER ADMIN CONTROL CENTER MODULES
+        // ==========================================
+        function renderPaginationBar(containerId, page, totalPages, totalItems, fnName) {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            el.innerHTML = `
+                <span>Tổng: <b>${totalItems}</b> mục · Trang <b>${page}</b> / ${totalPages}</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" ${page <= 1 ? 'disabled' : `onclick="${fnName}(${page - 1})"`}
+                        class="px-3 py-1 rounded-lg border border-slate-300 font-bold ${page <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 cursor-pointer'}">◀ Trước</button>
+                    <button type="button" ${page >= totalPages ? 'disabled' : `onclick="${fnName}(${page + 1})"`}
+                        class="px-3 py-1 rounded-lg border border-slate-300 font-bold ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 cursor-pointer'}">Sau ▶</button>
+                </div>
+            `;
+        }
+
+        async function loadOverviewHealth() {
+            try {
+                const res = await fetch('/api/admin/overview_health');
+                const data = await res.json();
+                if (!data.ok || !data.health) return;
+                const h = data.health;
+
+                const actBadge = document.getElementById('ovActive24hBadge');
+                if (actBadge) actBadge.textContent = `${h.active_users_24h || 0} user hoạt động 24h`;
+
+                const strip = document.getElementById('ovHealthStrip');
+                if (strip) {
+                    const cardItem = (title, ok, sub) => `
+                        <div class="p-2.5 rounded-xl border ${ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}">
+                            <div class="flex items-center justify-between font-bold text-slate-800">
+                                <span>${title}</span>
+                                <span class="text-[10px] px-1.5 py-0.5 rounded-full ${ok ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${ok ? 'ONLINE' : 'CẢNH BÁO'}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1 truncate">${escapeAdminHtml(sub)}</div>
+                        </div>
+                    `;
+                    const webOk = h.website?.enabled && !h.website?.maintenance_mode;
+                    const botOk = h.bot?.online && h.bot?.enabled;
+                    const dbOk = h.database?.connected;
+                    const apiOk = h.apis?.locket?.ok !== false && h.apis?.sepay?.ok !== false;
+                    strip.innerHTML =
+                        cardItem('🌐 Website', webOk, h.website?.maintenance_mode ? 'Đang bật chế độ bảo trì' : (h.website?.enabled ? 'Hoạt động bình thường' : 'Đang tắt Website')) +
+                        cardItem('🤖 Telegram Bot', botOk, `${h.bot?.username || ''} · ${h.bot?.messages_handled || 0} msg`) +
+                        cardItem('🗄️ Database JSON', dbOk, `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`) +
+                        cardItem('⚠️ Lỗi Hệ Thống', (h.system_errors_count || 0) === 0, `${h.system_errors_count || 0} lỗi gần nhất · API ${apiOk ? 'OK' : 'Kiểm tra'}`);
+                }
+
+                const actList = document.getElementById('ovRecentActivityList');
+                if (actList) {
+                    const acts = h.recent_activities || [];
+                    if (!acts.length) {
+                        actList.innerHTML = '<div class="text-slate-400 py-4 text-center">Chưa có hoạt động nào được ghi nhận.</div>';
+                    } else {
+                        actList.innerHTML = acts.map(a => `
+                            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                                <div class="truncate">
+                                    <span class="font-extrabold text-amber-600">${escapeAdminHtml(a.actor)}</span>
+                                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-bold">${escapeAdminHtml(a.role)}</span>
+                                    <span class="font-semibold text-slate-800 ml-1">${escapeAdminHtml(a.action)}</span>
+                                    ${a.target ? `<span class="font-mono text-slate-500">(${escapeAdminHtml(a.target)})</span>` : ''}
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeAdminHtml(String(a.timestamp || '').substring(11, 19))}</span>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // ── SEPAY RECONCILE & REFUND ──
+        function toggleSepayReconcilePanel() {
+            const box = document.getElementById('sepayReconcileBox');
+            if (!box) return;
+            const willOpen = box.classList.contains('hidden');
+            box.classList.toggle('hidden');
+            if (willOpen) loadSepayReconciliation();
+        }
+
+        async function loadSepayReconciliation() {
+            const el = document.getElementById('sepayReconcileList');
+            if (!el) return;
+            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê SePay mới nhất...</div>';
+            try {
+                const res = await fetch('/api/admin/sepay/transactions');
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải giao dịch SePay');
+                const txs = data.transactions || [];
+                if (!txs.length) {
+                    el.innerHTML = '<div class="py-4 text-center text-slate-400">Không có giao dịch gần đây.</div>';
+                    return;
+                }
+                el.innerHTML = `
+                    <table class="w-full text-left border-collapse">
+                        <thead><tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
+                            <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Số Tiền Vào</th><th class="py-2 px-3">Nội Dung</th><th class="py-2 px-3">Đối Soát Đơn</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            ${txs.map(t => `
+                                <tr>
+                                    <td class="py-2 px-3 font-mono font-bold">${escapeAdminHtml(t.tx_id)}</td>
+                                    <td class="py-2 px-3 font-mono text-[11px] text-slate-400">${escapeAdminHtml(t.transaction_date)}</td>
+                                    <td class="py-2 px-3 text-right font-mono font-black text-emerald-400">${formatVND(t.amount_in)}</td>
+                                    <td class="py-2 px-3 text-slate-300 max-w-xs truncate">${escapeAdminHtml(t.content)}</td>
+                                    <td class="py-2 px-3">${t.reconciled
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER_${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`
+                                        : '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>'
+                                    }</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (err) {
+                el.innerHTML = `<div class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
+            }
+        }
+
+        async function markOrderRefund(orderId) {
+            const reason = (document.getElementById('refundReasonInput')?.value || '').trim();
+            if (!reason) { alert('Vui lòng nhập lý do hoàn tiền!'); return; }
+            if (!confirm(`Xác nhận ghi nhận hoàn tiền cho đơn ORDER_${orderId}?\nHệ thống sẽ giữ nguyên sổ gốc và lưu Audit Log.`)) return;
+            try {
+                const res = await fetch('/api/admin/orders/mark_refund', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_id: orderId, reason, confirmed: true }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Thao tác thất bại');
+                showAdminToast('✅ ' + data.message);
+                closeOrderModal();
+                loadOrders();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── USER DETAIL & NOTES ──
+        async function openUserDetailModal(userId) {
+            const modal = document.getElementById('userDetailModal');
+            const body = document.getElementById('userDetailModalBody');
+            const idSpan = document.getElementById('userDetailModalId');
+            if (idSpan) idSpan.textContent = '#' + userId;
+            if (modal) modal.classList.remove('hidden');
+            if (body) body.innerHTML = '<div class="py-6 text-center text-slate-400">⏳ Đang tải hồ sơ & lịch sử mua hàng...</div>';
+            try {
+                const res = await fetch('/api/admin/users/detail?user_id=' + encodeURIComponent(userId));
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tải được hồ sơ');
+                const u = data.user || {};
+                const orders = data.orders || [];
+                body.innerHTML = `
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div><div class="text-slate-500">Tên hiển thị</div><div class="font-bold text-slate-900">${escapeAdminHtml(u.first_name || '---')}</div></div>
+                        <div><div class="text-slate-500">Username</div><div class="font-mono font-bold text-amber-600">@${escapeAdminHtml(u.username || '---')}</div></div>
+                        <div><div class="text-slate-500">Số đơn</div><div class="font-black text-slate-900">${u.orders_count || 0} đơn</div></div>
+                        <div><div class="text-slate-500">Tổng chi tiêu</div><div class="font-black text-emerald-700">${formatVND(u.total_spent)}</div></div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="font-bold text-slate-800">📝 Ghi Chú CSKH &amp; Trạng Thái Hỗ Trợ</div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <select id="userDetailSupportStatus" class="px-3 py-2 rounded-xl border text-xs font-bold">
+                                <option value="normal" ${u.support_status === 'normal' ? 'selected' : ''}>Bình thường</option>
+                                <option value="vip" ${u.support_status === 'vip' ? 'selected' : ''}>⭐ Khách VIP</option>
+                                <option value="need_support" ${u.support_status === 'need_support' ? 'selected' : ''}>🆘 Cần hỗ trợ</option>
+                                <option value="resolved" ${u.support_status === 'resolved' ? 'selected' : ''}>✅ Đã xử lý</option>
+                            </select>
+                            <input type="text" id="userDetailNoteInput" value="${escapeAdminHtml(u.note || '')}" placeholder="Nhập ghi chú CSKH..." class="flex-1 px-3 py-2 rounded-xl border text-xs">
+                            <button type="button" onclick="saveUserSupportNote('${escapeAdminJsAttr(u.user_id)}')" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800 mb-2">🧾 Lịch Sử Đơn Hàng (${orders.length})</div>
+                        <div class="max-h-60 overflow-y-auto custom-scrollbar space-y-1.5">
+                            ${orders.length ? orders.map(o => `
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
+                                    <div>
+                                        <span class="font-mono font-bold text-amber-700">ORDER_${escapeAdminHtml(o.order_id)}</span>
+                                        <span class="text-slate-600 ml-1">${escapeAdminHtml(o.product)} · ${escapeAdminHtml(o.plan_label || o.plan)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono font-bold">${formatVND(o.price)}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100">${escapeAdminHtml(o.status)}</span>
+                                    </div>
+                                </div>
+                            `).join('') : '<div class="text-slate-400 py-4 text-center">Khách chưa có đơn hàng nào.</div>'}
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                body.innerHTML = `<div class="text-rose-600 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
+            }
+        }
+
+        async function saveUserSupportNote(userId) {
+            const note = document.getElementById('userDetailNoteInput')?.value || '';
+            const support_status = document.getElementById('userDetailSupportStatus')?.value || 'normal';
+            try {
+                const res = await fetch('/api/admin/users/note', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, note, support_status }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu ghi chú');
+                showAdminToast('✅ ' + data.message);
+                loadUsers();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── WEBSITE MANAGEMENT ──
+        let cachedWebsiteDisabledProducts = [];
+        let cachedWebsiteDisabledFeatures = [];
+
+        async function loadWebsiteConfig() {
+            try {
+                const res = await fetch('/api/admin/website_config');
+                const data = await res.json();
+                if (!res.ok || !data.ok) return;
+                const w = data.website || {};
+                const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+                setVal('webSeoTitle', w.seo_title);
+                setVal('webSeoDesc', w.seo_description);
+                setVal('webHeroNotice', w.hero_notice);
+                setVal('webFooterText', w.footer_text);
+                setVal('webMaintMsg', w.maintenance_message);
+
+                cachedWebsiteDisabledProducts = Array.isArray(w.disabled_products) ? [...w.disabled_products] : [];
+                cachedWebsiteDisabledFeatures = Array.isArray(w.disabled_features) ? [...w.disabled_features] : [];
+
+                const prodGrid = document.getElementById('webProductTogglesGrid');
+                const catalog = w.products_catalog || {};
+                if (prodGrid) {
+                    prodGrid.innerHTML = Object.entries(catalog).map(([pk, pv]) => {
+                        const isOn = !cachedWebsiteDisabledProducts.includes(pk);
+                        return `
+                            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                                <span class="font-bold text-white">${escapeAdminHtml(pv.emoji || '📦')} ${escapeAdminHtml(pv.name || pk)}</span>
+                                <input type="checkbox" data-web-prod="${escapeAdminHtml(pk)}" ${isOn ? 'checked' : ''} class="w-4 h-4 cursor-pointer">
+                            </label>
+                        `;
+                    }).join('');
+                }
+
+                const featList = [
+                    ['free_tier', '🎁 Gói Free 0đ'],
+                    ['check_account', '🔍 Tra Cứu Tài Khoản'],
+                    ['studio', '🎨 Locket Custom Studio'],
+                    ['reset_device', '🔄 Reset Thiết Bị'],
+                    ['coupon', '🎟️ Áp Mã Giảm Giá'],
+                ];
+                const featGrid = document.getElementById('webFeatureTogglesGrid');
+                if (featGrid) {
+                    featGrid.innerHTML = featList.map(([fk, flabel]) => {
+                        const isOn = !cachedWebsiteDisabledFeatures.includes(fk);
+                        return `
+                            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                                <span class="font-bold text-white">${flabel}</span>
+                                <input type="checkbox" data-web-feat="${fk}" ${isOn ? 'checked' : ''} class="w-4 h-4 cursor-pointer">
+                            </label>
+                        `;
+                    }).join('');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function saveWebsiteConfig() {
+            const disabled_products = [];
+            document.querySelectorAll('[data-web-prod]').forEach(cb => {
+                if (!cb.checked) disabled_products.push(cb.getAttribute('data-web-prod'));
+            });
+            const disabled_features = [];
+            document.querySelectorAll('[data-web-feat]').forEach(cb => {
+                if (!cb.checked) disabled_features.push(cb.getAttribute('data-web-feat'));
+            });
+            const payload = {
+                seo_title: document.getElementById('webSeoTitle')?.value || '',
+                seo_description: document.getElementById('webSeoDesc')?.value || '',
+                hero_notice: document.getElementById('webHeroNotice')?.value || '',
+                footer_text: document.getElementById('webFooterText')?.value || '',
+                maintenance_message: document.getElementById('webMaintMsg')?.value || '',
+                disabled_products,
+                disabled_features,
+            };
+            try {
+                const res = await fetch('/api/admin/website_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình Website');
+                showAdminToast('✅ ' + data.message);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── BOT MANAGEMENT ──
+        let cachedBotEnabledState = true;
+        async function loadBotManagement() {
+            try {
+                const res = await fetch('/api/admin/bot/status');
+                const data = await res.json();
+                if (!res.ok || !data.ok || !data.bot) return;
+                const b = data.bot;
+                cachedBotEnabledState = Boolean(b.bot_enabled);
+
+                const badge = document.getElementById('botLiveBadge');
+                if (badge) {
+                    const isGood = b.online && b.bot_enabled;
+                    badge.textContent = b.online ? (b.bot_enabled ? '🟢 ONLINE · Đang nhận lệnh' : '⏸️ ĐANG TẠM DỪNG') : '🔴 OFFLINE';
+                    badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-black ${isGood ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`;
+                }
+                const btnPwr = document.getElementById('btnBotTogglePower');
+                if (btnPwr) {
+                    btnPwr.textContent = b.bot_enabled ? '⏸️ Tạm Dừng Bot (An Toàn)' : '▶️ Bật Lại Bot Ngay';
+                    btnPwr.className = b.bot_enabled
+                        ? 'px-4 py-2 rounded-xl bg-rose-500 text-white font-black text-xs cursor-pointer'
+                        : 'px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer';
+                }
+
+                const mg = document.getElementById('botMetricsGrid');
+                if (mg) {
+                    mg.innerHTML = `
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Bot &amp; Token</div><div class="font-black text-white">${escapeAdminHtml(b.username)}</div><div class="font-mono text-[10px] text-slate-400">${escapeAdminHtml(b.token_masked)}</div></div>
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Users / Đơn Bot</div><div class="font-black text-white">${b.users_count || 0} user · ${b.bot_orders_done || 0}/${b.bot_orders_total || 0} đơn</div><div class="text-[11px] text-emerald-400 font-bold">${formatVND(b.bot_revenue)}</div></div>
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Tin nhắn / Đã chặn</div><div class="font-black text-white">${b.messages_handled || 0} xử lý · ${b.commands_blocked_count || 0} chặn</div><div class="text-[11px] text-slate-400">Quét SePay: ${b.sepay_scan_count || 0} lần</div></div>
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Worker &amp; Lỗi</div><div class="font-bold text-slate-200 truncate">${b.last_bot_error ? escapeAdminHtml(b.last_bot_error) : '🟢 Không có lỗi'}</div><div class="text-[10px] text-slate-400 mt-0.5">Sync: ${b.last_sync_at ? String(b.last_sync_at).substring(11, 19) : '---'}</div></div>
+                    `;
+                }
+                const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+                setVal('botCheckIntervalInput', b.bot_check_interval_sec || 4);
+                setVal('botMaintReplyInput', (b.bot_auto_replies && b.bot_auto_replies.maintenance) || '');
+                setVal('botSupportFooterInput', (b.bot_auto_replies && b.bot_auto_replies.support_footer) || '');
+
+                const cmdBox = document.getElementById('botCommandsList');
+                if (cmdBox) {
+                    cmdBox.innerHTML = (b.commands || []).map(c => `
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800">
+                            <span class="font-mono font-bold text-amber-400">${escapeAdminHtml(c.cmd)}</span>
+                            <span class="text-slate-400">${escapeAdminHtml(c.desc)}</span>
+                        </div>
+                    `).join('');
+                }
+                const logsBox = document.getElementById('botLogsBox');
+                if (logsBox) {
+                    const logs = b.logs || [];
+                    logsBox.innerHTML = logs.length ? logs.map(l => `
+                        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px]">
+                            <span class="text-slate-400">${escapeAdminHtml(String(l.timestamp || '').substring(11, 19))}</span>
+                            <span class="px-1.5 py-0.2 rounded font-bold ${l.level === 'ERROR' ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-800 text-slate-300'}">${escapeAdminHtml(l.level)}</span>
+                            <span class="text-white">${escapeAdminHtml(l.message)}</span>
+                        </div>
+                    `).join('') : '<div class="text-slate-400 py-6 text-center">Chưa có log bot mới.</div>';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function toggleBotEnabled() {
+            const act = cachedBotEnabledState ? 'disable' : 'enable';
+            if (act === 'disable' && !confirm('Xác nhận TẠM DỪNG Bot Telegram đối với người dùng? (Web Server vẫn chạy bình thường)')) return;
+            await controlBotAction(act);
+        }
+
+        async function controlBotAction(action) {
+            try {
+                const res = await fetch('/api/admin/bot/control', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Thao tác Bot thất bại');
+                showAdminToast('✅ ' + (data.message || 'Thành công'));
+                loadBotManagement();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function saveBotConfig() {
+            try {
+                const res = await fetch('/api/admin/bot/control', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'set_config',
+                        bot_check_interval_sec: Number(document.getElementById('botCheckIntervalInput')?.value || 4),
+                        bot_auto_replies: {
+                            maintenance: document.getElementById('botMaintReplyInput')?.value || '',
+                            support_footer: document.getElementById('botSupportFooterInput')?.value || '',
+                        },
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình Bot');
+                showAdminToast('✅ ' + data.message);
+                loadBotManagement();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── API INTEGRATIONS TELEMETRY & CONFIG ──
+        async function loadIntegrationsPanel() {
+            try {
+                const res = await fetch('/api/admin/integrations');
+                const data = await res.json();
+                if (!res.ok || !data.ok) return;
+                const grid = document.getElementById('integrationsHealthGrid');
+                if (grid) {
+                    grid.innerHTML = (data.integrations || []).map(it => `
+                        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-black text-white">${escapeAdminHtml(it.name)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${it.configured ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">${it.configured ? 'Đã cấu hình' : 'Thiếu key'}</span>
+                            </div>
+                            <div class="font-mono text-[11px] text-slate-400 truncate">${escapeAdminHtml(it.base_url)}</div>
+                            <div class="font-mono text-[11px] text-amber-400">Key: ${escapeAdminHtml(it.key_masked || '---')}</div>
+                            <button type="button" onclick="probeIntegrationApi('${escapeAdminJsAttr(it.id)}')" class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">🔍 Kiểm Tra Kết Nối</button>
+                        </div>
+                    `).join('');
+                }
+                const c = data.config || {};
+                const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+                setV('cfgApiTimeout', c.api_timeout_seconds || 12);
+                setV('cfgApiRetry', c.api_retry_count ?? 1);
+                setV('cfgRlGet', c.rate_limit_get_per_min || 60);
+                setV('cfgRlPost', c.rate_limit_post_per_min || 40);
+
+                const logsBox = document.getElementById('integrationsCallLogs');
+                if (logsBox) {
+                    const calls = data.recent_calls || [];
+                    logsBox.innerHTML = calls.length ? `
+                        <table class="w-full text-left border-collapse">
+                            <thead><tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                                <th class="py-2 px-3">Thời gian</th><th class="py-2 px-3">Dịch vụ</th><th class="py-2 px-3">Endpoint</th><th class="py-2 px-3 text-center">HTTP</th><th class="py-2 px-3 text-right">Độ trễ</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                                ${calls.slice(0, 40).map(cl => `
+                                    <tr>
+                                        <td class="py-1.5 px-3 text-slate-400">${escapeAdminHtml(String(cl.timestamp || '').substring(11, 19))}</td>
+                                        <td class="py-1.5 px-3 font-bold">${escapeAdminHtml(cl.service)}</td>
+                                        <td class="py-1.5 px-3 text-white truncate max-w-xs">${escapeAdminHtml(cl.method)} ${escapeAdminHtml(cl.endpoint)}</td>
+                                        <td class="py-1.5 px-3 text-center ${cl.ok ? 'text-emerald-400' : 'text-rose-400'} font-bold">${cl.status_code ?? 'ERR'}</td>
+                                        <td class="py-1.5 px-3 text-right text-slate-400">${cl.latency_ms}ms</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    ` : '<div class="text-slate-400 py-4 text-center">Chưa có request API ngoài nào được ghi nhận trong phiên.</div>';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function probeIntegrationApi(service) {
+            try {
+                showAdminToast(`⏳ Đang kiểm tra kết nối ${service}...`);
+                const res = await fetch('/api/admin/integrations/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ service }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Kiểm tra thất bại');
+                const p = data.probe || {};
+                showAdminToast(`${p.ok ? '✅' : '❌'} ${p.name || service}: ${p.detail} (${p.latency_ms}ms)`);
+                loadIntegrationsPanel();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function saveIntegrationConfig() {
+            try {
+                const res = await fetch('/api/admin/integrations/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        api_timeout_seconds: Number(document.getElementById('cfgApiTimeout')?.value || 12),
+                        api_retry_count: Number(document.getElementById('cfgApiRetry')?.value || 1),
+                        rate_limit_get_per_min: Number(document.getElementById('cfgRlGet')?.value || 60),
+                        rate_limit_post_per_min: Number(document.getElementById('cfgRlPost')?.value || 40),
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình API');
+                showAdminToast('✅ ' + data.message);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── DATABASE MANAGEMENT, BACKUP & RESTORE ──
+        let selectedRestoreFilename = '';
+        async function loadDatabaseOverview() {
+            try {
+                const res = await fetch('/api/admin/db/overview');
+                const data = await res.json();
+                if (!res.ok || !data.ok || !data.db) return;
+                const d = data.db;
+                const sumEl = document.getElementById('dbEngineSummary');
+                if (sumEl) sumEl.textContent = `${d.engine} · ${d.total_tables} bảng · Tổng ${d.total_kb} KB · ${d.invalid_files === 0 ? '🟢 Tất cả JSON hợp lệ' : '🔴 Có file lỗi!'}`;
+
+                const tbody = document.getElementById('dbTablesBody');
+                if (tbody) {
+                    tbody.innerHTML = (d.tables || []).map(t => `
+                        <tr>
+                            <td class="py-2.5 px-4 font-mono font-bold text-white">${escapeAdminHtml(t.name)}</td>
+                            <td class="py-2.5 px-4 text-center font-bold">${t.records}</td>
+                            <td class="py-2.5 px-4 text-right font-mono">${t.size_kb} KB</td>
+                            <td class="py-2.5 px-4 text-center">${t.valid_json ? '<span class="text-emerald-400 font-bold">✅ Hợp lệ</span>' : '<span class="text-rose-400 font-bold">❌ Lỗi</span>'}</td>
+                            <td class="py-2.5 px-4 text-right font-mono text-[11px] text-slate-400">${escapeAdminHtml(String(t.updated_at || '').substring(0, 19).replace('T', ' '))}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                const bkBox = document.getElementById('dbBackupsList');
+                const isSuper = hasAdminPermission('admin_manage');
+                if (bkBox) {
+                    const bks = d.backups || [];
+                    bkBox.innerHTML = bks.length ? bks.map(b => `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                            <div>
+                                <div class="font-mono font-bold text-white">${escapeAdminHtml(b.filename)}</div>
+                                <div class="text-[11px] text-slate-400">${b.size_kb} KB · Tạo lúc ${escapeAdminHtml(String(b.created_at || '').substring(0, 19).replace('T', ' '))}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${isSuper ? `<button type="button" onclick="downloadDbBackup('${escapeAdminJsAttr(b.filename)}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">⬇️ Tải về</button>` : ''}
+                                ${isSuper ? `<button type="button" onclick="openDbRestoreModal('${escapeAdminJsAttr(b.filename)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 font-bold cursor-pointer">♻️ Khôi phục</button>` : '<span class="text-[11px] text-slate-400">Chỉ SUPER_ADMIN mới được Restore</span>'}
+                            </div>
+                        </div>
+                    `).join('') : '<div class="text-slate-400 py-4 text-center">Chưa có bản sao lưu nào. Bấm "Tạo Backup Ngay" để sao lưu an toàn.</div>';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function createDbBackupNow() {
+            const label = prompt('Nhập nhãn ngắn cho bản sao lưu (VD: manual, truoc_sua_gia):', 'manual');
+            if (label === null) return;
+            try {
+                const res = await fetch('/api/admin/db/backup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ label }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Backup thất bại');
+                showAdminToast('✅ ' + data.message);
+                loadDatabaseOverview();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function downloadDbBackup(filename) {
+            try {
+                const res = await fetch('/api/admin/db/backup_download?filename=' + encodeURIComponent(filename));
+                if (!res.ok) throw new Error('Không thể tải file backup');
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        function openDbRestoreModal(filename) {
+            selectedRestoreFilename = filename;
+            document.getElementById('restoreTargetFilename').textContent = filename;
+            document.getElementById('restoreConfirmPhraseInput').value = '';
+            document.getElementById('restoreReauthInput').value = '';
+            document.getElementById('dbRestoreModal').classList.remove('hidden');
+        }
+
+        async function submitDbRestore() {
+            const phrase = (document.getElementById('restoreConfirmPhraseInput')?.value || '').trim();
+            const secret = (document.getElementById('restoreReauthInput')?.value || '').trim();
+            try {
+                const res = await fetch('/api/admin/db/restore', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filename: selectedRestoreFilename,
+                        confirm_phrase: phrase,
+                        reauth_secret: secret,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Restore thất bại');
+                document.getElementById('dbRestoreModal').classList.add('hidden');
+                showAdminToast('✅ ' + data.message);
+                loadDatabaseOverview();
+                loadAdminData();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── AUDIT LOGS & SYSTEM MONITORING ──
+        function switchLogType(tp) {
+            currentLogType = tp;
+            ['audit', 'system', 'api'].forEach(k => {
+                const btn = document.getElementById('logTabBtn_' + k);
+                if (btn) {
+                    btn.className = k === tp
+                        ? 'px-3.5 py-1.5 rounded-xl font-black bg-amber-500 text-slate-950 cursor-pointer'
+                        : 'px-3.5 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white cursor-pointer';
+                }
+            });
+            loadAdminLogs(1);
+        }
+
+        async function loadAdminLogs(page = currentLogsPage || 1) {
+            currentLogsPage = Math.max(1, Number(page) || 1);
+            const q = (document.getElementById('logSearchInput')?.value || '').trim();
+            const box = document.getElementById('adminLogsContainer');
+            if (!box) return;
+            try {
+                const qs = new URLSearchParams({ type: currentLogType, page: String(currentLogsPage), limit: '35', q });
+                const res = await fetch('/api/admin/logs?' + qs.toString());
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải logs');
+                const items = data.items || [];
+                if (currentLogType === 'audit') {
+                    box.innerHTML = items.length ? `
+                        <table class="w-full text-left border-collapse">
+                            <thead><tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 text-[11px] uppercase">
+                                <th class="py-2.5 px-3">Thời gian</th><th class="py-2.5 px-3">Người thực hiện</th><th class="py-2.5 px-3">Hành động</th><th class="py-2.5 px-3">Đối tượng / Chi tiết</th><th class="py-2.5 px-3">Kết quả</th><th class="py-2.5 px-3">IP</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-slate-800/60">
+                                ${items.map(it => `
+                                    <tr>
+                                        <td class="py-2 px-3 font-mono text-[11px] text-slate-400">${escapeAdminHtml(String(it.timestamp || '').substring(0, 19).replace('T', ' '))}</td>
+                                        <td class="py-2 px-3"><b class="text-white">${escapeAdminHtml(it.actor)}</b> <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800">${escapeAdminHtml(it.role)}</span></td>
+                                        <td class="py-2 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(it.action)}</td>
+                                        <td class="py-2 px-3 text-[11px] text-slate-300 max-w-xs truncate">${escapeAdminHtml(it.target)} ${escapeAdminHtml(JSON.stringify(it.details || {}))}</td>
+                                        <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${it.result === 'ok' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">${escapeAdminHtml(it.result)}</span></td>
+                                        <td class="py-2 px-3 font-mono text-[11px] text-slate-400">${escapeAdminHtml(it.ip)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    ` : '<div class="py-8 text-center text-slate-400">Chưa có Audit Log nào.</div>';
+                    renderPaginationBar('logsPaginationBar', data.page || 1, data.total_pages || 1, data.total || items.length, 'loadAdminLogs');
+                } else {
+                    const pBar = document.getElementById('logsPaginationBar');
+                    if (pBar) pBar.innerHTML = `<span>Hiển thị ${items.length} bản ghi gần nhất (tự động che toàn bộ secret/token)</span>`;
+                    box.innerHTML = items.length ? items.map(it => `
+                        <div class="p-2.5 mb-1.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px]">
+                            <span class="text-slate-400">${escapeAdminHtml(String(it.timestamp || '').substring(0, 19).replace('T', ' '))}</span>
+                            <span class="px-1.5 py-0.2 rounded font-bold bg-slate-800 text-amber-400">${escapeAdminHtml(it.level || it.service || '')}</span>
+                            <span class="text-white">${escapeAdminHtml(it.message || (it.method + ' ' + it.endpoint + ' -> ' + it.status_code + ' (' + it.latency_ms + 'ms)'))}</span>
+                        </div>
+                    `).join('') : '<div class="py-8 text-center text-slate-400">Không có bản ghi nào.</div>';
+                }
+            } catch (err) {
+                box.innerHTML = `<div class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
+            }
+        }
+
+        // ── SYSTEM SETTINGS SWITCHES & RBAC ADMIN ACCOUNTS ──
+        const SYS_SWITCH_DEFS = [
+            ['website_enabled', '🌐 Bật Website Storefront', 'Tắt sẽ tạm ngừng toàn bộ trang công khai (trừ /admin & /health)'],
+            ['maintenance_mode', '🛠️ Chế Độ Bảo Trì (Maintenance)', 'Hiện thông báo bảo trì 503 cho khách và chặn Bot xử lý'],
+            ['payments_enabled', '💳 Cho Phép Thanh Toán & Tạo Đơn', 'Tắt sẽ khóa tạo đơn VietQR mới trên Web & Bot'],
+            ['auto_delivery_enabled', '⚡ Tự Động Kích Hoạt Giao Hàng', 'Tắt sẽ giữ đơn đã thanh toán ở trạng thái đối soát chờ Admin duyệt tay'],
+            ['bot_enabled', '🤖 Bot Telegram Hoạt Động', 'Tắt sẽ tạm ngưng nhận lệnh khách trên Bot an toàn (không tắt Web)'],
+            ['login_enabled', '🔐 Cho Phép Check / Đăng Nhập TK', 'Kiểm soát endpoint kiểm tra UID & hồ sơ trên Web'],
+            ['registration_enabled', '🆕 Mở Ghi Nhận Khách Mới / Kết Nối UID', 'Bật/tắt tiếp nhận UID mới trên Studio'],
+            ['system_notifications_enabled', '🔔 Thông Báo Hệ Thống Telegram', 'Bật/tắt gửi cảnh báo upstream tự động qua Bot'],
+            ['debug_mode', '🐞 Chế Độ Debug Logs', 'Bật mức log DEBUG phục vụ kiểm tra lỗi kỹ thuật'],
+        ];
+
+        async function loadSystemSettingsCard() {
+            const grid = document.getElementById('systemSwitchesGrid');
+            if (!grid || !hasAdminPermission('system_settings')) return;
+            try {
+                const res = await fetch('/api/admin/settings');
+                const data = await res.json();
+                if (!res.ok || !data.ok || !data.settings) return;
+                const s = data.settings;
+                grid.innerHTML = SYS_SWITCH_DEFS.map(([k, title, desc]) => `
+                    <label class="flex items-start justify-between gap-2 p-3.5 rounded-2xl bg-slate-950 border border-slate-800 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white">${title}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${desc}</div>
+                        </div>
+                        <input type="checkbox" data-sys-switch="${k}" ${s[k] ? 'checked' : ''} class="w-4 h-4 mt-0.5 shrink-0 cursor-pointer">
+                    </label>
+                `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function saveSystemSettingsSwitches() {
+            const updates = {};
+            document.querySelectorAll('[data-sys-switch]').forEach(cb => {
+                updates[cb.getAttribute('data-sys-switch')] = cb.checked;
+            });
+            try {
+                const res = await fetch('/api/admin/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updates),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu System Settings');
+                showAdminToast('✅ ' + data.message);
+                loadOverviewHealth();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        let rbacMetaCache = { all_modules: [], default_role_permissions: {} };
+        let cachedRbacAdmins = [];
+        async function loadRbacAdmins() {
+            const wrap = document.getElementById('rbacAdminsTableWrap');
+            const permBox = document.getElementById('rbacPermsCheckboxes');
+            if (!wrap) return;
+            try {
+                const res = await fetch('/api/admin/admins');
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    wrap.innerHTML = `<div class="text-rose-400">${escapeAdminHtml(data.error || 'Không có quyền xem')}</div>`;
+                    return;
+                }
+                rbacMetaCache = {
+                    all_modules: data.all_modules || [],
+                    default_role_permissions: data.default_role_permissions || {},
+                };
+                if (permBox) {
+                    permBox.innerHTML = (data.all_modules || []).map(m => `
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" data-rbac-perm="${escapeAdminHtml(m)}" class="w-3.5 h-3.5">
+                            <span>${escapeAdminHtml(m)}</span>
+                        </label>
+                    `).join('');
+                    onRbacRoleChange();
+                }
+
+                const admins = data.admins || [];
+                cachedRbacAdmins = admins;
+                wrap.innerHTML = `
+                    <table class="w-full text-left border-collapse">
+                        <thead><tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 text-[11px] uppercase">
+                            <th class="py-2.5 px-3">Username</th><th class="py-2.5 px-3">Tên hiển thị</th><th class="py-2.5 px-3">Vai trò</th><th class="py-2.5 px-3">Quyền</th><th class="py-2.5 px-3">Trạng thái</th><th class="py-2.5 px-3 text-right">Thao tác</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            ${admins.map(a => `
+                                <tr>
+                                    <td class="py-2.5 px-3 font-mono font-bold text-white">${escapeAdminHtml(a.username)}</td>
+                                    <td class="py-2.5 px-3">${escapeAdminHtml(a.display_name)}</td>
+                                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${a.role === 'SUPER_ADMIN' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200'}">${escapeAdminHtml(a.role)}</span></td>
+                                    <td class="py-2.5 px-3 text-[11px] text-slate-400 max-w-xs truncate">${a.role === 'SUPER_ADMIN' ? 'Toàn quyền (*)' : escapeAdminHtml((a.permissions || []).join(', '))}</td>
+                                    <td class="py-2.5 px-3">${a.is_active ? '<span class="text-emerald-400 font-bold">Hoạt động</span>' : '<span class="text-rose-400 font-bold">Đã khóa</span>'}</td>
+                                    <td class="py-2.5 px-3 text-right space-x-1">
+                                        <button type="button" onclick="editRbacAdminByUsername('${escapeAdminJsAttr(a.username)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold cursor-pointer">✏️ Sửa</button>
+                                        ${a.username !== 'superadmin' ? `<button type="button" onclick="deleteRbacAdminAccount('${escapeAdminJsAttr(a.username)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 font-bold cursor-pointer">🗑 Xóa</button>` : ''}
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (e) { console.error(e); }
+        }
+
+        function editRbacAdminByUsername(uname) {
+            const a = (cachedRbacAdmins || []).find(x => x.username === uname);
+            if (a) editRbacAdminRow(a);
+        }
+
+        function onRbacRoleChange() {
+            const role = document.getElementById('rbacRoleSelect')?.value || 'STAFF';
+            const defs = rbacMetaCache.default_role_permissions[role] || [];
+            document.querySelectorAll('[data-rbac-perm]').forEach(cb => {
+                const mod = cb.getAttribute('data-rbac-perm');
+                cb.checked = role === 'SUPER_ADMIN' || defs.includes(mod);
+                cb.disabled = role === 'SUPER_ADMIN' || mod === 'admin_manage' || mod === 'system_settings';
+            });
+        }
+
+        function editRbacAdminRow(a) {
+            document.getElementById('rbacUsernameInput').value = a.username || '';
+            document.getElementById('rbacDisplayNameInput').value = a.display_name || '';
+            document.getElementById('rbacRoleSelect').value = a.role || 'STAFF';
+            document.getElementById('rbacPasswordInput').value = '';
+            document.getElementById('rbacActiveCheckbox').checked = Boolean(a.is_active);
+            const perms = a.permissions || [];
+            document.querySelectorAll('[data-rbac-perm]').forEach(cb => {
+                const mod = cb.getAttribute('data-rbac-perm');
+                cb.checked = a.role === 'SUPER_ADMIN' || perms.includes(mod);
+                cb.disabled = a.role === 'SUPER_ADMIN' || mod === 'admin_manage' || mod === 'system_settings';
+            });
+        }
+
+        async function saveRbacAdminAccount(e) {
+            e.preventDefault();
+            const username = document.getElementById('rbacUsernameInput')?.value || '';
+            const display_name = document.getElementById('rbacDisplayNameInput')?.value || '';
+            const role = document.getElementById('rbacRoleSelect')?.value || 'STAFF';
+            const password = document.getElementById('rbacPasswordInput')?.value || '';
+            const is_active = Boolean(document.getElementById('rbacActiveCheckbox')?.checked);
+            const permissions = [];
+            document.querySelectorAll('[data-rbac-perm]').forEach(cb => {
+                if (cb.checked && !cb.disabled) permissions.push(cb.getAttribute('data-rbac-perm'));
+            });
+            try {
+                const res = await fetch('/api/admin/admins/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, display_name, role, password, is_active, permissions }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu tài khoản');
+                showAdminToast('✅ ' + data.message);
+                loadRbacAdmins();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function deleteRbacAdminAccount(username) {
+            if (!confirm(`Xóa tài khoản quản trị [${username}]?`)) return;
+            try {
+                const res = await fetch('/api/admin/admins/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi xóa tài khoản');
+                showAdminToast('✅ ' + data.message);
+                loadRbacAdmins();
+            } catch (err) { alert('❌ ' + err.message); }
         }
     </script>
 

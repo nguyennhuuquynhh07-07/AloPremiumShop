@@ -9,11 +9,85 @@ import time
 import httpx
 from config import API_KEY, API_BASE_URL
 
-_client = httpx.Client(
+_raw_client = httpx.Client(
     timeout=httpx.Timeout(12.0, connect=5.0),
     limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
     headers={"User-Agent": "AloPremiumBot/2.0"}
 )
+
+
+class _InstrumentedClient:
+    """Wrapper áp dụng timeout/retry từ System Settings và ghi telemetry API không làm lộ secret."""
+
+    def _dyn_settings(self) -> tuple[float, int]:
+        try:
+            import database as db
+            cfg = db.get_system_settings()
+            t_sec = float(cfg.get("api_timeout_seconds", 12) or 12)
+            retries = int(cfg.get("api_retry_count", 1) or 0)
+            return max(3.0, min(60.0, t_sec)), max(0, min(3, retries))
+        except Exception:
+            return 12.0, 1
+
+    def _call(self, method: str, url: str, **kwargs):
+        t_sec, retries = self._dyn_settings()
+        kwargs["timeout"] = t_sec
+        attempts = (1 + retries) if method.upper() == "GET" else 1
+        last_exc = None
+        for attempt in range(attempts):
+            t0 = time.perf_counter()
+            try:
+                fn = getattr(_raw_client, method.lower())
+                resp = fn(url, **kwargs)
+                ms = (time.perf_counter() - t0) * 1000.0
+                try:
+                    import admin_security as adm_sec
+                    ep = url.replace(API_BASE_URL, "") or url
+                    adm_sec.record_api_call(
+                        service="locket_api",
+                        method=method,
+                        endpoint=ep,
+                        status_code=resp.status_code,
+                        latency_ms=ms,
+                        ok=not resp.is_error,
+                        error=resp.text[:160] if resp.is_error else "",
+                    )
+                except Exception:
+                    pass
+                return resp
+            except Exception as exc:
+                ms = (time.perf_counter() - t0) * 1000.0
+                last_exc = exc
+                try:
+                    import admin_security as adm_sec
+                    ep = url.replace(API_BASE_URL, "") or url
+                    adm_sec.record_api_call(
+                        service="locket_api",
+                        method=method,
+                        endpoint=ep,
+                        status_code=None,
+                        latency_ms=ms,
+                        ok=False,
+                        error=str(exc),
+                    )
+                except Exception:
+                    pass
+                if attempt + 1 >= attempts:
+                    raise
+                time.sleep(0.25)
+        raise last_exc
+
+    def get(self, url: str, **kwargs):
+        return self._call("GET", url, **kwargs)
+
+    def post(self, url: str, **kwargs):
+        return self._call("POST", url, **kwargs)
+
+    def delete(self, url: str, **kwargs):
+        return self._call("DELETE", url, **kwargs)
+
+
+_client = _InstrumentedClient()
 
 
 class ApiError(Exception):

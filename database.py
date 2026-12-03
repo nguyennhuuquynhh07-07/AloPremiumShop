@@ -756,19 +756,146 @@ def update_banner_config(tag: str, text: str, enabled: bool = True) -> dict:
     return data
 
 
-# ── CẤU HÌNH HỆ THỐNG (BẬT / TẮT GÓI FREE 0Đ) ────────────────────────────────
+# ── CẤU HÌNH HỆ THỐNG & WEBSITE (SETTINGS) ────────────────────────────────────
 DEFAULT_SETTINGS = {
     "free_enabled": True,
+    "website_enabled": True,
+    "maintenance_mode": False,
+    "maintenance_message": "Hệ thống đang bảo trì nâng cấp định kỳ. Vui lòng quay lại sau ít phút!",
+    "registration_enabled": True,
+    "login_enabled": True,
+    "payments_enabled": True,
+    "auto_delivery_enabled": True,
+    "bot_enabled": True,
+    "system_notifications_enabled": True,
+    "debug_mode": False,
+    "error_alerts_enabled": True,
+    "rate_limit_get_per_min": 60,
+    "rate_limit_post_per_min": 40,
+    "api_timeout_seconds": 12,
+    "api_retry_count": 1,
+    "bot_check_interval_sec": 4,
+    "disabled_products": [],
+    "disabled_plans": [],
+    "disabled_features": [],
+    "seo_title": "AloPremium.Shop | Nâng Cấp Locket Gold & Spotify Premium Tự Động 24/7",
+    "seo_description": "Dịch vụ nâng cấp Locket Gold VIP, AI Filters, Studio & Spotify Premium tự động 24/7.",
+    "seo_keywords": "locket gold, spotify premium, alopremium, locket custom studio",
+    "footer_text": "AloPremium.Shop • Hệ Thống Nâng Cấp VIP Tự Động 24/7",
+    "hero_notice": "",
+    "menu_links": [
+        {"label": "Bảng giá VIP", "href": "#pricing"},
+        {"label": "Hướng dẫn iOS", "href": "/huong-dan"},
+        {"label": "Tra cứu đơn", "href": "#lookup"},
+    ],
+    "bot_auto_replies": {
+        "maintenance": "🔧 Bot đang tạm bảo trì để nâng cấp. Vui lòng quay lại sau ít phút hoặc liên hệ Admin!",
+        "support_footer": "Hotline / Zalo CSKH: 0345.222.802 (@nguyennhuquynh28)",
+    },
 }
 
 
 def get_system_settings() -> dict:
     cfg = _load(DB_SETTINGS, None)
-    if not isinstance(cfg, dict):
-        return DEFAULT_SETTINGS.copy()
-    merged = DEFAULT_SETTINGS.copy()
-    merged.update(cfg)
+    merged = {}
+    for k, v in DEFAULT_SETTINGS.items():
+        merged[k] = list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)
+    if isinstance(cfg, dict):
+        for k, v in cfg.items():
+            if k == "bot_auto_replies" and isinstance(v, dict):
+                merged["bot_auto_replies"].update(v)
+            else:
+                merged[k] = v
     return merged
+
+
+def update_system_settings(updates: dict) -> dict:
+    if not isinstance(updates, dict):
+        return get_system_settings()
+    bool_keys = (
+        "free_enabled", "website_enabled", "maintenance_mode",
+        "registration_enabled", "login_enabled", "payments_enabled",
+        "auto_delivery_enabled", "bot_enabled", "system_notifications_enabled",
+        "debug_mode", "error_alerts_enabled",
+    )
+    with _db_lock:
+        cfg = get_system_settings()
+        for k in bool_keys:
+            if k in updates:
+                cfg[k] = bool(updates[k])
+
+        if "maintenance_message" in updates:
+            cfg["maintenance_message"] = str(updates["maintenance_message"] or "").strip()[:500] or DEFAULT_SETTINGS["maintenance_message"]
+        if "seo_title" in updates:
+            cfg["seo_title"] = str(updates["seo_title"] or "").strip()[:160] or DEFAULT_SETTINGS["seo_title"]
+        if "seo_description" in updates:
+            cfg["seo_description"] = str(updates["seo_description"] or "").strip()[:320]
+        if "seo_keywords" in updates:
+            cfg["seo_keywords"] = str(updates["seo_keywords"] or "").strip()[:300]
+        if "footer_text" in updates:
+            cfg["footer_text"] = str(updates["footer_text"] or "").strip()[:240]
+        if "hero_notice" in updates:
+            cfg["hero_notice"] = str(updates["hero_notice"] or "").strip()[:400]
+
+        if "menu_links" in updates and isinstance(updates["menu_links"], list):
+            clean_links = []
+            for item in updates["menu_links"][:10]:
+                if isinstance(item, dict) and str(item.get("label", "")).strip():
+                    clean_links.append({
+                        "label": str(item.get("label", "")).strip()[:40],
+                        "href": str(item.get("href", "#")).strip()[:200],
+                    })
+            cfg["menu_links"] = clean_links
+
+        for list_key in ("disabled_products", "disabled_plans", "disabled_features"):
+            if list_key in updates and isinstance(updates[list_key], list):
+                cfg[list_key] = sorted({str(x).strip() for x in updates[list_key] if str(x).strip()})[:100]
+
+        if "bot_auto_replies" in updates and isinstance(updates["bot_auto_replies"], dict):
+            ar = dict(cfg.get("bot_auto_replies") or {})
+            for ak in ("maintenance", "support_footer"):
+                if ak in updates["bot_auto_replies"]:
+                    ar[ak] = str(updates["bot_auto_replies"][ak] or "").strip()[:600]
+            cfg["bot_auto_replies"] = ar
+
+        int_bounds = {
+            "rate_limit_get_per_min": (10, 600),
+            "rate_limit_post_per_min": (5, 300),
+            "api_timeout_seconds": (3, 60),
+            "api_retry_count": (0, 3),
+            "bot_check_interval_sec": (2, 120),
+        }
+        for ik, (lo, hi) in int_bounds.items():
+            if ik in updates:
+                try:
+                    val = int(updates[ik])
+                    cfg[ik] = max(lo, min(hi, val))
+                except (ValueError, TypeError):
+                    pass
+
+        cfg["updated_at"] = datetime.now().isoformat()
+        _save(DB_SETTINGS, cfg)
+        return cfg
+
+
+def is_product_enabled(product: str) -> bool:
+    cfg = get_system_settings()
+    disabled = set(cfg.get("disabled_products") or [])
+    return str(product or "") not in disabled
+
+
+def is_plan_enabled(product: str, plan: str) -> bool:
+    if not is_product_enabled(product):
+        return False
+    cfg = get_system_settings()
+    disabled = set(cfg.get("disabled_plans") or [])
+    return f"{product}:{plan}" not in disabled
+
+
+def is_feature_enabled(feature: str) -> bool:
+    cfg = get_system_settings()
+    disabled = set(cfg.get("disabled_features") or [])
+    return str(feature or "") not in disabled
 
 
 def is_free_tier_enabled() -> bool:
@@ -776,12 +903,217 @@ def is_free_tier_enabled() -> bool:
 
 
 def set_free_tier_enabled(enabled: bool) -> dict:
+    return update_system_settings({"free_enabled": bool(enabled)})
+
+
+# ── GHI CHÚ HỖ TRỢ USER (CRM NOTES) ───────────────────────────────────────────
+
+DB_USER_NOTES = "data/user_notes.json"
+
+
+def get_all_user_notes() -> dict:
+    res = _load(DB_USER_NOTES, {})
+    return res if isinstance(res, dict) else {}
+
+
+def set_user_note(user_id: int | str, note: str, support_status: str = "normal") -> dict:
+    uid = str(user_id or "").strip()
+    if not uid:
+        return {}
     with _db_lock:
-        cfg = get_system_settings()
-        cfg["free_enabled"] = bool(enabled)
-        cfg["updated_at"] = datetime.now().isoformat()
-        _save(DB_SETTINGS, cfg)
-        return cfg
+        notes = get_all_user_notes()
+        rec = {
+            "user_id": uid,
+            "note": str(note or "").strip()[:1000],
+            "support_status": str(support_status or "normal").strip()[:30],
+            "updated_at": datetime.now().isoformat(),
+        }
+        notes[uid] = rec
+        _save(DB_USER_NOTES, notes)
+        return rec
+
+
+# ── QUẢN LÝ DATABASE, BACKUP & RESTORE AN TOÀN ────────────────────────────────
+
+DATA_DIR_PATH = os.path.dirname(DB_ORDERS) or "data"
+BACKUPS_DIR = os.path.join(DATA_DIR_PATH, "backups")
+
+
+def get_db_overview() -> dict:
+    data_dir = DATA_DIR_PATH
+    tables = []
+    total_bytes = 0
+    invalid_count = 0
+    if os.path.isdir(data_dir):
+        for fname in sorted(os.listdir(data_dir)):
+            if not fname.endswith(".json"):
+                continue
+            fpath = os.path.join(data_dir, fname)
+            if not os.path.isfile(fpath):
+                continue
+            sz = os.path.getsize(fpath)
+            total_bytes += sz
+            mtime = datetime.fromtimestamp(os.path.getmtime(fpath)).isoformat()
+            rec_count = 0
+            valid = True
+            err_msg = ""
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    obj = json.load(f)
+                if isinstance(obj, (dict, list)):
+                    rec_count = len(obj)
+                else:
+                    rec_count = 1
+            except Exception as e:
+                valid = False
+                invalid_count += 1
+                err_msg = str(e)
+            tables.append({
+                "name": fname,
+                "size_bytes": sz,
+                "size_kb": round(sz / 1024.0, 2),
+                "records": rec_count,
+                "valid_json": valid,
+                "error": err_msg,
+                "updated_at": mtime,
+            })
+    return {
+        "engine": "JSON File Store (Thread-Safe RLock + Atomic Replace)",
+        "data_dir": data_dir,
+        "connected": os.path.isdir(data_dir) and invalid_count == 0,
+        "invalid_files": invalid_count,
+        "total_tables": len(tables),
+        "total_bytes": total_bytes,
+        "total_kb": round(total_bytes / 1024.0, 2),
+        "tables": tables,
+        "backups": list_db_backups(),
+    }
+
+
+def list_db_backups() -> list[dict]:
+    if not os.path.isdir(BACKUPS_DIR):
+        return []
+    items = []
+    for fname in sorted(os.listdir(BACKUPS_DIR), reverse=True):
+        if not fname.endswith(".zip"):
+            continue
+        fpath = os.path.join(BACKUPS_DIR, fname)
+        if not os.path.isfile(fpath):
+            continue
+        items.append({
+            "filename": fname,
+            "size_bytes": os.path.getsize(fpath),
+            "size_kb": round(os.path.getsize(fpath) / 1024.0, 2),
+            "created_at": datetime.fromtimestamp(os.path.getmtime(fpath)).isoformat(),
+        })
+    return items[:50]
+
+
+def create_db_backup(actor: str = "system", label: str = "manual") -> dict:
+    import zipfile
+    import re as _re
+    os.makedirs(BACKUPS_DIR, exist_ok=True)
+    safe_label = _re.sub(r"[^a-zA-Z0-9_-]", "", str(label or "manual"))[:24] or "manual"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    fname = f"backup_{stamp}_{safe_label}.zip"
+    zpath = os.path.join(BACKUPS_DIR, fname)
+
+    file_count = 0
+    with _db_lock:
+        with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            if os.path.isdir(DATA_DIR_PATH):
+                for jf in sorted(os.listdir(DATA_DIR_PATH)):
+                    if jf.endswith(".json"):
+                        full = os.path.join(DATA_DIR_PATH, jf)
+                        if os.path.isfile(full):
+                            zf.write(full, arcname=jf)
+                            file_count += 1
+            meta = {
+                "created_at": datetime.now().isoformat(),
+                "actor": str(actor or "system"),
+                "label": safe_label,
+                "file_count": file_count,
+            }
+            zf.writestr("_backup_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+
+    return {
+        "filename": fname,
+        "size_bytes": os.path.getsize(zpath),
+        "size_kb": round(os.path.getsize(zpath) / 1024.0, 2),
+        "file_count": file_count,
+        "created_at": datetime.now().isoformat(),
+    }
+
+
+def resolve_safe_backup_path(filename: str) -> str | None:
+    fn = os.path.basename(str(filename or "").strip())
+    if not fn or not fn.endswith(".zip") or ".." in fn or "/" in fn or "\\" in fn:
+        return None
+    base = os.path.abspath(BACKUPS_DIR)
+    full = os.path.abspath(os.path.join(base, fn))
+    try:
+        if os.path.commonpath([base, full]) != base:
+            return None
+    except Exception:
+        return None
+    return full if os.path.isfile(full) else None
+
+
+def restore_db_backup(filename: str, actor: str = "superadmin") -> tuple[bool, str, dict]:
+    import zipfile
+    zpath = resolve_safe_backup_path(filename)
+    if not zpath:
+        return False, "File sao lưu không tồn tại hoặc tên file không hợp lệ.", {}
+
+    parsed_files: dict[str, bytes] = {}
+    try:
+        with zipfile.ZipFile(zpath, "r") as zf:
+            for member in zf.namelist():
+                base_name = os.path.basename(member)
+                if not base_name or base_name == "_backup_meta.json" or member.endswith("/"):
+                    continue
+                if "/" in member or "\\" in member or not base_name.endswith(".json"):
+                    continue
+                raw = zf.read(member)
+                json.loads(raw.decode("utf-8"))  # Kiểm tra JSON hợp lệ trước khi đụng dữ liệu thật
+                parsed_files[base_name] = raw
+    except Exception as e:
+        return False, f"File sao lưu bị lỗi hoặc không hợp lệ: {e}", {}
+
+    if not parsed_files:
+        return False, "File sao lưu không chứa bảng dữ liệu JSON nào.", {}
+
+    # Bắt buộc sao lưu trạng thái hiện tại trước khi khôi phục
+    pre_backup = create_db_backup(actor=actor, label="pre_restore")
+
+    with _db_lock:
+        for fname, raw_bytes in parsed_files.items():
+            # Không ghi đè audit_logs.json để giữ tính bất biến lịch sử kiểm toán
+            if fname == "audit_logs.json":
+                continue
+            target = os.path.join(DATA_DIR_PATH, fname)
+            with tempfile.NamedTemporaryFile(
+                mode="wb", dir=DATA_DIR_PATH, delete=False
+            ) as tf:
+                tmp = tf.name
+                try:
+                    tf.write(raw_bytes)
+                    tf.close()
+                    os.replace(tmp, target)
+                finally:
+                    if not tf.closed:
+                        tf.close()
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
+        try:
+            apply_custom_prices()
+        except Exception:
+            pass
+
+    return True, f"Đã khôi phục {len(parsed_files)} bảng dữ liệu (đã tự sao lưu trước đó vào {pre_backup['filename']}).", {
+        "restored_files": sorted(k for k in parsed_files if k != "audit_logs.json"),
+        "pre_restore_backup": pre_backup["filename"],
+    }
 
 
 # ── ĐỒNG BỘ TÍNH NĂNG & GÓI CƯỚC TỪ WEB CHỦ (locket.2707226.xyz) ─────────────

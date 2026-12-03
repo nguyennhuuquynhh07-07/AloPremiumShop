@@ -3113,7 +3113,7 @@
 
     <!-- FOOTER -->
     <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] py-8 text-center text-xs text-[#6E6659]">
-        <p class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
+        <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
         <p class="mt-1.5">Hỗ trợ CSKH 24/7 qua Telegram: <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] underline font-bold">@nguyennhuquynh28</a> • <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a></p>
     </footer>
 
@@ -4892,7 +4892,19 @@
                     }
                     syncZaloGroupElements(data.zalo_group_url, data.zalo_group_qr);
 
-                    // Đồng bộ thông tin QR Ủng hộ Shop qua proxy nội bộ
+                    // Đồng bộ cấu hình Website Management (SEO, Footer, Thông báo, Sản phẩm bật/tắt)
+                    if (data.website_meta) {
+                        const wm = data.website_meta;
+                        if (wm.seo_title) document.title = wm.seo_title;
+                        const ftEl = document.getElementById('footerBrandText');
+                        if (ftEl && wm.footer_text) ftEl.textContent = wm.footer_text;
+                        if (wm.hero_notice && document.getElementById('topPromoText')) {
+                            const tpEl = document.getElementById('topPromoText');
+                            if (tpEl && !data.banner?.text) tpEl.textContent = wm.hero_notice;
+                        }
+                    }
+
+                    // Cập nhật thông tin QR Ủng hộ Shop qua proxy nội bộ
                     if (data.bank_id && data.bank_account) {
                         const donateQr = document.getElementById('donateShopQrImg');
                         if (donateQr) {

@@ -33,6 +33,10 @@ import config
 import database as db
 import api_client as api
 import utils
+import admin_security as adm_sec
+import admin_api
+
+adm_sec.install_system_log_handler()
 
 logger = logging.getLogger("web_server")
 
@@ -733,7 +737,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Admin-Pin, X-Admin-PIN, X-Locket-User")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Admin-Pin, X-Admin-PIN, X-CSRF-Token, X-Locket-User")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-XSS-Protection", "1; mode=block")
@@ -759,19 +763,98 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(pin.encode("utf-8"), expected.encode("utf-8"))
 
-    def _require_admin(self, params: dict | None = None, body: dict | None = None, explicit_pin: str = "") -> bool:
+    def _authenticate_admin_request(
+        self,
+        params: dict | None = None,
+        body: dict | None = None,
+        explicit_pin: str = "",
+        silent: bool = False,
+    ) -> dict | None:
         client_ip = self._get_client_ip()
         allowed, reason = check_admin_pin_bruteforce(client_ip)
         if not allowed:
-            self._send_json(429, {"ok": False, "error": reason})
-            return False
+            if not silent:
+                self._send_json(429, {"ok": False, "error": reason})
+            return None
+
+        auth_hdr = (self.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            tok = auth_hdr[7:].strip()
+            ok_tok, actor, err_tok = adm_sec.verify_session_token(tok)
+            if ok_tok and actor:
+                actor["auth_type"] = "session"
+                self._current_admin_actor = actor
+                return actor
+            if not silent:
+                self._send_json(401, {"ok": False, "error": err_tok or "Phiên đăng nhập hết hạn."})
+            return None
+
         pin = self._extract_admin_pin(params=params, body=body, explicit_pin=explicit_pin)
         if not self._is_valid_admin_pin(pin):
-            record_admin_pin_result(client_ip, False)
-            self._send_json(401, {"ok": False, "error": "Mã PIN không chính xác"})
-            return False
+            if pin:
+                record_admin_pin_result(client_ip, False)
+            if not silent:
+                self._send_json(401, {"ok": False, "error": "Chưa đăng nhập hoặc mã PIN không chính xác."})
+            return None
+
         record_admin_pin_result(client_ip, True)
-        return True
+        actor = {
+            "username": "superadmin",
+            "display_name": "Super Admin Master",
+            "role": adm_sec.ROLE_SUPER_ADMIN,
+            "permissions": list(adm_sec.ALL_MODULES),
+            "is_active": True,
+            "auth_type": "pin",
+            "csrf": "",
+        }
+        self._current_admin_actor = actor
+        return actor
+
+    def _require_permission(
+        self,
+        module: str,
+        params: dict | None = None,
+        body: dict | None = None,
+        explicit_pin: str = "",
+        require_csrf: bool = False,
+    ) -> dict | None:
+        actor = self._authenticate_admin_request(params=params, body=body, explicit_pin=explicit_pin)
+        if not actor:
+            return None
+        if require_csrf and actor.get("auth_type") == "session":
+            csrf_hdr = (self.headers.get("X-CSRF-Token") or "").strip()
+            expected_csrf = str(actor.get("csrf") or "")
+            if not expected_csrf or not csrf_hdr or not hmac.compare_digest(csrf_hdr.encode("utf-8"), expected_csrf.encode("utf-8")):
+                adm_sec.record_audit_log(
+                    actor=actor["username"], role=actor["role"], action="csrf_rejected",
+                    module=module, result="denied", ip=self._get_client_ip(),
+                )
+                self._send_json(403, {"ok": False, "error": "Thiếu hoặc sai X-CSRF-Token bảo mật. Vui lòng tải lại trang."})
+                return None
+        if module and not adm_sec.has_permission(actor, module):
+            adm_sec.record_audit_log(
+                actor=actor["username"], role=actor["role"], action="permission_denied",
+                module=module, result="denied", ip=self._get_client_ip(),
+            )
+            self._send_json(403, {"ok": False, "error": f"Tài khoản ({actor['role']}) không có quyền truy cập chức năng '{module}'."})
+            return None
+        return actor
+
+    def _require_admin(self, params: dict | None = None, body: dict | None = None, explicit_pin: str = "", module: str = "") -> bool:
+        return bool(self._require_permission(module, params=params, body=body, explicit_pin=explicit_pin))
+
+    def _audit_admin(self, action: str, module: str = "", target: str = "", details=None, result: str = "ok") -> None:
+        actor = getattr(self, "_current_admin_actor", None) or {"username": "superadmin", "role": "SUPER_ADMIN"}
+        adm_sec.record_audit_log(
+            actor=actor.get("username", "superadmin"),
+            role=actor.get("role", "SUPER_ADMIN"),
+            action=action,
+            module=module,
+            target=target,
+            details=details,
+            result=result,
+            ip=self._get_client_ip(),
+        )
 
     def _require_vip_or_admin(self, params: dict | None = None) -> bool:
         hdr_pin = (self.headers.get("X-Admin-PIN") or self.headers.get("X-Admin-Pin") or "").strip()
@@ -1020,7 +1103,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(429, {"ok": False, "error": reason})
                 return
         elif not path.startswith(("/health", "/ping")) and not lower_raw.endswith(static_exts_check):
-            allowed, reason = check_ip_rate_limit(client_ip, max_requests=60, window_secs=60)
+            try:
+                rl_get = int(db.get_system_settings().get("rate_limit_get_per_min", 60) or 60)
+            except Exception:
+                rl_get = 60
+            allowed, reason = check_ip_rate_limit(client_ip, max_requests=rl_get, window_secs=60)
             if not allowed:
                 self._send_json(429, {"ok": False, "error": reason})
                 return
@@ -1341,7 +1428,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 3. API Danh sách gói cước & bảng giá (kèm cấu hình Banner ưu đãi)
+        # 3. API Danh sách gói cước & bảng giá (kèm cấu hình Banner, Sản phẩm tắt/mở & Cờ hệ thống)
         if path == "/api/packages":
             try:
                 from order_service import trigger_upstream_package_sync_bg
@@ -1352,14 +1439,41 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 db.apply_custom_prices()
             except Exception:
                 pass
+            sys_cfg = db.get_system_settings()
+            disabled_prods = set(sys_cfg.get("disabled_products") or [])
+            disabled_plans = set(sys_cfg.get("disabled_plans") or [])
+            visible_products = {}
+            for pk, pv in config.PRODUCTS.items():
+                if pk in disabled_prods:
+                    continue
+                p_copy = dict(pv)
+                plans_copy = {
+                    plk: plv for plk, plv in (pv.get("plans") or {}).items()
+                    if f"{pk}:{plk}" not in disabled_plans
+                }
+                if plans_copy:
+                    p_copy["plans"] = plans_copy
+                    visible_products[pk] = p_copy
+
             self._send_json(200, {
                 "ok": True,
-                "products": config.PRODUCTS,
+                "products": visible_products,
                 "filter_topup_packs": getattr(config, "FILTER_TOPUP_PACKS", {}),
                 "caption_topup_packs": getattr(config, "CAPTION_TOPUP_PACKS", {}),
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),
                 "free_enabled": db.is_free_tier_enabled(),
                 "banner": db.get_banner_config(),
+                "website_meta": {
+                    "website_enabled": bool(sys_cfg.get("website_enabled", True)),
+                    "maintenance_mode": bool(sys_cfg.get("maintenance_mode", False)),
+                    "payments_enabled": bool(sys_cfg.get("payments_enabled", True)),
+                    "seo_title": sys_cfg.get("seo_title", ""),
+                    "seo_description": sys_cfg.get("seo_description", ""),
+                    "footer_text": sys_cfg.get("footer_text", ""),
+                    "hero_notice": sys_cfg.get("hero_notice", ""),
+                    "menu_links": sys_cfg.get("menu_links", []),
+                    "disabled_features": sys_cfg.get("disabled_features", []),
+                },
                 "zalo_group_url": getattr(config, "ZALO_GROUP_URL", "").strip(),
                 "zalo_group_qr": "/zalo_group_qr.png?v=2",
                 "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
@@ -1371,12 +1485,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 3.0 API Đồng bộ đơn hàng từ máy chủ CTV (Chỉ Admin)
+        # 3.0 API Đồng bộ đơn hàng từ máy chủ CTV (Chỉ Admin có quyền api_ops)
         if path == "/api/sync_upstream":
-            if not self._require_admin(params=params):
+            if not self._require_permission("api_ops", params=params):
                 return
             from order_service import sync_upstream_orders
             cnt = sync_upstream_orders()
+            self._audit_admin("sync_upstream", "api_ops", "locket.2707226.xyz", {"synced_count": cnt})
             self._send_json(200, {
                 "ok": True,
                 "message": f"Đã đồng bộ {cnt} tài khoản từ máy chủ CTV thành công!",
@@ -1920,9 +2035,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "admin.html not found"})
                 return
 
+        # Các API GET mới của Super Admin Control Center (RBAC)
+        if path.startswith("/api/admin/") and admin_api.handle_admin_get(self, path, params):
+            return
+
         # API Admin: Lấy thông tin đồng bộ API CTV & Gói cước
         if path == "/api/admin/api_info":
-            if not self._require_admin(params=params):
+            if not self._require_permission("api_ops", params=params):
                 return
             svc_filter = params.get("service", ["all"])[0].strip().lower()
             if svc_filter not in ("all", "spotify", "locket"):
@@ -1956,7 +2075,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
         if path == "/api/admin/ctv/overview":
-            if not self._require_admin(params=params):
+            if not self._require_permission("api_ops", params=params):
                 return
             frames_data = {}
             captions_data = {}
@@ -2018,7 +2137,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Tra cứu Caption CTV hoặc theo UID khách hàng
         if path == "/api/admin/ctv/captions":
-            if not self._require_admin(params=params):
+            if not self._require_permission("api_ops", params=params):
                 return
             uid_q = params.get("uid", [""])[0].strip()
             try:
@@ -2030,7 +2149,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Lấy trạng thái & báo cáo tính năng mới đồng bộ từ locket.2707226.xyz
         if path == "/api/admin/upstream_sync_status":
-            if not self._require_admin(params=params):
+            if not self._require_permission("api_ops", params=params):
                 return
             from order_service import get_last_upstream_sync_report
             rep = dict(get_last_upstream_sync_report())
@@ -2039,18 +2158,74 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, rep)
             return
 
-        # API Admin: Lấy danh sách đơn hàng
+        # API Admin: Lấy danh sách đơn hàng (Hỗ trợ lọc đa điều kiện & phân trang)
         if path == "/api/admin/orders":
-            if not self._require_admin(params=params):
+            if not self._require_permission("orders", params=params):
                 return
             all_orders = list(db.get_orders().values())
             all_orders.sort(key=lambda x: x.get("created_at", ""), reverse=True)
-            self._send_json(200, {"ok": True, "orders": all_orders[:50]})
+
+            st_filter = str(params.get("status", ["all"])[0] or "all").strip().lower()
+            prod_filter = str(params.get("product", ["all"])[0] or "all").strip().lower()
+            q = str(params.get("q", [""])[0] or "").strip().lower()
+            d_from = str(params.get("date_from", [""])[0] or "").strip()
+            d_to = str(params.get("date_to", [""])[0] or "").strip()
+            has_paging = any(k in params for k in ("page", "limit", "status", "product", "q", "date_from", "date_to"))
+
+            filtered = []
+            for o in all_orders:
+                st = str(o.get("status") or "").lower()
+                if st_filter == "pending" and st not in ("pending", "waiting_payment", "pending_approval", "paid_review"):
+                    continue
+                elif st_filter == "done" and st != "done":
+                    continue
+                elif st_filter == "rejected" and st not in ("cancelled", "rejected", "failed"):
+                    continue
+                elif st_filter not in ("all", "pending", "done", "rejected", "") and st != st_filter:
+                    continue
+
+                if prod_filter not in ("all", "") and str(o.get("product") or "").lower() != prod_filter:
+                    continue
+
+                created_day = str(o.get("created_at") or "")[:10]
+                if d_from and created_day and created_day < d_from:
+                    continue
+                if d_to and created_day and created_day > d_to:
+                    continue
+
+                if q:
+                    hay = " ".join([
+                        str(o.get("order_id", "")),
+                        str(o.get("username", "")),
+                        str(o.get("display_name", "")),
+                        str(o.get("uid", "")),
+                        str(o.get("tx_id", "")),
+                    ]).lower()
+                    if q not in hay:
+                        continue
+                filtered.append(o)
+
+            if not has_paging:
+                self._send_json(200, {"ok": True, "orders": filtered[:50], "total": len(filtered)})
+                return
+
+            page = max(1, int(params.get("page", ["1"])[0] or 1))
+            limit = max(1, min(200, int(params.get("limit", ["30"])[0] or 30)))
+            start = (page - 1) * limit
+            total = len(filtered)
+            self._send_json(200, {
+                "ok": True,
+                "orders": filtered[start:start + limit],
+                "total": total,
+                "page": page,
+                "limit": limit,
+                "total_pages": max(1, (total + limit - 1) // limit),
+            })
             return
 
         # API Admin: Lấy danh sách bảng giá & mã gói (kèm cấu hình Banner & Add-on Studio)
         if path == "/api/admin/prices":
-            if not self._require_admin(params=params):
+            if not self._require_permission("prices", params=params):
                 return
             self._send_json(200, {
                 "ok": True,
@@ -2063,7 +2238,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Lấy danh sách mã giảm giá
         if path == "/api/admin/codes":
-            if not self._require_admin(params=params):
+            if not self._require_permission("codes", params=params):
                 return
             codes = list(db.get_codes().values())
             self._send_json(200, {"ok": True, "codes": codes})
@@ -2071,7 +2246,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Thống kê doanh thu & tổng quan toàn diện
         if path == "/api/admin/stats":
-            if not self._require_admin(params=params):
+            if not self._require_permission("analytics", params=params):
                 return
 
             orders = list(db.get_orders().values())
@@ -2250,13 +2425,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # API Admin: Danh sách khách hàng & chi tiêu
+        # API Admin: Danh sách khách hàng & chi tiêu (Hỗ trợ tìm kiếm & phân trang)
         if path == "/api/admin/users":
-            if not self._require_admin(params=params):
+            if not self._require_permission("users", params=params):
                 return
 
             raw_users = db.get_users()
             orders = list(db.get_orders().values())
+            notes_map = db.get_all_user_notes()
 
             user_spending = {}
             user_orders_count = {}
@@ -2267,6 +2443,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if o.get("status") == "done":
                         user_spending[uid] = user_spending.get(uid, 0) + o.get("price", 0)
 
+            q = str(params.get("q", [""])[0] or "").strip().lower()
+            status_f = str(params.get("status", ["all"])[0] or "all").strip().lower()
+
             user_list = []
             for uid_str, u in raw_users.items():
                 try:
@@ -2274,7 +2453,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 except Exception:
                     uid_int = uid_str
                 banned, b_reason = db.is_banned(uid_str)
-                user_list.append({
+                if status_f == "banned" and not banned:
+                    continue
+                if status_f == "active" and banned:
+                    continue
+                note_rec = notes_map.get(str(uid_str), {})
+                rec = {
                     "user_id": uid_str,
                     "username": u.get("username", "") or "Ẩn danh",
                     "first_name": u.get("first_name", "") or "",
@@ -2282,16 +2466,38 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "orders_count": user_orders_count.get(uid_int, 0),
                     "total_spent": user_spending.get(uid_int, 0),
                     "is_banned": banned,
-                    "ban_reason": b_reason
-                })
+                    "ban_reason": b_reason,
+                    "support_status": note_rec.get("support_status", "normal"),
+                    "has_note": bool(note_rec.get("note")),
+                }
+                if q:
+                    hay = f"{uid_str} {rec['username']} {rec['first_name']}".lower()
+                    if q not in hay:
+                        continue
+                user_list.append(rec)
 
             user_list.sort(key=lambda x: x.get("total_spent", 0), reverse=True)
-            self._send_json(200, {"ok": True, "users": user_list[:100]})
+            total = len(user_list)
+            has_paging = any(k in params for k in ("page", "limit", "q", "status"))
+            if not has_paging:
+                self._send_json(200, {"ok": True, "users": user_list[:100], "total": total})
+                return
+            page = max(1, int(params.get("page", ["1"])[0] or 1))
+            limit = max(1, min(200, int(params.get("limit", ["30"])[0] or 30)))
+            start = (page - 1) * limit
+            self._send_json(200, {
+                "ok": True,
+                "users": user_list[start:start + limit],
+                "total": total,
+                "page": page,
+                "limit": limit,
+                "total_pages": max(1, (total + limit - 1) // limit),
+            })
             return
 
         # API Admin: Thông tin cấu hình hệ thống
         if path == "/api/admin/system_info":
-            if not self._require_admin(params=params):
+            if not self._require_permission("analytics", params=params):
                 return
 
             self._send_json(200, {
@@ -2318,12 +2524,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 7. Phục vụ Trang chủ Web App (index.html)
+        # 7. Phục vụ Trang chủ Web App (index.html) - áp dụng Website ON/OFF, Bảo trì & SEO động
         if path in ("/", "/index.html", "/LocketNgon", "/LocketNgon.html"):
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False):
+                maint_bytes = admin_api.render_maintenance_html(sys_cfg)
+                self.send_response(503)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(maint_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(maint_bytes)
+                return
             index_path = os.path.join(os.path.dirname(__file__), "index.html")
             if os.path.exists(index_path):
                 with open(index_path, "r", encoding="utf-8") as f:
-                    html_bytes = _protect_html_response(f.read())
+                    raw_idx = admin_api.apply_website_seo_to_html(f.read(), sys_cfg)
+                    html_bytes = _protect_html_response(raw_idx)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html_bytes)))
@@ -2352,8 +2570,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
         client_ip = self._get_client_ip()
 
-        # Kiểm tra Rate Limit cho các API POST
-        allowed, reason = check_ip_rate_limit(client_ip, max_requests=40, window_secs=60)
+        # Kiểm tra Rate Limit cho các API POST (đọc động từ System Settings)
+        try:
+            rl_post = int(db.get_system_settings().get("rate_limit_post_per_min", 40) or 40)
+        except Exception:
+            rl_post = 40
+        allowed, reason = check_ip_rate_limit(client_ip, max_requests=rl_post, window_secs=60)
         if not allowed:
             self._send_json(429, {"ok": False, "error": reason})
             return
@@ -2368,7 +2590,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e_mp)})
                 return
             pin = (pin_header or fields.get("pin") or "").strip()
-            if not self._require_admin(explicit_pin=pin):
+            if not self._require_permission("api_ops", params=params, explicit_pin=pin, require_csrf=True):
                 return
             if not file_bytes or not filename.lower().endswith(".cube"):
                 self._send_json(400, {"ok": False, "error": "Vui lòng tải lên file 3D LUT định dạng .cube (tối đa 20MB)."})
@@ -2383,20 +2605,48 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         body = self._read_json_body()
 
-        # API Admin: Đăng nhập mã PIN
+        # API Admin: Đăng nhập đa tài khoản RBAC (Username+Password hoặc Super Admin PIN)
         if path == "/api/admin/login":
-            if self._require_admin(body=body):
-                self._send_json(200, {"ok": True})
+            allowed, reason = check_admin_pin_bruteforce(client_ip)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+            uname = str(body.get("username", "")).strip()
+            pwd = str(body.get("password", "")).strip()
+            pin = str(body.get("pin", "")).strip()
+            ok_auth, user_view, err_auth = adm_sec.authenticate_admin(
+                username=uname, password=pwd, pin=pin, ip=client_ip
+            )
+            if not ok_auth or not user_view:
+                record_admin_pin_result(client_ip, False)
+                adm_sec.record_audit_log(
+                    actor=uname or "pin_attempt", role="UNKNOWN", action="admin_login_failed",
+                    module="auth", details={"reason": err_auth}, result="denied", ip=client_ip,
+                )
+                self._send_json(401, {"ok": False, "error": err_auth or "Thông tin đăng nhập không chính xác!"})
+                return
+            record_admin_pin_result(client_ip, True)
+            sess = adm_sec.issue_admin_session(user_view)
+            adm_sec.record_audit_log(
+                actor=user_view["username"], role=user_view["role"], action="admin_login",
+                module="auth", details={"method": "password" if uname else "pin"}, result="ok", ip=client_ip,
+            )
+            self._send_json(200, {"ok": True, **sess})
+            return
+
+        # Các API POST mới của Super Admin Control Center (RBAC + CSRF)
+        if path.startswith("/api/admin/") and admin_api.handle_admin_post(self, path, params, body):
             return
 
         # API Admin: Cập nhật thông báo ưu đãi (Banner Header Web)
         if path == "/api/admin/update_banner":
-            if not self._require_admin(body=body):
+            if not self._require_permission("website", params=params, body=body, require_csrf=True):
                 return
             tag = body.get("tag", "🔥 HOT ƯU ĐÃI")
             text = body.get("text", "")
             enabled = body.get("enabled", True)
             saved_banner = db.update_banner_config(tag, text, enabled)
+            self._audit_admin("update_banner", "website", "banner", {"tag": tag, "enabled": enabled})
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã cập nhật banner thông báo ưu đãi thành công!",
@@ -2406,13 +2656,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Bật / Tắt Gói Free 0đ (Đồng bộ Web & Bot Telegram)
         if path == "/api/admin/toggle_free":
-            if not self._require_admin(body=body):
+            if not self._require_permission("website", params=params, body=body, require_csrf=True):
                 return
             if "enabled" in body:
                 new_state = bool(body.get("enabled"))
             else:
                 new_state = not db.is_free_tier_enabled()
             saved = db.set_free_tier_enabled(new_state)
+            self._audit_admin("toggle_free_tier", "website", "free_enabled", {"enabled": new_state})
             self._send_json(200, {
                 "ok": True,
                 "free_enabled": bool(saved.get("free_enabled", False)),
@@ -2422,7 +2673,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Cập nhật giá 1 gói cước (Đồng bộ Web & Bot)
         if path == "/api/admin/update_price":
-            if not self._require_admin(body=body):
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
                 return
             product = str(body.get("product", "")).strip()
             plan = str(body.get("plan", "")).strip()
@@ -2443,6 +2694,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Gói cước không tồn tại"})
                 return
 
+            self._audit_admin("update_price", "prices", f"{product}:{plan}", {"price": price})
             self._send_json(200, {
                 "ok": True,
                 "message": f"Đã cập nhật giá gói thành công!",
@@ -2452,7 +2704,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Cập nhật toàn bộ bảng giá cùng lúc
         if path == "/api/admin/update_all_prices":
-            if not self._require_admin(body=body):
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
                 return
             prices = body.get("prices")
             if not isinstance(prices, dict):
@@ -2460,6 +2712,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             db.update_all_prices(prices)
+            self._audit_admin("update_all_prices", "prices", "all_products", {"keys": list(prices.keys())})
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã lưu toàn bộ bảng giá mới thành công!",
@@ -2469,9 +2722,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Khôi phục bảng giá về mặc định
         if path == "/api/admin/reset_prices":
-            if not self._require_admin(body=body):
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
                 return
             db.reset_default_prices()
+            self._audit_admin("reset_default_prices", "prices", "all_products")
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã khôi phục bảng giá về mặc định thành công!",
@@ -2481,7 +2735,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Tạo mã giảm giá mới (Hỗ trợ 1 mã hoặc nhiều mã cùng lúc cách nhau bằng dấu phẩy)
         if path == "/api/admin/add_code":
-            if not self._require_admin(body=body):
+            if not self._require_permission("codes", params=params, body=body, require_csrf=True):
                 return
 
             raw_code = str(body.get("code", "")).strip().upper()
@@ -2512,11 +2766,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Xóa mã giảm giá
         if path == "/api/admin/del_code":
-            if not self._require_admin(body=body):
+            if not self._require_permission("codes", params=params, body=body, require_csrf=True):
                 return
             code = str(body.get("code", "")).strip().upper()
             success = db.del_code(code)
             if success:
+                self._audit_admin("delete_code", "codes", code)
                 self._send_json(200, {"ok": True})
             else:
                 self._send_json(404, {"ok": False, "error": f"Không tìm thấy mã {code}"})
@@ -2524,7 +2779,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Tra cứu UID qua API CTV (gộp đủ thông tin gói + phiên IP Spotify)
         if path == "/api/admin/check_uid":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             identifier = str(body.get("identifier", "")).strip()
             service = str(body.get("service", "locket")).strip()
@@ -2569,7 +2824,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Giải phóng phiên IP Spotify trực tiếp từ trang Quản Trị
         if path == "/api/admin/reset_spotify":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             raw_sp = str(body.get("uid", "") or body.get("identifier", "")).strip()
             if not raw_sp:
@@ -2578,6 +2833,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             sp_uid = utils.extract_spotify_uid(raw_sp) or raw_sp
             try:
                 res = api.spotify_reset(sp_uid)
+                self._audit_admin("reset_spotify", "api_ops", sp_uid)
                 self._send_json(200, {
                     "ok": True,
                     "uid": sp_uid,
@@ -2589,7 +2845,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Kích hoạt gói thủ công trực tiếp lên máy chủ API CTV
         if path == "/api/admin/manual_activate":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             username = str(body.get("username", "")).strip()
             spotify_username = str(body.get("spotify_username", "")).strip()
@@ -2649,7 +2905,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Duyệt đơn và kích hoạt tự động 1-chạm
         if path == "/api/admin/approve_order":
-            if not self._require_admin(body=body):
+            if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
             order_id = str(body.get("order_id", "")).strip()
             order = db.get_order(order_id)
@@ -2671,17 +2927,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 else:
                     ok, msg = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
+                self._audit_admin("approve_order", "orders", f"ORDER_{order_id}", {"ok": ok, "msg": msg}, result="ok" if ok else "error")
                 if ok:
                     self._send_json(200, {"ok": True, "message": f"Đã duyệt và kích hoạt thành công đơn ORDER_{order_id}!"})
                 else:
                     self._send_json(400, {"ok": False, "error": f"Lỗi kích hoạt API: {msg}"})
             except Exception as e:
+                self._audit_admin("approve_order", "orders", f"ORDER_{order_id}", {"error": str(e)}, result="error")
                 self._send_json(500, {"ok": False, "error": f"Lỗi xử lý duyệt đơn: {e}"})
             return
 
         # API Admin: Từ chối / Hủy đơn hàng
         if path == "/api/admin/reject_order":
-            if not self._require_admin(body=body):
+            if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
             order_id = str(body.get("order_id", "")).strip()
             reason = str(body.get("reason", "Admin hủy đơn thủ công")).strip()
@@ -2696,6 +2954,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             ):
                 self._send_json(409, {"ok": False, "error": "Đơn không còn chờ thanh toán hoặc duyệt. Hãy kiểm tra lại giao dịch trước khi xử lý."})
                 return
+            self._audit_admin("reject_order", "orders", f"ORDER_{order_id}", {"reason": reason})
             try:
                 if BOT_INSTANCE and order.get("user_id"):
                     coro = BOT_INSTANCE.send_message(
@@ -2714,22 +2973,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Khóa / Mở khóa khách hàng
         if path == "/api/admin/toggle_ban":
-            if not self._require_admin(body=body):
+            if not self._require_permission("users_ban", params=params, body=body, require_csrf=True):
                 return
             user_id = str(body.get("user_id", "")).strip()
             should_ban = bool(body.get("ban", True))
             reason = str(body.get("reason", "Vi phạm quy định shop")).strip()
             if should_ban:
                 db.ban_user(user_id, reason)
+                self._audit_admin("ban_user", "users_ban", user_id, {"reason": reason})
                 self._send_json(200, {"ok": True, "message": f"Đã khóa người dùng {user_id}"})
             else:
                 db.unban_user(user_id)
+                self._audit_admin("unban_user", "users_ban", user_id)
                 self._send_json(200, {"ok": True, "message": f"Đã mở khóa người dùng {user_id}"})
             return
 
         # API Admin: Sửa Username / UID đơn hàng lỗi và (tuỳ chọn) Duyệt kích hoạt lại
         if path == "/api/admin/update_order_account":
-            if not self._require_admin(body=body):
+            if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
             order_id = str(body.get("order_id", "")).strip().upper().replace("ORDER_", "")
             new_acc_raw = str(body.get("new_account") or body.get("username") or "").strip()
@@ -2797,7 +3058,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Kiểm tra / Cấp thêm lượt Caption VIP cho tài khoản Locket
         if path == "/api/admin/grant_caption_quota":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             action = str(body.get("action") or "grant").strip().lower()
             ident = str(body.get("identifier") or body.get("username") or body.get("uid") or "").strip()
@@ -2854,6 +3115,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "total": q_raw.get("total_quota", 5),
                 "granted_orders": q_raw.get("granted_orders", []),
             }
+            self._audit_admin("grant_caption_quota", "api_ops", f"@{resolved_uname}", {"extra_qty": extra_qty})
             self._send_json(200, {
                 "ok": True,
                 "uid": resolved_uid,
@@ -2866,13 +3128,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Xóa toàn bộ bộ nhớ đệm API 30s & đồng bộ bảng giá
         if path == "/api/admin/clear_cache":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             res_c = api.clear_all_caches()
             try:
                 db.apply_custom_prices()
             except Exception:
                 pass
+            self._audit_admin("clear_cache", "api_ops", "all_caches")
             self._send_json(200, {
                 "ok": True,
                 "cleared_lookups": res_c.get("cleared_lookups", 0),
@@ -2882,7 +3145,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Kiểm tra kết nối SePay Live API & VietQR
         if path == "/api/admin/test_sepay":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             sepay_token = getattr(config, "SEPAY_API_TOKEN", "").strip()
             qr_url = utils.get_vietqr_url(10000, "TEST_SEPAY_OK")
@@ -2939,8 +3202,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Gửi tin nhắn Telegram trực tiếp (1 user hoặc Broadcast toàn hệ thống)
         if path == "/api/admin/telegram_send":
-            if not self._require_admin(body=body):
+            if not self._require_permission("bot_control", params=params, body=body, require_csrf=True):
                 return
+            self._audit_admin("telegram_send", "bot_control", str(body.get("mode", "single")), {"user_id": body.get("user_id")})
             if not BOT_INSTANCE:
                 self._send_json(503, {"ok": False, "error": "Bot Telegram chưa chạy trong tiến trình hiện tại."})
                 return
@@ -3020,7 +3284,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Thêm / Cập nhật Khung Widget CTV lên locket.2707226.xyz
         if path == "/api/admin/ctv/frames":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             url_img = _resolve_frame_url(str(body.get("url", "")).strip())
             name = str(body.get("name", "")).strip()
@@ -3047,7 +3311,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Xóa Khung Widget CTV trên locket.2707226.xyz
         if path == "/api/admin/ctv/frames/delete":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             frame_id = str(body.get("frame_id") or body.get("id") or "").strip()
             if not frame_id:
@@ -3062,7 +3326,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Đồng bộ toàn diện & phát hiện tính năng/gói mới từ locket.2707226.xyz
         if path == "/api/admin/sync_all_upstream":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             from order_service import sync_all_upstream_features
             brand_cookie = str(body.get("cookie") or "").strip()
@@ -3083,19 +3347,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Xác nhận duyệt & áp dụng các cập nhật mới từ locket.2707226.xyz lên web
         if path == "/api/admin/approve_upstream_sync":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             from order_service import approve_and_apply_upstream_sync
             brand_cookie = str(body.get("cookie") or "").strip()
             rep = dict(approve_and_apply_upstream_sync(brand_cookie=brand_cookie))
             rep.pop("snapshot", None)
             rep.pop("approved_snapshot", None)
+            self._audit_admin("approve_upstream_sync", "api_ops", "locket.2707226.xyz")
             self._send_json(200, rep)
             return
 
         # API Admin: Đánh dấu đã xem thông báo cái mới (không áp dụng tự động)
         if path == "/api/admin/dismiss_upstream_alert":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             from order_service import dismiss_upstream_alert
             rep = dict(dismiss_upstream_alert())
@@ -3106,7 +3371,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Nhập gói cước mới phát hiện từ locket.2707226.xyz vào bảng giá shop
         if path == "/api/admin/import_upstream_package":
-            if not self._require_admin(body=body):
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
                 return
             from order_service import import_upstream_package
             try:
@@ -3122,6 +3387,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     plan_key=plan_key,
                     label=label,
                 )
+                self._audit_admin("import_upstream_package", "prices", code, {"price_vnd": price_vnd, "target_product": target_prod})
                 self._send_json(200, {
                     "ok": True,
                     "imported": saved,
@@ -3133,7 +3399,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Đồng bộ Kho Khung Mẫu Dùng Chung từ web chính (locket.2707226.xyz/api/ctv/brand/shared)
         if path == "/api/admin/ctv/sync_frame_library":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             action = str(body.get("action") or "sync").strip().lower()
             raw_json = body.get("raw_json")
@@ -3178,7 +3444,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Thêm / Cập nhật Brand Caption hoặc Caption khách hàng lên locket.2707226.xyz
         if path == "/api/admin/ctv/captions":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             text_val = str(body.get("text", "")).strip()
             if not text_val:
@@ -3208,7 +3474,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Xóa Caption CTV / Caption khách hàng trên locket.2707226.xyz
         if path == "/api/admin/ctv/captions/delete":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             caption_id = str(body.get("caption_id") or body.get("id") or "").strip()
             uid_val = str(body.get("uid") or "").strip()
@@ -3224,7 +3490,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Bật / Tắt Bộ Lọc Màu LUT trên locket.2707226.xyz
         if path == "/api/admin/ctv/filters/toggle":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             filter_id = str(body.get("filterId", "")).strip()
             enabled = bool(body.get("enabled", True))
@@ -3240,7 +3506,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Upload 3D LUT .cube dạng JSON Base64 (dự phòng khi không dùng multipart)
         if path == "/api/admin/ctv/filters/upload":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             filename = os.path.basename(str(body.get("filename", "")).strip() or "custom.cube")
             file_b64 = str(body.get("file_b64", "")).strip()
@@ -3263,7 +3529,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # API Admin: Tải & Thêm 3D LUT (.cube) từ Link bên ngoài (Drive, Dropbox, GitHub, Web)
         if path == "/api/admin/ctv/filters/upload_url":
-            if not self._require_admin(body=body):
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             ext_url = str(body.get("url", "")).strip()
             lut_name = str(body.get("name", "")).strip()
@@ -3277,12 +3543,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e_u)})
             return
 
-        # API Upload ảnh khung PNG từ máy tính (Admin PIN hoặc Khách VIP đã xác thực)
+        # API Upload ảnh khung PNG từ máy tính (Admin RBAC hoặc Khách VIP đã xác thực)
         if path == "/api/upload_frame_image":
             pin = self._extract_admin_pin(params=params, body=body)
+            has_admin_auth = bool(pin or (self.headers.get("Authorization") or "").lower().startswith("bearer "))
             ident = str(body.get("identifier", "")).strip()
-            if pin:
-                if not self._require_admin(params=params, body=body):
+            if has_admin_auth:
+                if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                     return
             else:
                 if not ident:
@@ -3337,6 +3604,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 1.1 API Khách hàng kết nối tài khoản Locket với mục Tính Năng VIP (Chỉ mở khi đã mua gói VIP)
         if path == "/api/features/connect_uid":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False):
+                self._send_json(503, {"ok": False, "error": sys_cfg.get("maintenance_message") or "Hệ thống đang bảo trì!"})
+                return
+            if not sys_cfg.get("registration_enabled", True) or not db.is_feature_enabled("studio"):
+                self._send_json(403, {"ok": False, "error": "Tính năng Locket Custom Studio hiện đang tạm khóa bởi Quản trị viên."})
+                return
             raw_id = str(body.get("identifier", "") or body.get("username", "") or body.get("uid", "")).strip()
             if not raw_id:
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket của bạn!"})
@@ -3454,6 +3728,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 1.2 API Khách hàng VIP áp dụng Khung Widget (GIỚI HẠN NGHIÊM NGẶT 1 KHUNG / TÀI KHOẢN)
         if path == "/api/features/apply_frame":
+            if not db.is_feature_enabled("studio") or db.get_system_settings().get("maintenance_mode", False):
+                self._send_json(403, {"ok": False, "error": "Tính năng Locket Custom Studio hiện đang tạm khóa!"})
+                return
             raw_id = str(body.get("identifier", "") or body.get("username", "") or body.get("uid", "")).strip()
             frame_url = _resolve_frame_url(str(body.get("url", "")).strip())
             frame_name = str(body.get("name", "")).strip() or "Khung Widget VIP"
@@ -3580,6 +3857,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 1.3 API Khách hàng VIP lưu & gửi Caption SF Symbol lên tài khoản Locket của chính mình
         if path == "/api/features/save_caption":
+            if not db.is_feature_enabled("studio") or db.get_system_settings().get("maintenance_mode", False):
+                self._send_json(403, {"ok": False, "error": "Tính năng Locket Custom Studio hiện đang tạm khóa!"})
+                return
             raw_id = str(body.get("identifier", "") or body.get("username", "") or body.get("uid", "")).strip()
             text_val = str(body.get("text", "")).strip()
             if not raw_id:
@@ -3765,6 +4045,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 1. API Kiểm tra tài khoản Locket / Spotify trước khi mua (TÁCH BIỆT NGHIÊM NGẶT)
         if path == "/api/check_account":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False):
+                self._send_json(503, {"ok": False, "error": sys_cfg.get("maintenance_message") or "Hệ thống đang bảo trì!"})
+                return
+            if not sys_cfg.get("login_enabled", True) or not db.is_feature_enabled("check_account"):
+                self._send_json(403, {"ok": False, "error": "Chức năng kiểm tra/đăng nhập tài khoản đang tạm khóa bởi Quản trị viên."})
+                return
             service = str(body.get("service", "locket") or "locket").strip().lower()
             raw_id = str(body.get("identifier", "")).strip()
             if not raw_id:
@@ -3914,6 +4201,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 1.1 API Kiểm tra mã giảm giá
         if path == "/api/check_coupon":
+            if not db.is_feature_enabled("coupon"):
+                self._send_json(403, {"ok": False, "error": "Tính năng áp dụng mã giảm giá hiện đang tạm khóa."})
+                return
             code = str(body.get("code", "")).strip().upper()
             product = str(body.get("product", "locket"))
             plan = str(body.get("plan", "ltm"))
@@ -3946,8 +4236,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
         # 2. API Tạo đơn hàng Web & Sinh VietQR
         if path == "/api/create_order":
             try:
+                sys_cfg = db.get_system_settings()
+                if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False):
+                    self._send_json(503, {"ok": False, "error": sys_cfg.get("maintenance_message") or "Hệ thống đang bảo trì!"})
+                    return
+                if not sys_cfg.get("payments_enabled", True):
+                    self._send_json(403, {"ok": False, "error": "Cổng thanh toán & tạo đơn hàng đang tạm khóa bởi Quản trị viên."})
+                    return
+
                 product = body.get("product")
                 plan = body.get("plan")
+                if not db.is_product_enabled(product) or not db.is_plan_enabled(product, plan):
+                    self._send_json(400, {"ok": False, "error": "Gói hoặc dịch vụ này hiện đang tạm ngưng phục vụ."})
+                    return
                 raw_ident = str(body.get("identifier", "")).strip()
                 if product == "spotify":
                     identifier = utils.extract_spotify_uid(raw_ident) or raw_ident
@@ -4147,6 +4448,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 2.1 API Tạo đơn phụ nâng cấp Studio Chú Thích & Khung Viền (+10.000đ)
         if path == "/api/create_studio_order":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
+                self._send_json(503, {"ok": False, "error": "Thanh toán hoặc hệ thống đang tạm ngưng bảo trì."})
+                return
             parent_order_id = str(body.get("parent_order_id", "") or body.get("order_id", "")).strip()
             identifier = str(body.get("identifier", "") or body.get("username", "") or body.get("uid", "")).strip()
             display_name = str(body.get("display_name", "")).strip() or identifier
@@ -4224,6 +4529,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 2.2 API Tạo đơn Nạp Lượt Filter AI cho người dùng cuối (20: 7.000đ, 50: 17.000đ, 100: 33.000đ)
         if path == "/api/create_filter_order":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
+                self._send_json(503, {"ok": False, "error": "Thanh toán hoặc hệ thống đang tạm ngưng bảo trì."})
+                return
             try:
                 db.apply_custom_prices()
             except Exception:
@@ -4358,6 +4667,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 2.3 API Tạo đơn Mua Thêm Gói Caption VIP (+10 Caption: 5.000đ, +30 Caption: 10.000đ)
         if path == "/api/create_caption_order":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
+                self._send_json(503, {"ok": False, "error": "Thanh toán hoặc hệ thống đang tạm ngưng bảo trì."})
+                return
             try:
                 db.apply_custom_prices()
             except Exception:
@@ -4488,6 +4801,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 3. API Kiểm tra & Reset thiết bị Spotify (BẮT BUỘC ĐÃ TỪNG MUA GÓI HỢP LỆ)
         if path == "/api/reset_spotify":
+            if not db.is_feature_enabled("reset_device") or db.get_system_settings().get("maintenance_mode", False):
+                self._send_json(403, {"ok": False, "error": "Tính năng Reset thiết bị hiện đang tạm khóa bởi Quản trị viên."})
+                return
             raw_sp = str(body.get("uid", "") or body.get("identifier", "")).strip()
             action = str(body.get("action") or "reset").strip().lower()
             force_reset = bool(body.get("force", False))
@@ -4615,6 +4931,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         # 3.1. API Reset / Đổi máy Locket Gold (BẢO MẬT: BẮT BUỘC ĐÃ TỪNG MUA GÓI BẢN QUYỀN)
         if path == "/api/reset_locket":
+            if not db.is_feature_enabled("reset_device") or db.get_system_settings().get("maintenance_mode", False):
+                self._send_json(403, {"ok": False, "error": "Tính năng Đổi máy / Reset thiết bị hiện đang tạm khóa bởi Quản trị viên."})
+                return
             raw_id = str(body.get("username", "") or body.get("identifier", "")).strip()
             if not raw_id:
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username hoặc Link Locket cần chuyển máy"})

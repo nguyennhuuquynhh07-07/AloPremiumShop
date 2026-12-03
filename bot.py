@@ -19,18 +19,23 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 if sys.stderr and hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+from datetime import datetime
 from telegram import Update, BotCommand, BotCommandScopeDefault, BotCommandScopeChat
 from telegram.ext import (
     ApplicationBuilder,
+    ApplicationHandlerStop,
     CommandHandler,
     CallbackQueryHandler,
     MessageHandler,
+    TypeHandler,
     ConversationHandler,
     filters,
     ContextTypes,
 )
 
 import config
+import database as db
+import admin_security as adm_sec
 from config import BOT_TOKEN, ADMIN_IDS
 from handlers.user_handlers import (
     start, menu_cmd, myorders_cmd, support_cmd,
@@ -153,21 +158,25 @@ logger = logging.getLogger(__name__)
 # ── Luồng quét tự động số dư ngân hàng qua SePay (Techcombank) ───────────────
 
 async def sepay_worker(bot):
-    """Vòng lặp chạy ngầm quét biến động số dư TPBank mỗi 4 giây và tự động hủy đơn hết hạn 5 phút"""
-    logger.info("🚀 Luồng SePay worker đã khởi động (quét TPBank tự động mỗi 4s)...")
+    """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động hủy đơn hết hạn 5 phút"""
+    logger.info("🚀 Luồng SePay worker đã khởi động...")
     import order_service
     cancel_counter = 0
     while True:
+        interval = 4
         try:
-            await order_service.check_sepay_payments(bot)
-            # Quét và hủy các đơn hàng quá hạn 5 phút (kiểm tra mỗi 20 giây ~ 5 chu kỳ)
+            cfg = db.get_system_settings()
+            interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 4) or 4)))
+            if cfg.get("payments_enabled", True):
+                await order_service.check_sepay_payments(bot)
             cancel_counter += 1
             if cancel_counter >= 5:
                 cancel_counter = 0
                 await asyncio.to_thread(order_service.cancel_expired_pending_orders)
         except Exception as e:
+            adm_sec.update_bot_runtime(sepay_last_error=str(e)[:200])
             logger.warning(f"SePay worker loop error: {e}")
-        await asyncio.sleep(4)
+        await asyncio.sleep(interval)
 
 async def keep_alive_worker():
     """Tự động ping server Render mỗi 8 phút để giữ máy chủ và bot luôn thức 24/7 (Async, không nghẽn)"""
@@ -236,6 +245,17 @@ async def post_init(application):
     except Exception as e:
         logger.warning(f"Không thể cập nhật BotCommand: {e}")
 
+    adm_sec.install_system_log_handler()
+    try:
+        me = await application.bot.get_me()
+        adm_sec.update_bot_runtime(
+            started_at=datetime.now().isoformat(),
+            polling_active=True,
+            bot_username=f"@{me.username}" if me and me.username else "@AloPremiumShop_Bot",
+        )
+    except Exception:
+        adm_sec.update_bot_runtime(started_at=datetime.now().isoformat(), polling_active=True)
+
     if getattr(config, "SEPAY_API_TOKEN", ""):
         asyncio.create_task(sepay_worker(application.bot))
         logger.info("⚡ Đã kích hoạt quét giao dịch tự động SePay.")
@@ -248,7 +268,9 @@ async def post_init(application):
         while True:
             try:
                 await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, True)
+                adm_sec.update_bot_runtime(last_sync_at=datetime.now().isoformat())
             except Exception as e_s:
+                adm_sec.update_bot_runtime(_inc_sync_error=True, last_bot_error=str(e_s)[:200], last_bot_error_at=datetime.now().isoformat())
                 logger.warning(f"Sync upstream worker error: {e_s}")
             await asyncio.sleep(600)  # Lặp lại mỗi 10 phút
 
@@ -271,6 +293,31 @@ def main():
         .connection_pool_size(64)
         .build()
     )
+
+    # ── Middleware kiểm soát trạng thái Bot ON/OFF & Bảo trì từ Super Admin ───
+    async def bot_gate_middleware(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+        adm_sec.update_bot_runtime(_inc_messages=True)
+        uid = update.effective_user.id if update.effective_user else None
+        if uid in ADMIN_IDS:
+            return
+        cfg = db.get_system_settings()
+        if not cfg.get("bot_enabled", True) or cfg.get("maintenance_mode", False):
+            adm_sec.update_bot_runtime(_inc_blocked=True)
+            msg_txt = (
+                (cfg.get("bot_auto_replies") or {}).get("maintenance")
+                or cfg.get("maintenance_message")
+                or "🔧 Bot đang tạm bảo trì. Vui lòng quay lại sau!"
+            )
+            try:
+                if update.callback_query:
+                    await update.callback_query.answer(msg_txt[:180], show_alert=True)
+                elif update.message:
+                    await update.message.reply_text(msg_txt)
+            except Exception:
+                pass
+            raise ApplicationHandlerStop()
+
+    app.add_handler(TypeHandler(Update, bot_gate_middleware), group=-1)
 
     # ── ConversationHandler: Luồng mua hàng (allow_reentry=True, nhận click gói liên tục) ──
     buy_conv = ConversationHandler(
@@ -411,6 +458,10 @@ def main():
     ))
 
     async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+        adm_sec.update_bot_runtime(
+            last_bot_error=str(context.error or "")[:300],
+            last_bot_error_at=datetime.now().isoformat(),
+        )
         logger.error("Exception while handling an update:", exc_info=context.error)
 
     app.add_error_handler(error_handler)

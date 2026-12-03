@@ -648,7 +648,7 @@ async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     product_key = query.data.split(":")[1]
-    if product_key == "locket_ai":
+    if product_key == "locket_ai" or not db.is_product_enabled(product_key):
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("👑 Xem Bảng Giá Locket Gold VIP", callback_data="product:locket")],
             [InlineKeyboardButton("👑 Xem Gói Combo Duo VIP", callback_data="product:locket_spotify")],
@@ -686,7 +686,14 @@ async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     _, product_key, plan_key = query.data.split(":")
-    if product_key == "locket_ai":
+    if not db.get_system_settings().get("payments_enabled", True):
+        await query.message.reply_text(
+            "🚫 Hệ thống thanh toán qua Bot đang tạm bảo trì. Vui lòng thử lại sau ít phút!",
+            parse_mode=ParseMode.HTML,
+            reply_markup=main_menu_kb(),
+        )
+        return
+    if product_key == "locket_ai" or not db.is_plan_enabled(product_key, plan_key):
         await query.message.reply_text(
             "🚫 Gói <b>VIP ALL-IN-ONE</b> hiện đang tạm đóng. Vui lòng chọn gói <b>Locket Gold VIP</b> hoặc <b>Combo Duo VIP</b>!",
             parse_mode=ParseMode.HTML,

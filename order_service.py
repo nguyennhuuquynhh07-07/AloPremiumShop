@@ -753,10 +753,35 @@ def fetch_sepay_transactions(force_refresh: bool = False) -> list:
 
         url = "https://my.sepay.vn/userapi/transactions/list?limit=20"
         headers = {"Authorization": f"Bearer {token}", "User-Agent": "AloPremiumEngine/2.0"}
-
         try:
-            with httpx.Client(timeout=6.0) as client:
+            t_sec = float(db.get_system_settings().get("api_timeout_seconds", 8) or 8)
+            t_sec = max(3.0, min(30.0, t_sec))
+        except Exception:
+            t_sec = 6.0
+
+        t0 = time.perf_counter()
+        try:
+            with httpx.Client(timeout=t_sec) as client:
                 r = client.get(url, headers=headers)
+                ms = (time.perf_counter() - t0) * 1000.0
+                try:
+                    import admin_security as adm_sec
+                    adm_sec.record_api_call(
+                        service="sepay_api",
+                        method="GET",
+                        endpoint="/userapi/transactions/list",
+                        status_code=r.status_code,
+                        latency_ms=ms,
+                        ok=(r.status_code == 200),
+                        error="" if r.status_code == 200 else r.text[:160],
+                    )
+                    adm_sec.update_bot_runtime(
+                        last_sepay_scan_at=datetime.now().isoformat(),
+                        _inc_sepay_scan=True,
+                        sepay_last_error="" if r.status_code == 200 else f"HTTP {r.status_code}",
+                    )
+                except Exception:
+                    pass
                 if r.status_code == 200:
                     txs = r.json().get("transactions", [])
                     _SEPAY_CACHE["timestamp"] = time.time()
@@ -764,8 +789,54 @@ def fetch_sepay_transactions(force_refresh: bool = False) -> list:
                     return txs
                 logger.warning(f"SePay API returned HTTP {r.status_code}: {r.text[:200]}")
         except Exception as e:
+            ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                import admin_security as adm_sec
+                adm_sec.record_api_call(
+                    service="sepay_api",
+                    method="GET",
+                    endpoint="/userapi/transactions/list",
+                    status_code=None,
+                    latency_ms=ms,
+                    ok=False,
+                    error=str(e),
+                )
+                adm_sec.update_bot_runtime(sepay_last_error=str(e)[:200])
+            except Exception:
+                pass
             logger.warning(f"Error fetching SePay transactions: {e}")
         return _SEPAY_CACHE.get("transactions", [])
+
+
+def get_sepay_reconciliation_list() -> list[dict]:
+    """Lấy danh sách 20 giao dịch SePay gần nhất và đối chiếu với đơn hàng/used_tx thực tế."""
+    txs = fetch_sepay_transactions(force_refresh=True)
+    orders = db.get_orders()
+    used_tx = db.get_used_tx_ids()
+    result = []
+    for tx in (txs or []):
+        tx_id = str(tx.get("id", "")).strip()
+        used_info = used_tx.get(tx_id) if tx_id else None
+        matched_oid = used_info.get("order_id") if isinstance(used_info, dict) else None
+        if not matched_oid and tx_id:
+            for oid, od in orders.items():
+                if str(od.get("tx_id", "")).strip() == tx_id:
+                    matched_oid = oid
+                    break
+        matched_order = orders.get(matched_oid) if matched_oid else None
+        result.append({
+            "tx_id": tx_id,
+            "transaction_date": tx.get("transaction_date") or "",
+            "account_number": tx.get("account_number") or "",
+            "amount_in": float(tx.get("amount_in") or 0),
+            "amount_out": float(tx.get("amount_out") or 0),
+            "content": str(tx.get("transaction_content") or ""),
+            "reconciled": bool(matched_oid),
+            "order_id": matched_oid or "",
+            "order_status": matched_order.get("status", "") if matched_order else "",
+            "order_user": (matched_order.get("display_name") or matched_order.get("username") or "") if matched_order else "",
+        })
+    return result
 
 
 def register_verified_payment(order: dict, tx_id: str, amount: float) -> str | None:
@@ -777,10 +848,18 @@ def register_verified_payment(order: dict, tx_id: str, amount: float) -> str | N
 
 async def process_registered_payment(bot, order_id: str, action: str) -> None:
     err_detail = ""
-    if action == "process":
+    try:
+        auto_deliv = bool(db.get_system_settings().get("auto_delivery_enabled", True))
+    except Exception:
+        auto_deliv = True
+
+    if action == "process" and auto_deliv:
         ok, err_detail = await execute_order_activation(bot, order_id)
         if ok:
             return
+    elif action == "process" and not auto_deliv:
+        db.update_order(order_id, status="paid_review")
+        err_detail = "Tự động giao hàng đang TẠM TẮT trong System Settings — chuyển Admin duyệt tay."
     if not bot:
         return
 
@@ -1568,6 +1647,11 @@ def sync_all_upstream_features(
 
 def notify_admins_upstream_telegram(report: dict) -> bool:
     """Gửi thông báo ngay cho Admin qua Telegram Bot khi phát hiện tính năng/gói mới từ locket.2707226.xyz."""
+    try:
+        if not db.get_system_settings().get("system_notifications_enabled", True):
+            return False
+    except Exception:
+        pass
     bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
     admin_ids = list(getattr(config, "ADMIN_IDS", []) or [])
     if not bot_token or not admin_ids:
