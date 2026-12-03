@@ -44,6 +44,8 @@ WEBSITE_URL = os.getenv("WEBSITE_URL", "https://alopremium.shop").strip()
 ZALO_GROUP_URL = os.getenv("ZALO_GROUP_URL", "").strip()
 ZALO_GROUP_QR = os.getenv("ZALO_GROUP_QR", "zalo_group_qr.png").strip()
 ADMIN_PIN = _required_env("ADMIN_PIN")
+SUPER_ADMIN_USERNAME = os.getenv("SUPER_ADMIN_USERNAME", "").strip().lower()
+SUPER_ADMIN_PASSWORD = os.getenv("SUPER_ADMIN_PASSWORD", "").strip()
 
 # ============================================================
 #  2. CẤU HÌNH THANH TOÁN (VIETQR)
