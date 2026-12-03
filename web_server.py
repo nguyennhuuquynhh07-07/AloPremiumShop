@@ -21,7 +21,7 @@ import logging
 import threading
 import asyncio
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs
@@ -2076,18 +2076,115 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             orders = list(db.get_orders().values())
             users = db.get_users()
+            codes = list(db.get_codes().values())
             done_orders = [o for o in orders if o.get("status") == "done"]
+            waiting_payment_orders = [o for o in orders if o.get("status") in db.UNPAID_ORDER_STATUSES]
+            paid_review_orders = [o for o in orders if o.get("status") == "paid_review"]
             pending_orders = [o for o in orders if o.get("status") in (*db.UNPAID_ORDER_STATUSES, "paid_review")]
+            failed_orders = [o for o in orders if o.get("status") == "failed"]
             rejected_orders = [o for o in orders if o.get("status") in ("cancelled", "rejected", "failed")]
-            
+
             total_revenue = sum(o.get("price", 0) for o in done_orders)
-
             now = datetime.now()
-            today_str = now.strftime("%Y-%m-%d")
+            today_date = now.date()
+            yesterday_date = today_date - timedelta(days=1)
+            week_start_date = today_date - timedelta(days=today_date.weekday())
+            month_start_date = today_date.replace(day=1)
+            last_month_end_date = month_start_date - timedelta(days=1)
+            last_month_start_date = last_month_end_date.replace(day=1)
 
-            today_orders = [o for o in done_orders if str(o.get("done_at", "")).startswith(today_str) or str(o.get("created_at", "")).startswith(today_str)]
+            def _ord_dt(o, prefer_done=True):
+                raw_ts = (o.get("done_at") or o.get("created_at")) if prefer_done else (o.get("created_at") or o.get("done_at"))
+                ms = _parse_order_ts_ms(raw_ts)
+                if ms is not None:
+                    return datetime.fromtimestamp(ms / 1000.0)
+                return None
+
+            def _prod_bucket(prod: str) -> str:
+                p = str(prod or "").lower()
+                if p == "locket":
+                    return "locket"
+                if p == "spotify":
+                    return "spotify"
+                if p in ("combo", "locket_spotify"):
+                    return "combo"
+                if p == "locket_ai":
+                    return "locket_ai"
+                if p in ("filter_topup", "caption_pack", "studio_caption"):
+                    return "addons"
+                return "other"
+
+            today_orders = []
+            yesterday_orders = []
+            week_orders = []
+            month_orders = []
+            last_month_orders = []
+            for o in done_orders:
+                dt = _ord_dt(o, prefer_done=True)
+                if not dt:
+                    continue
+                d = dt.date()
+                if d == today_date:
+                    today_orders.append(o)
+                if d == yesterday_date:
+                    yesterday_orders.append(o)
+                if d >= week_start_date:
+                    week_orders.append(o)
+                if d >= month_start_date:
+                    month_orders.append(o)
+                elif last_month_start_date <= d <= last_month_end_date:
+                    last_month_orders.append(o)
+
             today_revenue = sum(o.get("price", 0) for o in today_orders)
+            yesterday_revenue = sum(o.get("price", 0) for o in yesterday_orders)
+            week_revenue = sum(o.get("price", 0) for o in week_orders)
+            month_revenue = sum(o.get("price", 0) for o in month_orders)
+            last_month_revenue = sum(o.get("price", 0) for o in last_month_orders)
+
             total_coin_spent = round(sum(float(o.get("ctv_cost_coin", 0) or 0) for o in done_orders), 2)
+            month_coin_spent = round(sum(float(o.get("ctv_cost_coin", 0) or 0) for o in month_orders), 2)
+            waiting_payment_amount = sum(o.get("price", 0) for o in waiting_payment_orders)
+
+            # Biểu đồ 7 ngày gần nhất (từ hôm nay lùi 6 ngày)
+            weekday_names = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+            day_buckets = {}
+            day_keys = []
+            for offset in range(6, -1, -1):
+                d = today_date - timedelta(days=offset)
+                ds = d.strftime("%Y-%m-%d")
+                day_keys.append(ds)
+                day_buckets[ds] = {
+                    "date": ds,
+                    "label": "Hôm nay" if offset == 0 else weekday_names[d.weekday()],
+                    "short_date": d.strftime("%d/%m"),
+                    "count": 0,
+                    "revenue": 0,
+                    "locket": 0,
+                    "spotify": 0,
+                    "combo": 0,
+                    "locket_ai": 0,
+                    "addons": 0,
+                }
+
+            for o in done_orders:
+                dt = _ord_dt(o, prefer_done=True)
+                if not dt:
+                    continue
+                ds = dt.strftime("%Y-%m-%d")
+                if ds in day_buckets:
+                    b = day_buckets[ds]
+                    b["count"] += 1
+                    b["revenue"] += int(o.get("price", 0) or 0)
+                    pb = _prod_bucket(o.get("product"))
+                    if pb in b:
+                        b[pb] += 1
+
+            last_7_days = [day_buckets[k] for k in day_keys]
+            last_7_days_count = sum(d["count"] for d in last_7_days)
+            last_7_days_revenue = sum(d["revenue"] for d in last_7_days)
+
+            buying_user_ids = {o.get("user_id") for o in done_orders if o.get("user_id") is not None}
+            codes_used_total = sum(int(c.get("used_count", 0) or 0) for c in codes)
 
             locket_done = [o for o in done_orders if o.get("product") == "locket"]
             spotify_done = [o for o in done_orders if o.get("product") == "spotify"]
@@ -2101,12 +2198,34 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "total_revenue": total_revenue,
                     "today_revenue": today_revenue,
                     "today_count": len(today_orders),
+                    "yesterday_revenue": yesterday_revenue,
+                    "yesterday_count": len(yesterday_orders),
+                    "week_revenue": week_revenue,
+                    "week_count": len(week_orders),
+                    "month_revenue": month_revenue,
+                    "month_count": len(month_orders),
+                    "month_label": now.strftime("T%m/%Y"),
+                    "last_month_revenue": last_month_revenue,
+                    "last_month_count": len(last_month_orders),
+                    "last_month_label": last_month_start_date.strftime("T%m/%Y"),
                     "total_coin_spent": total_coin_spent,
+                    "month_coin_spent": month_coin_spent,
                     "total_orders": len(orders),
                     "done_count": len(done_orders),
                     "pending_count": len(pending_orders),
+                    "waiting_payment_count": len(waiting_payment_orders),
+                    "waiting_payment_amount": waiting_payment_amount,
+                    "paid_review_count": len(paid_review_orders),
+                    "failed_count": len(failed_orders),
+                    "need_action_count": len(paid_review_orders) + len(failed_orders),
                     "rejected_count": len(rejected_orders),
                     "total_users": len(users),
+                    "buying_users_count": len(buying_user_ids),
+                    "codes_count": len(codes),
+                    "codes_used_total": codes_used_total,
+                    "last_7_days": last_7_days,
+                    "last_7_days_count": last_7_days_count,
+                    "last_7_days_revenue": last_7_days_revenue,
                     "locket": {
                         "count": len(locket_done),
                         "revenue": sum(o.get("price", 0) for o in locket_done)
