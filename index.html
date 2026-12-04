@@ -1330,6 +1330,39 @@
             </div>
 
             <!-- ============================================================ -->
+            <!-- KHO ẢNH MẪU & MIÊU TẢ TÍNH NĂNG LOCKET GOLD (ADMIN ĐĂNG)     -->
+            <!-- ============================================================ -->
+            <section id="locketShowcaseSection" class="hidden mt-8 bg-white rounded-[32px] p-5 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+                    <div>
+                        <span class="inline-block px-3.5 py-1 rounded-full bg-[#FFB800]/20 text-[#D97706] text-xs font-fredoka font-black mb-2">📸 ẢNH THỰC TẾ TÍNH NĂNG LOCKET GOLD</span>
+                        <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Kho Miêu Tả &amp; Hình Ảnh Mẫu Locket VIP</h3>
+                        <p class="text-xs text-[#6E6659] mt-1">Xem trước giao diện, bộ lọc và các tính năng đặc quyền thực tế trên ứng dụng Locket Gold</p>
+                    </div>
+                    <div id="showcaseCategoryTabs" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div id="locketShowcaseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+            </section>
+
+            <!-- Lightbox Xem Ảnh Mẫu Chi Tiết -->
+            <div id="showcaseLightboxModal" onclick="closeShowcaseLightbox(event)" class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="bg-[#FFFDF6] border-2 border-[#FFD24C] rounded-[28px] max-w-lg w-full overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+                    <div class="relative bg-[#1E1B18] flex items-center justify-center max-h-[60vh] overflow-hidden">
+                        <img id="scModalImg" src="" alt="Preview" class="w-full max-h-[60vh] object-contain">
+                        <button type="button" onclick="closeShowcaseLightbox()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 hover:bg-black text-white font-black text-sm cursor-pointer">✕</button>
+                    </div>
+                    <div class="p-5 sm:p-6 space-y-2.5">
+                        <span id="scModalCat" class="inline-block px-3 py-0.5 rounded-full bg-[#FFF5DC] border border-[#E8D8B0] text-[#D97706] text-[11px] font-fredoka font-black"></span>
+                        <h4 id="scModalTitle" class="font-fredoka text-lg sm:text-xl font-black text-[#1E1B18]"></h4>
+                        <p id="scModalDesc" class="text-xs sm:text-sm text-[#423C32] leading-relaxed whitespace-pre-line"></p>
+                        <button type="button" onclick="closeShowcaseLightbox(); selectProduct('locket'); document.getElementById('step2Section')?.scrollIntoView({behavior:'smooth'});" class="w-full mt-2 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm shadow-sm cursor-pointer">
+                            ⚡ Nâng Cấp Locket Gold VIP Ngay
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
             <!-- BANNER THAM GIA NHÓM ZALO HỖ TRỢ & ƯU ĐÃI                    -->
             <!-- ============================================================ -->
             <div class="mt-8 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-[32px] p-6 sm:p-7 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border-2 border-blue-400/40">
@@ -5031,6 +5064,109 @@
             }
             const firstAvailProd = ['locket', 'locket_spotify', 'spotify'].find(k => Boolean(systemProducts[k])) || Object.keys(systemProducts)[0] || 'locket';
             selectProduct(firstAvailProd);
+            loadPublicLocketShowcase();
+        }
+
+        let publicShowcaseItems = [];
+        let activeShowcaseCategory = 'ALL';
+
+        function escapeShowcaseHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeShowcaseImgUrl(url) {
+            const s = String(url || '').trim();
+            if (s.startsWith('/api/showcase_media/') || s.startsWith('https://') || s.startsWith('http://')) return s;
+            return '/assets/logos/flat_yellow.webp';
+        }
+
+        async function loadPublicLocketShowcase() {
+            const sec = document.getElementById('locketShowcaseSection');
+            if (!sec) return;
+            try {
+                const res = await fetch('/api/locket_showcase?_t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = Array.isArray(data.items) ? data.items : [];
+                publicShowcaseItems = items;
+                if (!items.length) {
+                    sec.classList.add('hidden');
+                    return;
+                }
+                sec.classList.remove('hidden');
+                renderPublicShowcase();
+            } catch (e) { console.warn('Load showcase failed:', e); }
+        }
+
+        function setShowcaseCategory(cat) {
+            activeShowcaseCategory = cat || 'ALL';
+            renderPublicShowcase();
+        }
+
+        function renderPublicShowcase() {
+            const tabsBox = document.getElementById('showcaseCategoryTabs');
+            const grid = document.getElementById('locketShowcaseGrid');
+            if (!grid) return;
+
+            const cats = Array.from(new Set(publicShowcaseItems.map(x => String(x.category || 'Tính năng nổi bật').trim()).filter(Boolean)));
+            if (tabsBox) {
+                if (cats.length > 1) {
+                    const allCats = [['ALL', 'Tất cả'], ...cats.map(c => [c, c])];
+                    tabsBox.innerHTML = allCats.map(([val, lbl]) => {
+                        const isAct = activeShowcaseCategory === val;
+                        return `<button type="button" onclick="setShowcaseCategory('${escapeShowcaseHtml(val).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-xs font-fredoka font-bold cursor-pointer transition-all ${isAct ? 'bg-[#FFB800] text-[#1E1B18] shadow-xs' : 'bg-[#FFF8E5] text-[#6E6659] border border-[#E8D8B0] hover:border-[#FFB800]'}">${escapeShowcaseHtml(lbl)}</button>`;
+                    }).join('');
+                } else {
+                    tabsBox.innerHTML = '';
+                }
+            }
+
+            const filtered = activeShowcaseCategory === 'ALL'
+                ? publicShowcaseItems
+                : publicShowcaseItems.filter(x => String(x.category || '').trim() === activeShowcaseCategory);
+
+            grid.innerHTML = filtered.map(it => {
+                const imgUrl = safeShowcaseImgUrl(it.image_url);
+                const safeId = escapeShowcaseHtml(it.id).replace(/'/g, "\\'");
+                return `
+                    <div onclick="openShowcaseLightbox('${safeId}')" class="group rounded-[26px] bg-[#FFFDF8] border-2 border-[#F0E4C8] hover:border-[#FFB800] overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col">
+                        <div class="relative aspect-[4/3] bg-[#FFF8E5] overflow-hidden">
+                            <img src="${escapeShowcaseHtml(imgUrl)}" alt="${escapeShowcaseHtml(it.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#1E1B18]/80 text-[#FFB800] text-[10px] font-fredoka font-black backdrop-blur-xs">${escapeShowcaseHtml(it.category || 'Tính năng')}</span>
+                            <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-white/90 text-[#1E1B18] text-[10px] font-bold shadow-xs">🔍 Phóng to</span>
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col">
+                            <h4 class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18]">${escapeShowcaseHtml(it.title)}</h4>
+                            <p class="text-xs text-[#6E6659] mt-1.5 leading-relaxed line-clamp-3">${escapeShowcaseHtml(it.description || 'Trải nghiệm tính năng cao cấp trên Locket Gold VIP.')}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openShowcaseLightbox(itemId) {
+            const it = (publicShowcaseItems || []).find(x => x.id === itemId);
+            const modal = document.getElementById('showcaseLightboxModal');
+            if (!it || !modal) return;
+            const img = document.getElementById('scModalImg');
+            const cat = document.getElementById('scModalCat');
+            const ttl = document.getElementById('scModalTitle');
+            const desc = document.getElementById('scModalDesc');
+            if (img) img.src = safeShowcaseImgUrl(it.image_url);
+            if (cat) cat.textContent = it.category || 'Tính năng Locket Gold';
+            if (ttl) ttl.textContent = it.title || '';
+            if (desc) desc.textContent = it.description || '';
+            modal.classList.remove('hidden');
+        }
+
+        function closeShowcaseLightbox() {
+            const modal = document.getElementById('showcaseLightboxModal');
+            if (modal) modal.classList.add('hidden');
         }
 
         // Chọn sản phẩm (locket / spotify / combo / locket_spotify / locket_ai)

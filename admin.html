@@ -1802,6 +1802,83 @@
                     </div>
                 </div>
             </div>
+
+            <!-- KHO ẢNH MẪU & MIÊU TẢ TÍNH NĂNG LOCKET GOLD (CHỈ ADMIN UPLOAD) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">📸 Kho Ảnh Mẫu &amp; Miêu Tả Tính Năng Locket (Chỉ Admin Upload)</h3>
+                        <p class="text-xs text-slate-400">Đăng ảnh mẫu minh họa và mô tả chi tiết từng tính năng Locket Gold để khách hàng xem trực tiếp trên trang chủ.</p>
+                    </div>
+                    <button type="button" onclick="resetShowcaseForm()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">
+                        ➕ Tạo Mục Mới
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+                    <div class="lg:col-span-5 space-y-3 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+                        <input type="hidden" id="scItemId" value="">
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Chọn nhanh hoặc nhập tên tính năng:</label>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                                <button type="button" onclick="pickShowcasePreset('Bộ Lọc DazzCam', 'Bộ Lọc &amp; Màu')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Bộ Lọc DazzCam</button>
+                                <button type="button" onclick="pickShowcasePreset('Quay có âm thanh', 'Camera &amp; Video')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Quay có âm thanh</button>
+                                <button type="button" onclick="pickShowcasePreset('Chụp với Idol và Cosplay', 'AI &amp; Photobooth')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Idol &amp; Cosplay</button>
+                                <button type="button" onclick="pickShowcasePreset('Bói toán Bài Tarot', 'Giải Trí &amp; AI')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Bài Tarot</button>
+                                <button type="button" onclick="pickShowcasePreset('Mini Game Hôm nay ăn gì', 'Giải Trí &amp; AI')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Hôm nay ăn gì</button>
+                                <button type="button" onclick="pickShowcasePreset('Giải bài tập', 'Học Tập AI')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Giải bài tập</button>
+                                <button type="button" onclick="pickShowcasePreset('Meme Chụp 2 chiều', 'Camera &amp; Meme')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-bold text-slate-200 cursor-pointer">Meme Chụp 2 chiều</button>
+                            </div>
+                            <input type="text" id="scTitle" placeholder="VD: Bộ Lọc DazzCam" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Nhóm / Nhãn:</label>
+                                <input type="text" id="scCategory" placeholder="VD: Bộ Lọc &amp; Màu" value="Tính năng nổi bật" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Thứ tự:</label>
+                                <input type="number" id="scOrder" value="1" min="1" max="999" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Upload ảnh mẫu (PNG/JPG/WEBP/GIF, tối đa 6MB):</label>
+                            <div class="flex items-center gap-2">
+                                <input type="file" id="scImageFile" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadShowcaseImageFile(this)" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400 cursor-pointer">
+                            </div>
+                            <input type="text" id="scImageUrl" oninput="updateShowcasePreview(this.value)" placeholder="Hoặc dán link ảnh https://... / /api/showcase_media/..." class="mt-2 w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            <div id="scUploadStatus" class="text-[11px] text-amber-400 mt-1 hidden">⏳ Đang tải ảnh lên máy chủ...</div>
+                            <div id="scPreviewWrap" class="hidden mt-2 p-2 rounded-xl bg-slate-900 border border-slate-700 text-center">
+                                <img id="scImagePreview" src="" alt="Preview" class="max-h-40 mx-auto rounded-xl object-contain">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Miêu tả chi tiết tính năng:</label>
+                            <textarea id="scDesc" rows="3" placeholder="Mô tả công dụng, trải nghiệm thực tế và điểm nổi bật của tính năng này..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
+                        </div>
+
+                        <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="scActive" checked class="w-4 h-4 cursor-pointer">
+                            <span>Hiển thị công khai cho khách xem trên Website</span>
+                        </label>
+
+                        <button type="button" onclick="saveAdminShowcaseItem()" id="btnSaveShowcaseItem" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+                            ✅ Lưu Vào Kho Ảnh Tính Năng
+                        </button>
+                    </div>
+
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="font-bold text-slate-300">Danh sách ảnh mẫu đã đăng (<span id="scTotalCount">0</span>):</div>
+                            <button type="button" onclick="loadAdminShowcase()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer">🔄 Tải lại</button>
+                        </div>
+                        <div id="adminShowcaseList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto custom-scrollbar pr-1"></div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ============================================================ -->
@@ -4930,7 +5007,197 @@
                         `;
                     }).join('');
                 }
+                loadAdminShowcase();
             } catch (e) { console.error(e); }
+        }
+
+        // ── KHO ẢNH MẪU & MIÊU TẢ TÍNH NĂNG LOCKET (CHỈ ADMIN UPLOAD) ──
+        let cachedAdminShowcase = [];
+
+        function pickShowcasePreset(title, category) {
+            const tEl = document.getElementById('scTitle');
+            const cEl = document.getElementById('scCategory');
+            if (tEl) tEl.value = title;
+            if (cEl && category) cEl.value = category;
+        }
+
+        function updateShowcasePreview(urlVal) {
+            const safeU = safeAdminUrl(urlVal, '');
+            const wrap = document.getElementById('scPreviewWrap');
+            const img = document.getElementById('scImagePreview');
+            if (!wrap || !img) return;
+            if (safeU) {
+                img.src = safeU;
+                wrap.classList.remove('hidden');
+            } else {
+                img.src = '';
+                wrap.classList.add('hidden');
+            }
+        }
+
+        function resetShowcaseForm() {
+            const nextOrder = (cachedAdminShowcase || []).length + 1;
+            const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+            setV('scItemId', '');
+            setV('scTitle', '');
+            setV('scCategory', 'Tính năng nổi bật');
+            setV('scOrder', String(nextOrder));
+            setV('scImageUrl', '');
+            setV('scDesc', '');
+            const fInp = document.getElementById('scImageFile');
+            if (fInp) fInp.value = '';
+            const actEl = document.getElementById('scActive');
+            if (actEl) actEl.checked = true;
+            updateShowcasePreview('');
+        }
+
+        async function uploadShowcaseImageFile(inputEl) {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            if (file.size > 6 * 1024 * 1024) {
+                alert('Ảnh tối đa 6MB! Vui lòng chọn ảnh nhẹ hơn.');
+                inputEl.value = '';
+                return;
+            }
+            const statusEl = document.getElementById('scUploadStatus');
+            if (statusEl) statusEl.classList.remove('hidden');
+            try {
+                const b64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
+                    reader.readAsDataURL(file);
+                });
+                const res = await fetch('/api/admin/showcase/upload_image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, image_b64: b64 }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Tải ảnh thất bại');
+                const urlInp = document.getElementById('scImageUrl');
+                if (urlInp) urlInp.value = data.url;
+                updateShowcasePreview(data.url);
+                showAdminToast('✅ Đã tải ảnh lên máy chủ thành công!');
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (statusEl) statusEl.classList.add('hidden');
+            }
+        }
+
+        async function loadAdminShowcase() {
+            const box = document.getElementById('adminShowcaseList');
+            const cntEl = document.getElementById('scTotalCount');
+            if (!box) return;
+            try {
+                const res = await fetch('/api/admin/showcase');
+                const data = await res.json();
+                if (!res.ok || !data.ok) return;
+                const items = Array.isArray(data.items) ? data.items : [];
+                cachedAdminShowcase = items;
+                if (cntEl) cntEl.textContent = String(items.length);
+                if (!items.length) {
+                    box.innerHTML = '<div class="sm:col-span-2 py-8 text-center text-slate-400 bg-slate-950/60 rounded-2xl border border-dashed border-slate-800">Chưa có ảnh mẫu nào. Hãy chọn file ảnh bên trái và bấm Lưu để tạo kho miêu tả tính năng Locket!</div>';
+                    return;
+                }
+                box.innerHTML = items.map(it => {
+                    const imgSrc = safeAdminUrl(it.image_url, '/assets/logos/flat_yellow.webp');
+                    const activeBadge = it.active !== false
+                        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Đang hiện</span>'
+                        : '<span class="px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-[10px] font-bold">Đang ẩn</span>';
+                    return `
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-2.5">
+                            <div>
+                                <div class="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-800 h-36 mb-2.5 flex items-center justify-center">
+                                    <img src="${escapeAdminHtml(imgSrc)}" alt="${escapeAdminHtml(it.title)}" class="w-full h-full object-cover">
+                                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-slate-950/80 text-amber-400 text-[10px] font-bold">#${Number(it.order || 1)} · ${escapeAdminHtml(it.category || '')}</span>
+                                    <div class="absolute top-2 right-2">${activeBadge}</div>
+                                </div>
+                                <div class="font-black text-white text-sm truncate">${escapeAdminHtml(it.title)}</div>
+                                <p class="text-[11px] text-slate-400 mt-1 line-clamp-2">${escapeAdminHtml(it.description || 'Chưa có mô tả chi tiết')}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
+                                <button type="button" onclick="editAdminShowcaseItem('${escapeAdminJsAttr(it.id)}')" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">✏️ Sửa</button>
+                                <button type="button" onclick="toggleAdminShowcaseActive('${escapeAdminJsAttr(it.id)}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 font-bold text-[11px] cursor-pointer">${it.active !== false ? '🙈 Ẩn' : '👁️ Hiện'}</button>
+                                <button type="button" onclick="deleteAdminShowcaseItem('${escapeAdminJsAttr(it.id)}')" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 font-bold text-[11px] cursor-pointer">🗑</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        function editAdminShowcaseItem(itemId) {
+            const it = (cachedAdminShowcase || []).find(x => x.id === itemId);
+            if (!it) return;
+            const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v ?? ''; };
+            setV('scItemId', it.id);
+            setV('scTitle', it.title);
+            setV('scCategory', it.category || 'Tính năng nổi bật');
+            setV('scOrder', String(it.order || 1));
+            setV('scImageUrl', it.image_url || '');
+            setV('scDesc', it.description || '');
+            const actEl = document.getElementById('scActive');
+            if (actEl) actEl.checked = it.active !== false;
+            updateShowcasePreview(it.image_url || '');
+            document.getElementById('scTitle')?.focus();
+        }
+
+        async function saveAdminShowcaseItem() {
+            const payload = {
+                id: (document.getElementById('scItemId')?.value || '').trim(),
+                title: (document.getElementById('scTitle')?.value || '').trim(),
+                category: (document.getElementById('scCategory')?.value || '').trim() || 'Tính năng nổi bật',
+                order: Number(document.getElementById('scOrder')?.value || 1) || 1,
+                image_url: (document.getElementById('scImageUrl')?.value || '').trim(),
+                description: (document.getElementById('scDesc')?.value || '').trim(),
+                active: Boolean(document.getElementById('scActive')?.checked),
+            };
+            if (!payload.title) { alert('Vui lòng nhập tên tính năng!'); return; }
+            if (!payload.image_url) { alert('Vui lòng tải ảnh mẫu lên hoặc nhập URL ảnh!'); return; }
+            try {
+                const res = await fetch('/api/admin/showcase/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu mẫu');
+                showAdminToast('✅ ' + (data.message || 'Đã lưu mẫu tính năng!'));
+                await loadAdminShowcase();
+                resetShowcaseForm();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function toggleAdminShowcaseActive(itemId) {
+            const it = (cachedAdminShowcase || []).find(x => x.id === itemId);
+            if (!it) return;
+            try {
+                const res = await fetch('/api/admin/showcase/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...it, active: !(it.active !== false) }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể đổi trạng thái');
+                loadAdminShowcase();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function deleteAdminShowcaseItem(itemId) {
+            if (!confirm('Xóa mẫu tính năng này khỏi kho?')) return;
+            try {
+                const res = await fetch('/api/admin/showcase/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: itemId }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể xóa mẫu');
+                showAdminToast('🗑 ' + (data.message || 'Đã xóa mẫu!'));
+                loadAdminShowcase();
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function saveWebsiteConfig() {

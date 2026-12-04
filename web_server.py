@@ -1427,6 +1427,35 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "huong-dan.html not found"})
                 return
 
+        # 1.25 Phục vụ Ảnh Mẫu Kho Tính Năng Locket (lưu bền vững trong DATA_DIR, chỉ-đọc)
+        if raw_path.startswith("/api/showcase_media/"):
+            fname = os.path.basename(raw_path[len("/api/showcase_media/"):])
+            fpath = db.resolve_safe_showcase_media_path(fname)
+            if not fpath:
+                self._send_json(404, {"ok": False, "error": "Showcase image not found"})
+                return
+            ext = os.path.splitext(fpath)[1].lower()
+            ctype = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".webp": "image/webp",
+                ".gif": "image/gif",
+            }.get(ext, "application/octet-stream")
+            try:
+                with open(fpath, "rb") as f_sc:
+                    img_bytes = f_sc.read()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(img_bytes)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(img_bytes)
+            except Exception as e_sc:
+                self._send_json(500, {"ok": False, "error": str(e_sc)})
+            return
+
         # 1.3 Phục vụ Static Files trong danh sách thư mục cho phép (Bảo mật Whitelist & Path Traversal)
         ALLOWED_STATIC_DIRS = ("_next", "fonts", "assets", "huong dan image", "seo")
         ALLOWED_ROOT_FILES = (
@@ -1542,6 +1571,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return
 
         # 3. API Danh sách gói cước & bảng giá (kèm cấu hình Banner, Sản phẩm tắt/mở & Cờ hệ thống)
+        if path == "/api/locket_showcase":
+            raw_items = db.get_locket_showcase(include_inactive=False)
+            public_items = [
+                {
+                    "id": it.get("id", ""),
+                    "title": it.get("title", ""),
+                    "category": it.get("category", "Tính năng nổi bật"),
+                    "description": it.get("description", ""),
+                    "image_url": it.get("image_url", ""),
+                    "order": it.get("order", 1),
+                }
+                for it in raw_items
+            ]
+            self._send_json(200, {"ok": True, "items": public_items})
+            return
+
         if path == "/api/packages":
             try:
                 from order_service import trigger_upstream_package_sync_bg

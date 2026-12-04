@@ -1201,6 +1201,139 @@ def upsert_imported_package(pkg_code: str, entry: dict) -> dict:
         apply_custom_prices()
         return rec
 
+
+# ── KHO ẢNH MẪU & MIÊU TẢ TÍNH NĂNG LOCKET GOLD (CHỈ ADMIN QUẢN LÝ) ──────────
+
+DB_LOCKET_SHOWCASE = os.path.join(DATA_DIR, "locket_showcase.json")
+
+
+def get_showcase_upload_dir() -> str:
+    base_dir = DATA_DIR_PATH or DATA_DIR
+    up_dir = os.path.join(base_dir, "uploads", "showcase")
+    os.makedirs(up_dir, exist_ok=True)
+    return up_dir
+
+
+def resolve_safe_showcase_media_path(filename: str) -> str | None:
+    fn = os.path.basename(str(filename or "").strip())
+    if not fn or ".." in fn or "/" in fn or "\\" in fn:
+        return None
+    ext = os.path.splitext(fn)[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+        return None
+    base = os.path.abspath(get_showcase_upload_dir())
+    full = os.path.abspath(os.path.join(base, fn))
+    try:
+        if os.path.commonpath([base, full]) != base:
+            return None
+    except Exception:
+        return None
+    return full if os.path.isfile(full) else None
+
+
+def get_locket_showcase(include_inactive: bool = False) -> list[dict]:
+    items = _load(DB_LOCKET_SHOWCASE, [])
+    if not isinstance(items, list):
+        return []
+    out = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        if not include_inactive and not it.get("active", True):
+            continue
+        out.append(dict(it))
+    out.sort(key=lambda x: (int(x.get("order", 999) or 999), str(x.get("created_at") or "")))
+    return out
+
+
+def save_locket_showcase_item(payload: dict, actor: str = "admin") -> dict:
+    import uuid
+    with _db_lock:
+        items = _load(DB_LOCKET_SHOWCASE, [])
+        if not isinstance(items, list):
+            items = []
+
+        item_id = str(payload.get("id") or "").strip()
+        title = str(payload.get("title") or "").strip()[:120]
+        category = str(payload.get("category") or "Tính năng nổi bật").strip()[:60]
+        description = str(payload.get("description") or "").strip()[:1200]
+        image_url = str(payload.get("image_url") or "").strip()[:500]
+        active = bool(payload.get("active", True))
+        try:
+            order_val = max(1, min(9999, int(payload.get("order") or (len(items) + 1))))
+        except (TypeError, ValueError):
+            order_val = len(items) + 1
+
+        now_iso = datetime.now().isoformat()
+        existing_idx = next((i for i, x in enumerate(items) if isinstance(x, dict) and x.get("id") == item_id), None)
+        if existing_idx is not None:
+            rec = dict(items[existing_idx])
+            rec.update({
+                "title": title,
+                "category": category,
+                "description": description,
+                "image_url": image_url,
+                "order": order_val,
+                "active": active,
+                "updated_at": now_iso,
+                "updated_by": str(actor or "admin"),
+            })
+            items[existing_idx] = rec
+        else:
+            rec = {
+                "id": f"sc_{uuid.uuid4().hex[:10]}",
+                "title": title,
+                "category": category,
+                "description": description,
+                "image_url": image_url,
+                "order": order_val,
+                "active": active,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+                "created_by": str(actor or "admin"),
+            }
+            items.append(rec)
+
+        _save(DB_LOCKET_SHOWCASE, items)
+        return rec
+
+
+def delete_locket_showcase_item(item_id: str) -> tuple[bool, dict | None]:
+    target_id = str(item_id or "").strip()
+    if not target_id:
+        return False, None
+    with _db_lock:
+        items = _load(DB_LOCKET_SHOWCASE, [])
+        if not isinstance(items, list):
+            return False, None
+        removed = None
+        kept = []
+        for it in items:
+            if isinstance(it, dict) and it.get("id") == target_id and removed is None:
+                removed = dict(it)
+            else:
+                kept.append(it)
+        if removed is None:
+            return False, None
+        _save(DB_LOCKET_SHOWCASE, kept)
+
+        # Dọn file ảnh local trong showcase nếu không còn mục nào dùng lại ảnh này
+        img_u = str(removed.get("image_url") or "").strip()
+        if img_u.startswith("/api/showcase_media/"):
+            fname = os.path.basename(img_u)
+            still_used = any(
+                isinstance(x, dict) and str(x.get("image_url") or "").strip() == img_u
+                for x in kept
+            )
+            if not still_used:
+                fpath = resolve_safe_showcase_media_path(fname)
+                if fpath and os.path.isfile(fpath):
+                    try:
+                        os.unlink(fpath)
+                    except OSError:
+                        pass
+        return True, removed
+
 # Tự động đồng bộ bảng giá tuỳ chỉnh ngay khi nạp module
 try:
     apply_custom_prices()

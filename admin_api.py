@@ -500,24 +500,22 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         handler.wfile.write(raw)
         return True
 
-    if path == "/api/admin/logs/clear_system_errors":
-        actor = handler._require_permission("logs_view", params=params, body=body, require_csrf=True)
-        if not actor:
-            return True
-        adm_sec.clear_system_errors()
-        adm_sec.record_audit_log(
-            actor=actor["username"], role=actor["role"], action="clear_system_errors",
-            module="logs_view", target="system_errors", result="ok", ip=handler._get_client_ip(),
-        )
-        handler._send_json(200, {"ok": True, "message": "Đã đặt lại bộ đếm cảnh báo lỗi hệ thống."})
-        return True
-
     if path == "/api/admin/settings":
         actor = handler._require_permission("system_settings", params=params)
         if not actor:
             return True
         cfg = db.get_system_settings()
         handler._send_json(200, {"ok": True, "settings": cfg, "role": actor["role"]})
+        return True
+
+    if path == "/api/admin/showcase":
+        actor = handler._require_permission("website", params=params)
+        if not actor:
+            return True
+        handler._send_json(200, {
+            "ok": True,
+            "items": db.get_locket_showcase(include_inactive=True),
+        })
         return True
 
     if path == "/api/admin/logs":
@@ -799,6 +797,94 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
             result="ok" if ok_r else "error", ip=handler._get_client_ip(),
         )
         handler._send_json(200 if ok_r else 400, {"ok": ok_r, "message": msg_r, "error": "" if ok_r else msg_r, "meta": meta_r})
+        return True
+
+    if path == "/api/admin/showcase/upload_image":
+        actor = handler._require_permission("website", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        img_b64 = str(body.get("image_b64") or "").strip()
+        if not img_b64:
+            handler._send_json(400, {"ok": False, "error": "Vui lòng chọn file ảnh hợp lệ!"})
+            return True
+        try:
+            import base64
+            import uuid
+            if "," in img_b64:
+                img_b64 = img_b64.split(",", 1)[1]
+            raw_img = base64.b64decode(img_b64)
+            if len(raw_img) > 6 * 1024 * 1024:
+                handler._send_json(413, {"ok": False, "error": "Ảnh mẫu tối đa 6MB!"})
+                return True
+            if raw_img.startswith(b"\x89PNG\r\n\x1a\n"):
+                ext = "png"
+            elif raw_img.startswith(b"\xff\xd8\xff"):
+                ext = "jpg"
+            elif raw_img[:4] == b"RIFF" and raw_img[8:12] == b"WEBP":
+                ext = "webp"
+            elif raw_img[:6] in (b"GIF87a", b"GIF89a"):
+                ext = "gif"
+            else:
+                handler._send_json(400, {"ok": False, "error": "Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF!"})
+                return True
+
+            up_dir = db.get_showcase_upload_dir()
+            fname = f"showcase_{uuid.uuid4().hex[:12]}.{ext}"
+            fpath = os.path.join(up_dir, fname)
+            with open(fpath, "wb") as f_out:
+                f_out.write(raw_img)
+
+            public_rel = f"/api/showcase_media/{fname}"
+            adm_sec.record_audit_log(
+                actor=actor["username"], role=actor["role"], action="showcase_upload_image",
+                module="website", target=fname, details={"bytes": len(raw_img)}, result="ok",
+                ip=handler._get_client_ip(),
+            )
+            handler._send_json(200, {"ok": True, "url": public_rel, "filename": fname})
+        except Exception as e_img:
+            handler._send_json(400, {"ok": False, "error": f"Lỗi xử lý ảnh mẫu: {e_img}"})
+        return True
+
+    if path == "/api/admin/showcase/save":
+        actor = handler._require_permission("website", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        title = str(body.get("title") or "").strip()
+        image_url = str(body.get("image_url") or "").strip()
+        if not title:
+            handler._send_json(400, {"ok": False, "error": "Vui lòng nhập tên tính năng!"})
+            return True
+        if not image_url or not (
+            image_url.startswith("/api/showcase_media/")
+            or image_url.startswith("https://")
+            or image_url.startswith("http://")
+        ):
+            handler._send_json(400, {"ok": False, "error": "Vui lòng tải ảnh mẫu lên hoặc nhập link ảnh http(s) hợp lệ!"})
+            return True
+        saved = db.save_locket_showcase_item(body, actor=actor["username"])
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="showcase_save",
+            module="website", target=saved.get("id", ""), details={"title": title, "active": saved.get("active")},
+            result="ok", ip=handler._get_client_ip(),
+        )
+        handler._send_json(200, {"ok": True, "message": f"Đã lưu mẫu tính năng [{title}]!", "item": saved})
+        return True
+
+    if path == "/api/admin/showcase/delete":
+        actor = handler._require_permission("website", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        item_id = str(body.get("id") or "").strip()
+        ok_del, removed = db.delete_locket_showcase_item(item_id)
+        if not ok_del:
+            handler._send_json(404, {"ok": False, "error": "Không tìm thấy mẫu tính năng cần xóa."})
+            return True
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="showcase_delete",
+            module="website", target=item_id, details={"title": (removed or {}).get("title", "")},
+            result="ok", ip=handler._get_client_ip(),
+        )
+        handler._send_json(200, {"ok": True, "message": "Đã xóa mẫu tính năng khỏi kho!"})
         return True
 
     if path == "/api/admin/logs/clear_system_errors":
