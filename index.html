@@ -1418,16 +1418,13 @@
 
                 <!-- THE EXACT FREE PRICING CARD + DONATE QR SIDE BY SIDE -->
                 <div class="flex flex-col md:flex-row items-center md:items-stretch justify-center gap-6 my-6">
-                    <div id="freePricingCard" class="w-full max-w-[340px] bg-zinc-50/90 rounded-[36px] border-2 border-zinc-200 p-6 sm:p-7 shadow-sm relative flex flex-col justify-between opacity-85">
+                    <div id="freePricingCard" class="w-full max-w-[340px] bg-zinc-50/90 rounded-[36px] border border-zinc-200 p-6 sm:p-7 shadow-sm relative flex flex-col justify-between opacity-85">
+                        <!-- Free Badge -->
+                        <span id="freeCardBadge" class="absolute -top-3 left-1/2 -translate-x-1/2 inline-block bg-zinc-400 text-white text-[11px] font-fredoka font-black px-3.5 py-1 rounded-full tracking-wide shadow-sm">TẠM ĐÓNG</span>
                         <div>
-                            <!-- Free Badge -->
-                            <div class="text-center mb-3">
-                                <span id="freeCardBadge" class="inline-block bg-zinc-300 text-zinc-700 text-xs font-fredoka font-black px-4 py-1 rounded-full">TẠM ĐÓNG</span>
-                            </div>
-
                             <!-- Product Top -->
-                            <div id="freeCardBrandRow" class="flex items-center gap-3 mb-4 grayscale opacity-80">
-                                <img src="/assets/logos/flat_yellow.webp" alt="Locket Gold" class="w-12 h-12 rounded-2xl shadow-sm shrink-0">
+                            <div id="freeCardBrandRow" class="flex items-center gap-3 mb-4 mt-1 grayscale opacity-80">
+                                <img src="/assets/logos/flat_yellow.webp" alt="Locket Gold" class="w-10 h-10 rounded-xl shadow-xs shrink-0">
                                 <div>
                                     <div id="freeCardTitle" class="font-fredoka font-black text-lg text-zinc-700">Locket Gold FREE</div>
                                     <div id="freeCardSub" class="text-xs text-zinc-500 font-semibold">Bản quyền thử nghiệm (Tạm ngưng)</div>
@@ -1436,17 +1433,22 @@
 
                             <!-- Price -->
                             <div class="mb-2">
-                                <div id="freeCardPrice" class="font-fredoka font-black text-3xl sm:text-4xl text-zinc-500 line-through">0đ</div>
-                                <div class="flex items-center gap-2 mt-1">
-                                    <span id="freeCardStatusTag" class="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">Đã tạm đóng gói Free</span>
+                                <div id="freeCardPrice" class="font-fredoka font-black text-3xl sm:text-4xl text-zinc-500 line-through">Miễn phí</div>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    <span id="freeCardOldPrice" class="text-sm font-bold text-zinc-400 line-through">79.000đ</span>
+                                    <span id="freeCardStatusTag" class="text-xs font-extrabold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full">Đã tạm đóng</span>
                                 </div>
                             </div>
 
-                            <!-- Dashed separator -->
-                            <div class="border-t border-dashed border-zinc-200 my-4"></div>
+                            <!-- Separator -->
+                            <div id="freeCardDivider" class="border-t border-dashed border-zinc-200 my-4"></div>
 
                             <!-- Perks List -->
                             <ul id="freePerksList" class="space-y-3 mb-6 text-xs sm:text-sm font-semibold text-zinc-400">
+                                <li class="free-perk-item flex items-center gap-2.5 line-through">
+                                    <span class="free-perk-icon w-5 h-5 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-xs shrink-0">✕</span>
+                                    <span>Hạn đến khi không còn duy trì nổi</span>
+                                </li>
                                 <li class="free-perk-item flex items-center gap-2.5 line-through">
                                     <span class="free-perk-icon w-5 h-5 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-xs shrink-0">✕</span>
                                     <span>Quay video 30s</span>
@@ -5041,39 +5043,51 @@
             const card = document.getElementById('freePricingCard');
             if (card) {
                 card.className = isOn
-                    ? 'w-full max-w-[340px] bg-white rounded-[36px] border-2 border-[#FFB800] p-6 sm:p-7 shadow-xl relative flex flex-col justify-between'
-                    : 'w-full max-w-[340px] bg-zinc-50/90 rounded-[36px] border-2 border-zinc-200 p-6 sm:p-7 shadow-sm relative flex flex-col justify-between opacity-85';
+                    ? 'w-full max-w-[340px] bg-[#FAF3DF] rounded-[36px] border border-[#EEDFB4] p-6 sm:p-7 shadow-md relative flex flex-col justify-between'
+                    : 'w-full max-w-[340px] bg-zinc-50/90 rounded-[36px] border border-zinc-200 p-6 sm:p-7 shadow-sm relative flex flex-col justify-between opacity-85';
             }
             const cBadge = document.getElementById('freeCardBadge');
             if (cBadge) {
-                cBadge.textContent = isOn ? 'MIỄN PHÍ 0Đ' : 'TẠM ĐÓNG';
+                cBadge.textContent = isOn ? 'FREE' : 'TẠM ĐÓNG';
                 cBadge.className = isOn
-                    ? 'inline-block bg-[#FFB800] text-[#1E1B18] text-xs font-fredoka font-black px-4 py-1 rounded-full shadow-xs'
-                    : 'inline-block bg-zinc-300 text-zinc-700 text-xs font-fredoka font-black px-4 py-1 rounded-full';
+                    ? 'absolute -top-3 left-1/2 -translate-x-1/2 inline-block bg-[#4A4337]/85 text-white text-[11px] font-fredoka font-black px-3.5 py-1 rounded-full tracking-wide shadow-sm'
+                    : 'absolute -top-3 left-1/2 -translate-x-1/2 inline-block bg-zinc-400 text-white text-[11px] font-fredoka font-black px-3.5 py-1 rounded-full tracking-wide shadow-sm';
             }
             const brandRow = document.getElementById('freeCardBrandRow');
             if (brandRow) {
-                brandRow.className = isOn ? 'flex items-center gap-3 mb-4' : 'flex items-center gap-3 mb-4 grayscale opacity-80';
+                brandRow.className = isOn ? 'flex items-center gap-3 mb-4 mt-1' : 'flex items-center gap-3 mb-4 mt-1 grayscale opacity-80';
             }
             const cTitle = document.getElementById('freeCardTitle');
             if (cTitle) cTitle.className = isOn ? 'font-fredoka font-black text-lg text-[#1E1B18]' : 'font-fredoka font-black text-lg text-zinc-700';
             const cSub = document.getElementById('freeCardSub');
             if (cSub) {
-                cSub.textContent = isOn ? 'Hồ sơ DNS Locket Gold iOS' : 'Bản quyền thử nghiệm (Tạm ngưng)';
-                cSub.className = isOn ? 'text-xs text-[#6E6659] font-semibold' : 'text-xs text-zinc-500 font-semibold';
+                cSub.classList.toggle('hidden', isOn);
+                cSub.textContent = isOn ? '' : 'Bản quyền thử nghiệm (Tạm ngưng)';
+                cSub.className = isOn ? 'hidden' : 'text-xs text-zinc-500 font-semibold';
             }
             const cPrice = document.getElementById('freeCardPrice');
             if (cPrice) {
+                cPrice.textContent = 'Miễn phí';
                 cPrice.className = isOn
-                    ? 'font-fredoka font-black text-3xl sm:text-4xl text-emerald-600'
+                    ? 'font-fredoka font-black text-3xl sm:text-4xl text-[#1E1B18]'
                     : 'font-fredoka font-black text-3xl sm:text-4xl text-zinc-500 line-through';
+            }
+            const cOldPrice = document.getElementById('freeCardOldPrice');
+            if (cOldPrice) {
+                cOldPrice.className = isOn
+                    ? 'text-sm font-bold text-[#8A7E68] line-through'
+                    : 'text-sm font-bold text-zinc-400 line-through';
+            }
+            const cDiv = document.getElementById('freeCardDivider');
+            if (cDiv) {
+                cDiv.className = isOn ? 'border-t border-[#E6D6AD] my-4' : 'border-t border-dashed border-zinc-200 my-4';
             }
             const cTag = document.getElementById('freeCardStatusTag');
             if (cTag) {
-                cTag.textContent = isOn ? 'Đang mở tải miễn phí' : 'Đã tạm đóng gói Free';
+                cTag.textContent = isOn ? '-100%' : 'Đã tạm đóng';
                 cTag.className = isOn
-                    ? 'text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md'
-                    : 'text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md';
+                    ? 'text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full'
+                    : 'text-xs font-extrabold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full';
             }
 
             const perksUl = document.getElementById('freePerksList');
@@ -5087,7 +5101,7 @@
                 perksUl.querySelectorAll('.free-perk-icon').forEach(ic => {
                     ic.textContent = isOn ? '✓' : '✕';
                     ic.className = isOn
-                        ? 'free-perk-icon w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black text-xs shrink-0'
+                        ? 'free-perk-icon w-5 h-5 rounded-full bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-xs shrink-0'
                         : 'free-perk-icon w-5 h-5 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-xs shrink-0';
                 });
             }
