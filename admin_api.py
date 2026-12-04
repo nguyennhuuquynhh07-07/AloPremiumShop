@@ -273,6 +273,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 },
                 "active_users_24h": len(active_uids_24h),
                 "system_errors_count": adm_sec.get_error_count_recent(),
+                "latest_system_error": adm_sec.get_latest_error_summary(),
                 "recent_activities": recent_audit,
             },
         })
@@ -497,6 +498,18 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         handler._send_cors_headers()
         handler.end_headers()
         handler.wfile.write(raw)
+        return True
+
+    if path == "/api/admin/logs/clear_system_errors":
+        actor = handler._require_permission("logs_view", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        adm_sec.clear_system_errors()
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="clear_system_errors",
+            module="logs_view", target="system_errors", result="ok", ip=handler._get_client_ip(),
+        )
+        handler._send_json(200, {"ok": True, "message": "Đã đặt lại bộ đếm cảnh báo lỗi hệ thống."})
         return True
 
     if path == "/api/admin/settings":
@@ -786,6 +799,18 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
             result="ok" if ok_r else "error", ip=handler._get_client_ip(),
         )
         handler._send_json(200 if ok_r else 400, {"ok": ok_r, "message": msg_r, "error": "" if ok_r else msg_r, "meta": meta_r})
+        return True
+
+    if path == "/api/admin/logs/clear_system_errors":
+        actor = handler._require_permission("logs_view", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        adm_sec.clear_system_errors()
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="clear_system_errors",
+            module="logs_view", target="system_errors", result="ok", ip=handler._get_client_ip(),
+        )
+        handler._send_json(200, {"ok": True, "message": "Đã đặt lại bộ đếm cảnh báo lỗi hệ thống."})
         return True
 
     if path == "/api/admin/settings":

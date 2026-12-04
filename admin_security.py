@@ -707,6 +707,7 @@ class AdminLogHandler(logging.Handler):
             msg = _mask_inline_secrets(str(msg))
             _SYSTEM_LOGS.appendleft({
                 "timestamp": datetime.fromtimestamp(record.created).isoformat(),
+                "ts": float(record.created),
                 "level": record.levelname,
                 "logger": record.name,
                 "message": msg[:800],
@@ -724,6 +725,7 @@ def _mask_inline_secrets(text: str) -> str:
 
 
 _LOG_HANDLER_INSTALLED = False
+_SYSTEM_ERRORS_CLEARED_AT = 0.0
 
 
 def install_system_log_handler():
@@ -750,8 +752,25 @@ def get_system_logs(*, level: str = "", q: str = "", limit: int = 120) -> list[d
     return items[:max(1, min(300, int(limit or 120)))]
 
 
+def clear_system_errors() -> None:
+    global _SYSTEM_ERRORS_CLEARED_AT
+    _SYSTEM_ERRORS_CLEARED_AT = time.time()
+
+
 def get_error_count_recent() -> int:
-    return sum(1 for x in _SYSTEM_LOGS if x.get("level") in ("ERROR", "CRITICAL"))
+    cutoff = max(_SYSTEM_ERRORS_CLEARED_AT, time.time() - 86400.0)
+    return sum(
+        1 for x in _SYSTEM_LOGS
+        if x.get("level") in ("ERROR", "CRITICAL") and float(x.get("ts") or time.time()) > cutoff
+    )
+
+
+def get_latest_error_summary() -> str:
+    cutoff = max(_SYSTEM_ERRORS_CLEARED_AT, time.time() - 86400.0)
+    for x in _SYSTEM_LOGS:
+        if x.get("level") in ("ERROR", "CRITICAL") and float(x.get("ts") or time.time()) > cutoff:
+            return str(x.get("message") or "")[:160]
+    return ""
 
 
 def record_api_call(

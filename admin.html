@@ -1910,6 +1910,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <input type="text" id="logSearchInput" oninput="loadAdminLogs(1)" placeholder="🔍 Lọc theo user, action, IP..." class="px-3.5 py-2 rounded-xl border text-xs w-56">
+                        <button type="button" id="btnClearSysErrors" onclick="clearSystemErrorsCount()" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer">✅ Xóa cảnh báo lỗi</button>
                         <button type="button" onclick="loadAdminLogs()" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer">🔄 Làm Mới</button>
                     </div>
                 </div>
@@ -4688,8 +4689,8 @@
 
                 const strip = document.getElementById('ovHealthStrip');
                 if (strip) {
-                    const cardItem = (title, ok, sub) => `
-                        <div class="p-2.5 rounded-xl border ${ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}">
+                    const cardItem = (title, ok, sub, onclickAttr = '', tipText = '') => `
+                        <div ${onclickAttr ? `onclick="${onclickAttr}"` : ''} ${tipText ? `title="${escapeAdminHtml(tipText)}"` : ''} class="p-2.5 rounded-xl border ${ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} ${onclickAttr ? 'cursor-pointer hover:shadow-sm transition-all' : ''}">
                             <div class="flex items-center justify-between font-bold text-slate-800">
                                 <span>${title}</span>
                                 <span class="text-[10px] px-1.5 py-0.5 rounded-full ${ok ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">${ok ? 'ONLINE' : 'CẢNH BÁO'}</span>
@@ -4702,11 +4703,17 @@
                     const isEphWarn = h.database?.storage_mode === 'render_ephemeral_warning';
                     const dbOk = h.database?.connected && !isEphWarn;
                     const apiOk = h.apis?.locket?.ok !== false && h.apis?.sepay?.ok !== false;
+                    const errCount = Number(h.system_errors_count || 0);
+                    const latestErr = String(h.latest_system_error || '').trim();
+                    const errSub = errCount > 0 && latestErr
+                        ? `${errCount} lỗi: ${latestErr}`
+                        : `${errCount} lỗi gần nhất · API ${apiOk ? 'OK' : 'Kiểm tra'}`;
+                    const openErrClick = hasAdminPermission('logs_view') ? 'openSystemErrorsLog()' : '';
                     strip.innerHTML =
                         cardItem('🌐 Website', webOk, h.website?.maintenance_mode ? 'Đang bật chế độ bảo trì' : (h.website?.enabled ? 'Hoạt động bình thường' : 'Đang tắt Website')) +
                         cardItem('🤖 Telegram Bot', botOk, `${h.bot?.username || ''} · ${h.bot?.messages_handled || 0} msg`) +
                         cardItem('🗄️ Database JSON', dbOk, isEphWarn ? 'Ephemeral Disk! Cần gắn /var/data' : `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`) +
-                        cardItem('⚠️ Lỗi Hệ Thống', (h.system_errors_count || 0) === 0, `${h.system_errors_count || 0} lỗi gần nhất · API ${apiOk ? 'OK' : 'Kiểm tra'}`);
+                        cardItem('⚠️ Lỗi Hệ Thống', errCount === 0, errSub, openErrClick, latestErr || 'Bấm để xem Lỗi & Log Hệ Thống');
                 }
 
                 const actList = document.getElementById('ovRecentActivityList');
@@ -5256,6 +5263,26 @@
         }
 
         // ── AUDIT LOGS & SYSTEM MONITORING ──
+        function openSystemErrorsLog() {
+            switchTab('logs');
+            switchLogType('system');
+        }
+
+        async function clearSystemErrorsCount() {
+            try {
+                const res = await fetch('/api/admin/logs/clear_system_errors', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: '{}',
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể đặt lại cảnh báo');
+                showAdminToast('✅ Đã đặt lại bộ đếm cảnh báo lỗi hệ thống!');
+                loadOverviewHealth();
+                loadAdminLogs(1);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
         function switchLogType(tp) {
             currentLogType = tp;
             ['audit', 'system', 'api'].forEach(k => {
@@ -5266,6 +5293,8 @@
                         : 'px-3.5 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white cursor-pointer';
                 }
             });
+            const clearBtn = document.getElementById('btnClearSysErrors');
+            if (clearBtn) clearBtn.classList.toggle('hidden', tp !== 'system');
             loadAdminLogs(1);
         }
 
@@ -5304,13 +5333,18 @@
                 } else {
                     const pBar = document.getElementById('logsPaginationBar');
                     if (pBar) pBar.innerHTML = `<span>Hiển thị ${items.length} bản ghi gần nhất (tự động che toàn bộ secret/token)</span>`;
-                    box.innerHTML = items.length ? items.map(it => `
-                        <div class="p-2.5 mb-1.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px]">
+                    box.innerHTML = items.length ? items.map(it => {
+                        const lvl = String(it.level || it.service || '');
+                        const isErr = lvl === 'ERROR' || lvl === 'CRITICAL';
+                        const lvlCls = isErr ? 'bg-rose-600 text-white' : (lvl === 'WARNING' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-amber-400');
+                        return `
+                        <div class="p-2.5 mb-1.5 rounded-xl bg-slate-950 border ${isErr ? 'border-rose-500/50' : 'border-slate-800'} font-mono text-[11px]">
                             <span class="text-slate-400">${escapeAdminHtml(String(it.timestamp || '').substring(0, 19).replace('T', ' '))}</span>
-                            <span class="px-1.5 py-0.2 rounded font-bold bg-slate-800 text-amber-400">${escapeAdminHtml(it.level || it.service || '')}</span>
+                            <span class="px-1.5 py-0.2 rounded font-bold ${lvlCls}">${escapeAdminHtml(lvl)}</span>
                             <span class="text-white">${escapeAdminHtml(it.message || (it.method + ' ' + it.endpoint + ' -> ' + it.status_code + ' (' + it.latency_ms + 'ms)'))}</span>
                         </div>
-                    `).join('') : '<div class="py-8 text-center text-slate-400">Không có bản ghi nào.</div>';
+                    `;
+                    }).join('') : '<div class="py-8 text-center text-slate-400">Không có bản ghi nào.</div>';
                 }
             } catch (err) {
                 box.innerHTML = `<div class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;

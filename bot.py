@@ -458,10 +458,14 @@ def main():
     ))
 
     async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+        err_str = str(context.error or "")
         adm_sec.update_bot_runtime(
-            last_bot_error=str(context.error or "")[:300],
+            last_bot_error=err_str[:300],
             last_bot_error_at=datetime.now().isoformat(),
         )
+        if "terminated by other getupdates" in err_str.lower() or "conflict:" in err_str.lower():
+            logger.warning(f"Telegram rolling-deploy conflict (tu dong thu lai): {err_str[:180]}")
+            return
         logger.error("Exception while handling an update:", exc_info=context.error)
 
     app.add_error_handler(error_handler)
