@@ -501,6 +501,60 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-[#FFB800] selection:text-black">
 
+    <!-- BANNER NHẮC CHUYỂN QUA SAFARI (CHỈ HIỆN TRÊN IPHONE KHI MỞ TỪ TIKTOK / THREADS / CHROME / APP KHÁC) -->
+    <div id="iosSafariPromptBanner" class="hidden bg-[#1E1B18] text-[#FFF8E5] text-xs py-2.5 px-3 sm:px-4 border-b-2 border-[#FFB800] relative z-[60]">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-center sm:text-left">
+                <span class="text-base shrink-0">🧭</span>
+                <span>Bạn đang mở bằng <strong id="iosBannerAppName" class="text-[#FFB800]">ứng dụng ngoài</strong>. iPhone cần mở bằng <strong>Safari</strong> mới tải &amp; cài được Locket Gold!</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="tryOpenInSafari(true)" class="px-3 py-1.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-[11px] cursor-pointer shadow-xs">
+                    🧭 Mở bằng Safari
+                </button>
+                <button type="button" onclick="copyCurrentUrlForSafari()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] cursor-pointer">
+                    📋 Copy Link
+                </button>
+                <button type="button" onclick="dismissIosSafariBanner()" class="w-6 h-6 rounded-full hover:bg-white/15 text-slate-300 flex items-center justify-center text-xs cursor-pointer" title="Đóng">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HƯỚNG DẪN MỞ BẰNG SAFARI (TIKTOK / THREADS / CHROME iOS) -->
+    <div id="iosSafariGuideModal" onclick="closeIosSafariModal(event)" class="hidden fixed inset-0 z-[95] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#FFFDF6] border-2 border-[#FFB800] rounded-[28px] max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-11 h-11 rounded-2xl bg-[#FFB800] text-[#1E1B18] text-xl flex items-center justify-center shadow-sm shrink-0">🧭</div>
+                    <div>
+                        <span id="iosModalAppBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-fredoka font-black uppercase">Đang mở ngoài Safari</span>
+                        <h3 class="font-fredoka text-lg font-black text-[#1E1B18] mt-0.5">Mở AloPremium.Shop bằng Safari</h3>
+                    </div>
+                </div>
+                <button type="button" onclick="closeIosSafariModal()" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0] text-xs text-[#423C32] space-y-2 leading-relaxed">
+                <p>Trình duyệt trong <strong id="iosModalAppName" class="text-[#1E1B18]">TikTok / Threads / Chrome</strong> bị Apple giới hạn nên <b>không cài trực tiếp</b> được hồ sơ DNS Locket Gold.</p>
+                <div id="iosModalStepsHtml" class="space-y-1.5 pt-1 border-t border-[#F0E4C8] font-medium"></div>
+            </div>
+
+            <div class="space-y-2">
+                <button type="button" onclick="tryOpenInSafari(false)" class="w-full py-3 px-4 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm shadow-md cursor-pointer">
+                    🧭 Thử Mở Nhanh Qua Safari Ngay
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="copyCurrentUrlForSafari()" class="py-2.5 px-3 rounded-2xl bg-[#1E1B18] hover:bg-black text-white font-fredoka font-bold text-xs cursor-pointer">
+                        📋 Copy Link Web
+                    </button>
+                    <button type="button" onclick="closeIosSafariModal()" class="py-2.5 px-3 rounded-2xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#6E6659] font-fredoka font-bold text-xs cursor-pointer">
+                        Xem tiếp tại đây
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- TOP PROMOTION BANNER (THÔNG BÁO ƯU ĐÃI) -->
     <div id="topPromoBanner" class="bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 text-white text-xs sm:text-sm font-fredoka py-2 px-4 shadow-sm relative z-50">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
@@ -1518,7 +1572,7 @@
                         </div>
 
                         <!-- Button Cài Đặt Ngay (Khi Admin Mở) -->
-                        <a id="freeDownloadEnabledBox" href="/Free.mobileconfig" download="Free.mobileconfig"
+                        <a id="freeDownloadEnabledBox" href="/Free.mobileconfig" download="Free.mobileconfig" onclick="return handleFreeProfileDownloadClick(event)"
                            class="hidden w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#FFB800] to-[#FFA500] hover:brightness-105 text-[#1E1B18] font-fredoka font-black text-center border-2 border-[#E59B00] shadow-md transition-all text-sm">
                             📥 Nâng cấp ngay (Tải DNS Free.mobileconfig)
                         </a>
@@ -5065,6 +5119,7 @@
             const firstAvailProd = ['locket', 'locket_spotify', 'spotify'].find(k => Boolean(systemProducts[k])) || Object.keys(systemProducts)[0] || 'locket';
             selectProduct(firstAvailProd);
             loadPublicLocketShowcase();
+            initIosSafariHelper();
         }
 
         let publicShowcaseItems = [];
@@ -5633,9 +5688,135 @@
             }
         }
 
-        function isInAppBrowser() {
+        function detectIosBrowserContext() {
             const ua = navigator.userAgent || navigator.vendor || '';
-            return /BytedanceWebview|musical_ly|TikTok|FBAN|FBAV|Instagram|Zalo|Line/i.test(ua);
+            const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            let appName = '';
+            let guideType = 'inapp';
+            if (/BytedanceWebview|musical_ly|TikTok|ByteLocale/i.test(ua)) {
+                appName = 'TikTok';
+            } else if (/Barcelona/i.test(ua)) {
+                appName = 'Threads';
+            } else if (/Instagram/i.test(ua)) {
+                appName = 'Instagram';
+            } else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) {
+                appName = 'Facebook / Messenger';
+            } else if (/Zalo/i.test(ua)) {
+                appName = 'Zalo';
+            } else if (/Telegram/i.test(ua)) {
+                appName = 'Telegram';
+            } else if (/Line/i.test(ua)) {
+                appName = 'LINE';
+            } else if (/CriOS/i.test(ua)) {
+                appName = 'Google Chrome';
+                guideType = 'chrome_ios';
+            } else if (/EdgiOS|FxiOS|CocCoc/i.test(ua)) {
+                appName = 'trình duyệt ngoài Safari';
+                guideType = 'chrome_ios';
+            }
+            const isNonSafariIos = isIos && Boolean(appName);
+            return { isIos, appName, guideType, isNonSafariIos };
+        }
+
+        function isInAppBrowser() {
+            const ctx = detectIosBrowserContext();
+            if (ctx.isNonSafariIos) return true;
+            const ua = navigator.userAgent || navigator.vendor || '';
+            return /BytedanceWebview|musical_ly|TikTok|Barcelona|FBAN|FBAV|Instagram|Zalo|Line|CriOS/i.test(ua);
+        }
+
+        function initIosSafariHelper() {
+            const ctx = detectIosBrowserContext();
+            if (!ctx.isNonSafariIos) return;
+
+            const bApp = document.getElementById('iosBannerAppName');
+            const mApp = document.getElementById('iosModalAppName');
+            const mBadge = document.getElementById('iosModalAppBadge');
+            const stepsEl = document.getElementById('iosModalStepsHtml');
+            if (bApp) bApp.textContent = ctx.appName;
+            if (mApp) mApp.textContent = ctx.appName;
+            if (mBadge) mBadge.textContent = `Đang mở trong ${ctx.appName}`;
+
+            if (stepsEl) {
+                if (ctx.guideType === 'chrome_ios') {
+                    stepsEl.innerHTML = `
+                        <div>1️⃣ Bấm biểu tượng <b>Chia sẻ (ô vuông có mũi tên lên ⬆️)</b> ở thanh địa chỉ Chrome.</div>
+                        <div>2️⃣ Chọn <b>Sao chép</b> (hoặc bấm <b>Copy Link Web</b> bên dưới) rồi dán vào <b>Safari</b>.</div>
+                    `;
+                } else {
+                    stepsEl.innerHTML = `
+                        <div>1️⃣ Bấm nút <b>⋯ (3 chấm)</b> hoặc <b>Chia sẻ (mũi tên)</b> ở góc trên/dưới phải màn hình <b>${escapeShowcaseHtml(ctx.appName)}</b>.</div>
+                        <div>2️⃣ Chọn <b>Mở bằng trình duyệt</b> / <b>Open in Safari</b> để chuyển sang Safari chính chủ.</div>
+                    `;
+                }
+            }
+
+            if (sessionStorage.getItem('ap_ios_banner_closed') !== '1') {
+                const banner = document.getElementById('iosSafariPromptBanner');
+                if (banner) banner.classList.remove('hidden');
+            }
+            if (sessionStorage.getItem('ap_ios_modal_shown') !== '1') {
+                sessionStorage.setItem('ap_ios_modal_shown', '1');
+                const modal = document.getElementById('iosSafariGuideModal');
+                if (modal) modal.classList.remove('hidden');
+            }
+        }
+
+        function tryOpenInSafari(openModalOnFallback = true) {
+            const curUrl = window.location.href;
+            const safariUrl = curUrl.startsWith('https://')
+                ? ('x-safari-https://' + curUrl.slice(8))
+                : (curUrl.startsWith('http://') ? ('x-safari-http://' + curUrl.slice(7)) : '');
+            if (safariUrl) {
+                try {
+                    const a = document.createElement('a');
+                    a.href = safariUrl;
+                    a.style.display = 'none';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                } catch (e) {}
+            }
+            if (openModalOnFallback) {
+                setTimeout(() => {
+                    if (document.visibilityState !== 'hidden') {
+                        const modal = document.getElementById('iosSafariGuideModal');
+                        if (modal) modal.classList.remove('hidden');
+                    }
+                }, 650);
+            }
+        }
+
+        function copyCurrentUrlForSafari() {
+            const url = window.location.href;
+            navigator.clipboard?.writeText(url).then(() => {
+                showToast('✅ Đã copy link web! Hãy mở Safari và dán link để cài đặt.');
+            }).catch(() => {
+                prompt('Sao chép đường link này và mở bằng Safari:', url);
+            });
+        }
+
+        function dismissIosSafariBanner() {
+            sessionStorage.setItem('ap_ios_banner_closed', '1');
+            const banner = document.getElementById('iosSafariPromptBanner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        function closeIosSafariModal() {
+            const modal = document.getElementById('iosSafariGuideModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleFreeProfileDownloadClick(ev) {
+            const ctx = detectIosBrowserContext();
+            if (ctx.isNonSafariIos) {
+                if (ev) ev.preventDefault();
+                const modal = document.getElementById('iosSafariGuideModal');
+                if (modal) modal.classList.remove('hidden');
+                showToast(`⚠️ Đang mở trong ${ctx.appName}! Vui lòng mở bằng Safari để tải file cấu hình iOS.`);
+                return false;
+            }
+            return true;
         }
 
         // Chặn dán đường link vào ô Locket (chỉ cho phép điền Username)
