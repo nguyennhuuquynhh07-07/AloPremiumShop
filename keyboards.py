@@ -368,7 +368,11 @@ def admin_kb(pending_count: int = 0) -> InlineKeyboardMarkup:
     import database as db
     pending_label = f"⚡ Duyệt đơn chờ ({pending_count})" if pending_count > 0 else "⚡ Đơn chờ duyệt"
     free_btn_label = "🟢 Gói Free 0đ: ĐANG MỞ (Bấm để tắt)" if db.is_free_tier_enabled() else "🔴 Gói Free 0đ: ĐANG TẮT (Bấm để mở)"
+    web_admin_url = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/") + "/admin"
     return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("🌐 Mở Web Admin (Đơn & Auto Bank)", url=web_admin_url),
+        ],
         [
             InlineKeyboardButton(pending_label,           callback_data="admin:orders:pending"),
             InlineKeyboardButton("📊 Doanh thu & Thống kê", callback_data="admin:stats"),
@@ -383,7 +387,7 @@ def admin_kb(pending_count: int = 0) -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("🪙 Số dư Coin CTV",     callback_data="admin:balance"),
-            InlineKeyboardButton("💳 Kiểm tra VietQR & TPBank", callback_data="admin:checkbank"),
+            InlineKeyboardButton("🏦 Sao kê TPBank & QR", callback_data="admin:checkbank"),
         ],
         [
             InlineKeyboardButton("🔄 Đồng bộ Web Chủ",    callback_data="admin:sync_upstream"),
@@ -402,9 +406,6 @@ def admin_kb(pending_count: int = 0) -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("📢 Gửi thông báo toàn bot", callback_data="admin:broadcast"),
-        ],
-        [
-            InlineKeyboardButton("🌐 Mở Web Admin",       url="https://alopremium.shop/admin"),
         ],
         [
             InlineKeyboardButton("🏠 Đóng bảng điều khiển", callback_data="admin:close"),

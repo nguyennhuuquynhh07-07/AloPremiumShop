@@ -580,28 +580,48 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     status_api = "PNG Nội Bộ (EMVCo NAPAS) 🟢"
     status_code = 200
     bank_api_status = "Chưa cấu hình ⚠️"
+    recent_lines = []
     try:
         qr_buf = utils.generate_vietqr_png(test_amount, test_memo)
         if not qr_buf.getvalue():
             status_api = "Lỗi tạo ảnh PNG ⚠️"
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
-            base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
-            if bank_token:
-                sp_resp = await client.get(
-                    f"{base_url}/{bank_token}",
-                    headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
-                )
-                if sp_resp.status_code == 200:
-                    txs = sp_resp.json().get("transactionInfos", [])
-                    bank_api_status = f"200 OK · {len(txs)} GD TPBank 🟢"
-                else:
-                    bank_api_status = f"HTTP {sp_resp.status_code} ⚠️"
+        bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+        if bank_token:
+            from order_service import get_bank_reconciliation_list
+            reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
+            if reconciled_list:
+                bank_api_status = f"200 OK · Đọc được {len(reconciled_list)} GD gần nhất 🟢"
+                from html import escape as _html_esc
+                for it in reconciled_list[:5]:
+                    amt_in = float(it.get("amount_in") or 0)
+                    amt_out = float(it.get("amount_out") or 0)
+                    amt_lbl = f"+{utils.fmt_price(int(amt_in))}" if amt_in > 0 else f"-{utils.fmt_price(int(amt_out))}"
+                    tag = f" [✅ ORDER_{_html_esc(it.get('order_id'))}]" if it.get("reconciled") else ""
+                    dt_short = str(it.get("transaction_date") or "")[:16]
+                    desc_short = _html_esc(str(it.get("content") or "")[:38])
+                    recent_lines.append(f"• <code>{dt_short}</code> | <b>{amt_lbl}</b> | {desc_short}{tag}")
+            else:
+                base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    sp_resp = await client.get(
+                        f"{base_url}/{bank_token}",
+                        headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
+                    )
+                    if sp_resp.status_code == 200:
+                        txs = sp_resp.json().get("transactionInfos", [])
+                        bank_api_status = f"200 OK · {len(txs)} GD TPBank 🟢"
+                    else:
+                        bank_api_status = f"HTTP {sp_resp.status_code} ⚠️"
     except Exception as e:
         bank_api_status = f"Lỗi kết nối ({e}) ❌"
 
     web_base = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
     full_qr_url = f"{web_base}{qr_url}" if qr_url.startswith("/") else qr_url
+    recent_block = (
+        "\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "📋 <b>5 giao dịch TPBank gần nhất:</b>\n" + "\n".join(recent_lines)
+        if recent_lines else ""
+    )
     text = (
         f"💳 <b>KẾT QUẢ KIỂM TRA VIETQR &amp; THUEAPIBANK LIVE</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -611,7 +631,8 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"⚡ <b>VietQR Engine:</b> <b>{status_api}</b> (HTTP {status_code})\n"
         f"🏦 <b>ThueAPIBank Live:</b> <b>{bank_api_status}</b>\n"
-        f"📸 <b>Ảnh VietQR mẫu:</b> <a href=\"{full_qr_url}\">Bấm vào đây để xem ảnh QR</a>\n"
+        f"📸 <b>Ảnh VietQR mẫu (test 10K):</b> <a href=\"{full_qr_url}\">Bấm vào đây để xem ảnh QR</a>"
+        f"{recent_block}\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"✅ Hệ thống thanh toán tự động sẵn sàng tiếp nhận giao dịch!"
     )
