@@ -2939,7 +2939,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-[#6E6659]">Nội dung (Bắt buộc):</span>
                         <div class="flex items-center gap-1.5">
-                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalMemo">ORDER_...</span>
+                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalMemo">ORDER...</span>
                             <button onclick="copyToClipboard(currentOrderData.memo, this)" class="px-2 py-0.5 rounded bg-white hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-[10px] font-bold">Chép</button>
                         </div>
                     </div>
@@ -3123,7 +3123,7 @@
                         <div class="p-3.5 rounded-2xl bg-white/90 border border-purple-200 space-y-2 shadow-xs">
                             <div class="flex items-center justify-between text-xs">
                                 <span class="text-[#6E6659] font-medium">Mã đơn hàng:</span>
-                                <span id="aiOrderCodeText" class="font-mono font-black text-sm text-purple-900">ORDER_XXXX</span>
+                                <span id="aiOrderCodeText" class="font-mono font-black text-sm text-purple-900">ORDERXXXX</span>
                             </div>
                             <div class="flex items-center justify-between text-xs">
                                 <span class="text-[#6E6659] font-medium">Tài khoản Locket:</span>
@@ -6174,7 +6174,7 @@
             try {
                 const statusUrl = '/api/order_status?order_id=' + encodeURIComponent(orderId) + (forceCheck ? '&force=1' : '');
                 const response = await fetch(statusUrl, {
-                    signal: AbortSignal.timeout(9000),
+                    signal: AbortSignal.timeout(13000),
                 });
                 if (!response.ok) throw new Error('Cannot read order status');
                 const data = await response.json();
@@ -6201,7 +6201,7 @@
                 if (version === paymentPollVersion) {
                     paymentCheckPending = false;
                     button.disabled = false;
-                    pollTimer = setTimeout(refreshPaymentStatus, 4500);
+                    pollTimer = setTimeout(refreshPaymentStatus, 2500);
                 }
             }
         }
@@ -6298,7 +6298,7 @@
 
                 const uTarget = (currentOrderData?.display_name || currentOrderData?.uid || '').replace(/^@/, '');
                 const rawOrderCode = currentOrderData?.order_id || orderId || 'VIP';
-                const formattedCode = String(rawOrderCode).startsWith('ORDER_') ? rawOrderCode : `ORDER_${rawOrderCode}`;
+                const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
                 const priceVal = (currentOrderData?.price || (isCaptionPack ? 5000 : (isFilterTopup ? 7000 : 250000))).toLocaleString('vi-VN') + 'đ';
 
                 const elBadge = document.getElementById('aiModalBadge');
@@ -6449,7 +6449,7 @@
         function copyAiVipUrl() {
             const rawOrderCode = currentOrderData?.order_id || '';
             if (rawOrderCode) {
-                const formattedCode = String(rawOrderCode).startsWith('ORDER_') ? rawOrderCode : `ORDER_${rawOrderCode}`;
+                const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
                 navigator.clipboard?.writeText(formattedCode);
                 showToast('✅ Đã chép mã đơn ' + formattedCode + '. Vui lòng gửi cho Admin hỗ trợ kích hoạt!');
             } else {
@@ -6547,7 +6547,7 @@
 
         function copyAiAdminMsg() {
             const rawOrderCode = currentOrderData?.order_id || 'VIP';
-            const formattedCode = String(rawOrderCode).startsWith('ORDER_') ? rawOrderCode : `ORDER_${rawOrderCode}`;
+            const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
             const user = (currentOrderData?.display_name || currentOrderData?.uid || '').replace(/^@/, '');
             const price = (currentOrderData?.price || 250000).toLocaleString('vi-VN');
             const isFilter = currentOrderData?.product === 'filter_topup';

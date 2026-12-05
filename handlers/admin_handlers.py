@@ -440,7 +440,7 @@ async def find_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "• Telegram ID (VD: <code>8313153487</code>)\n"
             "• Username (VD: <code>@quynh</code>)\n"
             "• UID Locket / Spotify (VD: <code>conlaigii</code>)\n"
-            "• Mã đơn hàng (VD: <code>ORDER_HMSXWHYV</code>)\n\n"
+            "• Mã đơn hàng (VD: <code>ORDERHMSXWHYV</code>)\n\n"
             "<i>(Gõ /cancel để huỷ)</i>",
             parse_mode=ParseMode.HTML
         )
@@ -1484,10 +1484,11 @@ async def duyet_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    raw_id = ctx.args[0].upper().replace("ORDER_", "").strip()
+    raw_arg = ctx.args[0].strip()
+    raw_id = raw_arg if db.get_order(raw_arg) else utils.extract_order_id(raw_arg)
     order = db.get_order(raw_id)
     if not order:
-        await update.message.reply_text(f"❌ Không tìm thấy đơn hàng <code>ORDER_{raw_id}</code>.", parse_mode=ParseMode.HTML)
+        await update.message.reply_text(f"❌ Không tìm thấy đơn hàng <code>{utils.format_bank_memo(raw_id) or raw_id}</code>.", parse_mode=ParseMode.HTML)
         return
 
     # Nếu admin truyền kèm username mới để sửa lỗi khách gõ sai

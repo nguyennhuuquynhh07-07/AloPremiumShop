@@ -3062,7 +3062,7 @@
 
                 return `
                     <tr class="hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-4 font-mono font-bold text-amber-400">ORDER_${safeOid}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">ORDER${safeOid}</td>
                         <td class="py-3 px-4">
                             <div class="font-bold text-white">${safeDisp}</div>
                             <div class="text-[11px] text-slate-400 font-mono truncate max-w-[150px]">${safeUid}</div>
@@ -3083,7 +3083,7 @@
         }
 
         async function approveOrder(orderId) {
-            if (!confirm(`Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ORDER_${orderId}?`)) return;
+            if (!confirm(`Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ORDER${orderId}?`)) return;
 
             try {
                 const res = await fetch('/api/admin/approve_order', {
@@ -3117,7 +3117,7 @@
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    alert('Đã hủy đơn hàng ORDER_' + orderId);
+                    alert('Đã hủy đơn hàng ORDER' + orderId);
                     loadOrders();
                     loadStats();
                     closeOrderModal();
@@ -3133,7 +3133,7 @@
             const order = cachedOrders.find(o => String(o.order_id) === String(orderId));
             if (!order) return;
 
-            document.getElementById('modalOrderId').textContent = `ORDER_${order.order_id}`;
+            document.getElementById('modalOrderId').textContent = `ORDER${order.order_id}`;
             const isPending = ['pending', 'waiting_payment', 'pending_approval', 'paid_review'].includes(order.status);
             const isDone = order.status === 'done';
             const isCombo = order.product === 'combo' || order.product === 'locket_spotify';
@@ -4857,7 +4857,7 @@
                                     <td class="py-2 px-3 text-right font-mono font-black ${amtCls}">${amtStr}</td>
                                     <td class="py-2 px-3 text-slate-300 max-w-xs truncate">${escapeAdminHtml(t.content)}</td>
                                     <td class="py-2 px-3">${t.reconciled
-                                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER_${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`
                                         : (isIn ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-bold">Tiền ra</span>')
                                     }</td>
                                 </tr>
@@ -4874,7 +4874,7 @@
         async function markOrderRefund(orderId) {
             const reason = (document.getElementById('refundReasonInput')?.value || '').trim();
             if (!reason) { alert('Vui lòng nhập lý do hoàn tiền!'); return; }
-            if (!confirm(`Xác nhận ghi nhận hoàn tiền cho đơn ORDER_${orderId}?\nHệ thống sẽ giữ nguyên sổ gốc và lưu Audit Log.`)) return;
+            if (!confirm(`Xác nhận ghi nhận hoàn tiền cho đơn ORDER${orderId}?\nHệ thống sẽ giữ nguyên sổ gốc và lưu Audit Log.`)) return;
             try {
                 const res = await fetch('/api/admin/orders/mark_refund', {
                     method: 'POST',
@@ -4929,7 +4929,7 @@
                             ${orders.length ? orders.map(o => `
                                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                                     <div>
-                                        <span class="font-mono font-bold text-amber-700">ORDER_${escapeAdminHtml(o.order_id)}</span>
+                                        <span class="font-mono font-bold text-amber-700">ORDER${escapeAdminHtml(o.order_id)}</span>
                                         <span class="text-slate-600 ml-1">${escapeAdminHtml(o.product)} · ${escapeAdminHtml(o.plan_label || o.plan)}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
@@ -5272,7 +5272,7 @@
                     `;
                 }
                 const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-                setVal('botCheckIntervalInput', b.bot_check_interval_sec || 4);
+                setVal('botCheckIntervalInput', b.bot_check_interval_sec || 2);
                 setVal('botMaintReplyInput', (b.bot_auto_replies && b.bot_auto_replies.maintenance) || '');
                 setVal('botSupportFooterInput', (b.bot_auto_replies && b.bot_auto_replies.support_footer) || '');
 
@@ -5326,7 +5326,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action: 'set_config',
-                        bot_check_interval_sec: Number(document.getElementById('botCheckIntervalInput')?.value || 4),
+                        bot_check_interval_sec: Number(document.getElementById('botCheckIntervalInput')?.value || 2),
                         bot_auto_replies: {
                             maintenance: document.getElementById('botMaintReplyInput')?.value || '',
                             support_footer: document.getElementById('botSupportFooterInput')?.value || '',

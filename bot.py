@@ -163,10 +163,10 @@ async def bank_worker(bot):
     import order_service
     cancel_counter = 0
     while True:
-        interval = 4
+        interval = 2
         try:
             cfg = db.get_system_settings()
-            interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 4) or 4)))
+            interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 2) or 2)))
             if cfg.get("payments_enabled", True):
                 await order_service.check_bank_payments(bot)
             cancel_counter += 1

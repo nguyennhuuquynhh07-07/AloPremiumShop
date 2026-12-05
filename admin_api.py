@@ -25,6 +25,7 @@ import api_client as api
 import config
 import database as db
 import order_service
+import utils
 
 
 def render_maintenance_html(settings: dict) -> bytes:
@@ -358,7 +359,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "commands_blocked_count": rt.get("commands_blocked_count", 0),
                 "last_bot_error": rt.get("last_bot_error", ""),
                 "last_bot_error_at": rt.get("last_bot_error_at"),
-                "bot_check_interval_sec": int(settings.get("bot_check_interval_sec", 4) or 4),
+                "bot_check_interval_sec": int(settings.get("bot_check_interval_sec", 2) or 2),
                 "bot_auto_replies": settings.get("bot_auto_replies", {}),
                 "users_count": len(users),
                 "bot_orders_total": len(bot_orders),
@@ -699,7 +700,8 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
         actor = handler._require_permission("orders_refund", params=params, body=body, require_csrf=True)
         if not actor:
             return True
-        oid = str(body.get("order_id") or "").strip().upper().replace("ORDER_", "")
+        raw_oid = str(body.get("order_id") or "").strip()
+        oid = raw_oid if db.get_order(raw_oid) else utils.extract_order_id(raw_oid)
         reason = str(body.get("reason") or "").strip()
         confirmed = bool(body.get("confirmed", False))
         if not oid or not reason or not confirmed:
@@ -717,13 +719,14 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
             refund_by=actor["username"],
             refund_at=datetime.now().isoformat(),
         )
+        memo_code = utils.format_bank_memo(oid) or f"ORDER{oid}"
         adm_sec.record_audit_log(
             actor=actor["username"], role=actor["role"], action="order_mark_refund",
-            module="orders_refund", target=f"ORDER_{oid}",
+            module="orders_refund", target=memo_code,
             details={"reason": reason, "original_price": order.get("price", 0), "original_status": order.get("status")},
             result="ok", ip=handler._get_client_ip(),
         )
-        handler._send_json(200, {"ok": True, "message": f"Đã ghi nhận hoàn tiền & lưu audit log cho ORDER_{oid} (giữ nguyên sổ gốc)."})
+        handler._send_json(200, {"ok": True, "message": f"Đã ghi nhận hoàn tiền & lưu audit log cho {memo_code} (giữ nguyên sổ gốc)."})
         return True
 
     if path == "/api/admin/integrations/test":

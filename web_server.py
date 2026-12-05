@@ -740,7 +740,7 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
         msg_admin = (
             f"🛒 <b>[ĐƠN HÀNG WEB MỚI]</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"• Mã đơn: <code>ORDER_{order_id}</code>\n"
+            f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
             f"• Dịch vụ: <b>{pv.get('name', 'Gói VIP')} - {plnv.get('label', '')}</b>\n"
             f"• Khách: {display_name} (<code>@{identifier}</code>)\n"
             f"{price_line}\n"
@@ -1289,7 +1289,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 amount_v = max(0, int(float(params.get("amount", ["0"])[0] or 0)))
             except (TypeError, ValueError):
                 amount_v = 0
-            memo_v = str(params.get("des", [""])[0] or "").strip()[:50]
+            memo_v = utils.sanitize_vietqr_memo(params.get("des", [""])[0] or "", max_len=50)
             try:
                 png_bytes = utils.generate_vietqr_png(amount_v, memo_v).getvalue()
                 self.send_response(200)
@@ -1846,11 +1846,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/order_status":
-            order_id = params.get("order_id", [""])[0].strip()
+            raw_oid = params.get("order_id", [""])[0].strip()
             force_check = params.get("force", ["0"])[0].strip() == "1"
-            if not order_id:
+            if not raw_oid:
                 self._send_json(400, {"ok": False, "error": "Thiếu mã đơn hàng order_id"})
                 return
+            order_id = raw_oid if db.get_order(raw_oid) else utils.extract_order_id(raw_oid)
             order = db.get_order(order_id)
             if not order:
                 self._send_json(404, {"ok": False, "error": "Không tìm thấy đơn hàng"})
@@ -1869,7 +1870,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             check_bank_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check),
                             BOT_LOOP,
                         )
-                        fut.result(timeout=7)
+                        fut.result(timeout=10)
                     else:
                         asyncio.run(check_bank_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check))
                 except Exception as e_chk:
@@ -3154,7 +3155,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/admin/update_order_account":
             if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
-            order_id = str(body.get("order_id", "")).strip().upper().replace("ORDER_", "")
+            raw_oid = str(body.get("order_id", "")).strip()
+            order_id = raw_oid if db.get_order(raw_oid) else utils.extract_order_id(raw_oid)
             new_acc_raw = str(body.get("new_account") or body.get("username") or "").strip()
             sp_acc_raw = str(body.get("spotify_account") or "").strip()
             approve_now = bool(body.get("approve", True))
@@ -4560,11 +4562,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if pending_same_order:
                     p_id = pending_same_order["order_id"]
                     p_price = pending_same_order["price"]
-                    qr_url = _get_masked_vietqr_url(amount=p_price, add_info=f"ORDER_{p_id}")
+                    p_memo = utils.format_bank_memo(p_id)
+                    qr_url = _get_masked_vietqr_url(amount=p_price, add_info=p_memo)
                     self._send_json(200, {
                         "ok": True,
                         "order_id": p_id,
-                        "memo": f"ORDER_{p_id}",
+                        "memo": p_memo,
                         "price": p_price,
                         "qr_url": qr_url,
                         "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4610,8 +4613,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     **extra_fields
                 )
 
-                # Sinh link VietQR chuẩn (ẩn domain qua proxy nội bộ)
-                qr_url = _get_masked_vietqr_url(amount=price, add_info=f"ORDER_{order_id}")
+                # Sinh link VietQR chuẩn (ẩn domain qua proxy nội bộ; không gạch dưới tương thích mọi ngân hàng)
+                order_memo = utils.format_bank_memo(order_id)
+                qr_url = _get_masked_vietqr_url(amount=price, add_info=order_memo)
 
                 # Gửi thông báo đến Admin qua Telegram Bot (siêu tốc <0.2s, đa kênh)
                 dispatch_admin_order_alert(order_id, pv, plnv, display_name, identifier, price, orig_price, applied_code, discount_amount)
@@ -4619,7 +4623,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {
                     "ok": True,
                     "order_id": order_id,
-                    "memo": f"ORDER_{order_id}",
+                    "memo": order_memo,
                     "price": price,
                     "qr_url": qr_url,
                     "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4701,11 +4705,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 studio_price,
             )
 
-            qr_url = _get_masked_vietqr_url(amount=studio_price, add_info=f"ORDER_{sub_order_id}")
+            sub_memo = utils.format_bank_memo(sub_order_id)
+            qr_url = _get_masked_vietqr_url(amount=studio_price, add_info=sub_memo)
             self._send_json(200, {
                 "ok": True,
                 "order_id": sub_order_id,
-                "memo": f"ORDER_{sub_order_id}",
+                "memo": sub_memo,
                 "price": studio_price,
                 "qr_url": qr_url,
                 "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4789,11 +4794,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if pending_same_order:
                 p_id = pending_same_order["order_id"]
                 p_price = pending_same_order["price"]
-                qr_url = _get_masked_vietqr_url(amount=p_price, add_info=f"ORDER_{p_id}")
+                p_memo = utils.format_bank_memo(p_id)
+                qr_url = _get_masked_vietqr_url(amount=p_price, add_info=p_memo)
                 self._send_json(200, {
                     "ok": True,
                     "order_id": p_id,
-                    "memo": f"ORDER_{p_id}",
+                    "memo": p_memo,
                     "price": p_price,
                     "qr_url": qr_url,
                     "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4837,11 +4843,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 price,
                 price
             )
-            qr_url = _get_masked_vietqr_url(amount=price, add_info=f"ORDER_{sub_order_id}")
+            sub_memo = utils.format_bank_memo(sub_order_id)
+            qr_url = _get_masked_vietqr_url(amount=price, add_info=sub_memo)
             self._send_json(200, {
                 "ok": True,
                 "order_id": sub_order_id,
-                "memo": f"ORDER_{sub_order_id}",
+                "memo": sub_memo,
                 "price": price,
                 "qr_url": qr_url,
                 "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4923,11 +4930,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if pending_same_order:
                 p_id = pending_same_order["order_id"]
                 p_price = pending_same_order["price"]
-                qr_url = _get_masked_vietqr_url(amount=p_price, add_info=f"ORDER_{p_id}")
+                p_memo = utils.format_bank_memo(p_id)
+                qr_url = _get_masked_vietqr_url(amount=p_price, add_info=p_memo)
                 self._send_json(200, {
                     "ok": True,
                     "order_id": p_id,
-                    "memo": f"ORDER_{p_id}",
+                    "memo": p_memo,
                     "price": p_price,
                     "qr_url": qr_url,
                     "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -4971,11 +4979,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 price,
                 price
             )
-            qr_url = _get_masked_vietqr_url(amount=price, add_info=f"ORDER_{cap_order_id}")
+            cap_memo = utils.format_bank_memo(cap_order_id)
+            qr_url = _get_masked_vietqr_url(amount=price, add_info=cap_memo)
             self._send_json(200, {
                 "ok": True,
                 "order_id": cap_order_id,
-                "memo": f"ORDER_{cap_order_id}",
+                "memo": cap_memo,
                 "price": price,
                 "qr_url": qr_url,
                 "bank_id": getattr(config, "BANK_ID", "TPB"),
@@ -5227,7 +5236,7 @@ def start_web_server(bot=None, loop=None, port=None):
                         cancel_expired_pending_orders()
                 except Exception as e_sp:
                     logger.warning(f"Standalone ThueAPIBank worker error: {e_sp}")
-                time.sleep(4)
+                time.sleep(2)
         threading.Thread(target=_standalone_bank_worker, daemon=True).start()
         logger.info("⚡ Đã khởi chạy ThueAPIBank autobank worker dự phòng trên Web Server.")
     return server

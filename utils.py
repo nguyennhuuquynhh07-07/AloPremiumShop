@@ -4,7 +4,9 @@ utils.py – Các hàm tiện ích dùng chung
 
 import config
 import random
+import re
 import string
+import unicodedata
 from datetime import datetime
 
 from config import PRODUCTS
@@ -285,10 +287,36 @@ def _crc16_ccitt(data: bytes) -> str:
     return f"{crc:04X}"
 
 
+def sanitize_vietqr_memo(text: str, max_len: int = 50) -> str:
+    """Chuẩn hóa nội dung chuyển khoản VietQR (chỉ ASCII A-Z a-z 0-9 và khoảng trắng, không gạch dưới/ký tự đặc biệt)."""
+    s = str(text or "").replace("Đ", "D").replace("đ", "d")
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    # Gỡ gạch dưới và dấu gạch nối để app ngân hàng (Techcombank, VCB...) không báo lỗi ký tự đặc biệt
+    s = s.replace("_", "").replace("-", "")
+    s = re.sub(r"[^A-Za-z0-9 ]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[:max(1, int(max_len or 50))].strip() if s else ""
+
+
+def extract_order_id(raw: str) -> str:
+    """Tách mã đơn gốc từ chuỗi người dùng/admin nhập (ORDERABC12345, ORDER_ABC12345 hoặc ABC12345)."""
+    s = str(raw or "").strip().upper()
+    return re.sub(r"^ORDER[_\s-]*", "", s).strip()
+
+
+def format_bank_memo(order_id: str) -> str:
+    """Tạo nội dung chuyển khoản chuẩn mọi ngân hàng VN (chữ + số không gạch dưới: ORDER<ID>)."""
+    oid = extract_order_id(order_id)
+    if not oid:
+        return ""
+    return sanitize_vietqr_memo(f"ORDER{oid}", max_len=50)
+
+
 def build_vietqr_emv_payload(amount: int, add_info: str = "") -> str:
     """Tạo chuỗi QR chuẩn NAPAS VietQR EMVCo CRC-16 (hỗ trợ mọi app ngân hàng VN)."""
     bank_id = str(getattr(config, "BANK_ID", "TPB") or "TPB").strip().upper()
-    account_no = str(getattr(config, "ACCOUNT_NO", "") or "").strip()
+    account_no = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
     bank_bin = _VIETQR_BANK_BINS.get(bank_id, bank_id if bank_id.isdigit() and len(bank_id) == 6 else "970423")
 
     beneficiary = _tlv("00", bank_bin) + _tlv("01", account_no)
@@ -303,7 +331,7 @@ def build_vietqr_emv_payload(amount: int, add_info: str = "") -> str:
     if amt_int > 0:
         payload += _tlv("54", str(amt_int))
     payload += _tlv("58", "VN")
-    clean_memo = str(add_info or "").strip()[:50]
+    clean_memo = sanitize_vietqr_memo(add_info, max_len=50)
     if clean_memo:
         payload += _tlv("62", _tlv("08", clean_memo))
     payload += "6304"
@@ -319,9 +347,10 @@ def generate_vietqr_png(amount: int, add_info: str = "") -> io.BytesIO:
 
 
 def get_vietqr_url(amount: int, add_info: str) -> str:
-    """Trả đường dẫn ảnh VietQR nội bộ (hoặc img.vietqr.io fallback)."""
+    """Trả đường dẫn ảnh VietQR nội bộ (chuẩn hóa nội dung chuyển khoản không ký tự đặc biệt)."""
     amt = max(0, int(amount or 0))
-    return f"/api/vietqr?amount={amt}&des={quote(str(add_info or '').strip())}"
+    clean_info = sanitize_vietqr_memo(add_info, max_len=50)
+    return f"/api/vietqr?amount={amt}&des={quote(clean_info)}"
 
 
 def generate_qr_code(data: str) -> io.BytesIO:

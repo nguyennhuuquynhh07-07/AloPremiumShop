@@ -4,6 +4,7 @@ database.py – Quản lý dữ liệu JSON (đơn hàng, thống kê, người 
 
 import json
 import os
+import re
 import tempfile
 import threading
 from datetime import datetime
@@ -346,6 +347,7 @@ def find_all(query: str) -> dict:
     Tìm kiếm theo: telegram id, username, order_id, uid locket/spotify
     """
     q = query.strip().lower()
+    q_oid = re.sub(r"^order[_\-\s]*", "", q).strip()
     matched_users = []
     matched_orders = []
 
@@ -358,7 +360,9 @@ def find_all(query: str) -> dict:
 
     # Tìm trong Orders
     for o in get_orders().values():
-        if (q in str(o.get("order_id", "")).lower() or
+        oid_low = str(o.get("order_id", "")).lower()
+        if (q in oid_low or
+            (q_oid and q_oid in oid_low) or
             q in str(o.get("uid", "")).lower() or
             q in str(o.get("username", "")).lower() or
             q in str(o.get("display_name", "")).lower() or
@@ -776,7 +780,7 @@ DEFAULT_SETTINGS = {
     "rate_limit_post_per_min": 40,
     "api_timeout_seconds": 12,
     "api_retry_count": 1,
-    "bot_check_interval_sec": 4,
+    "bot_check_interval_sec": 2,
     "disabled_products": [],
     "disabled_plans": [],
     "disabled_features": [],

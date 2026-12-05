@@ -9,6 +9,7 @@ import math
 import asyncio
 import re
 import threading
+import unicodedata
 from datetime import datetime
 try:
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
@@ -88,17 +89,20 @@ def auto_activate_deadline(order: dict) -> float | None:
 
 
 def payment_matches_order(order: dict, account: str, content: str, amount: float) -> bool:
-    shop_account = str(getattr(config, "ACCOUNT_NO", "")).strip()
+    shop_account = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
+    tx_account = re.sub(r"\s+", "", str(account or "").strip())
     raw_oid = str(order.get("order_id") or "").upper().strip()
-    if not raw_oid or not shop_account or str(account or "").strip() != shop_account:
+    if not raw_oid or not shop_account or (tx_account and tx_account != shop_account):
         return False
     if not (math.isfinite(amount) and 0 < order.get("price", 0) <= amount):
         return False
 
-    norm_content = re.sub(r"\s+", " ", str(content or "").upper()).strip()
+    raw_up = str(content or "").replace("Đ", "D").replace("đ", "d").upper()
+    raw_up = "".join(ch for ch in unicodedata.normalize("NFKD", raw_up) if not unicodedata.combining(ch))
+    norm_content = re.sub(r"\s+", " ", raw_up).strip()
     escaped_oid = re.escape(raw_oid)
-    # TPBank / VietQR hay bỏ dấu gạch dưới "_" (ORDER_KIENI1D7 -> ORDERKIENI1D7) hoặc thay bằng dấu cách
-    if re.search(rf"(?<![A-Z0-9])(?:ORDER[_\s-]?)?{escaped_oid}(?![A-Z0-9])", norm_content):
+    # Tương thích mọi định dạng ngân hàng VN: ORDERDERWS6RV, ORDER_DERWS6RV, ORDER DERWS6RV, hoặc dính liền chuỗi trước ORDER
+    if re.search(rf"(?:(?<![A-Z0-9])(?:ORDER[_\s-]?)?|ORDER){escaped_oid}(?![A-Z0-9])", norm_content):
         return True
 
     # Hỗ trợ thêm các mã đơn cũ từng sinh ký tự 0/O hoặc 1/I nếu ngân hàng/khách gõ nhầm
@@ -107,7 +111,7 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
             "[0O]" if ch in ("0", "O") else ("[1I]" if ch in ("1", "I") else re.escape(ch))
             for ch in raw_oid
         )
-        if re.search(rf"(?<![A-Z0-9])(?:ORDER[_\s-]?)?{fuzzy_oid}(?![A-Z0-9])", norm_content):
+        if re.search(rf"(?:(?<![A-Z0-9])(?:ORDER[_\s-]?)?|ORDER){fuzzy_oid}(?![A-Z0-9])", norm_content):
             return True
     return False
 
@@ -525,7 +529,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 ai_msg = (
                     f"🎉 <b>BẠN ĐÃ THANH TOÁN THÀNH CÔNG GÓI VIP ALL-IN-ONE!</b>\n\n"
                     f"📦 <b>Gói cước:</b> Gói Vĩnh Viễn (VIP ALL-IN-ONE)\n"
-                    f"🆔 <b>Mã đơn hàng:</b> <code>ORDER_{order.get('order_id')}</code>\n"
+                    f"🆔 <b>Mã đơn hàng:</b> <code>{utils.format_bank_memo(order.get('order_id'))}</code>\n"
                     f"👤 <b>Tài khoản Locket:</b> @{username_target}\n"
                     f"💵 <b>Số tiền đã thanh toán:</b> {utils.fmt_price(order['price'])}\n"
                     f"━━━━━━━━━━━━━━━━━━\n"
@@ -538,7 +542,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     f"🎬 <b>YouTube Premium:</b> Chặn 100% Ads video, Phát âm thanh tắt màn hình & PiP.\n"
                     f"━━━━━━━━━━━━━━━━━━\n"
                     f"👑 <b>HƯỚNG DẪN KÍCH HOẠT:</b>\n"
-                    f"Vì đây là gói VIP ALL-IN-ONE độc quyền, bạn vui lòng <b>bấm nút Liên hệ Admin bên dưới</b> kèm Mã đơn hàng <code>ORDER_{order.get('order_id')}</code> để Admin trực tiếp cấu hình và hỗ trợ kích hoạt ngay lập tức cho bạn nhé!"
+                    f"Vì đây là gói VIP ALL-IN-ONE độc quyền, bạn vui lòng <b>bấm nút Liên hệ Admin bên dưới</b> kèm Mã đơn hàng <code>{utils.format_bank_memo(order.get('order_id'))}</code> để Admin trực tiếp cấu hình và hỗ trợ kích hoạt ngay lập tức cho bạn nhé!"
                 )
                 try:
                     await bot.send_message(
@@ -581,7 +585,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     f"━━━━━━━━━━━━━━━━━━\n"
                     f"📦 <b>Gói:</b> {plnv['label']}\n"
                     f"👤 <b>Tài khoản Locket:</b> @{username_target}\n"
-                    f"🆔 <b>Mã đơn hàng:</b> <code>ORDER_{order.get('order_id')}</code>\n"
+                    f"🆔 <b>Mã đơn hàng:</b> <code>{utils.format_bank_memo(order.get('order_id'))}</code>\n"
                     f"💵 <b>Số tiền đã thanh toán:</b> {utils.fmt_price(order['price'])}\n"
                     f"⚡ <i>Hệ thống đã ghi nhận thanh toán. Admin sẽ cộng lượt chụp Filter AI vào tài khoản cho bạn ngay!</i>"
                 )
@@ -706,7 +710,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         chat_id=aid,
                         text=(
                             f"{admin_header}\n"
-                            f"• Mã đơn: <code>ORDER_{order_id}</code>\n"
+                            f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
                             f"• Gói: <b>{pv['name']} ({plnv['label']})</b>\n"
                             f"• Khách: {order.get('display_name')} (<code>@{order.get('uid')}</code>)\n"
                             f"• Nguồn: <b>{order.get('source', 'Telegram').upper()}</b>\n"
@@ -729,16 +733,56 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  CƠ CHẾ QUÉT THANH TOÁN TPBANK QUA THUEAPIBANK.VN (DÙNG CHUNG WEB & BOT)
+#  CƠ CHẾ QUÉT THANH TOÁN TPBANK QUA THUEAPIBANK.VN (KEEP-ALIVE + MAXACENTRYSMO)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 import time
 import httpx
 
+_BANK_CACHE_TTL = 1.8
 _BANK_CACHE = {
-    "timestamp": 0,
-    "transactions": []
+    "timestamp": 0.0,
+    "transactions": [],
+    "credit_transactions": [],
+    "max_acentrysmo": "",
+    "total_rows": "",
+    "fingerprint": "",
 }
+_SCAN_STATE = {
+    "api_fp": "",
+    "candidates_fp": None,
+}
+_BANK_HTTP_CLIENT: httpx.Client | None = None
+_BANK_HTTP_TIMEOUT: float = 0.0
+
+
+def _get_bank_http_client(timeout_sec: float) -> httpx.Client:
+    """Giữ kết nối HTTP Keep-Alive dùng chung tới thueapibank.vn để giảm độ trễ bắt tay TCP/TLS."""
+    global _BANK_HTTP_CLIENT, _BANK_HTTP_TIMEOUT
+    if _BANK_HTTP_CLIENT is None or _BANK_HTTP_CLIENT.is_closed or abs(_BANK_HTTP_TIMEOUT - timeout_sec) > 0.5:
+        if _BANK_HTTP_CLIENT is not None and not _BANK_HTTP_CLIENT.is_closed:
+            try:
+                _BANK_HTTP_CLIENT.close()
+            except Exception:
+                pass
+        _BANK_HTTP_CLIENT = httpx.Client(
+            timeout=timeout_sec,
+            limits=httpx.Limits(max_keepalive_connections=4, max_connections=8, keepalive_expiry=60.0),
+            headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"},
+        )
+        _BANK_HTTP_TIMEOUT = timeout_sec
+    return _BANK_HTTP_CLIENT
+
+
+def _reset_bank_http_client() -> None:
+    global _BANK_HTTP_CLIENT, _BANK_HTTP_TIMEOUT
+    if _BANK_HTTP_CLIENT is not None:
+        try:
+            _BANK_HTTP_CLIENT.close()
+        except Exception:
+            pass
+    _BANK_HTTP_CLIENT = None
+    _BANK_HTTP_TIMEOUT = 0.0
 
 
 def _parse_thueapibank_perform_date(perform_date: str, fallback_date: str = "") -> str:
@@ -791,7 +835,7 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
 
 
 def fetch_bank_transactions(force_refresh: bool = False) -> list:
-    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (có cache 3s & khóa chống gọi trùng)."""
+    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (Keep-Alive HTTP + cache theo maxAcentrysmo)."""
     token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
     if not token:
         return []
@@ -801,10 +845,9 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
 
     with _bank_fetch_lock:
         now = time.time()
-        if not force_refresh and (now - _BANK_CACHE["timestamp"] < 3.0):
+        if not force_refresh and (now - _BANK_CACHE["timestamp"] < _BANK_CACHE_TTL):
             return _BANK_CACHE["transactions"]
 
-        headers = {"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
         try:
             t_sec = float(db.get_system_settings().get("api_timeout_seconds", 8) or 8)
             t_sec = max(3.0, min(30.0, t_sec))
@@ -813,53 +856,75 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
 
         t0 = time.perf_counter()
         try:
-            with httpx.Client(timeout=t_sec) as client:
-                r = client.get(url, headers=headers)
-                ms = (time.perf_counter() - t0) * 1000.0
-                parsed_json = None
-                err_txt = ""
-                if r.status_code == 200:
-                    try:
-                        parsed_json = r.json()
-                    except Exception as je:
-                        err_txt = f"JSON parse error: {je}"
-                else:
-                    err_txt = f"HTTP {r.status_code}: {r.text[:160]}"
+            try:
+                client = _get_bank_http_client(t_sec)
+                r = client.get(url)
+            except httpx.TransportError:
+                _reset_bank_http_client()
+                client = _get_bank_http_client(t_sec)
+                r = client.get(url)
 
-                raw_list = parsed_json.get("transactionInfos", []) if isinstance(parsed_json, dict) else []
-                is_ok = (r.status_code == 200) and isinstance(parsed_json, dict) and isinstance(raw_list, list)
-                if r.status_code == 200 and not is_ok and not err_txt:
-                    err_txt = "Unexpected JSON schema from thueapibank.vn"
-
+            ms = (time.perf_counter() - t0) * 1000.0
+            parsed_json = None
+            err_txt = ""
+            if r.status_code == 200:
                 try:
-                    import admin_security as adm_sec
-                    adm_sec.record_api_call(
-                        service="thueapibank_api",
-                        method="GET",
-                        endpoint="/historyapitpb/***",
-                        status_code=r.status_code,
-                        latency_ms=ms,
-                        ok=is_ok,
-                        error=err_txt[:160],
-                    )
-                    adm_sec.update_bot_runtime(
-                        last_bank_scan_at=datetime.now().isoformat(),
-                        _inc_bank_scan=True,
-                        bank_last_error="" if is_ok else (err_txt[:180] or f"HTTP {r.status_code}"),
-                    )
-                except Exception:
-                    pass
+                    parsed_json = r.json()
+                except Exception as je:
+                    err_txt = f"JSON parse error: {je}"
+            else:
+                err_txt = f"HTTP {r.status_code}: {r.text[:160]}"
 
-                if is_ok:
-                    normalized = []
-                    for raw_it in raw_list:
-                        ntx = _normalize_thueapibank_tx(raw_it)
-                        if ntx:
-                            normalized.append(ntx)
+            raw_list = parsed_json.get("transactionInfos", []) if isinstance(parsed_json, dict) else []
+            is_ok = (r.status_code == 200) and isinstance(parsed_json, dict) and isinstance(raw_list, list)
+            if r.status_code == 200 and not is_ok and not err_txt:
+                err_txt = "Unexpected JSON schema from thueapibank.vn"
+
+            try:
+                import admin_security as adm_sec
+                adm_sec.record_api_call(
+                    service="thueapibank_api",
+                    method="GET",
+                    endpoint="/historyapitpb/***",
+                    status_code=r.status_code,
+                    latency_ms=ms,
+                    ok=is_ok,
+                    error=err_txt[:160],
+                )
+                adm_sec.update_bot_runtime(
+                    last_bank_scan_at=datetime.now().isoformat(),
+                    _inc_bank_scan=True,
+                    bank_last_error="" if is_ok else (err_txt[:180] or f"HTTP {r.status_code}"),
+                )
+            except Exception:
+                pass
+
+            if is_ok:
+                max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
+                total_rows = str(parsed_json.get("totalRows") or "").strip()
+                top_tx_id = str(raw_list[0].get("id") or raw_list[0].get("reference") or "").strip() if raw_list and isinstance(raw_list[0], dict) else ""
+                fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{top_tx_id}"
+
+                if fp == _BANK_CACHE.get("fingerprint") and _BANK_CACHE.get("transactions"):
                     _BANK_CACHE["timestamp"] = time.time()
-                    _BANK_CACHE["transactions"] = normalized
-                    return normalized
-                logger.warning(f"ThueAPIBank API issue: {err_txt[:200]}")
+                    return _BANK_CACHE["transactions"]
+
+                normalized = []
+                credits = []
+                for raw_it in raw_list:
+                    ntx = _normalize_thueapibank_tx(raw_it)
+                    if ntx:
+                        normalized.append(ntx)
+                        if ntx["amount_in"] > 0:
+                            credits.append(ntx)
+                _BANK_CACHE["timestamp"] = time.time()
+                _BANK_CACHE["transactions"] = normalized
+                _BANK_CACHE["credit_transactions"] = credits
+                _BANK_CACHE["max_acentrysmo"] = max_ac
+                _BANK_CACHE["total_rows"] = total_rows
+                _BANK_CACHE["fingerprint"] = fp
+                return normalized
+            logger.warning(f"ThueAPIBank API issue: {err_txt[:200]}")
         except Exception as e:
             ms = (time.perf_counter() - t0) * 1000.0
             try:
@@ -959,7 +1024,7 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
             await bot.send_message(
                 chat_id=aid,
                 text=(
-                    f"💳 <b>ĐÃ NHẬN TIỀN ĐƠN <code>ORDER_{order_id}</code> (CẦN KIỂM TRA)</b>\n"
+                    f"💳 <b>ĐÃ NHẬN TIỀN ĐƠN <code>{utils.format_bank_memo(order_id)}</code> (CẦN KIỂM TRA)</b>\n"
                     f"• Tài khoản: <b>{order.get('display_name') or order.get('uid')}</b>\n"
                     f"• Số tiền: <b>{utils.fmt_price(order.get('price', 0))}</b>{reason_line}{hint_line}\n"
                     f"👉 Bấm nút bên dưới để kích hoạt lại nếu cần."
@@ -974,7 +1039,7 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
         try:
             await bot.send_message(
                 chat_id=order["user_id"],
-                text=f"Đã nhận tiền cho đơn ORDER_{order_id}. Đơn đang chờ đối soát. "
+                text=f"Đã nhận tiền cho đơn {utils.format_bank_memo(order_id)}. Đơn đang chờ đối soát. "
                      "Vui lòng giữ mã đơn và không chuyển khoản lại.",
             )
         except Exception:
@@ -982,7 +1047,7 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
 
 
 def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
-    """Quét giao dịch TPBank qua thueapibank.vn và ghi nhận giao dịch đồng bộ dưới khóa luồng."""
+    """Quét giao dịch TPBank qua thueapibank.vn (ưu tiên lọc CRDT & bỏ qua khi maxAcentrysmo không đổi)."""
     with _bank_scan_lock:
         db.recover_order_payments()
         orders = db.get_orders()
@@ -994,17 +1059,35 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
             return []
 
         transactions = fetch_bank_transactions(force_refresh=force_refresh)
+        if not transactions:
+            return []
+
         used_ids = db.get_used_tx_ids()
+        api_fp = _BANK_CACHE.get("fingerprint") or ""
+        cand_fp = hash((
+            len(used_ids),
+            tuple(sorted(
+                (str(o.get("order_id") or ""), str(o.get("status") or ""), int(o.get("price") or 0))
+                for o in candidates
+            )),
+        ))
+        if not force_refresh and api_fp and api_fp == _SCAN_STATE["api_fp"] and cand_fp == _SCAN_STATE["candidates_fp"]:
+            return []
+
+        credit_txs = (
+            _BANK_CACHE["credit_transactions"]
+            if api_fp and _BANK_CACHE.get("transactions") is transactions
+            else [tx for tx in transactions if float(tx.get("amount_in") or 0) > 0]
+        )
+
         matched_actions = []
-        for tx in transactions:
+        for tx in credit_txs:
             tx_id = str(tx.get("id", "")).strip()
             try:
                 amount = float(tx.get("amount_in") or 0)
             except (ValueError, TypeError):
                 continue
-            if amount <= 0:
-                continue
-            if not tx_id or tx_id in used_ids:
+            if amount <= 0 or not tx_id or tx_id in used_ids:
                 continue
             matches = [
                 order for order in candidates if payment_matches_order(
@@ -1018,6 +1101,8 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
                 if action:
                     used_ids[tx_id] = {"order_id": order["order_id"]}
                     matched_actions.append((order["order_id"], action))
+        _SCAN_STATE["api_fp"] = api_fp
+        _SCAN_STATE["candidates_fp"] = cand_fp
         return matched_actions
 
 

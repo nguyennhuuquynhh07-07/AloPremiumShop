@@ -154,8 +154,10 @@ def locket_ai_success_kb(download_url: str = None, studio_url: str = None, order
         InlineKeyboardButton("👥 Nhóm Zalo Hỗ Trợ 24/7", url=zalo_group),
     ])
     if order_id:
+        import utils
+        memo_code = utils.format_bank_memo(order_id) or order_id
         rows.append([
-            InlineKeyboardButton(f"📋 Copy Mã Đơn: {order_id}", api_kwargs={"copy_text": {"text": f"ORDER_{order_id}"}}),
+            InlineKeyboardButton(f"📋 Copy Mã Đơn: {memo_code}", api_kwargs={"copy_text": {"text": memo_code}}),
         ])
     rows.extend([
         [InlineKeyboardButton("💬 Hỗ trợ kỹ thuật 24/7", callback_data="support")],

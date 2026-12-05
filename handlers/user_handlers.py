@@ -1076,8 +1076,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
         await checking_msg.delete()
 
-        # Tạo ảnh QR VietQR chuẩn PNG (nội bộ, không phụ thuộc cổng ngoài)
-        transfer_memo = f"ORDER_{order_id}"
+        # Tạo ảnh QR VietQR chuẩn PNG (nội bộ, không phụ thuộc cổng ngoài; không gạch dưới tương thích mọi ngân hàng)
+        transfer_memo = utils.format_bank_memo(order_id)
         qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
         bank_id = getattr(config, "BANK_ID", "TPB")
         account_no = getattr(config, "ACCOUNT_NO", "")
@@ -1169,10 +1169,11 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     pv = PRODUCTS.get(order["product"], {"name": "Studio", "emoji": "🎨"})
     plnv = pv.get("plans", {}).get(order["plan"], {"label": "Studio"})
+    memo_code = utils.format_bank_memo(order_id)
     customer_msg = (
         f"⏳ <b>XÁC NHẬN THANH TOÁN ĐÃ ĐƯỢC GỬI!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🧾 <b>Mã đơn hàng:</b> <code>ORDER_{order_id}</code>\n"
+        f"🧾 <b>Mã đơn hàng:</b> <code>{memo_code}</code>\n"
         f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
         f"👤 <b>Tài khoản:</b> <b>{order['display_name']}</b>\n"
         f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
@@ -1189,13 +1190,13 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     admin_text = (
         f"🔔 <b>YÊU CẦU DUYỆT ĐƠN HÀNG MỚI!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🧾 <b>Mã đơn:</b> <code>ORDER_{order_id}</code>\n"
+        f"🧾 <b>Mã đơn:</b> <code>{memo_code}</code>\n"
         f"👤 <b>Khách:</b> @{order['username']} (ID: <code>{order['user_id']}</code>)\n"
         f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
         f"🎯 <b>Tài khoản nạp:</b> <b>{order['display_name']}</b>\n"
         f"🆔 <b>UID:</b> <code>{order['uid']}</code>\n"
         f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
-        f"📝 <b>Nội dung CK:</b> <code>ORDER_{order_id}</code>\n"
+        f"📝 <b>Nội dung CK:</b> <code>{memo_code}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Kiểm tra tài khoản {getattr(config, 'BANK_NAME', 'TPBank')} và chọn hành động:"
     )
@@ -1237,7 +1238,7 @@ async def cb_ai_studio_opt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         studio_addon=has_studio
     )
 
-    transfer_memo = f"ORDER_{order_id}"
+    transfer_memo = utils.format_bank_memo(order_id)
     qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
@@ -1314,7 +1315,7 @@ async def cb_buy_studio(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     )
     db.update_order(sub_order_id, expected_statuses=("pending",), status="waiting_payment")
 
-    transfer_memo = f"ORDER_{sub_order_id}"
+    transfer_memo = utils.format_bank_memo(sub_order_id)
     qr_url = utils.generate_vietqr_png(studio_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
@@ -1323,7 +1324,7 @@ async def cb_buy_studio(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     caption = (
         f"🎨 <b>MỞ KHÓA STUDIO CHỈNH CHÚ THÍCH & ĐỔI KHUNG VIỀN</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🧾 <b>Mã đơn:</b> <code>ORDER_{sub_order_id}</code>\n"
+        f"🧾 <b>Mã đơn:</b> <code>{transfer_memo}</code>\n"
         f"👤 <b>Tài khoản Locket:</b> <b>@{parent_order.get('display_name') or parent_order.get('uid')}</b>\n"
         f"💵 <b>Số tiền thanh toán:</b> <b>{utils.fmt_price(studio_price)}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1539,12 +1540,12 @@ def customer_order_status(order: dict) -> str:
 async def show_order_details(message, order: dict):
     order_id = order["order_id"]
     status_text = customer_order_status(order)
+    memo = utils.format_bank_memo(order_id)
     text = (
-        f"<b>ORDER_{escape(order_id)}</b>\n{status_text}\n"
+        f"<b>{escape(memo)}</b>\n{status_text}\n"
         f"Số tiền: <b>{utils.fmt_price(order.get('price', 0))}</b>"
     )
     if status_text == "Chờ chuyển khoản":
-        memo = f"ORDER_{order_id}"
         text += (
             f"\nNgân hàng: {escape(str(getattr(config, 'BANK_NAME', 'TPBank')))}"
             f"\nSố tài khoản: <code>{escape(str(config.ACCOUNT_NO))}</code>"
@@ -2305,7 +2306,7 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
     )
     ctx.user_data.pop("waiting_coupon_order", None)
 
-    transfer_memo = f"ORDER_{order_id}"
+    transfer_memo = utils.format_bank_memo(order_id)
     qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
