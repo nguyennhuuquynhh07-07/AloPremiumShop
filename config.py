@@ -61,8 +61,8 @@ PRICE_VND = int(os.getenv("PRICE_VND", "200000"))
 AUTO_APPROVE = os.getenv("AUTO_APPROVE", "False").lower() in ("true", "1", "yes")
 THUEAPIBANK_TOKEN = os.getenv("THUEAPIBANK_TOKEN", "").strip()
 THUEAPIBANK_API_URL = (
-    os.getenv("THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb")
-    or "https://thueapibank.vn/historyapitpb"
+    os.getenv("THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2")
+    or "https://thueapibank.vn/historyapitpbv2"
 ).strip().rstrip("/")
 
 # ============================================================

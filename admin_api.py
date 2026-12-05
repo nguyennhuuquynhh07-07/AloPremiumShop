@@ -447,11 +447,11 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 },
                 {
                     "id": "bank",
-                    "name": "ThueAPIBank.vn (TPBank Auto Polling)",
-                    "base_url": getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb"),
+                    "name": "ThueAPIBank.vn (TPBank API V2)",
+                    "base_url": getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2"),
                     "key_masked": adm_sec.mask_secret(getattr(config, "THUEAPIBANK_TOKEN", ""), 4, 4),
                     "configured": bool(getattr(config, "THUEAPIBANK_TOKEN", "")),
-                    "webhook_path": "Polling tự động qua API",
+                    "webhook_path": "Polling tự động API V2 (~0.85s) + Dự phòng V1",
                 },
                 {
                     "id": "telegram",

@@ -759,8 +759,9 @@ _BANK_HTTP_TIMEOUT: float = 0.0
 def _get_bank_http_client(timeout_sec: float) -> httpx.Client:
     """Giữ kết nối HTTP Keep-Alive dùng chung tới thueapibank.vn để giảm độ trễ bắt tay TCP/TLS."""
     global _BANK_HTTP_CLIENT, _BANK_HTTP_TIMEOUT
-    if _BANK_HTTP_CLIENT is None or _BANK_HTTP_CLIENT.is_closed or abs(_BANK_HTTP_TIMEOUT - timeout_sec) > 0.5:
-        if _BANK_HTTP_CLIENT is not None and not _BANK_HTTP_CLIENT.is_closed:
+    is_closed = bool(getattr(_BANK_HTTP_CLIENT, "is_closed", False)) if _BANK_HTTP_CLIENT is not None else True
+    if _BANK_HTTP_CLIENT is None or is_closed or abs(_BANK_HTTP_TIMEOUT - timeout_sec) > 0.5:
+        if _BANK_HTTP_CLIENT is not None and not is_closed:
             try:
                 _BANK_HTTP_CLIENT.close()
             except Exception:
@@ -772,6 +773,36 @@ def _get_bank_http_client(timeout_sec: float) -> httpx.Client:
         )
         _BANK_HTTP_TIMEOUT = timeout_sec
     return _BANK_HTTP_CLIENT
+
+
+def _resolve_thueapibank_endpoints(token: str) -> list[tuple[str, str]]:
+    """Ưu tiên API V2 (~0.85s, gọn nhẹ) và tự động dự phòng API V1 nếu V2 lỗi."""
+    base_url = str(
+        getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2")
+        or "https://thueapibank.vn/historyapitpbv2"
+    ).strip().rstrip("/")
+    low = base_url.lower()
+    if low.endswith("/historyapitpb") or low.endswith("/historyapitpbv2"):
+        prefix = base_url[: base_url.rfind("/")]
+        return [
+            (f"{prefix}/historyapitpbv2/{token}", "/historyapitpbv2/***"),
+            (f"{prefix}/historyapitpb/{token}", "/historyapitpb/***"),
+        ]
+    return [(f"{base_url}/{token}", "/historyapitpb/***")]
+
+
+def _extract_thueapibank_raw_list(parsed_json) -> tuple[bool, list]:
+    """Tách danh sách giao dịch từ cả API V2 (transactions) và API V1 (transactionInfos)."""
+    if not isinstance(parsed_json, dict):
+        return False, []
+    if isinstance(parsed_json.get("transactions"), list):
+        st = str(parsed_json.get("status") or "").strip().lower()
+        if st and st not in ("success", "ok", "true", "200"):
+            return False, []
+        return True, parsed_json["transactions"]
+    if isinstance(parsed_json.get("transactionInfos"), list):
+        return True, parsed_json["transactionInfos"]
+    return False, []
 
 
 def _reset_bank_http_client() -> None:
@@ -799,7 +830,7 @@ def _parse_thueapibank_perform_date(perform_date: str, fallback_date: str = "") 
 def _normalize_thueapibank_tx(item: dict) -> dict | None:
     if not isinstance(item, dict):
         return None
-    tx_id = str(item.get("id") or item.get("reference") or "").strip()
+    tx_id = str(item.get("transactionID") or item.get("id") or item.get("reference") or "").strip()
     if not tx_id:
         return None
 
@@ -809,8 +840,14 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
     except (ValueError, TypeError):
         amt_val = 0.0
 
-    indicator = str(item.get("creditDebitIndicator") or "").strip().upper()
-    is_credit = indicator == "CRDT"
+    cd_raw = str(item.get("creditDebitIndicator") or "").strip().upper()
+    type_raw = str(item.get("type") or "").strip().upper()
+    if cd_raw:
+        is_credit = cd_raw == "CRDT"
+        indicator = cd_raw
+    else:
+        is_credit = type_raw == "IN"
+        indicator = "CRDT" if is_credit else ("DBIT" if type_raw == "OUT" else type_raw)
 
     arrangement = str(item.get("arrangementId") or "").strip()
     acct_no = arrangement.split(",")[0].strip() if arrangement else ""
@@ -824,7 +861,7 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
 
     return {
         "id": tx_id,
-        "reference": str(item.get("reference") or "").strip(),
+        "reference": str(item.get("reference") or item.get("transactionID") or "").strip(),
         "transaction_date": tx_date,
         "account_number": acct_no,
         "amount_in": amt_val if is_credit else 0.0,
@@ -835,13 +872,12 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
 
 
 def fetch_bank_transactions(force_refresh: bool = False) -> list:
-    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (Keep-Alive HTTP + cache theo maxAcentrysmo)."""
+    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (Ưu tiên API V2 ~0.85s + dự phòng V1 + Keep-Alive)."""
     token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
     if not token:
         return []
 
-    base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
-    url = f"{base_url}/{token}"
+    endpoints = _resolve_thueapibank_endpoints(token)
 
     with _bank_fetch_lock:
         now = time.time()
@@ -854,95 +890,144 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
         except Exception:
             t_sec = 8.0
 
-        t0 = time.perf_counter()
-        try:
+        last_err = ""
+        for url, endpoint_label in endpoints:
+            t0 = time.perf_counter()
             try:
-                client = _get_bank_http_client(t_sec)
-                r = client.get(url)
-            except httpx.TransportError:
-                _reset_bank_http_client()
-                client = _get_bank_http_client(t_sec)
-                r = client.get(url)
-
-            ms = (time.perf_counter() - t0) * 1000.0
-            parsed_json = None
-            err_txt = ""
-            if r.status_code == 200:
                 try:
-                    parsed_json = r.json()
-                except Exception as je:
-                    err_txt = f"JSON parse error: {je}"
-            else:
-                err_txt = f"HTTP {r.status_code}: {r.text[:160]}"
+                    client = _get_bank_http_client(t_sec)
+                    r = client.get(url)
+                except httpx.TransportError:
+                    _reset_bank_http_client()
+                    client = _get_bank_http_client(t_sec)
+                    r = client.get(url)
 
-            raw_list = parsed_json.get("transactionInfos", []) if isinstance(parsed_json, dict) else []
-            is_ok = (r.status_code == 200) and isinstance(parsed_json, dict) and isinstance(raw_list, list)
-            if r.status_code == 200 and not is_ok and not err_txt:
-                err_txt = "Unexpected JSON schema from thueapibank.vn"
+                ms = (time.perf_counter() - t0) * 1000.0
+                parsed_json = None
+                err_txt = ""
+                if r.status_code == 200:
+                    try:
+                        parsed_json = r.json()
+                    except Exception as je:
+                        err_txt = f"JSON parse error: {je}"
+                else:
+                    err_txt = f"HTTP {r.status_code}: {r.text[:160]}"
 
-            try:
-                import admin_security as adm_sec
-                adm_sec.record_api_call(
-                    service="thueapibank_api",
-                    method="GET",
-                    endpoint="/historyapitpb/***",
-                    status_code=r.status_code,
-                    latency_ms=ms,
-                    ok=is_ok,
-                    error=err_txt[:160],
+                is_ok, raw_list = (
+                    _extract_thueapibank_raw_list(parsed_json)
+                    if (r.status_code == 200 and parsed_json is not None)
+                    else (False, [])
                 )
-                adm_sec.update_bot_runtime(
-                    last_bank_scan_at=datetime.now().isoformat(),
-                    _inc_bank_scan=True,
-                    bank_last_error="" if is_ok else (err_txt[:180] or f"HTTP {r.status_code}"),
-                )
-            except Exception:
-                pass
+                if r.status_code == 200 and not is_ok and not err_txt:
+                    err_txt = "Unexpected JSON schema from thueapibank.vn"
 
-            if is_ok:
-                max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
-                total_rows = str(parsed_json.get("totalRows") or "").strip()
-                top_tx_id = str(raw_list[0].get("id") or raw_list[0].get("reference") or "").strip() if raw_list and isinstance(raw_list[0], dict) else ""
-                fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{top_tx_id}"
+                try:
+                    import admin_security as adm_sec
+                    adm_sec.record_api_call(
+                        service="thueapibank_api",
+                        method="GET",
+                        endpoint=endpoint_label,
+                        status_code=r.status_code,
+                        latency_ms=ms,
+                        ok=is_ok,
+                        error=err_txt[:160],
+                    )
+                    adm_sec.update_bot_runtime(
+                        last_bank_scan_at=datetime.now().isoformat(),
+                        _inc_bank_scan=True,
+                        bank_last_error="" if is_ok else (err_txt[:180] or f"HTTP {r.status_code}"),
+                    )
+                except Exception:
+                    pass
 
-                if fp == _BANK_CACHE.get("fingerprint") and _BANK_CACHE.get("transactions"):
+                if is_ok:
+                    max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
+                    total_rows = str(parsed_json.get("totalRows") or len(raw_list)).strip()
+                    head_fp = "|".join(
+                        f"{it.get('transactionID') or it.get('id') or it.get('reference') or ''}:{it.get('amount') or ''}:{it.get('type') or it.get('creditDebitIndicator') or ''}"
+                        for it in raw_list[:3] if isinstance(it, dict)
+                    )
+                    fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{head_fp}"
+
+                    if fp == _BANK_CACHE.get("fingerprint") and _BANK_CACHE.get("transactions"):
+                        _BANK_CACHE["timestamp"] = time.time()
+                        return _BANK_CACHE["transactions"]
+
+                    normalized = []
+                    credits = []
+                    for raw_it in raw_list:
+                        ntx = _normalize_thueapibank_tx(raw_it)
+                        if ntx:
+                            normalized.append(ntx)
+                            if ntx["amount_in"] > 0:
+                                credits.append(ntx)
                     _BANK_CACHE["timestamp"] = time.time()
-                    return _BANK_CACHE["transactions"]
-
-                normalized = []
-                credits = []
-                for raw_it in raw_list:
-                    ntx = _normalize_thueapibank_tx(raw_it)
-                    if ntx:
-                        normalized.append(ntx)
-                        if ntx["amount_in"] > 0:
-                            credits.append(ntx)
-                _BANK_CACHE["timestamp"] = time.time()
-                _BANK_CACHE["transactions"] = normalized
-                _BANK_CACHE["credit_transactions"] = credits
-                _BANK_CACHE["max_acentrysmo"] = max_ac
-                _BANK_CACHE["total_rows"] = total_rows
-                _BANK_CACHE["fingerprint"] = fp
-                return normalized
-            logger.warning(f"ThueAPIBank API issue: {err_txt[:200]}")
-        except Exception as e:
-            ms = (time.perf_counter() - t0) * 1000.0
-            try:
-                import admin_security as adm_sec
-                adm_sec.record_api_call(
-                    service="thueapibank_api",
-                    method="GET",
-                    endpoint="/historyapitpb/***",
-                    status_code=None,
-                    latency_ms=ms,
-                    ok=False,
-                    error=str(e),
-                )
-                adm_sec.update_bot_runtime(bank_last_error=str(e)[:200])
-            except Exception:
-                pass
-            logger.warning(f"Error fetching ThueAPIBank transactions: {e}")
+                    _BANK_CACHE["transactions"] = normalized
+                    _BANK_CACHE["credit_transactions"] = credits
+                    _BANK_CACHE["max_acentrysmo"] = max_ac
+                    _BANK_CACHE["total_rows"] = total_rows
+                    _BANK_CACHE["fingerprint"] = fp
+                    return normalized
+                last_err = err_txt
+            except Exception as e:
+                ms = (time.perf_counter() - t0) * 1000.0
+                last_err = str(e)
+                try:
+                    import admin_security as adm_sec
+                    adm_sec.record_api_call(
+                        service="thueapibank_api",
+                        method="GET",
+                        endpoint=endpoint_label,
+                        status_code=None,
+                        latency_ms=ms,
+                        ok=False,
+                        error=last_err,
+                    )
+                    adm_sec.update_bot_runtime(bank_last_error=last_err[:200])
+                except Exception:
+                    pass
+        if last_err:
+            logger.warning(f"ThueAPIBank API issue: {last_err[:200]}")
         return _BANK_CACHE.get("transactions", [])
+
+
+def probe_bank_api_live(limit: int = 5) -> dict:
+    """Kiểm tra trực tiếp API ThueAPIBank (ưu tiên V2, dự phòng V1) phục vụ Web Admin & Bot /checkbank."""
+    token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+    if not token:
+        return {"ok": False, "error": "Chưa cấu hình THUEAPIBANK_TOKEN trong biến môi trường!"}
+    t0 = time.perf_counter()
+    txs = fetch_bank_transactions(force_refresh=True)
+    ms = (time.perf_counter() - t0) * 1000.0
+    sample = []
+    for ntx in (txs or [])[:max(1, int(limit or 5))]:
+        sample.append({
+            "id": ntx["id"],
+            "date": ntx["transaction_date"],
+            "amount_in": ntx["amount_in"],
+            "amount_out": ntx["amount_out"],
+            "credit_debit": ntx["credit_debit"],
+            "content": str(ntx["transaction_content"] or "")[:80],
+        })
+    try:
+        import admin_security as adm_sec
+        err_msg = adm_sec.get_bot_runtime().get("bank_last_error", "")
+    except Exception:
+        err_msg = ""
+    if txs or not err_msg:
+        return {
+            "ok": True,
+            "http_status": 200,
+            "latency_ms": round(ms, 1),
+            "tx_count": len(txs),
+            "recent_transactions": sample,
+            "message": f"ThueAPIBank TPBank 200 OK · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
+        }
+    return {
+        "ok": False,
+        "latency_ms": round(ms, 1),
+        "error": f"Lỗi kết nối ThueAPIBank API: {err_msg}",
+    }
 
 
 def get_bank_reconciliation_list() -> list[dict]:
@@ -950,6 +1035,7 @@ def get_bank_reconciliation_list() -> list[dict]:
     txs = fetch_bank_transactions(force_refresh=True)
     orders = db.get_orders()
     used_tx = db.get_used_tx_ids()
+    settled_orders = [od for od in orders.values() if od and od.get("status") in ("done", "paid_review")]
     result = []
     for tx in (txs or [])[:30]:
         tx_id = str(tx.get("id", "")).strip()
@@ -957,15 +1043,23 @@ def get_bank_reconciliation_list() -> list[dict]:
         matched_oid = used_info.get("order_id") if isinstance(used_info, dict) else None
         if not matched_oid and tx_id:
             for oid, od in orders.items():
-                if str(od.get("tx_id", "")).strip() == tx_id:
+                if tx_id in (str(od.get("tx_id", "")).strip(), str(od.get("payment_tx_id", "")).strip()):
                     matched_oid = oid
+                    break
+        amt_in = float(tx.get("amount_in") or 0)
+        if not matched_oid and amt_in > 0:
+            tx_acct = str(tx.get("account_number") or "").strip()
+            tx_content = str(tx.get("transaction_content") or "")
+            for od in settled_orders:
+                if payment_matches_order(od, tx_acct, tx_content, amt_in):
+                    matched_oid = od.get("order_id")
                     break
         matched_order = orders.get(matched_oid) if matched_oid else None
         result.append({
             "tx_id": tx_id,
             "transaction_date": tx.get("transaction_date") or "",
             "account_number": tx.get("account_number") or "",
-            "amount_in": float(tx.get("amount_in") or 0),
+            "amount_in": amt_in,
             "amount_out": float(tx.get("amount_out") or 0),
             "content": str(tx.get("transaction_content") or ""),
             "reconciled": bool(matched_oid),

@@ -574,7 +574,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         msg = await update.message.reply_text("⏳ Đang kiểm tra cổng VietQR & ThueAPIBank TPBank API…", parse_mode=ParseMode.HTML)
 
     test_amount = 10000
-    test_memo = "TEST_API_BANK_OK"
+    test_memo = "TESTAPIBANKOK"
     qr_url = utils.get_vietqr_url(test_amount, test_memo)
 
     status_api = "PNG Nội Bộ (EMVCo NAPAS) 🟢"
@@ -587,7 +587,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             status_api = "Lỗi tạo ảnh PNG ⚠️"
         bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
         if bank_token:
-            from order_service import get_bank_reconciliation_list
+            from order_service import get_bank_reconciliation_list, probe_bank_api_live
             reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
             if reconciled_list:
                 bank_api_status = f"200 OK · Đọc được {len(reconciled_list)} GD gần nhất 🟢"
@@ -596,22 +596,16 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                     amt_in = float(it.get("amount_in") or 0)
                     amt_out = float(it.get("amount_out") or 0)
                     amt_lbl = f"+{utils.fmt_price(int(amt_in))}" if amt_in > 0 else f"-{utils.fmt_price(int(amt_out))}"
-                    tag = f" [✅ ORDER_{_html_esc(it.get('order_id'))}]" if it.get("reconciled") else ""
+                    tag = f" [✅ {utils.format_bank_memo(it.get('order_id'))}]" if it.get("reconciled") else ""
                     dt_short = str(it.get("transaction_date") or "")[:16]
                     desc_short = _html_esc(str(it.get("content") or "")[:38])
                     recent_lines.append(f"• <code>{dt_short}</code> | <b>{amt_lbl}</b> | {desc_short}{tag}")
             else:
-                base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
-                async with httpx.AsyncClient(timeout=8.0) as client:
-                    sp_resp = await client.get(
-                        f"{base_url}/{bank_token}",
-                        headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
-                    )
-                    if sp_resp.status_code == 200:
-                        txs = sp_resp.json().get("transactionInfos", [])
-                        bank_api_status = f"200 OK · {len(txs)} GD TPBank 🟢"
-                    else:
-                        bank_api_status = f"HTTP {sp_resp.status_code} ⚠️"
+                probe = await asyncio.to_thread(probe_bank_api_live, 5)
+                if probe.get("ok"):
+                    bank_api_status = f"200 OK · {probe.get('tx_count', 0)} GD TPBank ({probe.get('latency_ms', 0)}ms) 🟢"
+                else:
+                    bank_api_status = f"{probe.get('error', 'Lỗi kết nối')} ⚠️"
     except Exception as e:
         bank_api_status = f"Lỗi kết nối ({e}) ❌"
 

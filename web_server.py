@@ -3318,55 +3318,27 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/admin/test_bank":
             if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
-            bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
-            base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
-            qr_url = utils.get_vietqr_url(10000, "TEST_BANK_OK")
-            if not bank_token:
-                self._send_json(200, {
-                    "ok": False,
-                    "bank_ok": False,
-                    "qr_url": qr_url,
-                    "error": "Chưa cấu hình THUEAPIBANK_TOKEN trong biến môi trường!",
-                })
-                return
+            qr_url = utils.get_vietqr_url(10000, "TESTBANKOK")
             try:
-                from order_service import _normalize_thueapibank_tx
-                with httpx.Client(timeout=8.0) as client:
-                    sp_res = client.get(
-                        f"{base_url}/{bank_token}",
-                        headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"},
+                from order_service import probe_bank_api_live
+                res_bank = probe_bank_api_live(limit=5)
+                if res_bank.get("ok"):
+                    self._audit_admin(
+                        "test_bank", "api_ops", "thueapibank_api",
+                        {"tx_count": res_bank.get("tx_count", 0), "latency_ms": res_bank.get("latency_ms", 0)},
+                        result="ok",
                     )
-                    if sp_res.status_code != 200:
-                        self._send_json(200, {
-                            "ok": False,
-                            "bank_ok": False,
-                            "http_status": sp_res.status_code,
-                            "qr_url": qr_url,
-                            "error": f"ThueAPIBank API trả về mã HTTP {sp_res.status_code}",
-                        })
-                        return
-                    raw_txs = sp_res.json().get("transactionInfos", []) or []
-                    sample = []
-                    for raw_t in raw_txs[:5]:
-                        ntx = _normalize_thueapibank_tx(raw_t)
-                        if ntx:
-                            sample.append({
-                                "id": ntx["id"],
-                                "date": ntx["transaction_date"],
-                                "amount_in": ntx["amount_in"],
-                                "amount_out": ntx["amount_out"],
-                                "credit_debit": ntx["credit_debit"],
-                                "content": ntx["transaction_content"][:80],
-                            })
-                    self._audit_admin("test_bank", "api_ops", "thueapibank_api", {"tx_count": len(raw_txs)}, result="ok")
                     self._send_json(200, {
-                        "ok": True,
+                        **res_bank,
                         "bank_ok": True,
-                        "http_status": 200,
-                        "tx_count": len(raw_txs),
-                        "recent_transactions": sample,
                         "qr_url": qr_url,
-                        "message": f"ThueAPIBank TPBank 200 OK · Đọc được {len(raw_txs)} giao dịch!",
+                    })
+                else:
+                    self._audit_admin("test_bank", "api_ops", "thueapibank_api", {"error": res_bank.get("error", "")}, result="error")
+                    self._send_json(200, {
+                        **res_bank,
+                        "bank_ok": False,
+                        "qr_url": qr_url,
                     })
             except Exception as e_sp:
                 self._audit_admin("test_bank", "api_ops", "thueapibank_api", {"error": str(e_sp)}, result="error")
