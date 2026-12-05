@@ -513,7 +513,7 @@
                     <span class="flex items-center gap-2.5"><span>📊</span> <span>Tổng quan</span></span>
                 </button>
                 <button onclick="switchTab('orders')" id="tabBtn_orders" data-module="orders" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>📦</span> <span>Đơn hàng &amp; SePay</span></span>
+                    <span class="flex items-center gap-2.5"><span>📦</span> <span>Đơn hàng &amp; Auto Bank</span></span>
                     <span id="pendingBadgeHeader" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
                 </button>
                 <button onclick="switchTab('users')" id="tabBtn_users" data-module="users" class="sidebar-nav-btn">
@@ -1108,23 +1108,23 @@
                             class="px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition-all cursor-pointer shrink-0">
                             🔄 Làm Mới
                         </button>
-                        <button type="button" onclick="toggleSepayReconcilePanel()"
+                        <button type="button" onclick="toggleBankReconcilePanel()"
                             class="px-3 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition-all cursor-pointer shrink-0">
-                            🏦 Đối Soát SePay Live
+                            🏦 Đối Soát TPBank Live
                         </button>
                     </div>
                 </div>
 
-                <!-- ĐỐI SOÁT GIAO DỊCH SEPAY LIVE -->
-                <div id="sepayReconcileBox" class="hidden p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3">
+                <!-- ĐỐI SOÁT GIAO DỊCH TPBANK LIVE -->
+                <div id="bankReconcileBox" class="hidden p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div>
-                            <h4 class="font-black text-white text-sm">🏦 Giao Dịch Ngân Hàng SePay Gần Nhất &amp; Đối Soát Đơn</h4>
-                            <p class="text-[11px] text-slate-400">Tự động đối chiếu 20 giao dịch SePay mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
+                            <h4 class="font-black text-white text-sm">🏦 Giao Dịch TPBank Gần Nhất (ThueAPIBank.vn) &amp; Đối Soát Đơn</h4>
+                            <p class="text-[11px] text-slate-400">Tự động đối chiếu 30 giao dịch TPBank mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
                         </div>
-                        <button type="button" onclick="loadSepayReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét SePay Ngay</button>
+                        <button type="button" onclick="loadBankReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét TPBank Ngay</button>
                     </div>
-                    <div id="sepayReconcileList" class="overflow-x-auto custom-scrollbar text-xs">Đang tải...</div>
+                    <div id="bankReconcileList" class="overflow-x-auto custom-scrollbar text-xs">Đang tải...</div>
                 </div>
 
                 <!-- ORDERS TABLE -->
@@ -1892,7 +1892,7 @@
                             <span>🤖 Quản Lý Bot Telegram</span>
                             <span id="botLiveBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-400">Đang kiểm tra...</span>
                         </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Điều khiển nhận lệnh Bot, chu kỳ quét SePay, phản hồi tự động và theo dõi log Bot thật.</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Điều khiển nhận lệnh Bot, chu kỳ quét TPBank (ThueAPIBank), phản hồi tự động và theo dõi log Bot thật.</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <button type="button" onclick="controlBotAction('ping_telegram')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">📡 Ping Telegram getMe</button>
@@ -1907,7 +1907,7 @@
                     <h4 class="font-black text-white text-sm border-b border-slate-800 pb-2">⚙️ Cấu Hình Tự Động &amp; Phản Hồi Bot</h4>
                     <div class="space-y-3 text-xs">
                         <div>
-                            <label class="block font-bold text-slate-300 mb-1">Chu kỳ Worker quét SePay (giây):</label>
+                            <label class="block font-bold text-slate-300 mb-1">Chu kỳ Worker quét TPBank (giây):</label>
                             <input type="number" id="botCheckIntervalInput" min="2" max="120" value="4" class="w-full px-3 py-2 rounded-xl border font-bold">
                         </div>
                         <div>
@@ -2071,7 +2071,7 @@
                         </div>
                         <div class="flex justify-between py-2">
                             <span class="text-slate-400">Cổng thanh toán tự động:</span>
-                            <span class="text-emerald-400 font-bold">SePay Webhook (Bảo mật 5 lớp)</span>
+                            <span class="text-emerald-400 font-bold">ThueAPIBank.vn (TPBank Auto Polling)</span>
                         </div>
                     </div>
                 </div>
@@ -2114,11 +2114,11 @@
                 </div>
             </div>
 
-            <!-- BẢO TRÌ CACHE, SEPAY LIVE & GỬI TIN NHẮN BOT TELEGRAM -->
+            <!-- BẢO TRÌ CACHE, THUEAPIBANK LIVE & GỬI TIN NHẮN BOT TELEGRAM -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div id="sysMaintCard" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                     <h3 class="text-base font-black text-white flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra SePay Live
+                        <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra TPBank Live
                     </h3>
                     <div class="flex flex-wrap gap-3">
                         <button type="button" onclick="toggleAdminFreeTier()" id="btnSysToggleFree"
@@ -2129,9 +2129,9 @@
                             class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-black cursor-pointer">
                             🧹 Xóa Cache API (30s) &amp; Làm Mới Giá
                         </button>
-                        <button type="button" onclick="adminTestSepayLive()" id="btnAdminTestSepay"
+                        <button type="button" onclick="adminTestBankLive()" id="btnAdminTestBank"
                             class="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-black cursor-pointer">
-                            💳 Test SePay Live API
+                            💳 Test TPBank Live API
                         </button>
                     </div>
                     <div id="sysMaintenanceResult" class="hidden p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-2"></div>
@@ -2525,7 +2525,7 @@
 
         const ADMIN_TAB_TITLES = {
             analytics: ['Tổng quan', 'Theo dõi doanh thu, sức khỏe hệ thống, Bot & Database realtime'],
-            orders: ['Đơn hàng & SePay', 'Quản lý đơn hàng phân trang, đối soát SePay Live & xử lý hoàn tiền'],
+            orders: ['Đơn hàng & Auto Bank', 'Quản lý đơn hàng phân trang, đối soát TPBank Live & xử lý hoàn tiền'],
             users: ['Khách hàng (CRM)', 'Danh sách người dùng Bot & Web, lịch sử mua hàng & ghi chú CSKH'],
             prices: ['Sản phẩm & bảng giá', 'Đồng bộ giá bán Web + Bot Telegram, banner & gói Free 0đ'],
             codes: ['Mã giảm giá', 'Tạo, theo dõi lượt sử dụng và quản lý mã khuyến mãi'],
@@ -4332,28 +4332,31 @@
             }
         }
 
-        async function adminTestSepayLive() {
-            const btn = document.getElementById('btnAdminTestSepay');
+        async function adminTestBankLive() {
+            const btn = document.getElementById('btnAdminTestBank');
             const box = document.getElementById('sysMaintenanceResult');
-            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra SePay...'; }
-            if (box) { box.classList.remove('hidden'); box.textContent = '⏳ Đang ping SePay API & VietQR...'; }
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra TPBank...'; }
+            if (box) { box.classList.remove('hidden'); box.textContent = '⏳ Đang ping ThueAPIBank.vn & VietQR...'; }
             try {
-                const res = await fetch('/api/admin/test_sepay', {
+                const res = await fetch('/api/admin/test_bank', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({})
                 });
                 const data = await res.json();
-                if (!data.sepay_ok) {
-                    box.innerHTML = `<div class="text-rose-400 font-bold">⚠️ ${escapeAdminHtml(data.error || 'SePay chưa phản hồi 200 OK')}</div>`;
+                if (!data.bank_ok) {
+                    box.innerHTML = `<div class="text-rose-400 font-bold">⚠️ ${escapeAdminHtml(data.error || 'ThueAPIBank chưa phản hồi 200 OK')}</div>`;
                     return;
                 }
-                const txRows = (data.recent_transactions || []).map(tx =>
-                    `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex justify-between gap-2 text-[11px]">
+                const txRows = (data.recent_transactions || []).map(tx => {
+                    const isIn = Number(tx.amount_in || 0) > 0;
+                    const amtTxt = isIn ? `+${formatVND(tx.amount_in)}` : `-${formatVND(tx.amount_out || 0)}`;
+                    const amtCls = isIn ? 'text-emerald-400' : 'text-rose-400';
+                    return `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex justify-between gap-2 text-[11px]">
                         <span class="font-mono text-slate-400">${escapeAdminHtml(tx.date || '')}</span>
                         <span class="truncate flex-1 text-slate-200">${escapeAdminHtml(tx.content || '')}</span>
-                        <span class="font-mono font-bold text-emerald-400">+${formatVND(tx.amount_in || 0)}</span>
-                    </div>`
-                ).join('');
+                        <span class="font-mono font-bold ${amtCls}">${amtTxt}</span>
+                    </div>`;
+                }).join('');
                 box.innerHTML = `
                     <div class="text-emerald-400 font-bold">✅ ${escapeAdminHtml(data.message)}</div>
                     <div class="space-y-1.5 mt-2">${txRows || '<div class="text-slate-400">Chưa có giao dịch gần đây.</div>'}</div>
@@ -4361,7 +4364,7 @@
             } catch (err) {
                 if (box) box.innerHTML = `<div class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
             } finally {
-                if (btn) { btn.disabled = false; btn.textContent = '💳 Test SePay Live API'; }
+                if (btn) { btn.disabled = false; btn.textContent = '💳 Test TPBank Live API'; }
             }
         }
 
@@ -4779,7 +4782,7 @@
                     const botOk = h.bot?.online && h.bot?.enabled;
                     const isEphWarn = h.database?.storage_mode === 'render_ephemeral_warning';
                     const dbOk = h.database?.connected && !isEphWarn;
-                    const apiOk = h.apis?.locket?.ok !== false && h.apis?.sepay?.ok !== false;
+                    const apiOk = h.apis?.locket?.ok !== false && h.apis?.bank?.ok !== false;
                     const errCount = Number(h.system_errors_count || 0);
                     const latestErr = String(h.latest_system_error || '').trim();
                     const errSub = errCount > 0 && latestErr
@@ -4815,23 +4818,23 @@
             } catch (e) { console.error(e); }
         }
 
-        // ── SEPAY RECONCILE & REFUND ──
-        function toggleSepayReconcilePanel() {
-            const box = document.getElementById('sepayReconcileBox');
+        // ── THUEAPIBANK TPBANK RECONCILE & REFUND ──
+        function toggleBankReconcilePanel() {
+            const box = document.getElementById('bankReconcileBox');
             if (!box) return;
             const willOpen = box.classList.contains('hidden');
             box.classList.toggle('hidden');
-            if (willOpen) loadSepayReconciliation();
+            if (willOpen) loadBankReconciliation();
         }
 
-        async function loadSepayReconciliation() {
-            const el = document.getElementById('sepayReconcileList');
+        async function loadBankReconciliation() {
+            const el = document.getElementById('bankReconcileList');
             if (!el) return;
-            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê SePay mới nhất...</div>';
+            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê TPBank từ ThueAPIBank.vn...</div>';
             try {
-                const res = await fetch('/api/admin/sepay/transactions');
+                const res = await fetch('/api/admin/bank/transactions');
                 const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải giao dịch SePay');
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải giao dịch TPBank');
                 const txs = data.transactions || [];
                 if (!txs.length) {
                     el.innerHTML = '<div class="py-4 text-center text-slate-400">Không có giao dịch gần đây.</div>';
@@ -4840,21 +4843,26 @@
                 el.innerHTML = `
                     <table class="w-full text-left border-collapse">
                         <thead><tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
-                            <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Số Tiền Vào</th><th class="py-2 px-3">Nội Dung</th><th class="py-2 px-3">Đối Soát Đơn</th>
+                            <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Biến Động</th><th class="py-2 px-3">Nội Dung</th><th class="py-2 px-3">Đối Soát Đơn</th>
                         </tr></thead>
                         <tbody class="divide-y divide-slate-800/60">
-                            ${txs.map(t => `
+                            ${txs.map(t => {
+                                const isIn = Number(t.amount_in || 0) > 0;
+                                const amtStr = isIn ? `+${formatVND(t.amount_in)}` : `-${formatVND(t.amount_out || 0)}`;
+                                const amtCls = isIn ? 'text-emerald-400' : 'text-rose-400';
+                                return `
                                 <tr>
                                     <td class="py-2 px-3 font-mono font-bold">${escapeAdminHtml(t.tx_id)}</td>
                                     <td class="py-2 px-3 font-mono text-[11px] text-slate-400">${escapeAdminHtml(t.transaction_date)}</td>
-                                    <td class="py-2 px-3 text-right font-mono font-black text-emerald-400">${formatVND(t.amount_in)}</td>
+                                    <td class="py-2 px-3 text-right font-mono font-black ${amtCls}">${amtStr}</td>
                                     <td class="py-2 px-3 text-slate-300 max-w-xs truncate">${escapeAdminHtml(t.content)}</td>
                                     <td class="py-2 px-3">${t.reconciled
                                         ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER_${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`
-                                        : '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>'
+                                        : (isIn ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-bold">Tiền ra</span>')
                                     }</td>
                                 </tr>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </tbody>
                     </table>
                 `;
@@ -5259,7 +5267,7 @@
                     mg.innerHTML = `
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Bot &amp; Token</div><div class="font-black text-white">${escapeAdminHtml(b.username)}</div><div class="font-mono text-[10px] text-slate-400">${escapeAdminHtml(b.token_masked)}</div></div>
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Users / Đơn Bot</div><div class="font-black text-white">${b.users_count || 0} user · ${b.bot_orders_done || 0}/${b.bot_orders_total || 0} đơn</div><div class="text-[11px] text-emerald-400 font-bold">${formatVND(b.bot_revenue)}</div></div>
-                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Tin nhắn / Đã chặn</div><div class="font-black text-white">${b.messages_handled || 0} xử lý · ${b.commands_blocked_count || 0} chặn</div><div class="text-[11px] text-slate-400">Quét SePay: ${b.sepay_scan_count || 0} lần</div></div>
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Tin nhắn / Đã chặn</div><div class="font-black text-white">${b.messages_handled || 0} xử lý · ${b.commands_blocked_count || 0} chặn</div><div class="text-[11px] text-slate-400">Quét TPBank: ${b.bank_scan_count || 0} lần</div></div>
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Worker &amp; Lỗi</div><div class="font-bold text-slate-200 truncate">${b.last_bot_error ? escapeAdminHtml(b.last_bot_error) : '🟢 Không có lỗi'}</div><div class="text-[10px] text-slate-400 mt-0.5">Sync: ${b.last_sync_at ? String(b.last_sync_at).substring(11, 19) : '---'}</div></div>
                     `;
                 }

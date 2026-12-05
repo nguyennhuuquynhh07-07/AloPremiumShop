@@ -30,8 +30,8 @@ PAYMENT_WINDOW_SECONDS = 300
 AUTO_ACTIVATE_WINDOW_SECONDS = 1800  # 30 phút ân hạn tự động kích hoạt nếu khách chuyển chậm vài phút
 _processing_orders = set()
 _processing_lock = threading.Lock()
-_sepay_fetch_lock = threading.Lock()
-_sepay_scan_lock = threading.Lock()
+_bank_fetch_lock = threading.Lock()
+_bank_scan_lock = threading.Lock()
 
 
 def _resolve_dns_url() -> str:
@@ -310,7 +310,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 studio_link=studio_url
             )
         elif product_key == "filter_topup":
-            # Gói nạp thêm lượt Filter AI (7k/17k/33k) - đối soát tự động SePay và Admin cộng lượt trực tiếp
+            # Gói nạp thêm lượt Filter AI (7k/17k/33k) - đối soát tự động TPBank và Admin cộng lượt trực tiếp
             db.update_order(
                 order_id,
                 status="done",
@@ -729,92 +729,164 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  CƠ CHẾ QUÉT THANH TOÁN SEPAY SIÊU TỐC (DÙNG CHUNG WEB & BOT)
+#  CƠ CHẾ QUÉT THANH TOÁN TPBANK QUA THUEAPIBANK.VN (DÙNG CHUNG WEB & BOT)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 import time
 import httpx
 
-_SEPAY_CACHE = {
+_BANK_CACHE = {
     "timestamp": 0,
     "transactions": []
 }
 
-def fetch_sepay_transactions(force_refresh: bool = False) -> list:
-    """Tải danh sách 20 giao dịch mới nhất từ SePay API, có bộ nhớ đệm 3s và khóa chống gọi trùng"""
-    token = getattr(config, "SEPAY_API_TOKEN", "")
+
+def _parse_thueapibank_perform_date(perform_date: str, fallback_date: str = "") -> str:
+    raw = str(perform_date or "").strip()
+    if raw:
+        try:
+            dt = datetime.strptime(raw, "%d-%m-%Y %H:%M:%S")
+            return dt.strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+    return raw or str(fallback_date or "").strip()
+
+
+def _normalize_thueapibank_tx(item: dict) -> dict | None:
+    if not isinstance(item, dict):
+        return None
+    tx_id = str(item.get("id") or item.get("reference") or "").strip()
+    if not tx_id:
+        return None
+
+    raw_amt = str(item.get("amount") or "0").replace(",", "").strip()
+    try:
+        amt_val = float(raw_amt or 0)
+    except (ValueError, TypeError):
+        amt_val = 0.0
+
+    indicator = str(item.get("creditDebitIndicator") or "").strip().upper()
+    is_credit = indicator == "CRDT"
+
+    arrangement = str(item.get("arrangementId") or "").strip()
+    acct_no = arrangement.split(",")[0].strip() if arrangement else ""
+    if not acct_no:
+        acct_no = str(getattr(config, "ACCOUNT_NO", "") or "").strip()
+
+    tx_date = _parse_thueapibank_perform_date(
+        str(item.get("performDate") or ""),
+        str(item.get("transactionDate") or item.get("bookingDate") or ""),
+    )
+
+    return {
+        "id": tx_id,
+        "reference": str(item.get("reference") or "").strip(),
+        "transaction_date": tx_date,
+        "account_number": acct_no,
+        "amount_in": amt_val if is_credit else 0.0,
+        "amount_out": 0.0 if is_credit else amt_val,
+        "transaction_content": str(item.get("description") or "").strip(),
+        "credit_debit": indicator,
+    }
+
+
+def fetch_bank_transactions(force_refresh: bool = False) -> list:
+    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (có cache 3s & khóa chống gọi trùng)."""
+    token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
     if not token:
         return []
 
-    with _sepay_fetch_lock:
-        now = time.time()
-        if not force_refresh and (now - _SEPAY_CACHE["timestamp"] < 3.0):
-            return _SEPAY_CACHE["transactions"]
+    base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
+    url = f"{base_url}/{token}"
 
-        url = "https://my.sepay.vn/userapi/transactions/list?limit=20"
-        headers = {"Authorization": f"Bearer {token}", "User-Agent": "AloPremiumEngine/2.0"}
+    with _bank_fetch_lock:
+        now = time.time()
+        if not force_refresh and (now - _BANK_CACHE["timestamp"] < 3.0):
+            return _BANK_CACHE["transactions"]
+
+        headers = {"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
         try:
             t_sec = float(db.get_system_settings().get("api_timeout_seconds", 8) or 8)
             t_sec = max(3.0, min(30.0, t_sec))
         except Exception:
-            t_sec = 6.0
+            t_sec = 8.0
 
         t0 = time.perf_counter()
         try:
             with httpx.Client(timeout=t_sec) as client:
                 r = client.get(url, headers=headers)
                 ms = (time.perf_counter() - t0) * 1000.0
+                parsed_json = None
+                err_txt = ""
+                if r.status_code == 200:
+                    try:
+                        parsed_json = r.json()
+                    except Exception as je:
+                        err_txt = f"JSON parse error: {je}"
+                else:
+                    err_txt = f"HTTP {r.status_code}: {r.text[:160]}"
+
+                raw_list = parsed_json.get("transactionInfos", []) if isinstance(parsed_json, dict) else []
+                is_ok = (r.status_code == 200) and isinstance(parsed_json, dict) and isinstance(raw_list, list)
+                if r.status_code == 200 and not is_ok and not err_txt:
+                    err_txt = "Unexpected JSON schema from thueapibank.vn"
+
                 try:
                     import admin_security as adm_sec
                     adm_sec.record_api_call(
-                        service="sepay_api",
+                        service="thueapibank_api",
                         method="GET",
-                        endpoint="/userapi/transactions/list",
+                        endpoint="/historyapitpb/***",
                         status_code=r.status_code,
                         latency_ms=ms,
-                        ok=(r.status_code == 200),
-                        error="" if r.status_code == 200 else r.text[:160],
+                        ok=is_ok,
+                        error=err_txt[:160],
                     )
                     adm_sec.update_bot_runtime(
-                        last_sepay_scan_at=datetime.now().isoformat(),
-                        _inc_sepay_scan=True,
-                        sepay_last_error="" if r.status_code == 200 else f"HTTP {r.status_code}",
+                        last_bank_scan_at=datetime.now().isoformat(),
+                        _inc_bank_scan=True,
+                        bank_last_error="" if is_ok else (err_txt[:180] or f"HTTP {r.status_code}"),
                     )
                 except Exception:
                     pass
-                if r.status_code == 200:
-                    txs = r.json().get("transactions", [])
-                    _SEPAY_CACHE["timestamp"] = time.time()
-                    _SEPAY_CACHE["transactions"] = txs
-                    return txs
-                logger.warning(f"SePay API returned HTTP {r.status_code}: {r.text[:200]}")
+
+                if is_ok:
+                    normalized = []
+                    for raw_it in raw_list:
+                        ntx = _normalize_thueapibank_tx(raw_it)
+                        if ntx:
+                            normalized.append(ntx)
+                    _BANK_CACHE["timestamp"] = time.time()
+                    _BANK_CACHE["transactions"] = normalized
+                    return normalized
+                logger.warning(f"ThueAPIBank API issue: {err_txt[:200]}")
         except Exception as e:
             ms = (time.perf_counter() - t0) * 1000.0
             try:
                 import admin_security as adm_sec
                 adm_sec.record_api_call(
-                    service="sepay_api",
+                    service="thueapibank_api",
                     method="GET",
-                    endpoint="/userapi/transactions/list",
+                    endpoint="/historyapitpb/***",
                     status_code=None,
                     latency_ms=ms,
                     ok=False,
                     error=str(e),
                 )
-                adm_sec.update_bot_runtime(sepay_last_error=str(e)[:200])
+                adm_sec.update_bot_runtime(bank_last_error=str(e)[:200])
             except Exception:
                 pass
-            logger.warning(f"Error fetching SePay transactions: {e}")
-        return _SEPAY_CACHE.get("transactions", [])
+            logger.warning(f"Error fetching ThueAPIBank transactions: {e}")
+        return _BANK_CACHE.get("transactions", [])
 
 
-def get_sepay_reconciliation_list() -> list[dict]:
-    """Lấy danh sách 20 giao dịch SePay gần nhất và đối chiếu với đơn hàng/used_tx thực tế."""
-    txs = fetch_sepay_transactions(force_refresh=True)
+def get_bank_reconciliation_list() -> list[dict]:
+    """Lấy danh sách 30 giao dịch TPBank gần nhất từ thueapibank.vn và đối chiếu với đơn hàng/used_tx thực tế."""
+    txs = fetch_bank_transactions(force_refresh=True)
     orders = db.get_orders()
     used_tx = db.get_used_tx_ids()
     result = []
-    for tx in (txs or []):
+    for tx in (txs or [])[:30]:
         tx_id = str(tx.get("id", "")).strip()
         used_info = used_tx.get(tx_id) if tx_id else None
         matched_oid = used_info.get("order_id") if isinstance(used_info, dict) else None
@@ -909,9 +981,9 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
             logger.warning("Could not send buyer payment review alert for %s", order_id)
 
 
-def _scan_and_register_sepay_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
-    """Quét SePay và ghi nhận giao dịch đồng bộ dưới khóa luồng (không giữ khóa qua await)."""
-    with _sepay_scan_lock:
+def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
+    """Quét giao dịch TPBank qua thueapibank.vn và ghi nhận giao dịch đồng bộ dưới khóa luồng."""
+    with _bank_scan_lock:
         db.recover_order_payments()
         orders = db.get_orders()
         candidates = [
@@ -921,7 +993,7 @@ def _scan_and_register_sepay_sync(force_refresh: bool = False) -> list[tuple[str
         if not candidates:
             return []
 
-        transactions = fetch_sepay_transactions(force_refresh=force_refresh)
+        transactions = fetch_bank_transactions(force_refresh=force_refresh)
         used_ids = db.get_used_tx_ids()
         matched_actions = []
         for tx in transactions:
@@ -929,6 +1001,8 @@ def _scan_and_register_sepay_sync(force_refresh: bool = False) -> list[tuple[str
             try:
                 amount = float(tx.get("amount_in") or 0)
             except (ValueError, TypeError):
+                continue
+            if amount <= 0:
                 continue
             if not tx_id or tx_id in used_ids:
                 continue
@@ -947,13 +1021,13 @@ def _scan_and_register_sepay_sync(force_refresh: bool = False) -> list[tuple[str
         return matched_actions
 
 
-async def check_sepay_payments(bot=None, order_id=None, force_refresh: bool = False) -> None:
+async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = False) -> None:
     if order_id:
         cur_order = db.get_order(order_id)
         if cur_order and cur_order.get("status") in ("done", "paid_review"):
             return
 
-    matched_actions = await asyncio.to_thread(_scan_and_register_sepay_sync, force_refresh)
+    matched_actions = await asyncio.to_thread(_scan_and_register_bank_sync, force_refresh)
     for matched_oid, act in matched_actions:
         await process_registered_payment(bot, matched_oid, act)
 

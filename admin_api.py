@@ -5,7 +5,7 @@ admin_api.py – Các API Backend cho Super Admin Control Center:
 - Website Management (SEO, Nội dung, Bảo trì, Sản phẩm/Tính năng ON-OFF)
 - Bot Management (Trạng thái live Telegram, kiểm soát vận hành, Auto-reply, Logs)
 - Users Detail & CSKH Notes
-- Orders & SePay Reconciliation + Refund Audit
+- Orders & TPBank (ThueAPIBank) Reconciliation + Refund Audit
 - API Integrations Telemetry, Probe & Timeout/Retry Config
 - Database Management (Stats, Backup .zip, Multi-step Verified Restore)
 - System Settings & Activity/System Logs
@@ -121,30 +121,32 @@ def _probe_external_api(service: str) -> dict:
                 "detail": str(e)[:200],
             }
 
-    if svc == "sepay":
-        token = str(getattr(config, "SEPAY_API_TOKEN", "") or "").strip()
+    if svc == "bank":
+        token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
         if not token:
-            return {"service": "sepay_api", "name": "SePay Bank API", "ok": False, "status_code": None, "latency_ms": 0, "detail": "Chưa cấu hình SEPAY_API_TOKEN"}
+            return {"service": "thueapibank_api", "name": "ThueAPIBank TPBank API", "ok": False, "status_code": None, "latency_ms": 0, "detail": "Chưa cấu hình THUEAPIBANK_TOKEN"}
+        base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
         try:
             with httpx.Client(timeout=8.0) as client:
                 r = client.get(
-                    "https://my.sepay.vn/userapi/transactions/list?limit=1",
-                    headers={"Authorization": f"Bearer {token}", "User-Agent": "AloPremiumAdmin/2.0"},
+                    f"{base_url}/{token}",
+                    headers={"Accept": "application/json", "User-Agent": "AloPremiumAdmin/2.0"},
                 )
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            adm_sec.record_api_call(service="sepay_api", method="GET", endpoint="/userapi/transactions/list?limit=1", status_code=r.status_code, latency_ms=ms, ok=(r.status_code == 200), error="" if r.status_code == 200 else r.text[:120])
+            ok_probe = r.status_code == 200 and isinstance(r.json().get("transactionInfos"), list)
+            adm_sec.record_api_call(service="thueapibank_api", method="GET", endpoint="/historyapitpb/***", status_code=r.status_code, latency_ms=ms, ok=ok_probe, error="" if ok_probe else r.text[:120])
             return {
-                "service": "sepay_api",
-                "name": "SePay Bank API",
-                "ok": r.status_code == 200,
+                "service": "thueapibank_api",
+                "name": "ThueAPIBank TPBank API",
+                "ok": ok_probe,
                 "status_code": r.status_code,
                 "latency_ms": ms,
-                "detail": "Kết nối ngân hàng ổn định (HTTP 200)" if r.status_code == 200 else f"HTTP {r.status_code}",
+                "detail": "Kết nối TPBank qua ThueAPIBank ổn định (HTTP 200)" if ok_probe else f"HTTP {r.status_code}",
             }
         except Exception as e:
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            adm_sec.record_api_call(service="sepay_api", method="GET", endpoint="/userapi/transactions/list?limit=1", status_code=None, latency_ms=ms, ok=False, error=str(e))
-            return {"service": "sepay_api", "name": "SePay Bank API", "ok": False, "status_code": None, "latency_ms": ms, "detail": str(e)[:200]}
+            adm_sec.record_api_call(service="thueapibank_api", method="GET", endpoint="/historyapitpb/***", status_code=None, latency_ms=ms, ok=False, error=str(e))
+            return {"service": "thueapibank_api", "name": "ThueAPIBank TPBank API", "ok": False, "status_code": None, "latency_ms": ms, "detail": str(e)[:200]}
 
     if svc == "telegram":
         bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
@@ -252,8 +254,8 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                     "online": bool(web_server.BOT_INSTANCE is not None and bot_rt.get("polling_active")),
                     "username": bot_rt.get("bot_username", "@AloPremiumShop_Bot"),
                     "started_at": bot_rt.get("started_at"),
-                    "last_sepay_scan_at": bot_rt.get("last_sepay_scan_at"),
-                    "sepay_scan_count": bot_rt.get("sepay_scan_count", 0),
+                    "last_bank_scan_at": bot_rt.get("last_bank_scan_at"),
+                    "bank_scan_count": bot_rt.get("bank_scan_count", 0),
                     "messages_handled": bot_rt.get("messages_handled", 0),
                 },
                 "database": {
@@ -268,7 +270,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 },
                 "apis": {
                     "locket": _svc_status("locket_api", bool(getattr(config, "SECRET_KEY", ""))),
-                    "sepay": _svc_status("sepay_api", bool(getattr(config, "SEPAY_API_TOKEN", ""))),
+                    "bank": _svc_status("thueapibank_api", bool(getattr(config, "THUEAPIBANK_TOKEN", ""))),
                     "telegram": _svc_status("telegram_api", bool(web_server.BOT_INSTANCE is not None)),
                 },
                 "active_users_24h": len(active_uids_24h),
@@ -318,7 +320,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         bot_done = [o for o in bot_orders if o.get("status") == "done"]
         bot_logs = [
             l for l in adm_sec.get_system_logs(limit=150)
-            if any(k in (l.get("logger", "") + " " + l.get("message", "")).lower() for k in ("bot", "telegram", "sepay", "handler", "sync"))
+            if any(k in (l.get("logger", "") + " " + l.get("message", "")).lower() for k in ("bot", "telegram", "thueapibank", "bank", "handler", "sync"))
         ][:40]
 
         commands_catalog = [
@@ -347,9 +349,9 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "token_masked": adm_sec.mask_secret(getattr(config, "BOT_TOKEN", ""), 5, 4),
                 "admin_ids_count": len(getattr(config, "ADMIN_IDS", [])),
                 "started_at": rt.get("started_at"),
-                "last_sepay_scan_at": rt.get("last_sepay_scan_at"),
-                "sepay_scan_count": rt.get("sepay_scan_count", 0),
-                "sepay_last_error": rt.get("sepay_last_error", ""),
+                "last_bank_scan_at": rt.get("last_bank_scan_at"),
+                "bank_scan_count": rt.get("bank_scan_count", 0),
+                "bank_last_error": rt.get("bank_last_error", ""),
                 "last_sync_at": rt.get("last_sync_at"),
                 "sync_error_count": rt.get("sync_error_count", 0),
                 "messages_handled": rt.get("messages_handled", 0),
@@ -408,12 +410,12 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         })
         return True
 
-    if path == "/api/admin/sepay/transactions":
+    if path == "/api/admin/bank/transactions":
         actor = handler._require_permission("orders_refund", params=params)
         if not actor:
             return True
         try:
-            txs = order_service.get_sepay_reconciliation_list()
+            txs = order_service.get_bank_reconciliation_list()
             unmatched = [t for t in txs if not t.get("reconciled") and float(t.get("amount_in") or 0) > 0]
             handler._send_json(200, {
                 "ok": True,
@@ -422,7 +424,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "unmatched_count": len(unmatched),
             })
         except Exception as e:
-            handler._send_json(500, {"ok": False, "error": f"Không thể tải giao dịch SePay: {e}"})
+            handler._send_json(500, {"ok": False, "error": f"Không thể tải giao dịch TPBank: {e}"})
         return True
 
     if path == "/api/admin/integrations":
@@ -443,12 +445,12 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                     "configured": bool(getattr(config, "SECRET_KEY", "")),
                 },
                 {
-                    "id": "sepay",
-                    "name": "SePay Bank Webhook & Polling",
-                    "base_url": "https://my.sepay.vn/userapi",
-                    "key_masked": adm_sec.mask_secret(getattr(config, "SEPAY_API_TOKEN", ""), 4, 4),
-                    "configured": bool(getattr(config, "SEPAY_API_TOKEN", "")),
-                    "webhook_path": "/api/sepay/webhook",
+                    "id": "bank",
+                    "name": "ThueAPIBank.vn (TPBank Auto Polling)",
+                    "base_url": getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb"),
+                    "key_masked": adm_sec.mask_secret(getattr(config, "THUEAPIBANK_TOKEN", ""), 4, 4),
+                    "configured": bool(getattr(config, "THUEAPIBANK_TOKEN", "")),
+                    "webhook_path": "Polling tự động qua API",
                 },
                 {
                     "id": "telegram",

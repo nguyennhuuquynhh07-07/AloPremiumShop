@@ -59,7 +59,11 @@ ACCOUNT_NAME = os.getenv("ACCOUNT_HOLDER", "").strip()
 ACCOUNT_HOLDER = ACCOUNT_NAME
 PRICE_VND = int(os.getenv("PRICE_VND", "200000"))
 AUTO_APPROVE = os.getenv("AUTO_APPROVE", "False").lower() in ("true", "1", "yes")
-SEPAY_API_TOKEN = _required_env("SEPAY_API_TOKEN")
+THUEAPIBANK_TOKEN = os.getenv("THUEAPIBANK_TOKEN", "").strip()
+THUEAPIBANK_API_URL = (
+    os.getenv("THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb")
+    or "https://thueapibank.vn/historyapitpb"
+).strip().rstrip("/")
 
 # ============================================================
 #  3. CẤU HÌNH API CTV (locket.2707226.xyz) - GÓI LOCKET & SPOTIFY

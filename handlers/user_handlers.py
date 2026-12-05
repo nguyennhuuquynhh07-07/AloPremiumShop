@@ -1076,9 +1076,9 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
         await checking_msg.delete()
 
-        # Tạo ảnh QR VietQR chuẩn
+        # Tạo ảnh QR VietQR chuẩn PNG (nội bộ, không phụ thuộc cổng ngoài)
         transfer_memo = f"ORDER_{order_id}"
-        qr_url = utils.get_vietqr_url(final_price, transfer_memo)
+        qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
         bank_id = getattr(config, "BANK_ID", "TPB")
         account_no = getattr(config, "ACCOUNT_NO", "")
         account_name = getattr(config, "ACCOUNT_NAME", "")
@@ -1153,9 +1153,9 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     await query.answer("Đang kiểm tra giao dịch…")
 
-    from order_service import check_sepay_payments
+    from order_service import check_bank_payments
     try:
-        await check_sepay_payments(ctx.bot, order_id)
+        await check_bank_payments(ctx.bot, order_id)
     except Exception:
         logger.warning("Could not check payment for %s", order_id)
     order = db.get_order(order_id)
@@ -1238,7 +1238,7 @@ async def cb_ai_studio_opt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     )
 
     transfer_memo = f"ORDER_{order_id}"
-    qr_url = utils.get_vietqr_url(final_price, transfer_memo)
+    qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
@@ -1315,7 +1315,7 @@ async def cb_buy_studio(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     db.update_order(sub_order_id, expected_statuses=("pending",), status="waiting_payment")
 
     transfer_memo = f"ORDER_{sub_order_id}"
-    qr_url = utils.get_vietqr_url(studio_price, transfer_memo)
+    qr_url = utils.generate_vietqr_png(studio_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
@@ -1554,7 +1554,7 @@ async def show_order_details(message, order: dict):
         markup = payment_kb(order_id, applied_coupon=order.get("discount_code"))
         try:
             await message.reply_photo(
-                utils.get_vietqr_url(order["price"], memo), caption=text,
+                utils.generate_vietqr_png(order["price"], memo), caption=text,
                 parse_mode=ParseMode.HTML, reply_markup=markup,
             )
             return
@@ -2306,7 +2306,7 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
     ctx.user_data.pop("waiting_coupon_order", None)
 
     transfer_memo = f"ORDER_{order_id}"
-    qr_url = utils.get_vietqr_url(final_price, transfer_memo)
+    qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
     bank_id = getattr(config, "BANK_ID", "TPB")
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")

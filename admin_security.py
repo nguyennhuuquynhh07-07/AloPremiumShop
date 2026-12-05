@@ -41,7 +41,7 @@ VALID_ROLES = (ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_STAFF)
 ALL_MODULES = (
     "analytics",        # Xem tổng quan, biểu đồ, trạng thái hệ thống
     "orders",           # Xem & duyệt/hủy/sửa UID đơn hàng
-    "orders_refund",    # Đánh dấu hoàn tiền / đối soát SePay
+    "orders_refund",    # Đánh dấu hoàn tiền / đối soát TPBank
     "users",            # Xem CRM, lịch sử user, ghi chú CSKH
     "users_ban",        # Khóa / mở khóa tài khoản user
     "website",          # Banner, SEO, nội dung web, bật/tắt sản phẩm/gói/tính năng
@@ -90,9 +90,9 @@ _BOT_RUNTIME: dict = {
     "started_at": None,
     "bot_username": "@AloPremiumShop_Bot",
     "polling_active": False,
-    "last_sepay_scan_at": None,
-    "sepay_scan_count": 0,
-    "sepay_last_error": "",
+    "last_bank_scan_at": None,
+    "bank_scan_count": 0,
+    "bank_last_error": "",
     "last_sync_at": None,
     "sync_error_count": 0,
     "messages_handled": 0,
@@ -806,8 +806,8 @@ def get_api_logs(service: str = "", limit: int = 80) -> list[dict]:
 def update_bot_runtime(**kwargs):
     with _SEC_LOCK:
         for k, v in kwargs.items():
-            if k == "_inc_sepay_scan":
-                _BOT_RUNTIME["sepay_scan_count"] = int(_BOT_RUNTIME.get("sepay_scan_count", 0)) + 1
+            if k == "_inc_bank_scan":
+                _BOT_RUNTIME["bank_scan_count"] = int(_BOT_RUNTIME.get("bank_scan_count", 0)) + 1
             elif k == "_inc_messages":
                 _BOT_RUNTIME["messages_handled"] = int(_BOT_RUNTIME.get("messages_handled", 0)) + 1
             elif k == "_inc_blocked":

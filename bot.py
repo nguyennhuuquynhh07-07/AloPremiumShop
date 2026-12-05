@@ -155,11 +155,11 @@ logger = logging.getLogger(__name__)
 
 
 
-# ── Luồng quét tự động số dư ngân hàng qua SePay (Techcombank) ───────────────
+# ── Luồng quét tự động số dư ngân hàng TPBank qua ThueAPIBank.vn ────────────────
 
-async def sepay_worker(bot):
+async def bank_worker(bot):
     """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động hủy đơn hết hạn 5 phút"""
-    logger.info("🚀 Luồng SePay worker đã khởi động...")
+    logger.info("🚀 Luồng ThueAPIBank worker đã khởi động...")
     import order_service
     cancel_counter = 0
     while True:
@@ -168,14 +168,14 @@ async def sepay_worker(bot):
             cfg = db.get_system_settings()
             interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 4) or 4)))
             if cfg.get("payments_enabled", True):
-                await order_service.check_sepay_payments(bot)
+                await order_service.check_bank_payments(bot)
             cancel_counter += 1
             if cancel_counter >= 5:
                 cancel_counter = 0
                 await asyncio.to_thread(order_service.cancel_expired_pending_orders)
         except Exception as e:
-            adm_sec.update_bot_runtime(sepay_last_error=str(e)[:200])
-            logger.warning(f"SePay worker loop error: {e}")
+            adm_sec.update_bot_runtime(bank_last_error=str(e)[:200])
+            logger.warning(f"Bank worker loop error: {e}")
         await asyncio.sleep(interval)
 
 async def keep_alive_worker():
@@ -256,9 +256,9 @@ async def post_init(application):
     except Exception:
         adm_sec.update_bot_runtime(started_at=datetime.now().isoformat(), polling_active=True)
 
-    if getattr(config, "SEPAY_API_TOKEN", ""):
-        asyncio.create_task(sepay_worker(application.bot))
-        logger.info("⚡ Đã kích hoạt quét giao dịch tự động SePay.")
+    if getattr(config, "THUEAPIBANK_TOKEN", ""):
+        asyncio.create_task(bank_worker(application.bot))
+        logger.info("⚡ Đã kích hoạt quét giao dịch tự động ThueAPIBank (TPBank).")
 
     asyncio.create_task(keep_alive_worker())
     logger.info("⚡ Đã kích hoạt cơ chế giữ máy chủ Render hoạt động 24/7.")

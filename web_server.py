@@ -5,7 +5,7 @@ Phục vụ:
 2. Tải trực tiếp file .mobileconfig vào Cài đặt iOS (Content-Type: application/x-apple-aspen-config).
 3. API Kiểm tra tài khoản Locket & Spotify trực tiếp trước khi mua.
 4. API Tạo đơn hàng & sinh mã QR VietQR tự động (TPBank).
-5. API Tra cứu trạng thái đơn & tự động kích hoạt khi nhận tiền (Polling SePay & Webhook).
+5. API Tra cứu trạng thái đơn & tự động kích hoạt khi nhận tiền (Polling ThueAPIBank.vn TPBank).
 6. API Reset thiết bị Spotify & Tra cứu lịch sử đơn hàng.
 """
 
@@ -446,8 +446,7 @@ def _resolve_frame_url(raw_url: str) -> str:
 
 
 def _get_masked_vietqr_url(amount: int, add_info: str) -> str:
-    raw = utils.get_vietqr_url(amount=amount, add_info=add_info)
-    return _proxy_media_url(raw) or raw
+    return utils.get_vietqr_url(amount=amount, add_info=add_info)
 
 
 _spotify_reset_lock = threading.Lock()
@@ -1285,50 +1284,39 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(502, {"ok": False, "error": f"Media unavailable: {e_media}"})
             return
 
+        if path == "/api/vietqr":
+            try:
+                amount_v = max(0, int(float(params.get("amount", ["0"])[0] or 0)))
+            except (TypeError, ValueError):
+                amount_v = 0
+            memo_v = str(params.get("des", [""])[0] or "").strip()[:50]
+            try:
+                png_bytes = utils.generate_vietqr_png(amount_v, memo_v).getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(png_bytes)))
+                self.send_header("Cache-Control", "public, max-age=300")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(png_bytes)
+            except Exception as e_qr:
+                self._send_json(500, {"ok": False, "error": f"VietQR error: {e_qr}"})
+            return
+
         if path == "/api/donate_qr":
-            bank_id = getattr(config, "BANK_ID", "TPB")
-            acc_no = getattr(config, "ACCOUNT_NO", "34528022007")
-            cache_k = f"donate_qr:{bank_id}:{acc_no}"
-            now = time.time()
-            with _MEDIA_CACHE_LOCK:
-                cached = _MEDIA_CACHE.get(cache_k)
-                if cached and (now - cached[0]) < 3600:
-                    c_type, c_bytes = cached[1], cached[2]
-                    self.send_response(200)
-                    self.send_header("Content-Type", c_type)
-                    self.send_header("Content-Length", str(len(c_bytes)))
-                    self.send_header("Cache-Control", "public, max-age=3600")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self._send_cors_headers()
-                    self.end_headers()
-                    self.wfile.write(c_bytes)
-                    return
-            urls = [
-                f"https://qr.sepay.vn/img?bank={urllib.parse.quote(bank_id)}&acc={urllib.parse.quote(acc_no)}&template=compact&des=UNG%20HO%20SHOP",
-                f"https://img.vietqr.io/image/{urllib.parse.quote(bank_id)}-{urllib.parse.quote(acc_no)}-compact2.png?addInfo=UNG%20HO%20SHOP",
-            ]
-            for u in urls:
-                try:
-                    req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
-                    with urllib.request.urlopen(req, timeout=8) as resp:
-                        if resp.status == 200:
-                            c_type = (resp.headers.get("Content-Type") or "image/png").split(";")[0].strip().lower()
-                            data = resp.read(2 * 1024 * 1024)
-                            if c_type.startswith("image/") and data:
-                                with _MEDIA_CACHE_LOCK:
-                                    _MEDIA_CACHE[cache_k] = (now, c_type, data)
-                                self.send_response(200)
-                                self.send_header("Content-Type", c_type)
-                                self.send_header("Content-Length", str(len(data)))
-                                self.send_header("Cache-Control", "public, max-age=3600")
-                                self.send_header("X-Content-Type-Options", "nosniff")
-                                self._send_cors_headers()
-                                self.end_headers()
-                                self.wfile.write(data)
-                                return
-                except Exception:
-                    continue
-            self._send_json(502, {"ok": False, "error": "Donate QR temporarily unavailable"})
+            try:
+                png_bytes = utils.generate_vietqr_png(0, "UNG HO SHOP").getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(png_bytes)))
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(png_bytes)
+            except Exception as e_dn:
+                self._send_json(500, {"ok": False, "error": f"Donate QR error: {e_dn}"})
             return
 
         if path == "/api/default_symbol":
@@ -1868,24 +1856,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "Không tìm thấy đơn hàng"})
                 return
 
-            from order_service import payment_deadline, auto_activate_deadline, check_sepay_payments
+            from order_service import payment_deadline, auto_activate_deadline, check_bank_payments
             auto_dl = auto_activate_deadline(order)
             if (
                 order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled")
-                and getattr(config, "SEPAY_API_TOKEN", "")
+                and getattr(config, "THUEAPIBANK_TOKEN", "")
                 and (force_check or (auto_dl is not None and time.time() < auto_dl))
             ):
                 try:
                     if BOT_LOOP and BOT_LOOP.is_running():
                         fut = asyncio.run_coroutine_threadsafe(
-                            check_sepay_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check),
+                            check_bank_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check),
                             BOT_LOOP,
                         )
                         fut.result(timeout=7)
                     else:
-                        asyncio.run(check_sepay_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check))
+                        asyncio.run(check_bank_payments(BOT_INSTANCE, order_id=order_id, force_refresh=force_check))
                 except Exception as e_chk:
-                    logger.warning(f"On-demand SePay check for {order_id} error: {e_chk}")
+                    logger.warning(f"On-demand ThueAPIBank check for {order_id} error: {e_chk}")
                 order = db.get_order(order_id) or order
 
             deadline = payment_deadline(order)
@@ -2668,7 +2656,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "account_holder": getattr(config, "ACCOUNT_NAME", getattr(config, "ACCOUNT_HOLDER", "NGUYEN NHU QUYNH")),
                     "bot_username": "@AloPremiumShop_Bot",
                     "domain": getattr(config, "WEBSITE_URL", "https://alopremium.shop"),
-                    "sepay_connected": bool(getattr(config, "SEPAY_API_TOKEN", "")),
+                    "bank_api_connected": bool(getattr(config, "THUEAPIBANK_TOKEN", "")),
                     "api_base_url": getattr(config, "API_BASE_URL", "https://locket.2707226.xyz"),
                     "dns_combo_url": getattr(config, "DNS_COMBO_URL", "https://doh.2707226.xyz/alopremiumshop"),
                     "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
@@ -3324,62 +3312,67 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # API Admin: Kiểm tra kết nối SePay Live API & VietQR
-        if path == "/api/admin/test_sepay":
+        # API Admin: Kiểm tra kết nối ThueAPIBank TPBank Live API & VietQR
+        if path == "/api/admin/test_bank":
             if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
-            sepay_token = getattr(config, "SEPAY_API_TOKEN", "").strip()
-            qr_url = utils.get_vietqr_url(10000, "TEST_SEPAY_OK")
-            if not sepay_token:
+            bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+            base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
+            qr_url = utils.get_vietqr_url(10000, "TEST_BANK_OK")
+            if not bank_token:
                 self._send_json(200, {
                     "ok": False,
-                    "sepay_ok": False,
+                    "bank_ok": False,
                     "qr_url": qr_url,
-                    "error": "Chưa cấu hình SEPAY_API_TOKEN trong biến môi trường!",
+                    "error": "Chưa cấu hình THUEAPIBANK_TOKEN trong biến môi trường!",
                 })
                 return
             try:
+                from order_service import _normalize_thueapibank_tx
                 with httpx.Client(timeout=8.0) as client:
                     sp_res = client.get(
-                        "https://my.sepay.vn/userapi/transactions/list?limit=5",
-                        headers={"Authorization": f"Bearer {sepay_token}", "User-Agent": "AloPremiumEngine/2.0"}
+                        f"{base_url}/{bank_token}",
+                        headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"},
                     )
                     if sp_res.status_code != 200:
                         self._send_json(200, {
                             "ok": False,
-                            "sepay_ok": False,
+                            "bank_ok": False,
                             "http_status": sp_res.status_code,
                             "qr_url": qr_url,
-                            "error": f"SePay API trả về mã HTTP {sp_res.status_code}",
+                            "error": f"ThueAPIBank API trả về mã HTTP {sp_res.status_code}",
                         })
                         return
-                    txs = sp_res.json().get("transactions", []) or []
-                    sample = [
-                        {
-                            "id": str(tx.get("id", "")),
-                            "date": str(tx.get("transaction_date", "")),
-                            "amount_in": tx.get("amount_in", 0),
-                            "content": str(tx.get("transaction_content", ""))[:80],
-                        }
-                        for tx in txs[:5]
-                    ]
-                    self._audit_admin("test_sepay", "api_ops", "sepay_api", {"tx_count": len(txs)}, result="ok")
+                    raw_txs = sp_res.json().get("transactionInfos", []) or []
+                    sample = []
+                    for raw_t in raw_txs[:5]:
+                        ntx = _normalize_thueapibank_tx(raw_t)
+                        if ntx:
+                            sample.append({
+                                "id": ntx["id"],
+                                "date": ntx["transaction_date"],
+                                "amount_in": ntx["amount_in"],
+                                "amount_out": ntx["amount_out"],
+                                "credit_debit": ntx["credit_debit"],
+                                "content": ntx["transaction_content"][:80],
+                            })
+                    self._audit_admin("test_bank", "api_ops", "thueapibank_api", {"tx_count": len(raw_txs)}, result="ok")
                     self._send_json(200, {
                         "ok": True,
-                        "sepay_ok": True,
+                        "bank_ok": True,
                         "http_status": 200,
-                        "tx_count": len(txs),
+                        "tx_count": len(raw_txs),
                         "recent_transactions": sample,
                         "qr_url": qr_url,
-                        "message": f"SePay Live 200 OK · Nhận {len(txs)} giao dịch gần nhất!",
+                        "message": f"ThueAPIBank TPBank 200 OK · Đọc được {len(raw_txs)} giao dịch!",
                     })
             except Exception as e_sp:
-                self._audit_admin("test_sepay", "api_ops", "sepay_api", {"error": str(e_sp)}, result="error")
+                self._audit_admin("test_bank", "api_ops", "thueapibank_api", {"error": str(e_sp)}, result="error")
                 self._send_json(200, {
                     "ok": False,
-                    "sepay_ok": False,
+                    "bank_ok": False,
                     "qr_url": qr_url,
-                    "error": f"Lỗi kết nối SePay API: {e_sp}",
+                    "error": f"Lỗi kết nối ThueAPIBank API: {e_sp}",
                 })
             return
 
@@ -5189,99 +5182,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e)})
             return
 
-        # 4. Webhook SePay (Bảo mật 5 lớp tuyệt đối: Xác thực 2 chiều với API Ngân hàng SePay)
-        if path in ("/sepay/webhook", "/api/sepay/webhook"):
-            client_ip = self.client_address[0] if hasattr(self, 'client_address') else 'unknown'
-            auth_header = self.headers.get("Authorization", "")
-            expected_token = getattr(config, "SEPAY_API_TOKEN", "").strip()
-
-            # Lớp 1: Bắt buộc xác thực bí mật SePay API Token trong Header Authorization
-            accepted_headers = (f"Apikey {expected_token}", f"Bearer {expected_token}", expected_token)
-            if not expected_token or not any(
-                hmac.compare_digest(auth_header.encode(), value.encode()) for value in accepted_headers
-            ):
-                logger.warning(f"🚨 [CẢNH BÁO BẢO MẬT] Phát hiện request giả mạo webhook SePay từ IP: {client_ip}!")
-                self._send_json(401, {"ok": False, "error": "Unauthorized: Invalid SePay authentication token"})
-                return
-
-            # Lớp 2: Kiểm tra số tài khoản nhận tiền phải là tài khoản chính chủ của shop
-            account_num = str(body.get("accountNumber", "")).strip()
-            shop_acc = str(getattr(config, "ACCOUNT_NO", "34528022007")).strip()
-            if account_num and shop_acc and account_num != shop_acc:
-                logger.warning(f"🚨 Webhook SePay sai tài khoản nhận tiền: {account_num} != {shop_acc}")
-                self._send_json(400, {"ok": False, "error": "Invalid recipient account"})
-                return
-
-            # Lớp 3: Chiều giao dịch phải là tiền vào ('in')
-            transfer_type = str(body.get("transferType", "in")).lower()
-            if transfer_type != "in":
-                self._send_json(200, {"success": True, "message": "Ignored outgoing transfer"})
-                return
-
-            from order_service import payment_matches_order, register_verified_payment, process_registered_payment
-            tx_id = str(body.get("id", "")).strip()
-            if not tx_id or not tx_id.isascii() or not tx_id.isdecimal():
-                self._send_json(400, {"ok": False, "error": "Invalid transaction ID"})
-                return
-            if db.is_tx_used(tx_id):
-                db.recover_order_payments()
-                self._send_json(200, {"success": True, "message": "Transaction already recorded"})
-                return
-            try:
-                amount_in = float(body.get("transferAmount") or 0)
-            except (ValueError, TypeError):
-                self._send_json(400, {"ok": False, "error": "Invalid transfer amount"})
-                return
-
-            matches = [
-                order for order in db.get_orders().values()
-                if order and order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled", "rejected")
-                and payment_matches_order(order, account_num, str(body.get("content", "")), amount_in)
-            ]
-            if len(matches) != 1:
-                self._send_json(200, {"success": True, "message": "No unique matching order"})
-                return
-            matched_order = matches[0]
-            matched_order_id = matched_order["order_id"]
-
-            # Lớp 5: XÁC THỰC 2 CHIỀU ĐỘC LẬP VỚI SEPAY API SERVER
-            # Gọi trực tiếp SePay API để kiểm tra xem TPBank thực sự có tiền về hay không!
-            try:
-                v_url = f"https://my.sepay.vn/userapi/transactions/details/{tx_id}"
-                v_req = urllib.request.Request(
-                    v_url,
-                    headers={"Authorization": f"Bearer {expected_token}", "User-Agent": "Mozilla/5.0"}
-                )
-                with urllib.request.urlopen(v_req, timeout=8) as v_res:
-                    if v_res.status == 200:
-                        v_json = json.loads(v_res.read().decode("utf-8"))
-                        real_tx = v_json.get("transaction") or {}
-                        real_acc = str(real_tx.get("account_number", "")).strip()
-                        real_amount = float(real_tx.get("amount_in", 0) or 0)
-                        real_content = str(real_tx.get("transaction_content", "")).upper()
-
-                        if not payment_matches_order(matched_order, real_acc, real_content, real_amount):
-                            self._send_json(403, {"ok": False, "error": "Verification failed: Bank data mismatch"})
-                            return
-                    else:
-                        logger.error(f"🚨 Giao dịch {tx_id} không tìm thấy trên SePay API (Status {v_res.status})")
-                        self._send_json(403, {"ok": False, "error": "Transaction not verified by SePay API"})
-                        return
-            except Exception as e_verify:
-                logger.error(f"🚨 Lỗi gọi SePay API verify: {e_verify}. Chặn kích hoạt để bảo vệ shop!")
-                self._send_json(503, {"ok": False, "error": "Could not verify payment with SePay"})
-                return
-
-            action = register_verified_payment(matched_order, tx_id, real_amount)
-            if action:
-                processing = process_registered_payment(BOT_INSTANCE, matched_order_id, action)
-                if BOT_LOOP and BOT_LOOP.is_running():
-                    asyncio.run_coroutine_threadsafe(processing, BOT_LOOP)
-                else:
-                    asyncio.run(processing)
-            self._send_json(200, {"success": True, "message": "Payment checked"})
-            return
-
         self._send_json(404, {"ok": False, "error": "Endpoint not found"})
 
     def log_message(self, format, *args):
@@ -5313,23 +5213,23 @@ def start_web_server(bot=None, loop=None, port=None):
         ).start()
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
-    # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng SePay autobank dự phòng
-    if bot is None and getattr(config, "SEPAY_API_TOKEN", ""):
-        def _standalone_sepay_worker():
-            from order_service import check_sepay_payments, cancel_expired_pending_orders
+    # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng ThueAPIBank autobank dự phòng
+    if bot is None and getattr(config, "THUEAPIBANK_TOKEN", ""):
+        def _standalone_bank_worker():
+            from order_service import check_bank_payments, cancel_expired_pending_orders
             cnt = 0
             while True:
                 try:
-                    asyncio.run(check_sepay_payments(BOT_INSTANCE))
+                    asyncio.run(check_bank_payments(BOT_INSTANCE))
                     cnt += 1
                     if cnt >= 5:
                         cnt = 0
                         cancel_expired_pending_orders()
                 except Exception as e_sp:
-                    logger.warning(f"Standalone SePay worker error: {e_sp}")
+                    logger.warning(f"Standalone ThueAPIBank worker error: {e_sp}")
                 time.sleep(4)
-        threading.Thread(target=_standalone_sepay_worker, daemon=True).start()
-        logger.info("⚡ Đã khởi chạy SePay autobank worker dự phòng trên Web Server.")
+        threading.Thread(target=_standalone_bank_worker, daemon=True).start()
+        logger.info("⚡ Đã khởi chạy ThueAPIBank autobank worker dự phòng trên Web Server.")
     return server
 
 

@@ -243,18 +243,85 @@ import uuid
 from urllib.parse import quote
 
 
-def get_vietqr_url(amount: int, add_info: str) -> str:
-    """
-    Tạo link ảnh QR chuyển khoản ngân hàng (chuẩn VietQR / NAPAS định dạng PNG).
-    Lưu ý: img.vietqr.io trả về SVG khiến Telegram báo lỗi 'Failed to get HTTP URL content'.
-    qr.sepay.vn tạo ảnh PNG chuẩn VietQR tương thích hoàn hảo với Telegram.
-    """
-    bank_id = getattr(config, "BANK_ID", "TCB")
-    account_no = getattr(config, "ACCOUNT_NO", "")
-    return (
-        f"https://qr.sepay.vn/img?bank={bank_id}&acc={account_no}&template=compact"
-        f"&amount={amount}&des={quote(add_info)}"
+_VIETQR_BANK_BINS = {
+    "TPB": "970423",
+    "TPBANK": "970423",
+    "MB": "970422",
+    "MBBANK": "970422",
+    "VCB": "970436",
+    "VIETCOMBANK": "970436",
+    "TCB": "970407",
+    "TECHCOMBANK": "970407",
+    "ACB": "970416",
+    "BIDV": "970418",
+    "ICB": "970415",
+    "VIETINBANK": "970415",
+    "VPB": "970432",
+    "VPBANK": "970432",
+    "VIB": "970441",
+    "STB": "970403",
+    "SACOMBANK": "970403",
+    "SHB": "970443",
+    "OCB": "970448",
+    "MSB": "970426",
+    "HDB": "970437",
+    "SCB": "970429",
+    "CAKE": "546034",
+    "TIMO": "963388",
+}
+
+
+def _tlv(tag: str, val: str) -> str:
+    return f"{tag}{len(val):02d}{val}"
+
+
+def _crc16_ccitt(data: bytes) -> str:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if (crc & 0x8000) else (crc << 1)
+            crc &= 0xFFFF
+    return f"{crc:04X}"
+
+
+def build_vietqr_emv_payload(amount: int, add_info: str = "") -> str:
+    """Tạo chuỗi QR chuẩn NAPAS VietQR EMVCo CRC-16 (hỗ trợ mọi app ngân hàng VN)."""
+    bank_id = str(getattr(config, "BANK_ID", "TPB") or "TPB").strip().upper()
+    account_no = str(getattr(config, "ACCOUNT_NO", "") or "").strip()
+    bank_bin = _VIETQR_BANK_BINS.get(bank_id, bank_id if bank_id.isdigit() and len(bank_id) == 6 else "970423")
+
+    beneficiary = _tlv("00", bank_bin) + _tlv("01", account_no)
+    nai = _tlv("00", "A000000727") + _tlv("01", beneficiary) + _tlv("02", "QRIBFTTA")
+    amt_int = max(0, int(amount or 0))
+    payload = (
+        _tlv("00", "01")
+        + _tlv("01", "12" if amt_int > 0 else "11")
+        + _tlv("38", nai)
+        + _tlv("53", "704")
     )
+    if amt_int > 0:
+        payload += _tlv("54", str(amt_int))
+    payload += _tlv("58", "VN")
+    clean_memo = str(add_info or "").strip()[:50]
+    if clean_memo:
+        payload += _tlv("62", _tlv("08", clean_memo))
+    payload += "6304"
+    return payload + _crc16_ccitt(payload.encode("utf-8"))
+
+
+def generate_vietqr_png(amount: int, add_info: str = "") -> io.BytesIO:
+    """Tạo ảnh PNG VietQR trực tiếp trong RAM bằng EMVCo NAPAS (không phụ thuộc cổng ngoài)."""
+    payload = build_vietqr_emv_payload(amount, add_info)
+    buf = generate_qr_code(payload)
+    buf.name = "vietqr.png"
+    return buf
+
+
+def get_vietqr_url(amount: int, add_info: str) -> str:
+    """Trả đường dẫn ảnh VietQR nội bộ (hoặc img.vietqr.io fallback)."""
+    amt = max(0, int(amount or 0))
+    return f"/api/vietqr?amount={amt}&des={quote(str(add_info or '').strip())}"
 
 
 def generate_qr_code(data: str) -> io.BytesIO:

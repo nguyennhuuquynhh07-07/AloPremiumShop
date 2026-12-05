@@ -87,7 +87,7 @@ def build_admin_menu_text() -> tuple[str, int]:
         "/clearcache     Xóa bộ nhớ đệm API 30s\n"
         "/tokens /coin   Kiểm tra số dư Coin CTV API\n"
         "/packages       Bảng giá gói sỉ từ máy chủ\n"
-        "/checkbank      Kiểm tra VietQR & SePay Live\n"
+        "/checkbank      Kiểm tra VietQR & ThueAPIBank Live\n"
         "/rs [uid]       Reset thiết bị Spotify\n"
         "/addcode /codes Tạo & xem mã giảm giá\n"
         "/ban /unban     Khóa & mở khóa người dùng\n"
@@ -562,55 +562,56 @@ async def rs_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 # ── /checkbank ────────────────────────────────────────────────────────────────
 
 async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Test VietQR Gateway & SePay Live API."""
+    """Test VietQR PNG nội bộ & ThueAPIBank TPBank Live API."""
     if not is_admin(update.effective_user.id):
         return
 
     is_cb = bool(update.callback_query)
     if is_cb:
         await update.callback_query.answer()
-        msg = await update.callback_query.edit_message_text("⏳ Đang kiểm tra cổng VietQR & SePay Live API…", parse_mode=ParseMode.HTML)
+        msg = await update.callback_query.edit_message_text("⏳ Đang kiểm tra cổng VietQR & ThueAPIBank TPBank API…", parse_mode=ParseMode.HTML)
     else:
-        msg = await update.message.reply_text("⏳ Đang kiểm tra cổng VietQR & SePay Live API…", parse_mode=ParseMode.HTML)
+        msg = await update.message.reply_text("⏳ Đang kiểm tra cổng VietQR & ThueAPIBank TPBank API…", parse_mode=ParseMode.HTML)
 
     test_amount = 10000
     test_memo = "TEST_API_BANK_OK"
     qr_url = utils.get_vietqr_url(test_amount, test_memo)
 
-    status_api = "Hoạt động tốt 🟢"
+    status_api = "PNG Nội Bộ (EMVCo NAPAS) 🟢"
     status_code = 200
-    sepay_status = "Chưa cấu hình ⚠️"
+    bank_api_status = "Chưa cấu hình ⚠️"
     try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
-            resp = await client.get(qr_url)
-            status_code = resp.status_code
-            if resp.status_code != 200:
-                status_api = f"Cảnh báo (HTTP {resp.status_code}) ⚠️"
-
-            sepay_token = getattr(config, "SEPAY_API_TOKEN", "").strip()
-            if sepay_token:
+        qr_buf = utils.generate_vietqr_png(test_amount, test_memo)
+        if not qr_buf.getvalue():
+            status_api = "Lỗi tạo ảnh PNG ⚠️"
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+            base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
+            if bank_token:
                 sp_resp = await client.get(
-                    "https://my.sepay.vn/userapi/transactions/list?limit=5",
-                    headers={"Authorization": f"Bearer {sepay_token}", "User-Agent": "AloPremiumEngine/2.0"}
+                    f"{base_url}/{bank_token}",
+                    headers={"Accept": "application/json", "User-Agent": "AloPremiumEngine/2.0"}
                 )
                 if sp_resp.status_code == 200:
-                    txs = sp_resp.json().get("transactions", [])
-                    sepay_status = f"200 OK · {len(txs)} GD gần nhất 🟢"
+                    txs = sp_resp.json().get("transactionInfos", [])
+                    bank_api_status = f"200 OK · {len(txs)} GD TPBank 🟢"
                 else:
-                    sepay_status = f"HTTP {sp_resp.status_code} ⚠️"
+                    bank_api_status = f"HTTP {sp_resp.status_code} ⚠️"
     except Exception as e:
-        status_api = f"Lỗi kết nối ({e}) ❌"
+        bank_api_status = f"Lỗi kết nối ({e}) ❌"
 
+    web_base = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
+    full_qr_url = f"{web_base}{qr_url}" if qr_url.startswith("/") else qr_url
     text = (
-        f"💳 <b>KẾT QUẢ KIỂM TRA VIETQR & SEPAY LIVE</b>\n"
+        f"💳 <b>KẾT QUẢ KIỂM TRA VIETQR &amp; THUEAPIBANK LIVE</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🏦 <b>Ngân hàng thụ hưởng:</b> <b>{BANK_ID}</b>\n"
         f"🔢 <b>Số tài khoản:</b> <code>{ACCOUNT_NO}</code>\n"
         f"👤 <b>Tên tài khoản:</b> <b>{ACCOUNT_NAME}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"⚡ <b>VietQR Gateway:</b> <b>{status_api}</b> (HTTP {status_code})\n"
-        f"🏦 <b>SePay API Live:</b> <b>{sepay_status}</b>\n"
-        f"📸 <b>Ảnh VietQR mẫu:</b> <a href=\"{qr_url}\">Bấm vào đây để xem ảnh QR</a>\n"
+        f"⚡ <b>VietQR Engine:</b> <b>{status_api}</b> (HTTP {status_code})\n"
+        f"🏦 <b>ThueAPIBank Live:</b> <b>{bank_api_status}</b>\n"
+        f"📸 <b>Ảnh VietQR mẫu:</b> <a href=\"{full_qr_url}\">Bấm vào đây để xem ảnh QR</a>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"✅ Hệ thống thanh toán tự động sẵn sàng tiếp nhận giao dịch!"
     )
