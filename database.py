@@ -269,7 +269,26 @@ def save_codes(codes: dict):
     _save(DB_CODES, codes)
 
 
-def add_codes_batch(code_list: list, discount_pct: int, max_uses: int = 0) -> list:
+def add_codes_batch(
+    code_list: list,
+    discount_pct: int,
+    max_uses: int = 0,
+    discount_type: str = "pct",
+    discount_value: int | None = None,
+    max_discount_vnd: int = 0,
+    min_order_vnd: int = 0,
+    max_uses_per_user: int = 0,
+    visibility: str = "hidden",
+    starts_at: str = "",
+    expires_at: str = "",
+    applicable_products: list | None = None,
+    is_gift: bool = False,
+    gift_for_order: str = "",
+) -> list:
+    d_type = "fixed" if str(discount_type or "").lower() == "fixed" else "pct"
+    d_val = int(discount_value if discount_value is not None else discount_pct)
+    vis = "public" if str(visibility or "").lower() == "public" else "hidden"
+    app_prods = sorted({str(x).strip().lower() for x in (applicable_products or []) if str(x).strip()})
     with _db_lock:
         codes = get_codes()
         created = []
@@ -279,9 +298,21 @@ def add_codes_batch(code_list: list, discount_pct: int, max_uses: int = 0) -> li
             if len(code_clean) >= 2:
                 data = {
                     "code": code_clean,
-                    "discount_pct": discount_pct,
-                    "max_uses": max_uses,
+                    "discount_type": d_type,
+                    "discount_value": d_val,
+                    "discount_pct": d_val if d_type == "pct" else 0,
+                    "max_discount_vnd": max(0, int(max_discount_vnd or 0)),
+                    "min_order_vnd": max(0, int(min_order_vnd or 0)),
+                    "max_uses": max(0, int(max_uses or 0)),
+                    "max_uses_per_user": max(0, int(max_uses_per_user or 0)),
                     "used_count": 0,
+                    "used_by": {},
+                    "visibility": vis,
+                    "starts_at": str(starts_at or "").strip()[:32],
+                    "expires_at": str(expires_at or "").strip()[:32],
+                    "applicable_products": app_prods,
+                    "is_gift": bool(is_gift),
+                    "gift_for_order": str(gift_for_order or "").strip(),
                     "created_at": now_iso,
                     "active": True,
                 }
@@ -291,23 +322,9 @@ def add_codes_batch(code_list: list, discount_pct: int, max_uses: int = 0) -> li
         return created
 
 
-def add_code(code: str, discount_pct: int, max_uses: int = 0) -> dict:
-    code_clean = (code or "").strip().upper()
-    if not code_clean:
-        return {}
-    with _db_lock:
-        codes = get_codes()
-        data = {
-            "code": code_clean,
-            "discount_pct": discount_pct,
-            "max_uses": max_uses,
-            "used_count": 0,
-            "created_at": datetime.now().isoformat(),
-            "active": True,
-        }
-        codes[code_clean] = data
-        save_codes(codes)
-        return data
+def add_code(code: str, discount_pct: int, max_uses: int = 0, **kwargs) -> dict:
+    items = add_codes_batch([code], discount_pct, max_uses, **kwargs)
+    return items[0] if items else {}
 
 
 def del_code(code: str) -> bool:
@@ -326,7 +343,7 @@ def get_code(code: str) -> dict | None:
     return codes.get(code.strip().upper())
 
 
-def use_code(code: str) -> bool:
+def use_code(code: str, user_key: str = "") -> bool:
     with _db_lock:
         codes = get_codes()
         code_clean = code.strip().upper()
@@ -335,9 +352,151 @@ def use_code(code: str) -> bool:
             if item.get("max_uses", 0) > 0 and item.get("used_count", 0) >= item["max_uses"]:
                 return False
             item["used_count"] = item.get("used_count", 0) + 1
+            ukey = str(user_key or "").strip().lower().lstrip("@")
+            if ukey:
+                used_by = item.get("used_by") if isinstance(item.get("used_by"), dict) else {}
+                used_by[ukey] = int(used_by.get(ukey, 0) or 0) + 1
+                item["used_by"] = used_by
             save_codes(codes)
             return True
         return False
+
+
+def get_public_coupons(product: str = "") -> list[dict]:
+    """Trả về các mã giảm giá công khai (visibility == 'public') còn hạn và còn lượt để hiện trên Web."""
+    import utils
+    now_dt = datetime.now()
+    prod_norm = str(product or "").strip().lower()
+    out = []
+    for item in get_codes().values():
+        if not isinstance(item, dict) or not item.get("active", True):
+            continue
+        if str(item.get("visibility") or "hidden").lower() != "public":
+            continue
+        max_u = int(item.get("max_uses", 0) or 0)
+        if max_u > 0 and int(item.get("used_count", 0) or 0) >= max_u:
+            continue
+        st = utils._parse_dt_bound(item.get("starts_at", ""), end_of_day=False)
+        if st and now_dt < st:
+            continue
+        ex = utils._parse_dt_bound(item.get("expires_at", ""), end_of_day=True)
+        if ex and now_dt > ex:
+            continue
+        app_p = [str(p).strip().lower() for p in (item.get("applicable_products") or []) if str(p).strip()]
+        if app_p and prod_norm and prod_norm not in app_p:
+            if not (prod_norm in ("combo", "locket_spotify") and any(x in app_p for x in ("combo", "locket_spotify"))):
+                continue
+        d_type = str(item.get("discount_type") or "pct").lower()
+        d_val = int(item.get("discount_value") if item.get("discount_value") is not None else (item.get("discount_pct") or 0))
+        max_d = int(item.get("max_discount_vnd", 0) or 0)
+        desc = f"Giảm {utils.fmt_price(d_val)}" if d_type == "fixed" else (f"Giảm {d_val}%" + (f" (tối đa {utils.fmt_price(max_d)})" if max_d > 0 else ""))
+        out.append({
+            "code": item.get("code", ""),
+            "discount_type": d_type,
+            "discount_value": d_val,
+            "max_discount_vnd": max_d,
+            "min_order_vnd": int(item.get("min_order_vnd", 0) or 0),
+            "desc": desc,
+            "applicable_products": app_p,
+            "expires_at": item.get("expires_at", ""),
+        })
+    return out
+
+
+def issue_post_purchase_gift_coupon(order_id: str) -> dict | None:
+    """Tự động sinh mã quà tặng sau khi khách thanh toán thành công (theo cấu hình post_purchase_gift)."""
+    import random
+    import utils
+    from datetime import timedelta
+    with _db_lock:
+        order = get_order(order_id)
+        if not order or order.get("status") != "done" or int(order.get("price") or 0) <= 0:
+            return None
+        if isinstance(order.get("gift_coupon"), dict) and order["gift_coupon"].get("code"):
+            return order["gift_coupon"]
+        cfg = get_system_settings()
+        if not is_feature_enabled("coupon"):
+            return None
+        gift_cfg = cfg.get("post_purchase_gift") if isinstance(cfg.get("post_purchase_gift"), dict) else {}
+        if not gift_cfg.get("enabled", False):
+            return None
+
+        prod_key = str(order.get("product") or "").strip().lower()
+        app_prods = [str(p).strip().lower() for p in (gift_cfg.get("applicable_products") or []) if str(p).strip()]
+        if app_prods and prod_key:
+            matched_prod = prod_key in app_prods or (
+                prod_key in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
+            )
+            if not matched_prod:
+                return None
+
+        buyer_keys = set()
+        if int(order.get("user_id") or 0) > 0:
+            buyer_keys.add(f"tg:{order['user_id']}")
+        for f in ("uid", "account_target", "display_name", "username"):
+            v = str(order.get(f) or "").strip().lower().lstrip("@")
+            if v:
+                buyer_keys.add(v)
+
+        max_gifts = int(gift_cfg.get("max_gifts_per_user", 1) or 0)
+        if max_gifts > 0 and buyer_keys:
+            gift_cnt = 0
+            for od in get_orders().values():
+                if not isinstance(od, dict) or not od.get("gift_coupon"):
+                    continue
+                od_keys = set()
+                if int(od.get("user_id") or 0) > 0:
+                    od_keys.add(f"tg:{od['user_id']}")
+                for f in ("uid", "account_target", "display_name", "username"):
+                    ov = str(od.get(f) or "").strip().lower().lstrip("@")
+                    if ov:
+                        od_keys.add(ov)
+                if buyer_keys & od_keys:
+                    gift_cnt += 1
+            if gift_cnt >= max_gifts:
+                return None
+
+        prefix = re.sub(r"[^A-Za-z0-9_-]", "", str(gift_cfg.get("prefix") or "GIFT-").strip().upper())[:16] or "GIFT-"
+        chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+        existing_codes = get_codes()
+        code_gen = ""
+        for _ in range(10):
+            cand = prefix + "".join(random.choices(chars, k=6))
+            if cand not in existing_codes:
+                code_gen = cand
+                break
+        if not code_gen:
+            code_gen = f"{prefix}{order_id[:6]}"
+
+        d_type = "fixed" if str(gift_cfg.get("discount_type") or "pct").lower() == "fixed" else "pct"
+        d_val = max(1, int(gift_cfg.get("discount_value", 20) or 20))
+        max_disc = max(0, int(gift_cfg.get("max_discount_vnd", 0) or 0))
+        uses_per_code = max(1, int(gift_cfg.get("uses_per_code", 1) or 1))
+        exp_days = max(0, int(gift_cfg.get("expiry_days", 0) or 0))
+        expires_at = (datetime.now() + timedelta(days=exp_days)).strftime("%Y-%m-%d") if exp_days > 0 else ""
+
+        add_code(
+            code_gen,
+            discount_pct=d_val if d_type == "pct" else 0,
+            max_uses=uses_per_code,
+            discount_type=d_type,
+            discount_value=d_val,
+            max_discount_vnd=max_disc,
+            visibility="hidden",
+            expires_at=expires_at,
+            applicable_products=app_prods,
+            is_gift=True,
+            gift_for_order=order_id,
+        )
+        desc = f"Giảm {utils.fmt_price(d_val)}" if d_type == "fixed" else (f"Giảm {d_val}%" + (f" (tối đa {utils.fmt_price(max_disc)})" if max_disc > 0 else ""))
+        gift_obj = {
+            "code": code_gen,
+            "gift_title": str(gift_cfg.get("gift_title") or "Một món quà dành cho bạn ♡").strip(),
+            "discount_desc": desc,
+            "expires_at": expires_at,
+        }
+        update_order(order_id, gift_coupon=gift_obj)
+        return gift_obj
 
 
 # ── SEARCH / FIND ─────────────────────────────────────────────────────────────
@@ -586,6 +745,18 @@ def apply_imported_packages():
             PRODUCTS[target_prod]["plans"][plan_key] = plan_obj
 
 
+def _capture_base_product_defaults() -> dict:
+    import copy
+    import config
+    snap = {"products": copy.deepcopy(config.PRODUCTS)}
+    snap["filter_topup"] = copy.deepcopy(getattr(config, "FILTER_TOPUP_PACKS", {}))
+    snap["caption_pack"] = copy.deepcopy(getattr(config, "CAPTION_TOPUP_PACKS", {}))
+    return snap
+
+
+_BASE_PRODUCT_SNAPSHOT = _capture_base_product_defaults()
+
+
 def apply_custom_prices():
     apply_imported_packages()
     prices = get_custom_prices()
@@ -598,18 +769,38 @@ def apply_custom_prices():
         if not isinstance(plans, dict):
             continue
         for plan_key, price_val in plans.items():
+            meta = price_val if isinstance(price_val, dict) else {"price": price_val}
             try:
-                p_int = int(price_val.get("price") if isinstance(price_val, dict) else price_val)
+                p_int = int(meta.get("price")) if meta.get("price") is not None else None
             except (ValueError, TypeError):
-                continue
-            if p_int < 0:
-                continue
+                p_int = None
             if prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}):
-                PRODUCTS[prod_key]["plans"][plan_key]["price"] = p_int
+                plan_obj = PRODUCTS[prod_key]["plans"][plan_key]
+                if p_int is not None and p_int >= 0:
+                    plan_obj["price"] = p_int
+                if meta.get("original_price") is not None:
+                    try:
+                        op = int(meta["original_price"])
+                        if op > 0:
+                            plan_obj["original_price"] = op
+                        elif "original_price" in plan_obj:
+                            plan_obj.pop("original_price", None)
+                    except (ValueError, TypeError):
+                        pass
+                if str(meta.get("label") or "").strip():
+                    plan_obj["label"] = str(meta["label"]).strip()[:80]
+                if isinstance(meta.get("features"), list):
+                    plan_obj["features"] = [str(f).strip()[:160] for f in meta["features"] if str(f).strip()][:20]
             elif prod_key == "filter_topup":
-                _apply_addon_pack_price(filter_packs, plan_key, p_int)
+                if p_int is not None and p_int >= 0:
+                    _apply_addon_pack_price(filter_packs, plan_key, p_int)
+                if plan_key in filter_packs and str(meta.get("label") or "").strip():
+                    filter_packs[plan_key]["label"] = str(meta["label"]).strip()[:80]
             elif prod_key == "caption_pack":
-                _apply_addon_pack_price(caption_packs, plan_key, p_int)
+                if p_int is not None and p_int >= 0:
+                    _apply_addon_pack_price(caption_packs, plan_key, p_int)
+                if plan_key in caption_packs and str(meta.get("label") or "").strip():
+                    caption_packs[plan_key]["label"] = str(meta["label"]).strip()[:80]
 
 
 def get_prices() -> dict:
@@ -620,12 +811,21 @@ def get_prices() -> dict:
 
 
 def get_all_admin_pricing() -> dict:
-    """Trả về toàn bộ PRODUCTS + gói Add-ons (Filter AI, Caption VIP) phục vụ Admin quản lý giá."""
+    """Trả về toàn bộ PRODUCTS + gói Add-ons (Filter AI, Caption VIP) + trạng thái ẩn/hiện phục vụ Admin."""
     apply_custom_prices()
     import config
+    disabled_plans = set(get_system_settings().get("disabled_plans") or [])
+    disabled_prods = set(get_system_settings().get("disabled_products") or [])
     combined = {}
     for pk, pv in config.PRODUCTS.items():
-        combined[pk] = pv
+        p_copy = dict(pv)
+        plans_copy = {}
+        for plk, plv in (pv.get("plans") or {}).items():
+            pl_c = dict(plv)
+            pl_c["enabled"] = (pk not in disabled_prods) and (f"{pk}:{plk}" not in disabled_plans)
+            plans_copy[plk] = pl_c
+        p_copy["plans"] = plans_copy
+        combined[pk] = p_copy
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
     if filter_packs:
         combined["filter_topup"] = {
@@ -638,6 +838,7 @@ def get_all_admin_pricing() -> dict:
                     "label": v.get("label", f"{k} Lượt"),
                     "packageCode": f"FILTER_{k}",
                     "price": v.get("price", 0),
+                    "enabled": ("filter_topup" not in disabled_prods) and (f"filter_topup:{k}" not in disabled_plans),
                 }
                 for k, v in filter_packs.items()
             },
@@ -654,11 +855,67 @@ def get_all_admin_pricing() -> dict:
                     "label": v.get("label", f"+{k} Caption"),
                     "packageCode": f"CAPTION_{k}",
                     "price": v.get("price", 0),
+                    "enabled": ("caption_pack" not in disabled_prods) and (f"caption_pack:{k}" not in disabled_plans),
                 }
                 for k, v in caption_packs.items()
             },
         }
     return combined
+
+
+def update_plan_config(
+    prod_key: str,
+    plan_key: str,
+    price: int | None = None,
+    original_price: int | None = None,
+    label: str | None = None,
+    features: list | None = None,
+    enabled: bool | None = None,
+) -> bool:
+    """Cập nhật đầy đủ thông tin một gói cước (giá bán, giá gốc gạch ngang, tên hiển thị, tính năng mô tả, bật/tắt Web)."""
+    import config
+    from config import PRODUCTS
+    valid = (
+        (prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}))
+        or (prod_key == "filter_topup" and plan_key in getattr(config, "FILTER_TOPUP_PACKS", {}))
+        or (prod_key == "caption_pack" and plan_key in getattr(config, "CAPTION_TOPUP_PACKS", {}))
+    )
+    if not valid:
+        return False
+
+    with _db_lock:
+        prices = get_custom_prices()
+        if prod_key not in prices or not isinstance(prices[prod_key], dict):
+            prices[prod_key] = {}
+        cur = prices[prod_key].get(plan_key)
+        entry = dict(cur) if isinstance(cur, dict) else ({"price": cur} if isinstance(cur, (int, float)) else {})
+
+        if price is not None:
+            p_int = int(price)
+            if p_int < 0:
+                return False
+            entry["price"] = p_int
+        if original_price is not None:
+            entry["original_price"] = max(0, int(original_price))
+        if label is not None and str(label).strip():
+            entry["label"] = str(label).strip()[:80]
+        if features is not None and isinstance(features, list):
+            entry["features"] = [str(f).strip()[:160] for f in features if str(f).strip()][:20]
+
+        prices[prod_key][plan_key] = entry
+        save_custom_prices(prices)
+        apply_custom_prices()
+
+        if enabled is not None:
+            cfg = get_system_settings()
+            dis_plans = set(cfg.get("disabled_plans") or [])
+            plan_slug = f"{prod_key}:{plan_key}"
+            if enabled:
+                dis_plans.discard(plan_slug)
+            else:
+                dis_plans.add(plan_slug)
+            update_system_settings({"disabled_plans": sorted(dis_plans)})
+        return True
 
 
 def update_plan_price(prod_key: str, plan_key: str, new_price: int) -> bool:
@@ -723,12 +980,23 @@ def update_all_prices(price_map: dict) -> bool:
 
 
 def reset_default_prices() -> bool:
+    import copy
     with _db_lock:
         save_custom_prices({})
         import config
         from config import PRODUCTS
+        base_prods = _BASE_PRODUCT_SNAPSHOT.get("products", {})
+        for pk, pv in base_prods.items():
+            if pk in PRODUCTS:
+                PRODUCTS[pk]["plans"] = copy.deepcopy(pv.get("plans", {}))
         filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
+        for pl, val in (_BASE_PRODUCT_SNAPSHOT.get("filter_topup", {}) or {}).items():
+            if pl in filter_packs:
+                filter_packs[pl] = copy.deepcopy(val)
         caption_packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
+        for pl, val in (_BASE_PRODUCT_SNAPSHOT.get("caption_pack", {}) or {}).items():
+            if pl in caption_packs:
+                caption_packs[pl] = copy.deepcopy(val)
         for pk, plans in DEFAULT_PRICES.items():
             for pl, val in plans.items():
                 if pk in PRODUCTS and pl in PRODUCTS[pk]["plans"]:
@@ -794,6 +1062,37 @@ DEFAULT_SETTINGS = {
         {"label": "Hướng dẫn iOS", "href": "/huong-dan"},
         {"label": "Tra cứu đơn", "href": "#lookup"},
     ],
+    "kb_locket": {
+        "label": "KB Locket",
+        "url": "",
+        "qr_url": "",
+    },
+    "custom_css": "",
+    "custom_html": "",
+    "brand_logo_url": "",
+    "og_image_url": "",
+    "og_title": "",
+    "og_description": "",
+    "welcome_popup": {
+        "enabled": False,
+        "title": "",
+        "content": "",
+        "start_at": "",
+        "end_at": "",
+        "buttons": [],
+    },
+    "post_purchase_gift": {
+        "enabled": False,
+        "prefix": "GIFT-",
+        "discount_type": "pct",
+        "discount_value": 20,
+        "max_discount_vnd": 0,
+        "uses_per_code": 1,
+        "max_gifts_per_user": 1,
+        "expiry_days": 7,
+        "gift_title": "Một món quà dành cho bạn ♡",
+        "applicable_products": [],
+    },
     "bot_auto_replies": {
         "maintenance": "🔧 Bot đang tạm bảo trì để nâng cấp. Vui lòng quay lại sau ít phút hoặc liên hệ Admin!",
         "support_footer": "Hotline / Zalo CSKH: 0345.222.802 (@nguyennhuquynh28)",
@@ -808,8 +1107,8 @@ def get_system_settings() -> dict:
         merged[k] = list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)
     if isinstance(cfg, dict):
         for k, v in cfg.items():
-            if k == "bot_auto_replies" and isinstance(v, dict):
-                merged["bot_auto_replies"].update(v)
+            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift") and isinstance(v, dict):
+                merged[k].update(v)
             else:
                 merged[k] = v
     return merged
@@ -856,6 +1155,86 @@ def update_system_settings(updates: dict) -> dict:
         for list_key in ("disabled_products", "disabled_plans", "disabled_features"):
             if list_key in updates and isinstance(updates[list_key], list):
                 cfg[list_key] = sorted({str(x).strip() for x in updates[list_key] if str(x).strip()})[:100]
+
+        if "brand_logo_url" in updates:
+            cfg["brand_logo_url"] = str(updates["brand_logo_url"] or "").strip()[:500]
+        if "og_image_url" in updates:
+            cfg["og_image_url"] = str(updates["og_image_url"] or "").strip()[:500]
+        if "og_title" in updates:
+            cfg["og_title"] = str(updates["og_title"] or "").strip()[:160]
+        if "og_description" in updates:
+            cfg["og_description"] = str(updates["og_description"] or "").strip()[:320]
+
+        if "custom_css" in updates:
+            import utils
+            cfg["custom_css"] = utils.sanitize_custom_css(updates["custom_css"])
+        if "custom_html" in updates:
+            import utils
+            cfg["custom_html"] = utils.sanitize_custom_html(updates["custom_html"])
+
+        if "kb_locket" in updates and isinstance(updates["kb_locket"], dict):
+            kb = updates["kb_locket"]
+            cur_kb = dict(cfg.get("kb_locket") or {})
+            if "label" in kb:
+                cur_kb["label"] = str(kb["label"] or "KB Locket").strip()[:40] or "KB Locket"
+            if "url" in kb:
+                cur_kb["url"] = str(kb["url"] or "").strip()[:300]
+            if "qr_url" in kb:
+                cur_kb["qr_url"] = str(kb["qr_url"] or "").strip()[:500]
+            cfg["kb_locket"] = cur_kb
+
+        if "welcome_popup" in updates and isinstance(updates["welcome_popup"], dict):
+            wp = updates["welcome_popup"]
+            cur_wp = dict(cfg.get("welcome_popup") or {})
+            if "enabled" in wp:
+                cur_wp["enabled"] = bool(wp["enabled"])
+            if "title" in wp:
+                cur_wp["title"] = str(wp["title"] or "").strip()[:140]
+            if "content" in wp:
+                cur_wp["content"] = str(wp["content"] or "").strip()[:2000]
+            if "start_at" in wp:
+                cur_wp["start_at"] = str(wp["start_at"] or "").strip()[:40]
+            if "end_at" in wp:
+                cur_wp["end_at"] = str(wp["end_at"] or "").strip()[:40]
+            if isinstance(wp.get("buttons"), list):
+                clean_btns = []
+                for b_it in wp["buttons"][:6]:
+                    if isinstance(b_it, dict) and str(b_it.get("label") or "").strip():
+                        b_url = str(b_it.get("url") or "#").strip()[:300]
+                        if not re.match(r"^(https?://|/|#)", b_url, re.I):
+                            b_url = "#"
+                        clean_btns.append({"label": str(b_it["label"]).strip()[:40], "url": b_url})
+                cur_wp["buttons"] = clean_btns
+            cfg["welcome_popup"] = cur_wp
+
+        if "post_purchase_gift" in updates and isinstance(updates["post_purchase_gift"], dict):
+            gp = updates["post_purchase_gift"]
+            cur_gp = dict(cfg.get("post_purchase_gift") or {})
+            if "enabled" in gp:
+                cur_gp["enabled"] = bool(gp["enabled"])
+            if "prefix" in gp:
+                cur_gp["prefix"] = re.sub(r"[^A-Za-z0-9_-]", "", str(gp["prefix"] or "GIFT-").strip().upper())[:16] or "GIFT-"
+            if "discount_type" in gp:
+                cur_gp["discount_type"] = "fixed" if str(gp["discount_type"]).lower() == "fixed" else "pct"
+            for int_k, lo, hi in (
+                ("discount_value", 1, 10000000),
+                ("max_discount_vnd", 0, 10000000),
+                ("uses_per_code", 1, 1000),
+                ("max_gifts_per_user", 0, 100),
+                ("expiry_days", 0, 3650),
+            ):
+                if int_k in gp:
+                    try:
+                        cur_gp[int_k] = max(lo, min(hi, int(gp[int_k] or 0)))
+                    except (ValueError, TypeError):
+                        pass
+            if cur_gp.get("discount_type") == "pct":
+                cur_gp["discount_value"] = max(1, min(90, int(cur_gp.get("discount_value") or 20)))
+            if "gift_title" in gp:
+                cur_gp["gift_title"] = str(gp["gift_title"] or "").strip()[:140] or "Một món quà dành cho bạn ♡"
+            if isinstance(gp.get("applicable_products"), list):
+                cur_gp["applicable_products"] = sorted({str(x).strip().lower() for x in gp["applicable_products"] if str(x).strip()})[:20]
+            cfg["post_purchase_gift"] = cur_gp
 
         if "bot_auto_replies" in updates and isinstance(updates["bot_auto_replies"], dict):
             ar = dict(cfg.get("bot_auto_replies") or {})

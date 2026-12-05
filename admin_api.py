@@ -70,11 +70,16 @@ def render_maintenance_html(settings: dict) -> bytes:
 
 
 def apply_website_seo_to_html(raw_html: str, settings: dict) -> str:
-    """Cập nhật động thẻ SEO title & meta description từ cấu hình Website Management nếu có."""
+    """Cập nhật động SEO, OG Link Preview, Brand Logo, Custom CSS & Custom HTML an toàn."""
+    import re
     seo_title = str(settings.get("seo_title") or "").strip()
     seo_desc = str(settings.get("seo_description") or "").strip()
+    og_title = str(settings.get("og_title") or seo_title or "").strip()
+    og_desc = str(settings.get("og_description") or seo_desc or "").strip()
+    og_img = str(settings.get("og_image_url") or "").strip()
+    logo_url = str(settings.get("brand_logo_url") or "").strip()
+
     if seo_title and "<title>" in raw_html:
-        import re
         raw_html = re.sub(
             r"<title>.*?</title>",
             f"<title>{html_lib.escape(seo_title)}</title>",
@@ -83,13 +88,43 @@ def apply_website_seo_to_html(raw_html: str, settings: dict) -> str:
             flags=re.S | re.I,
         )
     if seo_desc and 'name="description"' in raw_html:
-        import re
         raw_html = re.sub(
             r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
             f'<meta name="description" content="{html_lib.escape(seo_desc)}">',
             raw_html,
             count=1,
             flags=re.I,
+        )
+    if og_title:
+        esc_og_t = html_lib.escape(og_title)
+        raw_html = re.sub(r'<meta\s+property="og:title"\s+content="[^"]*"\s*/?>', f'<meta property="og:title" content="{esc_og_t}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>', f'<meta name="twitter:title" content="{esc_og_t}">', raw_html, count=1, flags=re.I)
+    if og_desc:
+        esc_og_d = html_lib.escape(og_desc)
+        raw_html = re.sub(r'<meta\s+property="og:description"\s+content="[^"]*"\s*/?>', f'<meta property="og:description" content="{esc_og_d}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<meta\s+name="twitter:description"\s+content="[^"]*"\s*/?>', f'<meta name="twitter:description" content="{esc_og_d}">', raw_html, count=1, flags=re.I)
+    if og_img and (og_img.startswith("/") or og_img.startswith("https://") or og_img.startswith("http://")):
+        full_og = f"{str(getattr(config, 'WEBSITE_URL', 'https://alopremium.shop') or '').rstrip('/')}{og_img}" if og_img.startswith("/") else og_img
+        esc_og_i = html_lib.escape(full_og)
+        raw_html = re.sub(r'<meta\s+property="og:image"\s+content="[^"]*"\s*/?>', f'<meta property="og:image" content="{esc_og_i}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*/?>', f'<meta property="og:image:secure_url" content="{esc_og_i}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<meta\s+name="twitter:image"\s+content="[^"]*"\s*/?>', f'<meta name="twitter:image" content="{esc_og_i}">', raw_html, count=1, flags=re.I)
+    if logo_url and (logo_url.startswith("/") or logo_url.startswith("https://") or logo_url.startswith("http://")):
+        esc_logo = html_lib.escape(logo_url)
+        raw_html = re.sub(r'<link\s+rel="icon"[^>]*href="[^"]*"[^>]*>', f'<link rel="icon" type="image/png" href="{esc_logo}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<link\s+rel="shortcut icon"[^>]*href="[^"]*"[^>]*>', f'<link rel="shortcut icon" href="{esc_logo}">', raw_html, count=1, flags=re.I)
+        raw_html = re.sub(r'<link\s+rel="apple-touch-icon"[^>]*href="[^"]*"[^>]*>', f'<link rel="apple-touch-icon" href="{esc_logo}">', raw_html, count=1, flags=re.I)
+
+    custom_css = utils.sanitize_custom_css(settings.get("custom_css", ""))
+    if custom_css and "</head>" in raw_html:
+        raw_html = raw_html.replace("</head>", f'<style id="adminCustomCss">{custom_css}</style>\n</head>', 1)
+
+    custom_html = utils.sanitize_custom_html(settings.get("custom_html", ""))
+    if custom_html and "<footer" in raw_html:
+        raw_html = raw_html.replace(
+            "<footer",
+            f'<div id="adminCustomHtmlSection" class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-4">{custom_html}</div>\n    <footer',
+            1,
         )
     return raw_html
 
@@ -287,6 +322,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         if not actor:
             return True
         settings = db.get_system_settings()
+        dis_feat = set(settings.get("disabled_features") or [])
         handler._send_json(200, {
             "ok": True,
             "website": {
@@ -304,8 +340,31 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "disabled_products": settings.get("disabled_products", []),
                 "disabled_plans": settings.get("disabled_plans", []),
                 "disabled_features": settings.get("disabled_features", []),
+                "kb_locket": settings.get("kb_locket", {"label": "KB Locket", "url": "", "qr_url": ""}),
+                "custom_css": settings.get("custom_css", ""),
+                "custom_html": settings.get("custom_html", ""),
+                "brand_logo_url": settings.get("brand_logo_url", ""),
+                "og_image_url": settings.get("og_image_url", ""),
+                "og_title": settings.get("og_title", ""),
+                "og_description": settings.get("og_description", ""),
+                "welcome_popup": settings.get("welcome_popup", {"enabled": False, "title": "", "content": "", "start_at": "", "end_at": "", "buttons": []}),
+                "customer_tab_frames_enabled": "customer_frames" not in dis_feat,
+                "customer_tab_captions_enabled": "customer_captions" not in dis_feat,
                 "products_catalog": db.get_all_admin_pricing(),
             },
+        })
+        return True
+
+    if path == "/api/admin/gift_voucher_config":
+        actor = handler._require_permission("codes", params=params)
+        if not actor:
+            return True
+        settings = db.get_system_settings()
+        dis_feat = set(settings.get("disabled_features") or [])
+        handler._send_json(200, {
+            "ok": True,
+            "coupons_enabled": "coupon" not in dis_feat,
+            "post_purchase_gift": settings.get("post_purchase_gift", {}),
         })
         return True
 
@@ -612,6 +671,8 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
             "free_enabled", "website_enabled", "maintenance_mode", "maintenance_message",
             "seo_title", "seo_description", "seo_keywords", "footer_text",
             "hero_notice", "menu_links", "disabled_products", "disabled_plans", "disabled_features",
+            "kb_locket", "custom_css", "custom_html", "brand_logo_url",
+            "og_image_url", "og_title", "og_description", "welcome_popup",
         )
         # Chỉ SUPER_ADMIN được thay đổi website_enabled hoặc maintenance_mode
         updates = {}
@@ -621,24 +682,67 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
                     handler._send_json(403, {"ok": False, "error": "Chỉ SUPER_ADMIN mới có quyền bật/tắt Website hoặc Bảo trì."})
                     return True
                 updates[k] = body[k]
+        cur_df = set(
+            updates["disabled_features"]
+            if ("disabled_features" in updates and isinstance(updates["disabled_features"], list))
+            else (db.get_system_settings().get("disabled_features") or [])
+        )
         if "disabled_features" in updates and isinstance(updates["disabled_features"], list) and "free_enabled" not in updates:
             updates["free_enabled"] = "free_tier" not in updates["disabled_features"]
-        elif "free_enabled" in updates and "disabled_features" not in updates:
-            cur_df = set(db.get_system_settings().get("disabled_features") or [])
+        elif "free_enabled" in updates:
             if updates["free_enabled"]:
                 cur_df.discard("free_tier")
             else:
                 cur_df.add("free_tier")
+        if "customer_tab_frames_enabled" in body:
+            if bool(body["customer_tab_frames_enabled"]):
+                cur_df.discard("customer_frames")
+            else:
+                cur_df.add("customer_frames")
+        if "customer_tab_captions_enabled" in body:
+            if bool(body["customer_tab_captions_enabled"]):
+                cur_df.discard("customer_captions")
+            else:
+                cur_df.add("customer_captions")
+        if any(k in body for k in ("disabled_features", "free_enabled", "customer_tab_frames_enabled", "customer_tab_captions_enabled")):
             updates["disabled_features"] = sorted(cur_df)
+
         saved_cfg = db.update_system_settings(updates)
         if isinstance(body.get("banner"), dict):
             b = body["banner"]
             db.update_banner_config(b.get("tag", "🔥 HOT ƯU ĐÃI"), b.get("text", ""), b.get("enabled", True))
         adm_sec.record_audit_log(
             actor=actor["username"], role=actor["role"], action="website_config_update",
-            module="website", target="website_config", details=updates, result="ok", ip=handler._get_client_ip(),
+            module="website", target="website_config", details={"keys": sorted(updates.keys())}, result="ok", ip=handler._get_client_ip(),
         )
         handler._send_json(200, {"ok": True, "message": "Đã lưu cấu hình Website!", "settings": saved_cfg})
+        return True
+
+    if path == "/api/admin/gift_voucher_config":
+        actor = handler._require_permission("codes", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        updates = {}
+        if "post_purchase_gift" in body and isinstance(body["post_purchase_gift"], dict):
+            updates["post_purchase_gift"] = body["post_purchase_gift"]
+        if "coupons_enabled" in body:
+            cur_df = set(db.get_system_settings().get("disabled_features") or [])
+            if bool(body["coupons_enabled"]):
+                cur_df.discard("coupon")
+            else:
+                cur_df.add("coupon")
+            updates["disabled_features"] = sorted(cur_df)
+        saved_cfg = db.update_system_settings(updates)
+        adm_sec.record_audit_log(
+            actor=actor["username"], role=actor["role"], action="gift_voucher_config_update",
+            module="codes", target="post_purchase_gift", details={"enabled": (saved_cfg.get("post_purchase_gift") or {}).get("enabled")}, result="ok", ip=handler._get_client_ip(),
+        )
+        handler._send_json(200, {
+            "ok": True,
+            "message": "Đã lưu cấu hình Mã giảm giá & Quà sau mua!",
+            "coupons_enabled": "coupon" not in (saved_cfg.get("disabled_features") or []),
+            "post_purchase_gift": saved_cfg.get("post_purchase_gift", {}),
+        })
         return True
 
     if path == "/api/admin/bot/control":
@@ -804,11 +908,12 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
         handler._send_json(200 if ok_r else 400, {"ok": ok_r, "message": msg_r, "error": "" if ok_r else msg_r, "meta": meta_r})
         return True
 
-    if path == "/api/admin/showcase/upload_image":
+    if path in ("/api/admin/showcase/upload_image", "/api/admin/website/upload_image"):
         actor = handler._require_permission("website", params=params, body=body, require_csrf=True)
         if not actor:
             return True
         img_b64 = str(body.get("image_b64") or "").strip()
+        prefix = "webasset" if path.endswith("/website/upload_image") else "showcase"
         if not img_b64:
             handler._send_json(400, {"ok": False, "error": "Vui lòng chọn file ảnh hợp lệ!"})
             return True
@@ -834,20 +939,42 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
                 return True
 
             up_dir = db.get_showcase_upload_dir()
-            fname = f"showcase_{uuid.uuid4().hex[:12]}.{ext}"
+            fname = f"{prefix}_{uuid.uuid4().hex[:12]}.{ext}"
             fpath = os.path.join(up_dir, fname)
             with open(fpath, "wb") as f_out:
                 f_out.write(raw_img)
 
             public_rel = f"/api/showcase_media/{fname}"
             adm_sec.record_audit_log(
-                actor=actor["username"], role=actor["role"], action="showcase_upload_image",
+                actor=actor["username"], role=actor["role"], action=f"{prefix}_upload_image",
                 module="website", target=fname, details={"bytes": len(raw_img)}, result="ok",
                 ip=handler._get_client_ip(),
             )
             handler._send_json(200, {"ok": True, "url": public_rel, "filename": fname})
         except Exception as e_img:
             handler._send_json(400, {"ok": False, "error": f"Lỗi xử lý ảnh mẫu: {e_img}"})
+        return True
+
+    if path == "/api/admin/website/generate_qr":
+        actor = handler._require_permission("website", params=params, body=body, require_csrf=True)
+        if not actor:
+            return True
+        target_url = str(body.get("url") or "").strip()[:400]
+        if not target_url or not (target_url.startswith("https://") or target_url.startswith("http://")):
+            handler._send_json(400, {"ok": False, "error": "Vui lòng nhập Link http(s) hợp lệ để tạo mã QR!"})
+            return True
+        try:
+            import uuid
+            qr_buf = utils.generate_qr_code(target_url)
+            up_dir = db.get_showcase_upload_dir()
+            fname = f"kbqr_{uuid.uuid4().hex[:10]}.png"
+            fpath = os.path.join(up_dir, fname)
+            with open(fpath, "wb") as f_qr:
+                f_qr.write(qr_buf.getvalue())
+            public_rel = f"/api/showcase_media/{fname}"
+            handler._send_json(200, {"ok": True, "url": public_rel, "filename": fname, "message": "Đã tạo mã QR từ Link thành công!"})
+        except Exception as e_qr:
+            handler._send_json(500, {"ok": False, "error": f"Không thể tạo ảnh QR: {e_qr}"})
         return True
 
     if path == "/api/admin/showcase/save":

@@ -516,6 +516,9 @@
                     <span class="flex items-center gap-2.5"><span>📦</span> <span>Đơn hàng &amp; Auto Bank</span></span>
                     <span id="pendingBadgeHeader" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
                 </button>
+                <button onclick="openBankLogsShortcut()" id="tabBtn_banklogs" data-module="orders" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🏦</span> <span>Lịch sử Tiền Vào</span></span>
+                </button>
                 <button onclick="switchTab('users')" id="tabBtn_users" data-module="users" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>👥</span> <span>Khách hàng CRM</span></span>
                 </button>
@@ -1212,51 +1215,182 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- TAB 4: QUẢN LÝ MÃ GIẢM GIÁ (CODES) -->
+        <!-- TAB 4: QUẢN LÝ MÃ GIẢM GIÁ & QUÀ SAU MUA (CODES)             -->
         <!-- ============================================================ -->
         <div id="tabContent_codes" class="admin-light-panel space-y-6 hidden">
-            <!-- FORM TẠO MÃ MỚI -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
-                <div class="mb-5">
-                    <h3 class="text-lg font-black text-white flex items-center gap-2">
-                        <span>🏷</span> Tạo Mã Giảm Giá Mới
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-1">Mã giảm giá sẽ áp dụng tự động khi khách thanh toán qua Web
-                        hoặc Bot</p>
+            <!-- CẤU HÌNH QUÀ TẶNG SAU MUA -->
+            <div class="bg-slate-900/90 border border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <h3 class="text-lg font-black text-white flex items-center gap-2">
+                            <span>🎁</span> Mã Giảm Giá &amp; Quà Sau Mua
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Tự động sinh mã voucher tặng khách ngay sau khi đơn thanh toán thành công</p>
+                    </div>
+                    <div class="flex items-center gap-4 flex-wrap text-xs">
+                        <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="giftCouponsGlobalEnabled" checked class="w-4 h-4 cursor-pointer">
+                            <span>Bật tính năng Mã Giảm Giá</span>
+                        </label>
+                        <label class="flex items-center gap-2 font-bold text-amber-400 cursor-pointer">
+                            <input type="checkbox" id="giftAutoEnabled" class="w-4 h-4 cursor-pointer">
+                            <span>Tự động sinh mã quà tặng khi thanh toán thành công</span>
+                        </label>
+                    </div>
                 </div>
 
-                <form onsubmit="handleCreateCode(event)" class="space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-                        <div class="sm:col-span-5">
-                            <div class="flex items-center justify-between mb-2">
-                                <label class="block text-xs font-bold text-slate-300">Mã Khuyến Mãi (Nhập nhiều mã cách
-                                    nhau bằng dấu phẩy):</label>
-                                <button type="button" onclick="generateRandomCodes()"
-                                    class="text-[11px] text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer">⚡
-                                    Tạo Tự Động 5 Mã</button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Prefix đầu mã (đằng sau tự random):</label>
+                        <input type="text" id="giftPrefixInput" value="GIFT-" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-bold uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Kiểu giảm:</label>
+                        <select id="giftDiscountType" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                            <option value="pct">Giảm theo %</option>
+                            <option value="fixed">Giảm tiền mặt (VNĐ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Giá trị giảm (% hoặc VNĐ):</label>
+                        <input type="number" id="giftDiscountValue" value="20" min="1" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Giảm tối đa (VNĐ, 0 = không giới hạn):</label>
+                        <input type="number" id="giftMaxDiscount" value="0" min="0" step="1000" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Số lượt dùng / mã:</label>
+                        <input type="number" id="giftUsesPerCode" value="1" min="1" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Số lần tối đa 1 khách được nhận:</label>
+                        <input type="number" id="giftMaxPerUser" value="1" min="0" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Hạn dùng (ngày, 0 = vô hạn):</label>
+                        <input type="number" id="giftExpiryDays" value="7" min="0" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Tiêu đề hộp quà:</label>
+                        <input type="text" id="giftBoxTitleInput" value="Một món quà dành cho bạn ♡" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                    </div>
+                </div>
+
+                <div class="text-xs">
+                    <div class="font-bold text-slate-300 mb-1.5">Áp dụng cho gói (bỏ trống = tất cả dịch vụ):</div>
+                    <div class="flex flex-wrap gap-3">
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket"> <span>Locket Gold</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="spotify"> <span>Spotify Premium</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_ai"> <span>VIP All-in-One</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                    </div>
+                </div>
+
+                <button type="button" onclick="saveGiftVoucherConfig()" id="btnSaveGiftVoucherCfg"
+                    class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                    💾 Lưu Cấu Hình Quà Sau Mua
+                </button>
+            </div>
+
+            <!-- FORM TẠO / SINH MÃ GIẢM GIÁ NÂNG CAO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-black text-white flex items-center gap-2">
+                            <span>🏷️</span> Tạo / Sinh Mã Giảm Giá
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Hỗ trợ tự nhập mã, tự sinh hàng loạt theo Prefix, đặt đơn tối thiểu, hạn dùng &amp; hiển thị công khai trên Web</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                        <button type="button" id="codeModeBtn_manual" onclick="switchCodeCreateMode('manual')" class="px-3 py-1.5 rounded-lg font-black bg-amber-500 text-slate-950 cursor-pointer">Tự nhập mã</button>
+                        <button type="button" id="codeModeBtn_prefix" onclick="switchCodeCreateMode('prefix')" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 cursor-pointer">✨ Tự sinh theo Prefix</button>
+                    </div>
+                </div>
+
+                <form onsubmit="handleCreateCode(event)" class="space-y-4 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div id="codeManualWrap" class="sm:col-span-2">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="font-bold text-slate-300">Mã giảm giá (nhiều mã cách nhau bằng dấu phẩy):</label>
+                                <button type="button" onclick="generateRandomCodes()" class="text-[11px] text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer">⚡ Random 5 mã</button>
                             </div>
-                            <input type="text" id="newCodeInput" placeholder="VD: TET2026, QUYNH20, VIP15, SALE50"
-                                required
-                                class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm font-black uppercase tracking-wider focus:outline-none focus:border-amber-400">
+                            <input type="text" id="newCodeInput" placeholder="VD: TET2026, QUYNH20, VIP15"
+                                class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-black uppercase tracking-wider">
                         </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-300 mb-2">Mức Giảm (%):</label>
-                            <input type="number" id="newDiscountInput" min="1" max="90" placeholder="VD: 15" value="15"
-                                required
-                                class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-amber-400">
+                        <div id="codePrefixWrap" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Prefix đầu mã:</label>
+                                <input type="text" id="newCodePrefixInput" value="SALE-" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-bold uppercase">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Số lượng mã sinh (1-30):</label>
+                                <input type="number" id="newCodeAutoCount" value="5" min="1" max="30" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                            </div>
                         </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-300 mb-2">Lượt Dùng Tối Đa:</label>
-                            <input type="number" id="newLimitInput" min="0" placeholder="0 = Vô hạn" value="10"
-                                class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm font-semibold focus:outline-none focus:border-amber-400">
+
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Kiểu giảm:</label>
+                            <select id="newDiscountType" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                                <option value="pct">Giảm theo %</option>
+                                <option value="fixed">Giảm tiền mặt (VNĐ)</option>
+                            </select>
                         </div>
-                        <div class="sm:col-span-3">
-                            <button type="submit" id="btnCreateCode"
-                                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-sm shadow-lg transition-all cursor-pointer">
-                                ➕ Tạo Mã Ngay
-                            </button>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Giá trị giảm (% hoặc VNĐ):</label>
+                            <input type="number" id="newDiscountInput" min="1" value="20" required class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Giảm tối đa (VNĐ, 0 = không giới hạn):</label>
+                            <input type="number" id="newMaxDiscountInput" min="0" value="0" step="1000" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Đơn tối thiểu (VNĐ):</label>
+                            <input type="number" id="newMinOrderInput" min="0" value="0" step="1000" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Tổng lượt dùng (0 = vô hạn):</label>
+                            <input type="number" id="newLimitInput" min="0" value="10" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Lượt dùng / khách (0 = vô hạn):</label>
+                            <input type="number" id="newPerUserLimitInput" min="0" value="1" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Vị trí hiển thị:</label>
+                            <select id="newCodeVisibility" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold">
+                                <option value="hidden">Ẩn (Khách tự nhập mã)</option>
+                                <option value="public">Hiện công khai trên Web</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Bắt đầu (tuỳ chọn):</label>
+                            <input type="datetime-local" id="newCodeStartAt" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Hết hạn (tuỳ chọn):</label>
+                            <input type="datetime-local" id="newCodeEndAt" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
                         </div>
                     </div>
+
+                    <div>
+                        <div class="font-bold text-slate-300 mb-1.5">Áp dụng cho gói (bỏ trống = tất cả dịch vụ):</div>
+                        <div class="flex flex-wrap gap-3">
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket"> <span>Locket Gold</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="spotify"> <span>Spotify Premium</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_ai"> <span>VIP All-in-One</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btnCreateCode"
+                        class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs shadow-lg transition-all cursor-pointer">
+                        ➕ Tạo Mã Giảm Giá
+                    </button>
                 </form>
                 <div id="codeActionMsg" class="hidden mt-4 p-3 rounded-xl text-xs font-semibold"></div>
             </div>
@@ -1268,21 +1402,19 @@
                         <h3 class="text-base font-black text-white flex items-center gap-2">
                             <span>📋</span> Danh Sách Mã Giảm Giá Đang Hoạt Động
                         </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Quản lý và theo dõi số lượt sử dụng thực tế</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Quản lý điều kiện, vị trí hiển thị và lượt sử dụng thực tế</p>
                     </div>
-                    <button onclick="loadCodes()" class="text-xs text-amber-400 hover:underline font-bold">Làm
-                        mới</button>
+                    <button onclick="loadCodes()" class="text-xs text-amber-400 hover:underline font-bold cursor-pointer">🔄 Làm mới</button>
                 </div>
 
                 <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
-                            <tr
-                                class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                            <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                                 <th class="py-3.5 px-4">Mã Code</th>
-                                <th class="py-3.5 px-4">Mức Giảm</th>
-                                <th class="py-3.5 px-4">Lượt Đã Dùng / Giới Hạn</th>
-                                <th class="py-3.5 px-4">Ngày Tạo</th>
+                                <th class="py-3.5 px-4">Mức Giảm &amp; Điều Kiện</th>
+                                <th class="py-3.5 px-4">Lượt Dùng</th>
+                                <th class="py-3.5 px-4">Hiển Thị &amp; Hạn</th>
                                 <th class="py-3.5 px-4 text-right">Thao Tác</th>
                             </tr>
                         </thead>
@@ -1391,6 +1523,38 @@
                         class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer transition-all">
                         🟢 Mở Gói Free
                     </button>
+                </div>
+            </div>
+
+            <!-- BẢNG QUẢN LÝ GÓI CƯỚC TỔNG HỢP -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                        <h3 class="text-base font-black text-white">📋 Quản Lý Bảng Gói Cước</h3>
+                        <p class="text-xs text-slate-400">Chỉnh sửa tên hiển thị, giá bán lẻ, giá gốc (gạch ngang), mô tả tính năng &amp; bật/tắt hiển thị trên Website</p>
+                    </div>
+                    <button type="button" onclick="loadAdminPrices()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải lại</button>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-3">STT</th>
+                                <th class="py-3 px-3">Tên gói hiển thị</th>
+                                <th class="py-3 px-3">Mã gói</th>
+                                <th class="py-3 px-3">Dịch vụ</th>
+                                <th class="py-3 px-3">Thời hạn</th>
+                                <th class="py-3 px-3 text-right">Giá bán lẻ</th>
+                                <th class="py-3 px-3 text-right">Giá gốc</th>
+                                <th class="py-3 px-3 text-center">Tính năng mô tả</th>
+                                <th class="py-3 px-3 text-center">Hiển thị Web</th>
+                                <th class="py-3 px-3 text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminPlansTableBody" class="divide-y divide-slate-800/60 font-medium">
+                            <tr><td colspan="10" class="py-8 text-center text-slate-500">Đang tải bảng gói cước...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
@@ -1598,6 +1762,27 @@
                 <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                     <div>
                         <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>🎁</span> Cấp Slot Dùng Thử 3 Ngày &amp; Gỡ Cache UID
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Kích hoạt nhanh gói Test 3 Ngày (<code>LKGT3D</code> / <code>SPT</code>) hoặc làm mới cache UID khách hàng</p>
+                    </div>
+                    <div class="space-y-2.5 text-xs">
+                        <input type="text" id="trialSlotUidInput" placeholder="Username hoặc UID khách muốn cấp Slot dùng thử..."
+                            class="w-full px-4 py-2.5 rounded-xl border text-xs font-mono">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button type="button" onclick="grantQuickTrialSlot('locket')" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-black text-xs cursor-pointer">
+                                💛 Gắn Slot Locket (3 Ngày)
+                            </button>
+                            <button type="button" onclick="grantQuickTrialSlot('spotify')" class="py-2.5 px-3 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/40 text-teal-300 font-black text-xs cursor-pointer">
+                                🎵 Gắn Slot Spotify (3 Ngày)
+                            </button>
+                        </div>
+                        <div id="trialSlotActionResult" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-800 space-y-3">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
                             <span>🔄 Giải Phóng Phiên IP Spotify Nhanh</span>
                         </h3>
                         <p class="text-xs text-slate-400 mt-0.5">Xóa IP lease tức thì khi khách đổi WiFi/4G hoặc chuyển máy (<code>POST /api/spotify/reset</code>)</p>
@@ -1624,6 +1809,7 @@
                             <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">413</b> <span class="text-slate-400">File LUT &gt; 20MB</span></div>
                             <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">429</b> <span class="text-slate-400">Vượt Rate Limit</span></div>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -1876,6 +2062,189 @@
                             <button type="button" onclick="loadAdminShowcase()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer">🔄 Tải lại</button>
                         </div>
                         <div id="adminShowcaseList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto custom-scrollbar pr-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CẤU HÌNH NÚT "KB LOCKET" & MÃ QR + BẬT/TẮT TAB ĐỔI KHUNG VIỀN & CAPTION -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🤝 Cấu Hình Nút "KB Locket" &amp; Mã QR Trang Chủ</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start text-xs">
+                    <div class="lg:col-span-9 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Chữ hiển thị ở mục KB Locket:</label>
+                                <input type="text" id="kbLocketLabelInput" value="KB Locket" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Link mở khi ấn vô (KB Locket &amp; QR):</label>
+                                <input type="text" id="kbLocketUrlInput" placeholder="https://locket.cam/..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Ảnh QR hiện ở trang web (URL hoặc tải ảnh lên):</label>
+                            <input type="text" id="kbLocketQrUrlInput" oninput="updateKbQrPreview(this.value)" placeholder="/api/showcase_media/... hoặc https://..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                <label class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">
+                                    📤 Tải ảnh QR lên
+                                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" onchange="uploadWebAssetImage(this, 'kbLocketQrUrlInput', updateKbQrPreview)">
+                                </label>
+                                <button type="button" onclick="generateKbQrFromLink()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold cursor-pointer">
+                                    ✨ Tạo QR tự động theo Link
+                                </button>
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-800 space-y-2">
+                            <div class="font-bold text-slate-300">Bật / Tắt Tab Đổi Khung Viền &amp; Caption Cho Khách:</div>
+                            <div class="flex flex-wrap gap-4">
+                                <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                                    <input type="checkbox" id="webCustomerFramesCb" checked class="w-4 h-4 cursor-pointer">
+                                    <span>Bật tab Đổi khung viền cho khách</span>
+                                </label>
+                                <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                                    <input type="checkbox" id="webCustomerCaptionsCb" checked class="w-4 h-4 cursor-pointer">
+                                    <span>Bật tab Đổi caption cho khách</span>
+                                </label>
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                            💾 Lưu Cấu Hình KB Locket &amp; Tab Khách
+                        </button>
+                    </div>
+                    <div class="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <img id="kbQrPreviewImg" src="/assets/logos/flat_yellow.webp" alt="QR Preview" class="w-28 h-28 rounded-xl object-contain bg-white p-1">
+                        <span class="text-[11px] text-slate-400 mt-1.5">Xem trước QR</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHO KHUNG VIỀN RIÊNG CỦA SHOP (CTV UPLOAD) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🖼️ Kho Khung Viền Riêng Của Shop (CTV Upload)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Tên khung:</label>
+                        <input type="text" id="shopFrameNameInput" placeholder="VD: Khung Noen Xinh" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Chọn file ảnh khung (PNG/WEBP):</label>
+                        <input type="file" id="shopFrameFileInput" accept="image/png,image/webp,image/jpeg" onchange="uploadWebAssetImage(this, 'shopFrameUrlInput')" class="w-full text-xs text-slate-300 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Hoặc dán URL ảnh khung:</label>
+                        <input type="text" id="shopFrameUrlInput" placeholder="https://... hoặc /api/showcase_media/..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                    </div>
+                </div>
+                <button type="button" onclick="submitShopCustomFrame()" id="btnSubmitShopFrame" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                    ➕ Thêm Khung Lên Web (API CTV)
+                </button>
+            </div>
+
+            <!-- TÙY CHỈNH CSS & HTML -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🎨 Tuỳ Chỉnh CSS &amp; HTML</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Custom CSS:</label>
+                        <textarea id="webCustomCssInput" rows="4" placeholder="/* VD: .hero-badge { border-radius: 99px; } */" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono"></textarea>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Custom HTML (tự động lọc &lt;script&gt; an toàn):</label>
+                        <textarea id="webCustomHtmlInput" rows="4" placeholder="<!-- VD: Banner thông báo HTML tĩnh ở cuối trang -->" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono"></textarea>
+                    </div>
+                </div>
+                <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                    💾 Lưu CSS &amp; HTML
+                </button>
+            </div>
+
+            <!-- LOGO WEB & LINK PREVIEW (ZALO / FACEBOOK / TELEGRAM) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🔗 Logo Web &amp; Link Preview (Zalo / Facebook / Telegram)</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Logo Web (PNG/WEBP/JPG):</label>
+                                <input type="file" accept="image/png,image/webp,image/jpeg" onchange="uploadWebAssetImage(this, 'webBrandLogoInput', updateLinkPreviewCard)" class="w-full text-xs mb-1.5 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold cursor-pointer">
+                                <input type="text" id="webBrandLogoInput" oninput="updateLinkPreviewCard()" placeholder="URL Logo..." class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Ảnh Link Preview (1200×630):</label>
+                                <input type="file" accept="image/png,image/webp,image/jpeg" onchange="uploadWebAssetImage(this, 'webOgImageInput', updateLinkPreviewCard)" class="w-full text-xs mb-1.5 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold cursor-pointer">
+                                <input type="text" id="webOgImageInput" oninput="updateLinkPreviewCard()" placeholder="URL ảnh Preview..." class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Tiêu đề Link Preview:</label>
+                            <input type="text" id="webOgTitleInput" oninput="updateLinkPreviewCard()" placeholder="AloPremium.Shop" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Mô tả Link Preview:</label>
+                            <textarea id="webOgDescInput" rows="2" oninput="updateLinkPreviewCard()" placeholder="Nâng cấp Locket Gold &amp; Spotify Premium tự động..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
+                        </div>
+                        <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                            💾 Lưu Logo &amp; Link Preview
+                        </button>
+                    </div>
+                    <div class="lg:col-span-5">
+                        <div class="text-slate-400 mb-1.5 font-bold">Xem trước khi gửi link ra Zalo / Facebook:</div>
+                        <div class="rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+                            <div class="h-36 bg-slate-900 flex items-center justify-center overflow-hidden">
+                                <img id="ogLivePreviewImg" src="/locket-icon.png" alt="OG Preview" class="w-full h-full object-cover">
+                            </div>
+                            <div class="p-3 space-y-1">
+                                <div class="text-[10px] font-mono uppercase text-slate-400">ALOPREMIUM.SHOP</div>
+                                <div id="ogLivePreviewTitle" class="font-black text-white text-sm truncate">AloPremium.Shop</div>
+                                <div id="ogLivePreviewDesc" class="text-[11px] text-slate-400 line-clamp-2">Kích hoạt Locket Gold VIP &amp; Spotify Premium tự động 24/7.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-black text-white">📣 Popup Thông Báo Khi Khách Vào Web</h3>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                        <input type="checkbox" id="wpEnabledCb" class="w-4 h-4 cursor-pointer">
+                        <span>Bật Popup</span>
+                    </label>
+                </div>
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Tiêu đề thông báo:</label>
+                        <input type="text" id="wpTitleInput" placeholder="VD: Thông báo khuyến mãi hôm nay!" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">Nội dung thông báo:</label>
+                        <textarea id="wpContentInput" rows="3" placeholder="Nhập nội dung thông báo hiển thị cho khách..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Thời gian bắt đầu (tuỳ chọn):</label>
+                            <input type="datetime-local" id="wpStartAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Thời gian kết thúc (tuỳ chọn):</label>
+                            <input type="datetime-local" id="wpEndAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-300">Các nút bấm gắn link trong Popup (tuỳ chọn):</span>
+                            <button type="button" onclick="addWelcomePopupButton()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold cursor-pointer">+ Thêm nút</button>
+                        </div>
+                        <div id="welcomePopupBtnsList" class="space-y-2 text-xs text-slate-400">Chưa có nút nào. Bấm "+ Thêm nút" để tạo nút gắn link trong Popup.</div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2">
+                        <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                            💾 Lưu Popup Thông Báo
+                        </button>
+                        <button type="button" onclick="clearWelcomePopupSchedule()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer">
+                            Xóa giờ hẹn
+                        </button>
                     </div>
                 </div>
             </div>
@@ -2170,6 +2539,46 @@
             <footer class="mt-auto border-t border-slate-200 bg-white/60 py-4 text-center text-xs text-slate-500">
                 AloPremium.Shop Admin Dashboard • Tự Động Kết Nối API & Điều Hành 24/7
             </footer>
+        </div>
+    </div>
+
+    <!-- MODAL SỬA CẤU HÌNH CHI TIẾT GÓI CƯỚC -->
+    <div id="planEditModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-black text-slate-900">✏️ Sửa Cấu Hình Gói Cước</h3>
+                <button type="button" onclick="closePlanEditModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <input type="hidden" id="editPlanProdKey">
+            <input type="hidden" id="editPlanKey">
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Tên hiển thị gói:</label>
+                    <input type="text" id="editPlanLabel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giá bán lẻ (VNĐ):</label>
+                        <input type="number" id="editPlanPrice" min="0" step="1000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giá gốc gạch ngang (0 = ẩn):</label>
+                        <input type="number" id="editPlanOrigPrice" min="0" step="1000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Tính năng mô tả (mỗi dòng 1 tính năng):</label>
+                    <textarea id="editPlanFeatures" rows="4" placeholder="VD:&#10;Mở full Locket Gold&#10;Tặng kèm Custom Frame" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-900"></textarea>
+                </div>
+                <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="editPlanEnabled" checked class="w-4 h-4 cursor-pointer">
+                    <span>Hiển thị gói này trên Website</span>
+                </label>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closePlanEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
+                <button type="button" onclick="savePlanEditModal()" id="btnSavePlanEditModal" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Thay Đổi</button>
+            </div>
         </div>
     </div>
 
@@ -2664,6 +3073,16 @@
             location.reload();
         }
 
+        function openBankLogsShortcut() {
+            switchTab('orders');
+            const box = document.getElementById('bankReconcileBox');
+            if (box) box.classList.remove('hidden');
+            if (typeof loadBankReconciliation === 'function') loadBankReconciliation();
+            setTimeout(() => {
+                document.getElementById('bankReconcileBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 80);
+        }
+
         function switchTab(tab, subFilter) {
             currentTab = tab;
             const tabs = ['analytics', 'orders', 'users', 'codes', 'prices', 'website', 'bot', 'api', 'database', 'logs', 'system'];
@@ -2792,6 +3211,112 @@
                     </div>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function loadStats() {
@@ -3080,6 +3605,112 @@
                     </tr>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function approveOrder(orderId) {
@@ -3351,6 +3982,112 @@
                     </tr>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function toggleBanUser(userId, shouldBan) {
@@ -3392,9 +4129,80 @@
         }
 
         // ==========================================
-        // 4. COUPONS
+        // 4. COUPONS & POST-PURCHASE GIFT VOUCHERS
         // ==========================================
+        let currentCodeCreateMode = 'manual';
+
+        function switchCodeCreateMode(mode) {
+            currentCodeCreateMode = mode === 'prefix' ? 'prefix' : 'manual';
+            const manWrap = document.getElementById('codeManualWrap');
+            const pfxWrap = document.getElementById('codePrefixWrap');
+            const bMan = document.getElementById('codeModeBtn_manual');
+            const bPfx = document.getElementById('codeModeBtn_prefix');
+            if (manWrap) manWrap.classList.toggle('hidden', currentCodeCreateMode === 'prefix');
+            if (pfxWrap) pfxWrap.classList.toggle('hidden', currentCodeCreateMode !== 'prefix');
+            if (bMan) bMan.className = currentCodeCreateMode === 'manual' ? 'px-3 py-1.5 rounded-lg font-black bg-amber-500 text-slate-950 cursor-pointer' : 'px-3 py-1.5 rounded-lg font-bold text-slate-400 cursor-pointer';
+            if (bPfx) bPfx.className = currentCodeCreateMode === 'prefix' ? 'px-3 py-1.5 rounded-lg font-black bg-amber-500 text-slate-950 cursor-pointer' : 'px-3 py-1.5 rounded-lg font-bold text-slate-400 cursor-pointer';
+        }
+
+        async function loadGiftVoucherConfig() {
+            try {
+                const res = await fetch('/api/admin/gift_voucher_config');
+                const data = await res.json();
+                if (!res.ok || !data.ok) return;
+                const g = data.post_purchase_gift || {};
+                const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+                const gl = document.getElementById('giftCouponsGlobalEnabled');
+                const ae = document.getElementById('giftAutoEnabled');
+                if (gl) gl.checked = data.coupons_enabled !== false;
+                if (ae) ae.checked = Boolean(g.enabled);
+                setV('giftPrefixInput', g.prefix || 'GIFT-');
+                setV('giftDiscountType', g.discount_type || 'pct');
+                setV('giftDiscountValue', g.discount_value ?? 20);
+                setV('giftMaxDiscount', g.max_discount_vnd ?? 0);
+                setV('giftUsesPerCode', g.uses_per_code ?? 1);
+                setV('giftMaxPerUser', g.max_gifts_per_user ?? 1);
+                setV('giftExpiryDays', g.expiry_days ?? 7);
+                setV('giftBoxTitleInput', g.gift_title || 'Một món quà dành cho bạn ♡');
+                const apps = Array.isArray(g.applicable_products) ? g.applicable_products : [];
+                document.querySelectorAll('.gift-app-prod').forEach(cb => {
+                    cb.checked = apps.includes(cb.value);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function saveGiftVoucherConfig() {
+            const apps = [];
+            document.querySelectorAll('.gift-app-prod:checked').forEach(cb => apps.push(cb.value));
+            const payload = {
+                coupons_enabled: Boolean(document.getElementById('giftCouponsGlobalEnabled')?.checked),
+                post_purchase_gift: {
+                    enabled: Boolean(document.getElementById('giftAutoEnabled')?.checked),
+                    prefix: (document.getElementById('giftPrefixInput')?.value || 'GIFT-').trim().toUpperCase(),
+                    discount_type: document.getElementById('giftDiscountType')?.value || 'pct',
+                    discount_value: Number(document.getElementById('giftDiscountValue')?.value || 20),
+                    max_discount_vnd: Number(document.getElementById('giftMaxDiscount')?.value || 0),
+                    uses_per_code: Number(document.getElementById('giftUsesPerCode')?.value || 1),
+                    max_gifts_per_user: Number(document.getElementById('giftMaxPerUser')?.value || 1),
+                    expiry_days: Number(document.getElementById('giftExpiryDays')?.value || 0),
+                    gift_title: (document.getElementById('giftBoxTitleInput')?.value || '').trim(),
+                    applicable_products: apps,
+                },
+            };
+            try {
+                const res = await fetch('/api/admin/gift_voucher_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình quà sau mua');
+                showAdminToast('✅ ' + (data.message || 'Đã lưu cấu hình Quà Sau Mua!'));
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
         async function loadCodes() {
+            loadGiftVoucherConfig();
             const tbody = document.getElementById('codesTableBody');
             try {
                 const res = await fetch('/api/admin/codes', { headers: adminHeaders() });
@@ -3409,16 +4217,32 @@
 
                 tbody.innerHTML = codes.map(c => {
                     const safeCode = escapeAdminHtml(c.code);
-                    const safeCreated = escapeAdminHtml(c.created_at || '---');
-                    const limitText = c.max_uses === 0 ? '<span class="text-emerald-400">Không giới hạn</span>' : `${Number(c.used_count || 0)} / ${Number(c.max_uses)}`;
+                    const jsCode = escapeAdminJsAttr(c.code);
+                    const dType = (c.discount_type || 'pct').toLowerCase();
+                    const dVal = Number(c.discount_value != null ? c.discount_value : (c.discount_pct || 0));
+                    const dLabel = dType === 'fixed' ? `-${formatVND(dVal)}` : `-${dVal}%`;
+                    const conds = [];
+                    if (Number(c.max_discount_vnd || 0) > 0 && dType === 'pct') conds.push(`tối đa ${formatVND(c.max_discount_vnd)}`);
+                    if (Number(c.min_order_vnd || 0) > 0) conds.push(`đơn >= ${formatVND(c.min_order_vnd)}`);
+                    if (Array.isArray(c.applicable_products) && c.applicable_products.length) conds.push(`gói: ${c.applicable_products.join(', ')}`);
+                    const giftTag = c.is_gift ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300 text-[10px]">🎁 Quà</span>' : '';
+                    const visBadge = c.visibility === 'public'
+                        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Công khai Web</span>'
+                        : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold">Ẩn (tự nhập)</span>';
+                    const expStr = c.expires_at ? `Hết hạn: ${escapeAdminHtml(String(c.expires_at).slice(0, 16).replace('T', ' '))}` : escapeAdminHtml(String(c.created_at || '---').slice(0, 10));
+                    const limitText = Number(c.max_uses || 0) === 0 ? `<span class="text-emerald-400">${Number(c.used_count || 0)} / ∞</span>` : `${Number(c.used_count || 0)} / ${Number(c.max_uses)}`;
+                    const perUserTxt = Number(c.max_uses_per_user || 0) > 0 ? `<div class="text-[10px] text-slate-400">Tối đa ${Number(c.max_uses_per_user)}/khách</div>` : '';
                     return `
                         <tr class="hover:bg-slate-800/40 transition-colors">
-                            <td class="py-3 px-4 font-mono font-black text-amber-400 text-sm">${safeCode}</td>
-                            <td class="py-3 px-4 font-bold text-emerald-400">-${Number(c.discount_pct || 0)}%</td>
-                            <td class="py-3 px-4 text-slate-300 font-semibold">${limitText}</td>
-                            <td class="py-3 px-4 text-slate-400 text-[11px]">${safeCreated}</td>
+                            <td class="py-3 px-4 font-mono font-black text-amber-400 text-sm">${safeCode}${giftTag}</td>
+                            <td class="py-3 px-4">
+                                <div class="font-bold text-emerald-400">${dLabel}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(conds.join(' · ') || 'Áp dụng mọi đơn')}</div>
+                            </td>
+                            <td class="py-3 px-4 text-slate-300 font-semibold">${limitText}${perUserTxt}</td>
+                            <td class="py-3 px-4 space-y-1">${visBadge}<div class="text-slate-400 text-[10px]">${expStr}</div></td>
                             <td class="py-3 px-4 text-right">
-                                <button onclick="deleteCode('${safeCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold transition-all cursor-pointer">
+                                <button onclick="deleteCode('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold transition-all cursor-pointer">
                                     🗑 Xóa
                                 </button>
                             </td>
@@ -3448,31 +4272,54 @@
 
         async function handleCreateCode(e) {
             e.preventDefault();
-            const code = document.getElementById('newCodeInput').value.trim().toUpperCase();
-            const discount = parseInt(document.getElementById('newDiscountInput').value);
-            const limit = parseInt(document.getElementById('newLimitInput').value) || 0;
+            const code = (document.getElementById('newCodeInput')?.value || '').trim().toUpperCase();
+            const autoPrefix = (document.getElementById('newCodePrefixInput')?.value || '').trim().toUpperCase();
+            const autoCount = Number(document.getElementById('newCodeAutoCount')?.value || 5);
+            const discountType = document.getElementById('newDiscountType')?.value || 'pct';
+            const discountVal = parseInt(document.getElementById('newDiscountInput')?.value || '20');
+            const maxDiscount = parseInt(document.getElementById('newMaxDiscountInput')?.value || '0') || 0;
+            const minOrder = parseInt(document.getElementById('newMinOrderInput')?.value || '0') || 0;
+            const limit = parseInt(document.getElementById('newLimitInput')?.value || '0') || 0;
+            const perUser = parseInt(document.getElementById('newPerUserLimitInput')?.value || '0') || 0;
+            const visibility = document.getElementById('newCodeVisibility')?.value || 'hidden';
+            const startsAt = (document.getElementById('newCodeStartAt')?.value || '').trim();
+            const expiresAt = (document.getElementById('newCodeEndAt')?.value || '').trim();
+            const appProds = [];
+            document.querySelectorAll('.create-code-prod:checked').forEach(cb => appProds.push(cb.value));
+
             const msgBox = document.getElementById('codeActionMsg');
             const btn = document.getElementById('btnCreateCode');
-
             btn.disabled = true;
             btn.innerHTML = '⏳ Đang tạo...';
 
             try {
+                const payload = {
+                    code: currentCodeCreateMode === 'manual' ? code : '',
+                    auto_prefix: currentCodeCreateMode === 'prefix' ? autoPrefix : '',
+                    auto_count: autoCount,
+                    discount_type: discountType,
+                    discount_value: discountVal,
+                    discount_pct: discountType === 'pct' ? discountVal : 0,
+                    max_discount_vnd: maxDiscount,
+                    min_order_vnd: minOrder,
+                    max_uses: limit,
+                    max_uses_per_user: perUser,
+                    visibility,
+                    starts_at: startsAt,
+                    expires_at: expiresAt,
+                    applicable_products: appProds,
+                };
                 const res = await fetch('/api/admin/add_code', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ code, discount_pct: discount, max_uses: limit })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (data.ok) {
                     msgBox.className = 'mt-4 p-3 rounded-xl text-xs font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400';
-                    if (data.count && data.count > 1) {
-                        msgBox.textContent = `✅ Đã tạo thành công ${data.count} mã giảm giá: ${data.codes.join(', ')} (Giảm ${discount}%)!`;
-                    } else {
-                        msgBox.textContent = `✅ Đã tạo thành công mã giảm giá ${data.codes ? data.codes[0] : code} (Giảm ${discount}%)!`;
-                    }
+                    msgBox.textContent = `✅ Đã tạo thành công ${data.count || 1} mã: ${(data.codes || []).join(', ')}!`;
                     msgBox.classList.remove('hidden');
-                    document.getElementById('newCodeInput').value = '';
+                    if (document.getElementById('newCodeInput')) document.getElementById('newCodeInput').value = '';
                     loadCodes();
                 } else {
                     msgBox.className = 'mt-4 p-3 rounded-xl text-xs font-semibold bg-red-500/10 border border-red-500/20 text-red-400';
@@ -3485,7 +4332,7 @@
                 msgBox.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '➕ Tạo Mã Ngay';
+                btn.innerHTML = '➕ Tạo Mã Giảm Giá';
             }
         }
 
@@ -3670,6 +4517,112 @@
                     </div>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function saveSinglePrice(prodKey, planKey) {
@@ -3941,6 +4894,112 @@
                     </tr>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         let cachedActivatedUids = [];
@@ -4275,10 +5334,118 @@
                                 class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer">🔍 Kiểm</button>
                             ${rawSvc === 'spotify' ? `<button type="button" onclick="adminResetSpotify('${jsUid}')"
                                 class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold cursor-pointer">🔄 Reset</button>` : ''}
+                            <button type="button" onclick="removeLocalUidEntry('${jsTarget}', '${jsSvc}')"
+                                class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-bold cursor-pointer" title="Làm mới cache & gỡ bản ghi local">🗑 Xóa</button>
                         </td>
                     </tr>
                 `;
             }).join('');
+            renderAdminPlansTable(products);
+        }
+
+        function renderAdminPlansTable(products) {
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
+            const rows = [];
+            let stt = 1;
+            Object.entries(products || {}).forEach(([prodKey, prod]) => {
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
+                    const priceVal = Number(plan.price || 0);
+                    const origVal = Number(plan.original_price || 0);
+                    const pkgCode = plan.packageCode || planKey;
+                    const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
+                    const isEnabled = plan.enabled !== false;
+                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const jsProd = escapeAdminJsAttr(prodKey);
+                    const jsPlan = escapeAdminJsAttr(planKey);
+                    rows.push(`
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
+                            <td class="py-3 px-3">
+                                <div class="font-bold text-white">${escapeAdminHtml(plan.label || planKey)}${isTestBadge}</div>
+                                <div class="text-[10px] text-slate-400">${escapeAdminHtml(prod.name || prodKey)}</div>
+                            </td>
+                            <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
+                            <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
+                            <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
+                            <td class="py-3 px-3 text-center">
+                                <button type="button" onclick="togglePlanWebVisibility('${jsProd}', '${jsPlan}', ${!isEnabled})"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${isEnabled ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                    ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
+                                </button>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
+                                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
+                                    ✏️ Sửa
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            });
+            tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+        }
+
+        function openPlanEditModal(prodKey, planKey) {
+            const plan = cachedAdminProducts?.[prodKey]?.plans?.[planKey];
+            if (!plan) return;
+            document.getElementById('editPlanProdKey').value = prodKey;
+            document.getElementById('editPlanKey').value = planKey;
+            document.getElementById('editPlanLabel').value = plan.label || planKey;
+            document.getElementById('editPlanPrice').value = Number(plan.price || 0);
+            document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
+            document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
+            document.getElementById('planEditModal')?.classList.remove('hidden');
+        }
+
+        function closePlanEditModal() {
+            document.getElementById('planEditModal')?.classList.add('hidden');
+        }
+
+        async function savePlanEditModal() {
+            const prodKey = document.getElementById('editPlanProdKey').value;
+            const planKey = document.getElementById('editPlanKey').value;
+            const label = document.getElementById('editPlanLabel').value.trim();
+            const price = Number(document.getElementById('editPlanPrice').value || 0);
+            const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const featuresRaw = document.getElementById('editPlanFeatures').value || '';
+            const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                closePlanEditModal();
+                showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function togglePlanWebVisibility(prodKey, planKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/update_plan_config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, plan: planKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi cập nhật trạng thái gói');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? '🟢 Đã bật hiển thị gói trên Web!' : '🙈 Đã ẩn gói khỏi Web!');
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         function quickCheckFromUidTable(target, svc) {
@@ -4290,6 +5457,42 @@
                 inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             performCheckUid();
+        }
+
+        async function grantQuickTrialSlot(service) {
+            const target = (document.getElementById('trialSlotUidInput')?.value || '').trim();
+            const resBox = document.getElementById('trialSlotActionResult');
+            if (!target) { alert('Vui lòng nhập Username hoặc UID khách hàng!'); return; }
+            try {
+                if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = '<span class="text-slate-400">⏳ Đang cấp Slot 3 ngày...</span>'; }
+                const res = await fetch('/api/admin/uid/action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'grant_trial_slot', service, identifier: target }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Cấp Slot thất bại');
+                showAdminToast('✅ ' + (data.message || 'Đã cấp Slot!'));
+                if (resBox) resBox.innerHTML = `<span class="text-emerald-400 font-bold">✅ ${escapeAdminHtml(data.message)}</span>`;
+                syncApiData();
+            } catch (err) {
+                if (resBox) resBox.innerHTML = `<span class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</span>`;
+            }
+        }
+
+        async function removeLocalUidEntry(target, service) {
+            if (!confirm(`Làm mới cache & gỡ bản ghi đồng bộ nội bộ cho [@${target}]?`)) return;
+            try {
+                const res = await fetch('/api/admin/uid/action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'remove_local', service, identifier: target }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Thao tác thất bại');
+                showAdminToast('✅ ' + data.message);
+                syncApiData();
+            } catch (err) { alert('❌ ' + err.message); }
         }
 
         async function syncUpstreamToDb() {
@@ -4979,6 +6182,34 @@
                 setVal('webFooterText', w.footer_text);
                 setVal('webMaintMsg', w.maintenance_message);
 
+                const kb = w.kb_locket || {};
+                setVal('kbLocketLabelInput', kb.label || 'KB Locket');
+                setVal('kbLocketUrlInput', kb.url || '');
+                setVal('kbLocketQrUrlInput', kb.qr_url || '');
+                updateKbQrPreview(kb.qr_url || '');
+                const cbFr = document.getElementById('webCustomerFramesCb');
+                const cbCp = document.getElementById('webCustomerCaptionsCb');
+                if (cbFr) cbFr.checked = w.customer_tab_frames_enabled !== false;
+                if (cbCp) cbCp.checked = w.customer_tab_captions_enabled !== false;
+
+                setVal('webCustomCssInput', w.custom_css || '');
+                setVal('webCustomHtmlInput', w.custom_html || '');
+                setVal('webBrandLogoInput', w.brand_logo_url || '');
+                setVal('webOgImageInput', w.og_image_url || '');
+                setVal('webOgTitleInput', w.og_title || w.seo_title || 'AloPremium.Shop');
+                setVal('webOgDescInput', w.og_description || w.seo_description || '');
+                updateLinkPreviewCard();
+
+                const wp = w.welcome_popup || {};
+                const wpCb = document.getElementById('wpEnabledCb');
+                if (wpCb) wpCb.checked = Boolean(wp.enabled);
+                setVal('wpTitleInput', wp.title || '');
+                setVal('wpContentInput', wp.content || '');
+                setVal('wpStartAtInput', wp.start_at || '');
+                setVal('wpEndAtInput', wp.end_at || '');
+                cachedWelcomePopupButtons = Array.isArray(wp.buttons) ? wp.buttons.map(b => ({ label: b.label || '', url: b.url || '' })) : [];
+                renderWelcomePopupBtns();
+
                 cachedWebsiteDisabledProducts = Array.isArray(w.disabled_products) ? [...w.disabled_products] : [];
                 cachedWebsiteDisabledFeatures = Array.isArray(w.disabled_features) ? [...w.disabled_features] : [];
 
@@ -5208,6 +6439,124 @@
             } catch (err) { alert('❌ ' + err.message); }
         }
 
+        let cachedWelcomePopupButtons = [];
+
+        function updateKbQrPreview(urlVal) {
+            const img = document.getElementById('kbQrPreviewImg');
+            if (!img) return;
+            img.src = safeAdminUrl(urlVal, '/assets/logos/flat_yellow.webp');
+        }
+
+        function updateLinkPreviewCard() {
+            const ogImg = document.getElementById('ogLivePreviewImg');
+            const ogT = document.getElementById('ogLivePreviewTitle');
+            const ogD = document.getElementById('ogLivePreviewDesc');
+            const imgVal = (document.getElementById('webOgImageInput')?.value || document.getElementById('webBrandLogoInput')?.value || '/locket-icon.png').trim();
+            if (ogImg) ogImg.src = safeAdminUrl(imgVal, '/locket-icon.png');
+            if (ogT) ogT.textContent = (document.getElementById('webOgTitleInput')?.value || 'AloPremium.Shop').trim();
+            if (ogD) ogD.textContent = (document.getElementById('webOgDescInput')?.value || 'Kích hoạt Locket Gold VIP & Spotify Premium tự động 24/7.').trim();
+        }
+
+        async function uploadWebAssetImage(inputEl, targetInputId, onDone) {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            if (file.size > 6 * 1024 * 1024) { alert('Ảnh tối đa 6MB!'); inputEl.value = ''; return; }
+            try {
+                const b64 = await new Promise((resolve, reject) => {
+                    const r = new FileReader();
+                    r.onload = () => resolve(String(r.result || ''));
+                    r.onerror = () => reject(new Error('Không đọc được file ảnh'));
+                    r.readAsDataURL(file);
+                });
+                const res = await fetch('/api/admin/website/upload_image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, image_b64: b64 }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Tải ảnh thất bại');
+                const targetEl = document.getElementById(targetInputId);
+                if (targetEl) targetEl.value = data.url;
+                if (typeof onDone === 'function') onDone(data.url);
+                showAdminToast('✅ Đã tải ảnh lên máy chủ!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function generateKbQrFromLink() {
+            const url = (document.getElementById('kbLocketUrlInput')?.value || '').trim();
+            if (!url) { alert('Vui lòng nhập Link KB Locket trước!'); return; }
+            try {
+                const res = await fetch('/api/admin/website/generate_qr', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tạo được QR');
+                const qrInp = document.getElementById('kbLocketQrUrlInput');
+                if (qrInp) qrInp.value = data.url;
+                updateKbQrPreview(data.url);
+                showAdminToast('✅ Đã tạo mã QR tự động từ Link!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function submitShopCustomFrame() {
+            const name = (document.getElementById('shopFrameNameInput')?.value || '').trim();
+            const imageUrl = (document.getElementById('shopFrameUrlInput')?.value || '').trim();
+            if (!imageUrl) { alert('Vui lòng chọn file ảnh khung hoặc dán URL ảnh!'); return; }
+            const btn = document.getElementById('btnSubmitShopFrame');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/admin/ctv/frames', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name || 'Khung Shop', image_url: imageUrl }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thêm được khung');
+                showAdminToast('✅ Đã thêm khung lên Web qua API CTV!');
+                if (document.getElementById('shopFrameNameInput')) document.getElementById('shopFrameNameInput').value = '';
+                if (document.getElementById('shopFrameUrlInput')) document.getElementById('shopFrameUrlInput').value = '';
+                if (document.getElementById('shopFrameFileInput')) document.getElementById('shopFrameFileInput').value = '';
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) btn.disabled = false; }
+        }
+
+        function renderWelcomePopupBtns() {
+            const box = document.getElementById('welcomePopupBtnsList');
+            if (!box) return;
+            if (!cachedWelcomePopupButtons.length) {
+                box.innerHTML = 'Chưa có nút nào. Bấm "+ Thêm nút" để tạo nút gắn link trong Popup.';
+                return;
+            }
+            box.innerHTML = cachedWelcomePopupButtons.map((b, idx) => `
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-xl bg-slate-950 border border-slate-800">
+                    <input type="text" value="${escapeAdminHtml(b.label)}" oninput="cachedWelcomePopupButtons[${idx}].label = this.value" placeholder="Tên nút (VD: Xem Bảng Giá)" class="sm:col-span-5 px-3 py-2 rounded-lg border text-xs font-bold">
+                    <input type="text" value="${escapeAdminHtml(b.url)}" oninput="cachedWelcomePopupButtons[${idx}].url = this.value" placeholder="Link URL (https://... hoặc #pricing)" class="sm:col-span-6 px-3 py-2 rounded-lg border text-xs font-mono">
+                    <button type="button" onclick="removeWelcomePopupButton(${idx})" class="sm:col-span-1 py-2 rounded-lg bg-rose-500/20 text-rose-400 font-bold cursor-pointer">🗑</button>
+                </div>
+            `).join('');
+        }
+
+        function addWelcomePopupButton() {
+            if (cachedWelcomePopupButtons.length >= 6) { alert('Tối đa 6 nút trong Popup!'); return; }
+            cachedWelcomePopupButtons.push({ label: '', url: 'https://' });
+            renderWelcomePopupBtns();
+        }
+
+        function removeWelcomePopupButton(idx) {
+            cachedWelcomePopupButtons.splice(idx, 1);
+            renderWelcomePopupBtns();
+        }
+
+        function clearWelcomePopupSchedule() {
+            const sEl = document.getElementById('wpStartAtInput');
+            const eEl = document.getElementById('wpEndAtInput');
+            if (sEl) sEl.value = '';
+            if (eEl) eEl.value = '';
+            showAdminToast('🕒 Đã xóa giờ hẹn Popup (hãy bấm Lưu Popup để áp dụng).');
+        }
+
         async function saveWebsiteConfig() {
             const disabled_products = [];
             document.querySelectorAll('[data-web-prod]').forEach(cb => {
@@ -5225,6 +6574,27 @@
                 maintenance_message: document.getElementById('webMaintMsg')?.value || '',
                 disabled_products,
                 disabled_features,
+                kb_locket: {
+                    label: (document.getElementById('kbLocketLabelInput')?.value || 'KB Locket').trim(),
+                    url: (document.getElementById('kbLocketUrlInput')?.value || '').trim(),
+                    qr_url: (document.getElementById('kbLocketQrUrlInput')?.value || '').trim(),
+                },
+                customer_tab_frames_enabled: Boolean(document.getElementById('webCustomerFramesCb')?.checked),
+                customer_tab_captions_enabled: Boolean(document.getElementById('webCustomerCaptionsCb')?.checked),
+                custom_css: document.getElementById('webCustomCssInput')?.value || '',
+                custom_html: document.getElementById('webCustomHtmlInput')?.value || '',
+                brand_logo_url: (document.getElementById('webBrandLogoInput')?.value || '').trim(),
+                og_image_url: (document.getElementById('webOgImageInput')?.value || '').trim(),
+                og_title: (document.getElementById('webOgTitleInput')?.value || '').trim(),
+                og_description: (document.getElementById('webOgDescInput')?.value || '').trim(),
+                welcome_popup: {
+                    enabled: Boolean(document.getElementById('wpEnabledCb')?.checked),
+                    title: (document.getElementById('wpTitleInput')?.value || '').trim(),
+                    content: document.getElementById('wpContentInput')?.value || '',
+                    start_at: (document.getElementById('wpStartAtInput')?.value || '').trim(),
+                    end_at: (document.getElementById('wpEndAtInput')?.value || '').trim(),
+                    buttons: cachedWelcomePopupButtons.filter(b => b && b.label && b.label.trim()),
+                },
             };
             try {
                 const res = await fetch('/api/admin/website_config', {

@@ -41,9 +41,46 @@ def fmt_price(price: int) -> str:
     """Định dạng giá tiền VNĐ: 99000 → 99.000đ"""
     return f"{price:,}đ".replace(",", ".")
 
-def check_and_apply_coupon(code: str, original_price: int) -> dict:
+def sanitize_custom_css(raw_css: str, max_len: int = 20000) -> str:
+    """Làm sạch Custom CSS để chống thoát thẻ </style> hoặc chèn script/tags."""
+    s = str(raw_css or "")[:max_len]
+    s = re.sub(r"<\s*/?\s*(?:style|script|iframe)\b[^>]*>", "/* blocked */", s, flags=re.I)
+    s = re.sub(r"</\s*style", "/* blocked */", s, flags=re.I)
+    s = re.sub(r"expression\s*\(", "/* blocked */(", s, flags=re.I)
+    s = re.sub(r"javascript\s*:", "/* blocked */:", s, flags=re.I)
+    return s.strip()
+
+
+def sanitize_custom_html(raw_html: str, max_len: int = 20000) -> str:
+    """Tự động lọc bỏ <script>, <iframe>, on*= và javascript: khỏi Custom HTML."""
+    s = str(raw_html or "")[:max_len]
+    for tag in ("script", "iframe", "object", "embed", "form", "base", "meta", "link"):
+        s = re.sub(rf"<\s*{tag}\b[^>]*>[\s\S]*?<\s*/\s*{tag}\s*>", "", s, flags=re.I)
+        s = re.sub(rf"<\s*/?\s*{tag}\b[^>]*>", "", s, flags=re.I)
+    s = re.sub(r"\s+on[a-z]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", "", s, flags=re.I)
+    s = re.sub(r"(href|src|action|xlink:href)\s*=\s*([\"']?)\s*(?:javascript|vbscript|data:text/html)\s*:[^\"'>\s]*\2", r'\1="#"', s, flags=re.I)
+    return s.strip()
+
+
+def _parse_dt_bound(raw: str, end_of_day: bool = False):
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        if len(s) == 10 and s[4] == "-" and s[7] == "-":
+            dt = datetime.fromisoformat(s + ("T23:59:59" if end_of_day else "T00:00:00"))
+        else:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                dt = dt.replace(tzinfo=None)
+        return dt
+    except Exception:
+        return None
+
+
+def check_and_apply_coupon(code: str, original_price: int, product: str = "", user_key: str = "") -> dict:
     """
-    Kiểm tra mã giảm giá (từ DB do Admin tạo qua lệnh /addcode).
+    Kiểm tra mã giảm giá (từ DB: hỗ trợ giảm % / VNĐ, giảm tối đa, đơn tối thiểu, hạn dùng, gói áp dụng, lượt/khách).
     Trả về dict: {"ok": bool, "code": str, "discount_amount": int, "final_price": int, "desc": str, "error": str}
     """
     code_clean = (code or "").strip().upper()
@@ -54,20 +91,62 @@ def check_and_apply_coupon(code: str, original_price: int) -> dict:
         import database as db
         db_item = db.get_code(code_clean)
         if db_item and db_item.get("active", True):
-            max_uses = db_item.get("max_uses", 0)
-            used_count = db_item.get("used_count", 0)
+            now_dt = datetime.now()
+            st_dt = _parse_dt_bound(db_item.get("starts_at", ""), end_of_day=False)
+            if st_dt and now_dt < st_dt:
+                return {"ok": False, "error": f"Mã '{code_clean}' chưa tới thời gian áp dụng."}
+            ex_dt = _parse_dt_bound(db_item.get("expires_at", ""), end_of_day=True)
+            if ex_dt and now_dt > ex_dt:
+                return {"ok": False, "error": f"Mã '{code_clean}' đã hết hạn sử dụng."}
+
+            app_prods = [str(p).strip().lower() for p in (db_item.get("applicable_products") or []) if str(p).strip()]
+            prod_norm = str(product or "").strip().lower()
+            if app_prods and prod_norm:
+                alias_match = prod_norm in app_prods or (
+                    prod_norm in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
+                )
+                if not alias_match:
+                    return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho dịch vụ này."}
+
+            min_order = int(db_item.get("min_order_vnd", 0) or 0)
+            if min_order > 0 and original_price < min_order:
+                return {"ok": False, "error": f"Đơn tối thiểu {fmt_price(min_order)} mới dùng được mã '{code_clean}'."}
+
+            max_uses = int(db_item.get("max_uses", 0) or 0)
+            used_count = int(db_item.get("used_count", 0) or 0)
             if max_uses > 0 and used_count >= max_uses:
                 return {"ok": False, "error": f"Mã '{code_clean}' đã hết số lượt sử dụng."}
-            pct = db_item.get("discount_pct", 0)
-            discount_amount = int(original_price * (pct / 100.0))
-            discount_amount = min(discount_amount, original_price - 1000)
+
+            per_user = int(db_item.get("max_uses_per_user", 0) or 0)
+            ukey = str(user_key or "").strip().lower().lstrip("@")
+            if per_user > 0 and ukey:
+                used_by_map = db_item.get("used_by") if isinstance(db_item.get("used_by"), dict) else {}
+                if int(used_by_map.get(ukey, 0) or 0) >= per_user:
+                    return {"ok": False, "error": f"Bạn đã dùng hết {per_user} lượt cho mã '{code_clean}'."}
+
+            d_type = str(db_item.get("discount_type") or "pct").strip().lower()
+            d_val = int(db_item.get("discount_value") if db_item.get("discount_value") is not None else (db_item.get("discount_pct") or 0))
+            max_disc = int(db_item.get("max_discount_vnd", 0) or 0)
+
+            if d_type == "fixed":
+                discount_amount = max(0, d_val)
+                desc = f"Giảm {fmt_price(d_val)}"
+            else:
+                discount_amount = int(original_price * (d_val / 100.0))
+                if max_disc > 0:
+                    discount_amount = min(discount_amount, max_disc)
+                desc = f"Giảm {d_val}%" + (f" (tối đa {fmt_price(max_disc)})" if max_disc > 0 else "")
+
+            discount_amount = min(discount_amount, max(0, original_price - 1000))
             final_price = max(1000, original_price - discount_amount)
             return {
                 "ok": True,
                 "code": code_clean,
+                "discount_type": d_type,
+                "discount_value": d_val,
                 "discount_amount": discount_amount,
                 "final_price": final_price,
-                "desc": f"Giảm {pct}% tổng đơn hàng",
+                "desc": desc,
                 "is_db": True
             }
     except Exception:

@@ -571,7 +571,10 @@
         <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <!-- Logo Locket VIP -->
-                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#FFD24C] to-[#FF9B00] flex items-center justify-center text-lg sm:text-xl shadow-md border-2 border-[#FFB800] shrink-0 transform hover:scale-110 hover:rotate-6 transition-all">💛</div>
+                <div id="headerBrandLogoWrap" class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#FFD24C] to-[#FF9B00] flex items-center justify-center text-lg sm:text-xl shadow-md border-2 border-[#FFB800] shrink-0 overflow-hidden transform hover:scale-110 hover:rotate-6 transition-all">
+                    <span id="headerBrandLogoEmoji">💛</span>
+                    <img id="headerBrandLogoImg" src="" alt="Brand Logo" class="hidden w-full h-full object-cover">
+                </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 sm:gap-2">
                         <span class="font-fredoka text-base sm:text-xl font-black tracking-tight text-[#1E1B18] truncate">AloPremium<span class="text-[#D97706]">.Shop</span></span>
@@ -583,6 +586,9 @@
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[11px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    <span>🤝</span> <span id="kbLocketHeaderLabel">KB Locket</span>
+                </button>
                 <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
                     <span>👥 Nhóm Zalo</span>
                 </button>
@@ -1153,6 +1159,7 @@
                                 Áp Dụng
                             </button>
                         </div>
+                        <div id="publicCouponsBar" class="hidden mt-2.5 flex flex-wrap gap-1.5"></div>
                         <div id="couponStatusMsg" class="hidden mt-2 text-xs font-semibold"></div>
                     </div>
 
@@ -2978,6 +2985,19 @@
                 <h3 class="font-fredoka text-2xl font-black text-[#1E1B18]" id="successModalTitle">Thanh Toán Thành Công!</h3>
                 <p class="text-xs text-[#6E6659] mt-1 mb-5" id="successModalSubtitle">Gói dịch vụ đã sẵn sàng cài đặt trên iPhone của bạn.</p>
 
+                <!-- HỘP QUÀ TẶNG SAU MUA (AUTO VOUCHER) -->
+                <div id="postPurchaseGiftBox" class="hidden mb-4 p-4 rounded-2xl bg-gradient-to-br from-[#FFF9ED] to-[#FFEFC2] border-2 border-[#FFB800] text-left space-y-2 shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="giftBoxTitle" class="font-fredoka text-sm font-black text-[#1E1B18]">🎁 Một món quà dành cho bạn ♡</span>
+                        <span id="giftBoxDiscountBadge" class="px-2 py-0.5 rounded-full bg-[#FFB800] text-[#1E1B18] text-[10px] font-black">VOUCHER</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#E8D8B0]">
+                        <span id="giftBoxCodeText" class="font-mono font-black text-sm text-[#D97706] tracking-wider">GIFT-XXXXXX</span>
+                        <button type="button" onclick="copyGiftCouponCode()" class="px-3 py-1 rounded-lg bg-[#1E1B18] hover:bg-black text-white text-xs font-bold cursor-pointer">📋 Chép Mã</button>
+                    </div>
+                    <div id="giftBoxExpiryText" class="text-[11px] text-[#6E6659] font-medium"></div>
+                </div>
+
                 <!-- NÚT BẤM TẠO / XEM MÃ QR CODE CỦA LINK DNS -->
                 <button type="button" onclick="toggleQrCodeDisplay()" id="btnToggleQrCode"
                         class="w-full py-3.5 px-4 rounded-2xl bg-[#FFF8E5] hover:bg-[#FFEEC2] border-2 border-[#FFB800] text-[#1E1B18] text-sm font-fredoka font-bold transition-all cursor-pointer flex items-center justify-center gap-2 mb-3 shadow-md">
@@ -3214,6 +3234,42 @@
     <!-- GLOBAL TOAST NOTIFICATION -->
     <div id="globalToast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B18] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
         Đã sao chép vào bộ nhớ tạm ✓
+    </div>
+
+    <!-- MODAL KẾT BẠN LOCKET & QR SHOP (KB LOCKET) -->
+    <div id="kbLocketModal" class="fixed inset-0 z-[95] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-6 text-center space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="kbLocketModalTitle" class="font-fredoka text-lg font-black text-[#1E1B18]">🤝 Kết Bạn Locket</h3>
+                <button type="button" onclick="closeKbLocketModal()" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <div id="kbLocketQrWrap" class="hidden p-3 rounded-2xl bg-white border border-[#E8D8B0] inline-block shadow-sm">
+                <img id="kbLocketQrImg" src="" alt="QR Kết Bạn Locket" class="w-48 h-48 object-contain mx-auto rounded-xl">
+            </div>
+            <p class="text-xs text-[#6E6659]">Quét mã QR bằng Camera hoặc bấm nút bên dưới để mở Locket và kết bạn ngay.</p>
+            <a id="kbLocketOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full block py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm shadow-md transition-all">
+                🚀 Mở Locket Kết Bạn Ngay
+            </a>
+        </div>
+    </div>
+
+    <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB -->
+    <div id="welcomeNoticeModal" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xl shadow-sm shrink-0">📢</div>
+                    <h3 id="welcomePopupTitle" class="font-fredoka text-lg font-black text-[#1E1B18] leading-snug">Thông báo từ AloPremium.Shop</h3>
+                </div>
+                <button type="button" onclick="closeWelcomePopup(false)" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer shrink-0">✕</button>
+            </div>
+            <div id="welcomePopupBody" class="p-4 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0] text-xs sm:text-sm text-[#423C32] leading-relaxed whitespace-pre-line"></div>
+            <div id="welcomePopupButtons" class="flex flex-col sm:flex-row flex-wrap gap-2"></div>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#F0E4C8] text-xs">
+                <button type="button" onclick="closeWelcomePopup(true)" class="text-[#6E6659] hover:text-[#1E1B18] font-semibold underline cursor-pointer">Không hiện lại hôm nay</button>
+                <button type="button" onclick="closeWelcomePopup(false)" class="px-4 py-2 rounded-xl bg-[#1E1B18] text-white font-fredoka font-bold cursor-pointer">Đóng</button>
+            </div>
+        </div>
     </div>
 
     <!-- FOOTER -->
@@ -4910,6 +4966,144 @@
             });
         }
 
+        function renderPublicCouponsBar() {
+            const bar = document.getElementById('publicCouponsBar');
+            if (!bar) return;
+            const list = Array.isArray(window.publicCouponsList) ? window.publicCouponsList : [];
+            const prodNorm = String(selectedProduct || '').toLowerCase();
+            const matching = list.filter(c => {
+                const apps = Array.isArray(c.applicable_products) ? c.applicable_products : [];
+                if (!apps.length || !prodNorm) return true;
+                if (apps.includes(prodNorm)) return true;
+                if ((prodNorm === 'combo' || prodNorm === 'locket_spotify') && (apps.includes('combo') || apps.includes('locket_spotify'))) return true;
+                return false;
+            });
+            bar.innerHTML = '';
+            if (!matching.length) {
+                bar.classList.add('hidden');
+                return;
+            }
+            matching.forEach(c => {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                pill.className = 'px-2.5 py-1 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all';
+                pill.textContent = `🎟️ ${c.code} · ${c.desc}`;
+                pill.onclick = () => {
+                    const inp = document.getElementById('couponInput');
+                    if (inp) inp.value = c.code;
+                    if (typeof applyCouponCode === 'function') applyCouponCode();
+                };
+                bar.appendChild(pill);
+            });
+            bar.classList.remove('hidden');
+        }
+
+        function syncKbLocketUi(kb) {
+            window.kbLocketConfig = kb || {};
+            const btn = document.getElementById('kbLocketHeaderBtn');
+            const lblEl = document.getElementById('kbLocketHeaderLabel');
+            const titleEl = document.getElementById('kbLocketModalTitle');
+            const qrWrap = document.getElementById('kbLocketQrWrap');
+            const qrImg = document.getElementById('kbLocketQrImg');
+            const linkEl = document.getElementById('kbLocketOpenLink');
+            if (!btn) return;
+            const url = String(kb?.url || '').trim();
+            const qrUrl = String(kb?.qr_url || '').trim();
+            const label = String(kb?.label || 'KB Locket').trim() || 'KB Locket';
+            if (!url && !qrUrl) {
+                btn.classList.add('hidden');
+                return;
+            }
+            if (lblEl) lblEl.textContent = label;
+            if (titleEl) titleEl.textContent = '🤝 ' + label;
+            if (qrWrap && qrImg) {
+                if (qrUrl) {
+                    qrImg.src = qrUrl;
+                    qrWrap.classList.remove('hidden');
+                } else {
+                    qrWrap.classList.add('hidden');
+                }
+            }
+            if (linkEl) {
+                if (url && /^https?:\/\//i.test(url)) {
+                    linkEl.href = url;
+                    linkEl.classList.remove('hidden');
+                } else {
+                    linkEl.classList.add('hidden');
+                }
+            }
+            btn.classList.remove('hidden');
+        }
+
+        function openKbLocketModal() {
+            const kb = window.kbLocketConfig || {};
+            if (kb.url && !kb.qr_url && /^https?:\/\//i.test(kb.url)) {
+                window.open(kb.url, '_blank', 'noopener');
+                return;
+            }
+            const m = document.getElementById('kbLocketModal');
+            if (m) m.classList.remove('hidden');
+        }
+
+        function closeKbLocketModal() {
+            const m = document.getElementById('kbLocketModal');
+            if (m) m.classList.add('hidden');
+        }
+
+        function maybeShowWelcomePopup(wp) {
+            if (!wp || !wp.enabled || (!wp.title && !wp.content)) return;
+            const todayKey = 'ap_wp_hide_' + new Date().toISOString().slice(0, 10);
+            if (localStorage.getItem(todayKey) === '1' || sessionStorage.getItem('ap_wp_seen_session') === '1') return;
+            const nowMs = Date.now();
+            if (wp.start_at) {
+                const stMs = Date.parse(wp.start_at);
+                if (!Number.isNaN(stMs) && nowMs < stMs) return;
+            }
+            if (wp.end_at) {
+                const enMs = Date.parse(wp.end_at);
+                if (!Number.isNaN(enMs) && nowMs > enMs) return;
+            }
+            const tEl = document.getElementById('welcomePopupTitle');
+            const bEl = document.getElementById('welcomePopupBody');
+            const btnsEl = document.getElementById('welcomePopupButtons');
+            if (tEl) tEl.textContent = wp.title || 'Thông báo từ AloPremium.Shop';
+            if (bEl) bEl.textContent = wp.content || '';
+            if (btnsEl) {
+                btnsEl.innerHTML = '';
+                (Array.isArray(wp.buttons) ? wp.buttons : []).forEach(btnCfg => {
+                    if (!btnCfg || !btnCfg.label) return;
+                    const rawHref = String(btnCfg.url || '#').trim();
+                    const safeHref = (/^(https?:\/\/|\/|#)/i.test(rawHref) && !rawHref.startsWith('//')) ? rawHref : '#';
+                    const a = document.createElement('a');
+                    a.href = safeHref;
+                    if (safeHref.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+                    a.className = 'flex-1 min-w-[140px] py-2.5 px-4 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs text-center shadow-sm transition-all';
+                    a.textContent = btnCfg.label;
+                    a.onclick = () => closeWelcomePopup(false);
+                    btnsEl.appendChild(a);
+                });
+            }
+            const m = document.getElementById('welcomeNoticeModal');
+            if (m) m.classList.remove('hidden');
+        }
+
+        function closeWelcomePopup(hideToday) {
+            sessionStorage.setItem('ap_wp_seen_session', '1');
+            if (hideToday) {
+                localStorage.setItem('ap_wp_hide_' + new Date().toISOString().slice(0, 10), '1');
+            }
+            const m = document.getElementById('welcomeNoticeModal');
+            if (m) m.classList.add('hidden');
+        }
+
+        function copyGiftCouponCode() {
+            const code = (document.getElementById('giftBoxCodeText')?.textContent || '').trim();
+            if (!code) return;
+            navigator.clipboard?.writeText(code).then(() => {
+                showToast('🎁 Đã sao chép mã quà tặng: ' + code);
+            });
+        }
+
         // Load config & packages on startup
         async function initSystem() {
             try {
@@ -4998,10 +5192,21 @@
                     }
                     syncZaloGroupElements(data.zalo_group_url, data.zalo_group_qr);
 
-                    // Đồng bộ cấu hình Website Management (SEO, Footer, Thông báo, Sản phẩm/Tính năng bật/tắt)
+                    // Đồng bộ cấu hình Website Management (SEO, Footer, Thông báo, Sản phẩm/Tính năng bật/tắt, KB Locket, Logo, Popup)
+                    window.publicCouponsList = Array.isArray(data.public_coupons) ? data.public_coupons : [];
+                    renderPublicCouponsBar();
                     if (data.website_meta) {
                         const wm = data.website_meta;
                         window.websiteMetaConfig = wm;
+                        if (wm.brand_logo_url) {
+                            const lImg = document.getElementById('headerBrandLogoImg');
+                            const lEmoji = document.getElementById('headerBrandLogoEmoji');
+                            if (lImg) { lImg.src = wm.brand_logo_url; lImg.classList.remove('hidden'); }
+                            if (lEmoji) lEmoji.classList.add('hidden');
+                        }
+                        if (wm.kb_locket) {
+                            syncKbLocketUi(wm.kb_locket);
+                        }
                         if (wm.seo_title) document.title = wm.seo_title;
                         if (wm.seo_description) {
                             const metaDesc = document.querySelector('meta[name="description"]');
@@ -5032,6 +5237,17 @@
                         const studioDisabled = disFeatures.includes('studio');
                         const btnFeatTab = document.getElementById('tabBtn_features');
                         if (btnFeatTab) btnFeatTab.classList.toggle('hidden', studioDisabled);
+
+                        const framesDisabled = disFeatures.includes('customer_frames') || wm.customer_tab_frames_enabled === false;
+                        const captionsDisabled = disFeatures.includes('customer_captions') || wm.customer_tab_captions_enabled === false;
+                        const subFrBtn = document.getElementById('subTabBtn_frames');
+                        const subCpBtn = document.getElementById('subTabBtn_captions');
+                        if (subFrBtn) subFrBtn.classList.toggle('hidden', framesDisabled);
+                        if (subCpBtn) subCpBtn.classList.toggle('hidden', captionsDisabled);
+
+                        if (wm.welcome_popup) {
+                            maybeShowWelcomePopup(wm.welcome_popup);
+                        }
 
                         const disProducts = Array.isArray(wm.disabled_products) ? wm.disabled_products : [];
                         ['locket', 'spotify', 'locket_spotify', 'locket_ai'].forEach(pk => {
@@ -5446,6 +5662,7 @@
                 locket_ai: 'VIP ALL-IN-ONE'
             };
             if (badge) badge.textContent = `Đang chọn: ${prodNames[prodKey] || prodKey}`;
+            if (typeof renderPublicCouponsBar === 'function') renderPublicCouponsBar();
 
             const comboSpContainer = document.getElementById('comboSpotifyInputContainer');
 
@@ -5507,9 +5724,13 @@
                         ? 'border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black shadow-md ring-2 ring-[#FFB800]/40' 
                         : (isFeaturedPlan ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
                     }`;
+                    const origPriceHtml = (pl.original_price && Number(pl.original_price) > Number(pl.price))
+                        ? `<div class="text-[10px] text-zinc-400 line-through">${Number(pl.original_price).toLocaleString()}đ</div>`
+                        : '';
                     btn.innerHTML = `
                         ${badgeHtml}
                         <div class="text-xs font-semibold">${pl.label}</div>
+                        ${origPriceHtml}
                         <div class="text-sm font-fredoka font-black text-[#D97706] mt-0.5">${pl.price.toLocaleString()}đ</div>
                         ${perMonthHtml}
                     `;
@@ -5620,7 +5841,8 @@
                     body: JSON.stringify({
                         code: code,
                         product: selectedProduct,
-                        plan: selectedPlan
+                        plan: selectedPlan,
+                        identifier: (document.getElementById('accountInput')?.value || '').trim()
                     })
                 });
                 const data = await res.json();
@@ -6430,6 +6652,24 @@
             if (inAppWarn) {
                 if (!isLocketAi && !isFilterTopup && !isCaptionPack && isInAppBrowser()) inAppWarn.classList.remove('hidden');
                 else inAppWarn.classList.add('hidden');
+            }
+
+            const giftBox = document.getElementById('postPurchaseGiftBox');
+            if (giftBox) {
+                const gc = currentOrderData && currentOrderData.gift_coupon;
+                if (gc && gc.code) {
+                    const gTitle = document.getElementById('giftBoxTitle');
+                    const gBadge = document.getElementById('giftBoxDiscountBadge');
+                    const gCode = document.getElementById('giftBoxCodeText');
+                    const gExp = document.getElementById('giftBoxExpiryText');
+                    if (gTitle) gTitle.textContent = '🎁 ' + (gc.gift_title || 'Một món quà dành cho bạn ♡');
+                    if (gBadge) gBadge.textContent = gc.discount_desc || 'VOUCHER';
+                    if (gCode) gCode.textContent = gc.code;
+                    if (gExp) gExp.textContent = gc.expires_at ? ('Hạn sử dụng đến: ' + gc.expires_at) : 'Dùng cho đơn hàng tiếp theo trên Web hoặc Bot';
+                    giftBox.classList.remove('hidden');
+                } else {
+                    giftBox.classList.add('hidden');
+                }
             }
 
             // Lưu thông tin hồ sơ DNS vào thiết bị để Cài Lại bất cứ lúc nào (bỏ qua gói nạp lẻ Filter/Caption)

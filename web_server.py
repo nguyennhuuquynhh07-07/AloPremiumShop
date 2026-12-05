@@ -1609,6 +1609,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),
                 "free_enabled": db.is_free_tier_enabled(),
                 "banner": db.get_banner_config(),
+                "public_coupons": db.get_public_coupons() if db.is_feature_enabled("coupon") else [],
                 "website_meta": {
                     "website_enabled": bool(sys_cfg.get("website_enabled", True)),
                     "maintenance_mode": bool(sys_cfg.get("maintenance_mode", False)),
@@ -1620,6 +1621,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "menu_links": sys_cfg.get("menu_links", []),
                     "disabled_products": sys_cfg.get("disabled_products", []),
                     "disabled_features": sys_cfg.get("disabled_features", []),
+                    "kb_locket": sys_cfg.get("kb_locket", {"label": "KB Locket", "url": "", "qr_url": ""}),
+                    "brand_logo_url": sys_cfg.get("brand_logo_url", ""),
+                    "og_image_url": sys_cfg.get("og_image_url", ""),
+                    "og_title": sys_cfg.get("og_title", ""),
+                    "og_description": sys_cfg.get("og_description", ""),
+                    "welcome_popup": sys_cfg.get("welcome_popup", {"enabled": False, "title": "", "content": "", "start_at": "", "end_at": "", "buttons": []}),
+                    "customer_tab_frames_enabled": "customer_frames" not in (sys_cfg.get("disabled_features") or []),
+                    "customer_tab_captions_enabled": "customer_captions" not in (sys_cfg.get("disabled_features") or []),
                 },
                 "zalo_group_url": getattr(config, "ZALO_GROUP_URL", "").strip(),
                 "zalo_group_qr": "/zalo_group_qr.png?v=2",
@@ -1920,6 +1929,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "has_studio": has_studio,
                 "studio_url": studio_url if is_done else None,
                 "vip_download_url": None,
+                "gift_coupon": order.get("gift_coupon") if is_done else None,
             })
             return
 
@@ -2868,6 +2878,42 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # API Admin: Cập nhật đầy đủ cấu hình 1 gói cước (Giá bán, Giá gốc, Tên hiển thị, Tính năng mô tả, Ẩn/Hiện Web)
+        if path == "/api/admin/update_plan_config":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            product = str(body.get("product", "")).strip()
+            plan = str(body.get("plan", "")).strip()
+            if not product or not plan:
+                self._send_json(400, {"ok": False, "error": "Thiếu product hoặc plan"})
+                return
+            try:
+                price_v = int(body["price"]) if body.get("price") is not None else None
+                orig_v = int(body["original_price"]) if body.get("original_price") is not None and str(body.get("original_price")).strip() != "" else None
+                if price_v is not None and price_v < 0:
+                    raise ValueError()
+            except Exception:
+                self._send_json(400, {"ok": False, "error": "Giá tiền không hợp lệ"})
+                return
+            label_v = str(body.get("label")).strip() if body.get("label") is not None else None
+            features_v = body.get("features") if isinstance(body.get("features"), list) else None
+            enabled_v = bool(body["enabled"]) if "enabled" in body else None
+            ok = db.update_plan_config(
+                product, plan,
+                price=price_v, original_price=orig_v,
+                label=label_v, features=features_v, enabled=enabled_v,
+            )
+            if not ok:
+                self._send_json(400, {"ok": False, "error": "Gói cước không tồn tại"})
+                return
+            self._audit_admin("update_plan_config", "prices", f"{product}:{plan}", {"price": price_v, "original_price": orig_v, "enabled": enabled_v})
+            self._send_json(200, {
+                "ok": True,
+                "message": "Đã cập nhật cấu hình gói cước thành công!",
+                "products": db.get_all_admin_pricing(),
+            })
+            return
+
         # API Admin: Khôi phục bảng giá về mặc định
         if path == "/api/admin/reset_prices":
             if not self._require_permission("prices", params=params, body=body, require_csrf=True):
@@ -2881,36 +2927,79 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # API Admin: Tạo mã giảm giá mới (Hỗ trợ 1 mã hoặc nhiều mã cùng lúc cách nhau bằng dấu phẩy)
+        # API Admin: Tạo mã giảm giá mới (Hỗ trợ 1 mã, nhiều mã, tự sinh Prefix & đầy đủ điều kiện nâng cao)
         if path == "/api/admin/add_code":
             if not self._require_permission("codes", params=params, body=body, require_csrf=True):
                 return
 
-            raw_code = str(body.get("code", "")).strip().upper()
+            d_type = "fixed" if str(body.get("discount_type") or "pct").strip().lower() == "fixed" else "pct"
+            raw_val = body.get("discount_value") if body.get("discount_value") is not None else body.get("discount_pct", 0)
             try:
-                discount_pct = int(body.get("discount_pct", 0))
-                if not (1 <= discount_pct <= 90):
-                    raise ValueError()
+                discount_value = int(raw_val)
+                if d_type == "pct" and not (1 <= discount_value <= 90):
+                    self._send_json(400, {"ok": False, "error": "Phần trăm giảm giá phải từ 1% đến 90%"})
+                    return
+                if d_type == "fixed" and not (1000 <= discount_value <= 10000000):
+                    self._send_json(400, {"ok": False, "error": "Số tiền giảm phải từ 1.000đ đến 10.000.000đ"})
+                    return
             except Exception:
-                self._send_json(400, {"ok": False, "error": "Phần trăm giảm giá phải từ 1% đến 90% (tránh giá bị ép về 1.000đ)"})
+                self._send_json(400, {"ok": False, "error": "Giá trị giảm không hợp lệ"})
                 return
 
-            max_uses = int(body.get("max_uses", 0) or 0)
+            max_uses = max(0, int(body.get("max_uses", 0) or 0))
+            max_disc = max(0, int(body.get("max_discount_vnd", 0) or 0))
+            min_order = max(0, int(body.get("min_order_vnd", 0) or 0))
+            per_user = max(0, int(body.get("max_uses_per_user", 0) or 0))
+            vis = "public" if str(body.get("visibility") or "hidden").lower() == "public" else "hidden"
+            starts_at = str(body.get("starts_at") or "").strip()[:32]
+            expires_at = str(body.get("expires_at") or "").strip()[:32]
+            app_prods = body.get("applicable_products") if isinstance(body.get("applicable_products"), list) else []
 
-            code_list = [c.strip().upper() for c in re.split(r"[,;\s\n\r]+", raw_code) if len(c.strip()) >= 2]
-            
+            raw_code = str(body.get("code", "")).strip().upper()
+            auto_prefix = re.sub(r"[^A-Z0-9_-]", "", str(body.get("auto_prefix") or "").strip().upper())[:16]
+            auto_count = max(1, min(30, int(body.get("auto_count", 1) or 1)))
+
+            if raw_code:
+                code_list = [c.strip().upper() for c in re.split(r"[,;\s\n\r]+", raw_code) if len(c.strip()) >= 2]
+            elif auto_prefix:
+                import random
+                chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+                existing = db.get_codes()
+                code_list = []
+                for _ in range(auto_count * 4):
+                    if len(code_list) >= auto_count:
+                        break
+                    cand = auto_prefix + "".join(random.choices(chars, k=5))
+                    if cand not in existing and cand not in code_list:
+                        code_list.append(cand)
+            else:
+                code_list = []
+
             if not code_list:
-                self._send_json(400, {"ok": False, "error": "Vui lòng nhập ít nhất 1 mã hợp lệ (tối thiểu 2 ký tự)"})
+                self._send_json(400, {"ok": False, "error": "Vui lòng nhập mã giảm giá hợp lệ (tối thiểu 2 ký tự) hoặc Prefix tự sinh!"})
                 return
 
-            created_items = db.add_codes_batch(code_list, discount_pct, max_uses)
+            created_items = db.add_codes_batch(
+                code_list,
+                discount_value if d_type == "pct" else 0,
+                max_uses,
+                discount_type=d_type,
+                discount_value=discount_value,
+                max_discount_vnd=max_disc,
+                min_order_vnd=min_order,
+                max_uses_per_user=per_user,
+                visibility=vis,
+                starts_at=starts_at,
+                expires_at=expires_at,
+                applicable_products=app_prods,
+            )
             self._audit_admin(
                 "add_code", "codes",
                 ",".join([it["code"] for it in created_items])[:120],
-                {"count": len(created_items), "discount_pct": discount_pct, "max_uses": max_uses},
+                {"count": len(created_items), "discount_type": d_type, "discount_value": discount_value, "max_uses": max_uses, "visibility": vis},
             )
             self._send_json(200, {
-                "ok": True, 
+                "ok": True,
                 "count": len(created_items),
                 "codes": [it["code"] for it in created_items],
                 "item": created_items[0] if created_items else None
@@ -3064,6 +3153,61 @@ class WebAppHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._audit_admin("manual_activate", "api_ops", username, {"error": str(e)}, result="error")
                 self._send_json(400, {"ok": False, "error": str(e)})
+            return
+
+        # API Admin: Thao tác nhanh Slot Dùng Thử 3 Ngày (LKGT3D / SPT) hoặc gỡ khỏi danh sách cache local
+        if path == "/api/admin/uid/action":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            act = str(body.get("action") or "").strip().lower()
+            service = str(body.get("service") or "locket").strip().lower()
+            target_raw = str(body.get("identifier") or body.get("uid") or "").strip()
+            if not target_raw:
+                self._send_json(400, {"ok": False, "error": "Thiếu Username hoặc UID khách hàng"})
+                return
+            if act == "grant_trial_slot":
+                if service not in ("locket", "spotify"):
+                    self._send_json(400, {"ok": False, "error": "Chỉ hỗ trợ Locket hoặc Spotify cho Slot Dùng Thử 3 Ngày"})
+                    return
+                pkg_code = "LKGT3D" if service == "locket" else "SPT"
+                try:
+                    resolved = api.resolve_uid(target_raw, service, force_refresh=True)
+                    dt = resolved.get("data", {}) if isinstance(resolved, dict) else {}
+                    uid_final = dt.get("uid") or utils.clean_input(target_raw)
+                    res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial")
+                    api.invalidate_uid_cache(uid_final, service)
+                    self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code})
+                    self._send_json(200, {"ok": True, "data": res, "message": f"Đã cấp Slot {service.upper()} ({pkg_code}) cho {uid_final}!"})
+                except Exception as e_tr:
+                    self._send_json(400, {"ok": False, "error": str(e_tr)})
+                return
+            if act == "remove_local":
+                api.invalidate_uid_cache(target_raw, service)
+                orders_map = db.get_orders()
+                removed = 0
+                clean_t = target_raw.lower().lstrip("@")
+                with db._db_lock:
+                    cur_orders = db.get_orders()
+                    to_del = [
+                        oid for oid, od in cur_orders.items()
+                        if str(oid).startswith("CTV_") and clean_t in (
+                            str(od.get("uid") or "").lower().lstrip("@"),
+                            str(od.get("username") or "").lower().lstrip("@"),
+                        )
+                    ]
+                    for oid in to_del:
+                        cur_orders.pop(oid, None)
+                        removed += 1
+                    if removed:
+                        db.save_orders(cur_orders)
+                self._audit_admin("uid_remove_local", "api_ops", target_raw, {"service": service, "removed_local": removed})
+                self._send_json(200, {
+                    "ok": True,
+                    "removed_local": removed,
+                    "message": "Đã làm mới cache & xóa bản ghi đồng bộ nội bộ. Lưu ý: API CTV web chủ không hỗ trợ xóa UID từ xa qua API.",
+                })
+                return
+            self._send_json(400, {"ok": False, "error": "Hành động không hợp lệ"})
             return
 
         # API Admin: Duyệt đơn và kích hoạt tự động 1-chạm
@@ -4373,7 +4517,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             code = str(body.get("code", "")).strip().upper()
             product = str(body.get("product", "locket"))
             plan = str(body.get("plan", "ltm"))
-            
+            user_key = str(body.get("identifier") or body.get("uid") or "").strip()
+
             try:
                 db.apply_custom_prices()
             except Exception:
@@ -4382,7 +4527,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             plnv = pv.get("plans", {}).get(plan, {})
             orig_price = plnv.get("price", 160000)
 
-            chk = utils.check_and_apply_coupon(code, orig_price)
+            chk = utils.check_and_apply_coupon(code, orig_price, product=product, user_key=user_key)
             if chk.get("ok"):
                 self._send_json(200, {
                     "ok": True,
@@ -4495,7 +4640,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 applied_code = ""
 
                 if coupon:
-                    chk = utils.check_and_apply_coupon(coupon, orig_price)
+                    chk = utils.check_and_apply_coupon(coupon, orig_price, product=product, user_key=identifier)
                     if chk.get("ok"):
                         discount_amount = chk["discount_amount"]
                         price = chk["final_price"]

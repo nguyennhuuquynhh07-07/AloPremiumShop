@@ -499,9 +499,17 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
         # Trừ lượt mã giảm giá chỉ khi thanh toán & kích hoạt thành công (chống spam đốt mã)
         applied_coupon = str(order.get("discount_code") or "").strip().upper()
+        buyer_ukey = str(order.get("uid") or order.get("account_target") or order.get("username") or "").strip().lower().lstrip("@")
         if applied_coupon and not order.get("coupon_counted"):
-            db.use_code(applied_coupon)
+            db.use_code(applied_coupon, user_key=buyer_ukey)
             db.update_order(order_id, coupon_counted=True)
+
+        # Tự động sinh mã Quà Tặng Sau Mua (nếu Admin đã bật)
+        gift_coupon = None
+        try:
+            gift_coupon = db.issue_post_purchase_gift_coupon(order_id)
+        except Exception as e_gf:
+            logger.warning("Gift voucher issue skipped for %s: %s", order_id, e_gf)
 
         # Tự động dọn tin nhắn [ĐƠN HÀNG WEB MỚI] cũ (có nút Duyệt/Từ chối) để tránh nhầm lẫn
         if bot and order.get("admin_alert_messages"):
@@ -691,6 +699,22 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     )
                 except Exception as e:
                     logger.error(f"Error sending Locket delivery: {e}")
+        if bot and isinstance(gift_coupon, dict) and gift_coupon.get("code") and isinstance(order.get("user_id"), int) and order.get("user_id") > 0:
+            try:
+                exp_line_g = f"\n⏰ <b>Hạn dùng:</b> <code>{gift_coupon['expires_at']}</code>" if gift_coupon.get("expires_at") else ""
+                await bot.send_message(
+                    chat_id=order["user_id"],
+                    text=(
+                        f"🎁 <b>{gift_coupon.get('gift_title', 'Một món quà dành cho bạn ♡')}</b>\n"
+                        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                        f"🎟 <b>Mã giảm giá của bạn:</b> <code>{gift_coupon['code']}</code>\n"
+                        f"✨ <b>Ưu đãi:</b> {gift_coupon.get('discount_desc', '')}{exp_line_g}\n"
+                        f"💡 <i>Dùng mã này cho đơn tiếp theo trên Web hoặc Bot nhé!</i>"
+                    ),
+                    parse_mode=ParseMode.HTML,
+                )
+            except Exception as e_gmsg:
+                logger.warning("Could not send gift voucher to user: %s", e_gmsg)
         # ── GỬI NHẮC NHỞ THAM GIA NHÓM ZALO SAU KHI THANH TOÁN THÀNH CÔNG (CHỈ GÓI 6M / 1Y / LTM) ──
         if bot and isinstance(order.get("user_id"), int) and order.get("user_id") > 0 and is_zalo_group_eligible_order(order):
             await _send_zalo_group_reminder(bot, order["user_id"])
