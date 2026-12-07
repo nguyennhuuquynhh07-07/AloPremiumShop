@@ -3477,7 +3477,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             qr_url = utils.get_vietqr_url(10000, "TESTBANKOK")
             try:
                 from order_service import probe_bank_api_live
-                res_bank = probe_bank_api_live(limit=5)
+                res_bank = probe_bank_api_live(limit=5, include_ip=True)
                 if res_bank.get("ok"):
                     self._audit_admin(
                         "test_bank", "api_ops", "thueapibank_api",

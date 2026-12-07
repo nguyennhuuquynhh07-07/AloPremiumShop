@@ -1042,6 +1042,20 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
         return _BANK_CACHE.get("transactions", [])
 
 
+def get_outbound_ipv4() -> str:
+    """Lấy IPv4 Outbound hiện tại của máy chủ (dùng để Admin thêm IP Whitelist trên ThueAPIBank)."""
+    for url in ("https://api.ipify.org", "https://ipv4.icanhazip.com"):
+        try:
+            r = httpx.get(url, timeout=2.0)
+            if r.status_code == 200:
+                ip_txt = str(r.text or "").strip()
+                if re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", ip_txt):
+                    return ip_txt
+        except Exception:
+            continue
+    return ""
+
+
 def get_bank_health_status() -> dict:
     """Trả về trạng thái kết nối trực tiếp gần nhất của ThueAPIBank TPBank API."""
     return {
@@ -1052,11 +1066,15 @@ def get_bank_health_status() -> dict:
     }
 
 
-def probe_bank_api_live(limit: int = 5) -> dict:
+def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
     """Kiểm tra trực tiếp API ThueAPIBank (ưu tiên V2, dự phòng V1) phục vụ Web Admin & Bot /checkbank."""
+    outbound_ip = get_outbound_ipv4() if include_ip else ""
     token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
     if not token:
-        return {"ok": False, "error": "Chưa cấu hình THUEAPIBANK_TOKEN trong biến môi trường!"}
+        res = {"ok": False, "error": "Chưa cấu hình THUEAPIBANK_TOKEN trong biến môi trường!"}
+        if outbound_ip:
+            res["outbound_ip"] = outbound_ip
+        return res
     t0 = time.perf_counter()
     txs = fetch_bank_transactions(force_refresh=True)
     ms = (time.perf_counter() - t0) * 1000.0
@@ -1081,7 +1099,7 @@ def probe_bank_api_live(limit: int = 5) -> dict:
     if live_ok is True:
         ep = _BANK_CACHE.get("endpoint") or ""
         ep_tag = f" [{ep}]" if ep else ""
-        return {
+        res = {
             "ok": True,
             "http_status": 200,
             "endpoint": ep,
@@ -1090,13 +1108,19 @@ def probe_bank_api_live(limit: int = 5) -> dict:
             "recent_transactions": sample,
             "message": f"ThueAPIBank TPBank 200 OK{ep_tag} · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
         }
-    return {
+        if outbound_ip:
+            res["outbound_ip"] = outbound_ip
+        return res
+    res = {
         "ok": False,
         "latency_ms": round(ms, 1),
         "cached_tx_count": len(txs or []),
         "recent_transactions": sample,
         "error": f"Lỗi ThueAPIBank TPBank API: {err_msg or 'Không nhận được dữ liệu giao dịch hợp lệ'}",
     }
+    if outbound_ip:
+        res["outbound_ip"] = outbound_ip
+    return res
 
 
 def get_bank_reconciliation_list() -> list[dict]:

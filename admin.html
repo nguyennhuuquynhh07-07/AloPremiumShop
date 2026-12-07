@@ -5016,8 +5016,11 @@
                     body: JSON.stringify({})
                 });
                 const data = await res.json();
+                const ipTag = data.outbound_ip
+                    ? `<div class="mt-1 text-xs text-sky-300 font-mono">🌐 IP Outbound Server (Whitelist): <b>${escapeAdminHtml(data.outbound_ip)}</b></div>`
+                    : '';
                 if (!data.bank_ok) {
-                    box.innerHTML = `<div class="text-rose-400 font-bold">⚠️ ${escapeAdminHtml(data.error || 'ThueAPIBank chưa phản hồi 200 OK')}</div>`;
+                    box.innerHTML = `<div class="text-rose-400 font-bold">⚠️ ${escapeAdminHtml(data.error || 'ThueAPIBank chưa phản hồi 200 OK')}</div>${ipTag}`;
                     return;
                 }
                 const txRows = (data.recent_transactions || []).map(tx => {
@@ -5032,6 +5035,7 @@
                 }).join('');
                 box.innerHTML = `
                     <div class="text-emerald-400 font-bold">✅ ${escapeAdminHtml(data.message)}</div>
+                    ${ipTag}
                     <div class="space-y-1.5 mt-2">${txRows || '<div class="text-slate-400">Chưa có giao dịch gần đây.</div>'}</div>
                 `;
             } catch (err) {

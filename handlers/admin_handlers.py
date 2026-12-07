@@ -586,10 +586,12 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if not qr_buf.getvalue():
             status_api = "Lỗi tạo ảnh PNG ⚠️"
         bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+        outbound_ip = ""
         if bank_token:
             from html import escape as _html_esc
             from order_service import get_bank_reconciliation_list, probe_bank_api_live
-            probe = await asyncio.to_thread(probe_bank_api_live, 5)
+            probe = await asyncio.to_thread(probe_bank_api_live, 5, True)
+            outbound_ip = str(probe.get("outbound_ip") or "").strip()
             if probe.get("ok"):
                 reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
                 bank_api_status = f"200 OK · {probe.get('tx_count', len(reconciled_list))} GD TPBank ({probe.get('latency_ms', 0)}ms) 🟢"
@@ -613,6 +615,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "📋 <b>5 giao dịch TPBank gần nhất:</b>\n" + "\n".join(recent_lines)
         if recent_lines else ""
     )
+    ip_line = f"\n🌐 <b>IP Outbound Server (Whitelist):</b> <code>{outbound_ip}</code>" if outbound_ip else ""
     text = (
         f"💳 <b>KẾT QUẢ KIỂM TRA VIETQR &amp; THUEAPIBANK LIVE</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -621,7 +624,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"👤 <b>Tên tài khoản:</b> <b>{ACCOUNT_NAME}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"⚡ <b>VietQR Engine:</b> <b>{status_api}</b> (HTTP {status_code})\n"
-        f"🏦 <b>ThueAPIBank Live:</b> <b>{bank_api_status}</b>\n"
+        f"🏦 <b>ThueAPIBank Live:</b> <b>{bank_api_status}</b>{ip_line}\n"
         f"📸 <b>Ảnh VietQR mẫu (test 10K):</b> <a href=\"{full_qr_url}\">Bấm vào đây để xem ảnh QR</a>"
         f"{recent_block}\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
