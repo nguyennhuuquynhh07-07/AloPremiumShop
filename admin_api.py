@@ -476,9 +476,13 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
             return True
         try:
             txs = order_service.get_bank_reconciliation_list()
+            health = order_service.get_bank_health_status()
             unmatched = [t for t in txs if not t.get("reconciled") and float(t.get("amount_in") or 0) > 0]
             handler._send_json(200, {
                 "ok": True,
+                "live_ok": health.get("live_ok") is not False,
+                "live_error": health.get("last_error", ""),
+                "endpoint": health.get("endpoint", ""),
                 "transactions": txs,
                 "total": len(txs),
                 "unmatched_count": len(unmatched),

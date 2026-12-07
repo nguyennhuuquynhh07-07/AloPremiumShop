@@ -5509,11 +5509,14 @@
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải giao dịch TPBank');
                 const txs = data.transactions || [];
+                const liveWarn = data.live_ok === false
+                    ? `<div class="mb-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">🚨 Cảnh báo AutoBank đang lỗi kéo sao kê TPBank: ${escapeAdminHtml(data.live_error || 'Không kết nối được ThueAPIBank.vn')} — Hãy đăng nhập lại ThueAPIBank.vn để làm mới phiên TPBank!</div>`
+                    : '';
                 if (!txs.length) {
-                    el.innerHTML = '<div class="py-4 text-center text-slate-400">Không có giao dịch gần đây.</div>';
+                    el.innerHTML = liveWarn + (data.live_ok === false ? '' : '<div class="py-4 text-center text-slate-400">Không có giao dịch gần đây.</div>');
                     return;
                 }
-                el.innerHTML = `
+                el.innerHTML = liveWarn + `
                     <table class="w-full text-left border-collapse">
                         <thead><tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
                             <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Biến Động</th><th class="py-2 px-3">Nội Dung</th><th class="py-2 px-3">Đối Soát Đơn</th>

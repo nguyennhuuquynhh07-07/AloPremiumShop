@@ -771,7 +771,17 @@ _BANK_CACHE = {
     "max_acentrysmo": "",
     "total_rows": "",
     "fingerprint": "",
+    "live_ok": None,
+    "last_error": "",
+    "consecutive_errors": 0,
+    "endpoint": "",
 }
+_BANK_ALERT_STATE = {
+    "alerting": False,
+    "last_alert_ts": 0.0,
+    "last_error": "",
+}
+_BANK_ALERT_COOLDOWN_SEC = 1800.0
 _SCAN_STATE = {
     "api_fp": "",
     "candidates_fp": None,
@@ -943,7 +953,15 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     else (False, [])
                 )
                 if r.status_code == 200 and not is_ok and not err_txt:
-                    err_txt = "Unexpected JSON schema from thueapibank.vn"
+                    api_msg = ""
+                    if isinstance(parsed_json, dict):
+                        api_msg = str(
+                            parsed_json.get("msg")
+                            or parsed_json.get("message")
+                            or parsed_json.get("error")
+                            or ""
+                        ).strip()
+                    err_txt = api_msg or "Unexpected JSON schema from thueapibank.vn"
 
                 try:
                     import admin_security as adm_sec
@@ -967,11 +985,17 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                 if is_ok:
                     max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
                     total_rows = str(parsed_json.get("totalRows") or len(raw_list)).strip()
+                    edge_items = list(raw_list[:3]) + (list(raw_list[-2:]) if len(raw_list) > 5 else [])
                     head_fp = "|".join(
                         f"{it.get('transactionID') or it.get('id') or it.get('reference') or ''}:{it.get('amount') or ''}:{it.get('type') or it.get('creditDebitIndicator') or ''}"
-                        for it in raw_list[:3] if isinstance(it, dict)
+                        for it in edge_items if isinstance(it, dict)
                     )
                     fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{head_fp}"
+
+                    _BANK_CACHE["live_ok"] = True
+                    _BANK_CACHE["last_error"] = ""
+                    _BANK_CACHE["consecutive_errors"] = 0
+                    _BANK_CACHE["endpoint"] = endpoint_label
 
                     if fp == _BANK_CACHE.get("fingerprint") and _BANK_CACHE.get("transactions"):
                         _BANK_CACHE["timestamp"] = time.time()
@@ -1010,9 +1034,22 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     adm_sec.update_bot_runtime(bank_last_error=last_err[:200])
                 except Exception:
                     pass
+        _BANK_CACHE["live_ok"] = False
+        _BANK_CACHE["last_error"] = str(last_err or "Không thể kết nối ThueAPIBank API")[:240]
+        _BANK_CACHE["consecutive_errors"] = int(_BANK_CACHE.get("consecutive_errors") or 0) + 1
         if last_err:
             logger.warning(f"ThueAPIBank API issue: {last_err[:200]}")
         return _BANK_CACHE.get("transactions", [])
+
+
+def get_bank_health_status() -> dict:
+    """Trả về trạng thái kết nối trực tiếp gần nhất của ThueAPIBank TPBank API."""
+    return {
+        "live_ok": _BANK_CACHE.get("live_ok"),
+        "last_error": str(_BANK_CACHE.get("last_error") or ""),
+        "consecutive_errors": int(_BANK_CACHE.get("consecutive_errors") or 0),
+        "endpoint": str(_BANK_CACHE.get("endpoint") or ""),
+    }
 
 
 def probe_bank_api_live(limit: int = 5) -> dict:
@@ -1033,24 +1070,32 @@ def probe_bank_api_live(limit: int = 5) -> dict:
             "credit_debit": ntx["credit_debit"],
             "content": str(ntx["transaction_content"] or "")[:80],
         })
-    try:
-        import admin_security as adm_sec
-        err_msg = adm_sec.get_bot_runtime().get("bank_last_error", "")
-    except Exception:
-        err_msg = ""
-    if txs or not err_msg:
+    live_ok = _BANK_CACHE.get("live_ok")
+    err_msg = str(_BANK_CACHE.get("last_error") or "").strip()
+    if not err_msg:
+        try:
+            import admin_security as adm_sec
+            err_msg = adm_sec.get_bot_runtime().get("bank_last_error", "")
+        except Exception:
+            err_msg = ""
+    if live_ok is True:
+        ep = _BANK_CACHE.get("endpoint") or ""
+        ep_tag = f" [{ep}]" if ep else ""
         return {
             "ok": True,
             "http_status": 200,
+            "endpoint": ep,
             "latency_ms": round(ms, 1),
             "tx_count": len(txs),
             "recent_transactions": sample,
-            "message": f"ThueAPIBank TPBank 200 OK · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
+            "message": f"ThueAPIBank TPBank 200 OK{ep_tag} · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
         }
     return {
         "ok": False,
         "latency_ms": round(ms, 1),
-        "error": f"Lỗi kết nối ThueAPIBank API: {err_msg}",
+        "cached_tx_count": len(txs or []),
+        "recent_transactions": sample,
+        "error": f"Lỗi ThueAPIBank TPBank API: {err_msg or 'Không nhận được dữ liệu giao dịch hợp lệ'}",
     }
 
 
@@ -1177,7 +1222,7 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
             return []
 
         transactions = fetch_bank_transactions(force_refresh=force_refresh)
-        if not transactions:
+        if _BANK_CACHE.get("live_ok") is False or not transactions:
             return []
 
         used_ids = db.get_used_tx_ids()
@@ -1224,6 +1269,58 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
         return matched_actions
 
 
+async def notify_admin_bank_health_if_needed(bot) -> None:
+    """Cảnh báo Telegram cho Admin khi ThueAPIBank/TPBank mất kết nối liên tục và báo khi phục hồi."""
+    if not bot or not str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip():
+        return
+    live_ok = _BANK_CACHE.get("live_ok")
+    if live_ok is None:
+        return
+
+    now = time.time()
+    consec = int(_BANK_CACHE.get("consecutive_errors") or 0)
+    err_msg = str(_BANK_CACHE.get("last_error") or "").strip()
+
+    if live_ok is False and consec >= 3:
+        last_ts = float(_BANK_ALERT_STATE.get("last_alert_ts") or 0.0)
+        if (not _BANK_ALERT_STATE.get("alerting")) or ((now - last_ts) >= _BANK_ALERT_COOLDOWN_SEC):
+            _BANK_ALERT_STATE["alerting"] = True
+            _BANK_ALERT_STATE["last_alert_ts"] = now
+            _BANK_ALERT_STATE["last_error"] = err_msg
+            from html import escape as _html_esc
+            err_safe = _html_esc(err_msg or "Không lấy được sao kê TPBank")
+            for aid in getattr(config, "ADMIN_IDS", []):
+                try:
+                    await bot.send_message(
+                        chat_id=aid,
+                        text=(
+                            "🚨 <b>CẢNH BÁO: AUTOBANK TPBANK ĐANG MẤT KẾT NỐI!</b>\n"
+                            "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                            f"• Lỗi từ ThueAPIBank.vn: <code>{err_safe}</code>\n"
+                            "• Ảnh hưởng: Hệ thống <b>tạm thời không thể tự động kích hoạt</b> đơn khi khách chuyển khoản.\n"
+                            "• Cách xử lý: Đăng nhập lại <b>thueapibank.vn</b> để làm mới phiên/Token TPBank, đồng thời kiểm tra &amp; duyệt tay các đơn đang chờ bằng <code>/duyet</code> hoặc Web Admin."
+                        ),
+                        parse_mode=ParseMode.HTML,
+                    )
+                except Exception:
+                    logger.warning("Could not send admin AutoBank outage alert to %s", aid)
+    elif live_ok is True and _BANK_ALERT_STATE.get("alerting"):
+        _BANK_ALERT_STATE["alerting"] = False
+        _BANK_ALERT_STATE["last_error"] = ""
+        for aid in getattr(config, "ADMIN_IDS", []):
+            try:
+                await bot.send_message(
+                    chat_id=aid,
+                    text=(
+                        "🟢 <b>AUTOBANK TPBANK ĐÃ HOẠT ĐỘNG TRỞ LẠI!</b>\n"
+                        "• Kết nối ThueAPIBank.vn đã phục hồi bình thường và tự động quét tiếp các đơn hàng chờ."
+                    ),
+                    parse_mode=ParseMode.HTML,
+                )
+            except Exception:
+                pass
+
+
 async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = False) -> None:
     if order_id:
         cur_order = db.get_order(order_id)
@@ -1231,6 +1328,7 @@ async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = Fal
             return
 
     matched_actions = await asyncio.to_thread(_scan_and_register_bank_sync, force_refresh)
+    await notify_admin_bank_health_if_needed(bot)
     for matched_oid, act in matched_actions:
         await process_registered_payment(bot, matched_oid, act)
 

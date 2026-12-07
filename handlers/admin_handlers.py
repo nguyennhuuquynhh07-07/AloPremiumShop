@@ -587,12 +587,13 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             status_api = "Lỗi tạo ảnh PNG ⚠️"
         bank_token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
         if bank_token:
+            from html import escape as _html_esc
             from order_service import get_bank_reconciliation_list, probe_bank_api_live
-            reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
-            if reconciled_list:
-                bank_api_status = f"200 OK · Đọc được {len(reconciled_list)} GD gần nhất 🟢"
-                from html import escape as _html_esc
-                for it in reconciled_list[:5]:
+            probe = await asyncio.to_thread(probe_bank_api_live, 5)
+            if probe.get("ok"):
+                reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
+                bank_api_status = f"200 OK · {probe.get('tx_count', len(reconciled_list))} GD TPBank ({probe.get('latency_ms', 0)}ms) 🟢"
+                for it in (reconciled_list or [])[:5]:
                     amt_in = float(it.get("amount_in") or 0)
                     amt_out = float(it.get("amount_out") or 0)
                     amt_lbl = f"+{utils.fmt_price(int(amt_in))}" if amt_in > 0 else f"-{utils.fmt_price(int(amt_out))}"
@@ -601,11 +602,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                     desc_short = _html_esc(str(it.get("content") or "")[:38])
                     recent_lines.append(f"• <code>{dt_short}</code> | <b>{amt_lbl}</b> | {desc_short}{tag}")
             else:
-                probe = await asyncio.to_thread(probe_bank_api_live, 5)
-                if probe.get("ok"):
-                    bank_api_status = f"200 OK · {probe.get('tx_count', 0)} GD TPBank ({probe.get('latency_ms', 0)}ms) 🟢"
-                else:
-                    bank_api_status = f"{probe.get('error', 'Lỗi kết nối')} ⚠️"
+                bank_api_status = f"{_html_esc(str(probe.get('error', 'Lỗi kết nối')))} 🔴"
     except Exception as e:
         bank_api_status = f"Lỗi kết nối ({e}) ❌"
 
