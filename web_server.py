@@ -21,7 +21,7 @@ import logging
 import threading
 import asyncio
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs
@@ -1143,8 +1143,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
         avatar: str | None,
     ) -> dict:
         """Đồng bộ đơn CTV vào DB nội bộ khi tra cứu và trả về bản ghi hiển thị."""
+        from order_service import _infer_plan_key_from_pkg, _resolve_synced_plan_pricing
         created_str = created_at or datetime.now().isoformat()
         dns_str = f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
+        inferred_plan = _infer_plan_key_from_pkg("", plan_name)
+        est_price, est_coin = _resolve_synced_plan_pricing(product, inferred_plan)
         fields_ctv = {
             "user_id": 0,
             "username": ret_user,
@@ -1152,7 +1155,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "account_target": ret_user,
             "uid": ret_uid,
             "product": product,
-            "plan": plan_name,
+            "plan": inferred_plan or plan_name,
             "plan_label": plan_name,
             "status": "done",
             "created_at": created_str,
@@ -1162,8 +1165,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "dns_link": dns_str,
             "source": "web_chu",
         }
+        existing_od = db.get_order(ret_oid)
+        if not existing_od or int(existing_od.get("price") or 0) <= 0:
+            if est_price > 0:
+                fields_ctv["price"] = est_price
+                fields_ctv["price_estimated"] = True
+        if (not existing_od or existing_od.get("ctv_cost_coin") is None) and est_coin is not None:
+            fields_ctv["ctv_cost_coin"] = est_coin
         if not db.update_order(ret_oid, **fields_ctv):
-            db.create_order(order_id=ret_oid, price=0, **fields_ctv)
+            db.create_order(order_id=ret_oid, price=est_price, **fields_ctv)
         masked_avatar = _proxy_media_url(avatar)
         return {
             "order_id": ret_oid,
@@ -2418,7 +2428,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             rejected_orders = [o for o in orders if o.get("status") in ("cancelled", "rejected", "failed")]
 
             total_revenue = sum(o.get("price", 0) for o in done_orders)
-            now = datetime.now()
+            vn_tz = timezone(timedelta(hours=7))
+            now = datetime.now(vn_tz)
             today_date = now.date()
             yesterday_date = today_date - timedelta(days=1)
             week_start_date = today_date - timedelta(days=today_date.weekday())
@@ -2430,7 +2441,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 raw_ts = (o.get("done_at") or o.get("created_at")) if prefer_done else (o.get("created_at") or o.get("done_at"))
                 ms = _parse_order_ts_ms(raw_ts)
                 if ms is not None:
-                    return datetime.fromtimestamp(ms / 1000.0)
+                    return datetime.fromtimestamp(ms / 1000.0, tz=vn_tz)
                 return None
 
             def _prod_bucket(prod: str) -> str:

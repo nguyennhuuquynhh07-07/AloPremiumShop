@@ -1478,6 +1478,44 @@ def trigger_upstream_package_sync_bg() -> None:
     threading.Thread(target=sync_upstream_package_specs, daemon=True).start()
 
 
+def _infer_plan_key_from_pkg(pkg_code: str, pkg_name: str) -> str:
+    code_up = str(pkg_code or "").upper()
+    name_up = str(pkg_name or "").upper()
+    if "6M" in code_up or "6 THÁNG" in name_up:
+        return "6m"
+    if "1Y" in code_up or "1 NĂM" in name_up:
+        return "1y"
+    if code_up in ("LKGT3D", "SPT") or "T3D" in code_up or "TEST" in name_up:
+        return "test"
+    return "ltm"
+
+
+def _resolve_synced_plan_pricing(service: str, plan_key: str, pkg: dict | None = None) -> tuple[int, float | None]:
+    """Suy ra giá bán lẻ VNĐ theo bảng giá shop và phí Coin CTV cho đơn đồng bộ từ web chủ."""
+    svc = str(service or "locket").strip().lower()
+    if svc == "locket_spotify":
+        svc = "combo"
+    plans_map = (config.PRODUCTS.get(svc, {}) or {}).get("plans", {}) or {}
+    plan_meta = plans_map.get(plan_key, {}) if isinstance(plans_map, dict) else {}
+    try:
+        retail_price = max(0, int(plan_meta.get("price") or 0))
+    except (TypeError, ValueError):
+        retail_price = 0
+
+    raw_coin = (pkg or {}).get("priceCoin")
+    if raw_coin in (None, "", 0, 0.0):
+        raw_coin = plan_meta.get("priceCoin")
+    coin_cost: float | None = None
+    if raw_coin not in (None, ""):
+        try:
+            coin_val = float(raw_coin)
+            if coin_val >= 0:
+                coin_cost = coin_val
+        except (TypeError, ValueError):
+            coin_cost = None
+    return retail_price, coin_cost
+
+
 def sync_upstream_orders(sync_specs: bool = True) -> int:
     """
     Đồng bộ toàn bộ danh sách tài khoản đã kích hoạt từ máy chủ API CTV (web chủ)
@@ -1485,6 +1523,11 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
     """
     if sync_specs:
         sync_upstream_package_specs(force=True)
+    else:
+        try:
+            db.apply_custom_prices()
+        except Exception:
+            pass
     try:
         import api_client
         uids = api_client.get_activated_uids(force_refresh=True)
@@ -1505,15 +1548,8 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
             pkg = item.get("package") or {}
             pkg_name = pkg.get("name") or ("Locket Gold VIP" if service == "locket" else "Spotify Premium")
             pkg_code = (pkg.get("code") or "").upper()
-
-            # Xác định plan key chuẩn (6m, 1y, ltm, test)
-            plan_key = "ltm"
-            if "6M" in pkg_code or "6 THÁNG" in pkg_name.upper():
-                plan_key = "6m"
-            elif "1Y" in pkg_code or "1 NĂM" in pkg_name.upper():
-                plan_key = "1y"
-            elif pkg_code in ("LKGT3D", "SPT") or "T3D" in pkg_code or "TEST" in pkg_name.upper():
-                plan_key = "test"
+            plan_key = _infer_plan_key_from_pkg(pkg_code, pkg_name)
+            est_price, est_coin = _resolve_synced_plan_pricing(service, plan_key, pkg)
 
             clean_u = username.lower().lstrip("@")
             clean_uid = uid_str.lower()
@@ -1538,16 +1574,23 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
             avatar_url = item.get("avatarUrl")
 
             if matched_oid:
-                orders[matched_oid]["status"] = "done"
-                if not orders[matched_oid].get("dns_link"):
-                    orders[matched_oid]["dns_link"] = dns_link
+                cur_od = orders[matched_oid]
+                cur_od["status"] = "done"
+                if not cur_od.get("dns_link"):
+                    cur_od["dns_link"] = dns_link
                 if expires_at:
-                    orders[matched_oid]["expires_at"] = expires_at
-                if avatar_url and not orders[matched_oid].get("avatar"):
-                    orders[matched_oid]["avatar"] = avatar_url
-                if not orders[matched_oid].get("uid"):
-                    orders[matched_oid]["uid"] = uid_str
-                changes[matched_oid] = orders[matched_oid]
+                    cur_od["expires_at"] = expires_at
+                if avatar_url and not cur_od.get("avatar"):
+                    cur_od["avatar"] = avatar_url
+                if not cur_od.get("uid"):
+                    cur_od["uid"] = uid_str
+                is_synced_rec = (cur_od.get("source") == "web_chu") or str(matched_oid).startswith("CTV_")
+                if is_synced_rec and int(cur_od.get("price") or 0) <= 0 and est_price > 0:
+                    cur_od["price"] = est_price
+                    cur_od["price_estimated"] = True
+                if is_synced_rec and cur_od.get("ctv_cost_coin") is None and est_coin is not None:
+                    cur_od["ctv_cost_coin"] = est_coin
+                changes[matched_oid] = cur_od
             else:
                 safe_oid_suffix = (uid_str[:8] if len(uid_str) >= 8 else username[:8]).upper()
                 new_oid = f"CTV_{safe_oid_suffix}"
@@ -1561,7 +1604,9 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
                     "product": service,
                     "plan": plan_key,
                     "plan_label": pkg_name,
-                    "price": 0,
+                    "price": est_price,
+                    "price_estimated": True,
+                    "ctv_cost_coin": est_coin,
                     "status": "done",
                     "avatar": avatar_url,
                     "created_at": created_at,
