@@ -2728,15 +2728,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
         client_ip = self._get_client_ip()
 
-        # Kiểm tra Rate Limit cho các API POST (đọc động từ System Settings)
-        try:
-            rl_post = int(db.get_system_settings().get("rate_limit_post_per_min", 40) or 40)
-        except Exception:
-            rl_post = 40
-        allowed, reason = check_ip_rate_limit(client_ip, max_requests=rl_post, window_secs=60)
-        if not allowed:
-            self._send_json(429, {"ok": False, "error": reason})
-            return
+        # Kiểm tra Rate Limit cho các API POST (miễn trừ webhook từ server Zalo đã xác thực secret token)
+        if path != "/api/zalo_webhook":
+            try:
+                rl_post = int(db.get_system_settings().get("rate_limit_post_per_min", 40) or 40)
+            except Exception:
+                rl_post = 40
+            allowed, reason = check_ip_rate_limit(client_ip, max_requests=rl_post, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
 
         # Xử lý riêng Upload Multipart/JSON cho file 3D LUT (.cube) trước khi đọc body JSON
         ctype = self.headers.get("Content-Type", "")
@@ -2762,6 +2763,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return
 
         body = self._read_json_body()
+
+        # Webhook nhận tin nhắn từ Zalo Bot Platform (trả 200 ngay trong <2s, xử lý ở background)
+        if path == "/api/zalo_webhook":
+            import zalo_bot
+            req_secret = str(self.headers.get("X-Bot-Api-Secret-Token", "") or "").strip()
+            if not zalo_bot.verify_webhook_secret(req_secret):
+                self._send_json(403, {"ok": False, "error": "Invalid Zalo Secret Token"})
+                return
+            threading.Thread(target=zalo_bot.handle_zalo_event, args=(body,), daemon=True).start()
+            self._send_json(200, {"ok": True})
+            return
 
         # API Admin: Đăng nhập đa tài khoản RBAC (Username+Password hoặc Super Admin PIN)
         if path == "/api/admin/login":
