@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Locket Gold VIP & Spotify Premium • AloPremium.Shop</title>
+    <meta name="theme-color" content="#FFB800">
     <link rel="icon" type="image/png" href="/favicon.png?v=locket2">
+    <link rel="icon" href="/favicon.ico?v=locket2" sizes="48x48">
     <link rel="shortcut icon" href="/favicon.png?v=locket2">
     <link rel="apple-touch-icon" href="/favicon.png?v=locket2">
+    <link rel="manifest" href="/site.webmanifest">
 
     <!-- SEO & Metadata -->
     <meta name="description" content="Kích hoạt Locket Gold VIP & Spotify Premium tự động 24/7 tại AloPremium.Shop. Uy tín - Nhanh chóng - Bảo hành trọn đời.">
@@ -32,138 +35,61 @@
     <meta name="twitter:title" content="Locket Gold VIP & Spotify Premium • AloPremium.Shop">
     <meta name="twitter:description" content="Kích hoạt Locket Gold VIP & Spotify Premium tự động 24/7. Uy tín - Nhanh gọn - Bảo hành trọn đời.">
     <meta name="twitter:image" content="https://alopremium.shop/locket-icon.png">
-    <script id="apDevtoolsShield">
-        (function () {
-            'use strict';
-            if (window.__apShieldInstalled) return;
-            window.__apShieldInstalled = true;
-            window.__AP_DEVTOOLS_LOCKED__ = false;
 
-            const _con = window.console;
-            const _log = (_con && typeof _con.log === 'function') ? _con.log.bind(_con) : function () {};
-            const _clr = (_con && typeof _con.clear === 'function') ? _con.clear.bind(_con) : function () {};
-
-            function _wipeSensitiveData() {
-                try {
-                    const keys = [
-                        'verifiedAccountData', 'currentOrderData', 'checkoutSummary',
-                        'activeDownloadUrl', 'connectedAccount', 'customerFramesLive',
-                        'customerCaptionsLive', 'allFramesData', 'baseLibraryFrames',
-                        'allSymbolsCache', 'allFiltersLive', 'cachedOrders', 'cachedUsers'
-                    ];
-                    for (let i = 0; i < keys.length; i++) {
-                        try { window[keys[i]] = null; } catch (e) {}
-                    }
-                } catch (e) {}
+    <!-- Structured Data (SEO Rich Results) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "AloPremium.Shop",
+          "url": "https://alopremium.shop/",
+          "logo": "https://alopremium.shop/locket-icon.png",
+          "sameAs": [
+            "https://t.me/AloPremiumShop_Bot",
+            "https://t.me/nguyennhuquynh28"
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Mua Locket Gold hoặc Spotify có cần gửi mật khẩu tài khoản không?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Tuyệt đối không. Hệ thống nâng cấp tự động chỉ thông qua Username Locket hoặc UID Spotify, không yêu cầu mật khẩu iCloud hay mật khẩu cá nhân."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Khi nâng cấp thì ảnh cũ, video và bạn bè có bị mất không?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Giữ nguyên 100%. Toàn bộ kho ảnh kỷ niệm, danh sách bạn bè và widget trên màn hình chính đều được giữ nguyên vẹn."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Khi đổi điện thoại iPhone mới hoặc đổi Wi-Fi thì có mất gói không?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Không hề mất. Bạn chỉ cần vào tab Đổi Máy / Reset trên website, nhập lại Username Locket hoặc UID Spotify để tải lại cấu hình hoặc gỡ khóa IP miễn phí."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Sau khi chuyển khoản thì bao lâu được nhận gói?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Hệ thống tích hợp VietQR TPBank tự động 24/7. Ngay khi ngân hàng báo biến động số dư (thường 10 đến 30 giây), màn hình tự động chuyển sang trang tải cấu hình."
+              }
             }
-
-            function _showBlockToast(msg) {
-                try {
-                    if (!document.body) { alert(msg); return; }
-                    let el = document.getElementById('apSecurityWarnToast');
-                    if (!el) {
-                        el = document.createElement('div');
-                        el.id = 'apSecurityWarnToast';
-                        el.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#991B1B;color:#FFFFFF;border:2px solid #FCA5A5;padding:10px 18px;border-radius:12px;font-family:sans-serif;font-size:13px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.45);max-width:92vw;text-align:center;';
-                        document.body.appendChild(el);
-                    }
-                    el.textContent = msg;
-                    el.style.display = 'block';
-                    clearTimeout(window.__apWarnTimer);
-                    window.__apWarnTimer = setTimeout(function () {
-                        if (el) el.style.display = 'none';
-                    }, 3000);
-                } catch (e) {}
-            }
-
-            function _lockPage(reason) {
-                if (window.__AP_DEVTOOLS_LOCKED__) return;
-                window.__AP_DEVTOOLS_LOCKED__ = true;
-                _wipeSensitiveData();
-                try { _clr(); } catch (e) {}
-                const renderErr = function () {
-                    const msgBox =
-                        '<div style="min-height:100vh;width:100%;display:flex;align-items:center;justify-content:center;background:#0B0F19;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;padding:24px;box-sizing:border-box;">' +
-                        '<div style="max-width:480px;width:100%;background:#111827;border:2px solid #EF4444;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 25px 60px rgba(239,68,68,.25);">' +
-                        '<div style="width:64px;height:64px;margin:0 auto 14px;border-radius:9999px;background:rgba(239,68,68,.15);border:2px solid #EF4444;display:flex;align-items:center;justify-content:center;font-size:30px;">⛔</div>' +
-                        '<h1 style="margin:0 0 8px;font-size:20px;font-weight:900;color:#FCA5A5;">LỖI BẢO MẬT (ERR_403)</h1>' +
-                        '<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#E2E8F0;">Hệ thống phát hiện thao tác mở <b>Công cụ kiểm tra mã nguồn (F12 / Inspect)</b> hoặc xem code trái phép.</p>' +
-                        '<div style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);border-radius:12px;padding:10px 12px;font-size:12px;color:#FECACA;margin-bottom:18px;">' +
-                        'Toàn bộ mã nguồn &amp; dữ liệu quan trọng đã được ẩn và ngắt kết nối để bảo vệ bản quyền AloPremium.Shop.' +
-                        '</div>' +
-                        '<button type="button" onclick="window.location.reload()" style="padding:11px 22px;border-radius:12px;border:none;background:#EF4444;color:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer;">🔄 Đóng F12 và Tải Lại Trang</button>' +
-                        '</div></div>';
-                    try {
-                        if (document.body) document.body.innerHTML = msgBox;
-                        else document.documentElement.innerHTML = '<body>' + msgBox + '</body>';
-                    } catch (e) {}
-                };
-                if (document.body) renderErr();
-                else document.addEventListener('DOMContentLoaded', renderErr);
-            }
-            window.__apTriggerSecurityError = _lockPage;
-
-            try {
-                const noop = function () {};
-                ['log', 'debug', 'info', 'warn', 'error', 'table', 'dir', 'trace'].forEach(function (m) {
-                    if (window.console) window.console[m] = noop;
-                });
-            } catch (e) {}
-
-            document.addEventListener('contextmenu', function (e) {
-                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-                if (tag === 'INPUT' || tag === 'TEXTAREA') return true;
-                e.preventDefault();
-                e.stopPropagation();
-                _showBlockToast('⛔ Lỗi 403: Tính năng chuột phải và Inspect đã bị khóa!');
-                return false;
-            }, true);
-
-            document.addEventListener('keydown', function (e) {
-                const k = String(e.key || '').toLowerCase();
-                const isF12 = (e.keyCode === 123 || k === 'f12');
-                const isDevShortcut = (e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k);
-                const isViewSource = (e.ctrlKey || e.metaKey) && (k === 'u' || k === 's');
-                const isMacDev = e.metaKey && e.altKey && ['i', 'j', 'c', 'u'].includes(k);
-                if (isF12 || isDevShortcut || isViewSource || isMacDev) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    _lockPage('KEY_BLOCKED');
-                    return false;
-                }
-            }, true);
-
-            document.addEventListener('dragstart', function (e) {
-                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-                if (tag === 'IMG') { e.preventDefault(); return false; }
-            }, true);
-
-            setInterval(function () {
-                if (window.__AP_DEVTOOLS_LOCKED__) return;
-                try {
-                    let triggered = false;
-                    const bait = new Image();
-                    Object.defineProperty(bait, 'id', {
-                        get: function () {
-                            triggered = true;
-                            _lockPage('CONSOLE_TRAP');
-                            return 'ap';
-                        }
-                    });
-                    _log('%c', bait);
-                    _clr();
-                    if (triggered) return;
-                } catch (e) {}
-
-                try {
-                    const t0 = performance.now();
-                    (function () {}).constructor('debugger')();
-                    if (performance.now() - t0 > 120) {
-                        _lockPage('DEBUGGER_TIMING');
-                    }
-                } catch (e) {}
-            }, 1000);
-        })();
+          ]
+        }
+      ]
+    }
     </script>
     
     <!-- Google Fonts: Fredoka (Locket chunky branding) + Plus Jakarta Sans (Clean modern UI) -->
@@ -205,17 +131,10 @@
             --locket-muted: #6E6659;
         }
         html, body {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
         }
-        input, textarea {
-            -webkit-user-select: text !important;
-            -moz-user-select: text !important;
-            -ms-user-select: text !important;
-            user-select: text !important;
+        img {
+            -webkit-user-drag: none;
         }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -480,6 +399,12 @@
     <style>
         @font-face {
             font-family: 'SF Pro Rounded';
+            src: url('/fonts/SF-Pro-Rounded-Heavy.woff2') format('woff2');
+            font-weight: 900;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'SF Pro Rounded';
             src: url('/fonts/SF-Pro-Rounded-Bold.woff2') format('woff2');
             font-weight: 700;
             font-display: swap;
@@ -492,8 +417,8 @@
         }
         @font-face {
             font-family: 'SF Pro Rounded';
-            src: url('/fonts/SF-Pro-Rounded-Regular.woff2') format('woff2');
-            font-weight: 400;
+            src: url('/fonts/SF-Pro-Rounded-Medium.woff2') format('woff2');
+            font-weight: 400 500;
             font-display: swap;
         }
     </style>
@@ -604,6 +529,22 @@
             </div>
         </div>
     </header>
+
+    <!-- THANH NHẮC ĐƠN HÀNG ĐANG CHỜ THANH TOÁN (HIỆN Ở ĐẦU TRANG NẾU CÓ ĐƠN PENDING) -->
+    <div id="pendingOrderTopBar" class="hidden bg-emerald-50 border-b border-emerald-200 text-emerald-950 text-xs py-2 px-3 sm:px-6 z-40">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                <span id="pendingOrderTopText" class="font-medium truncate">Bạn có đơn hàng đang chờ xác nhận thanh toán.</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="resumePayment()" class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-fredoka font-bold text-[11px] cursor-pointer shadow-xs">
+                    💳 Mở Lại QR &amp; Kiểm Tra
+                </button>
+                <button type="button" onclick="dismissPendingOrderTopBar()" class="w-6 h-6 rounded-full hover:bg-emerald-200/70 text-emerald-800 flex items-center justify-center text-xs cursor-pointer" title="Ẩn thanh nhắc">✕</button>
+            </div>
+        </div>
+    </div>
 
     <!-- NAVIGATION TABS (HIỂN THỊ ĐẦY ĐỦ 2 HÀNG TRÊN MOBILE, KHÔNG BỊ KHUẤT) -->
     <div class="bg-[#FFF8E7]/95 border-b border-[#F0E0B8] sticky top-14 sm:top-16 z-40 backdrop-blur-md">
@@ -1135,6 +1076,16 @@
                     <button type="button" id="resumePaymentButton" onclick="resumePayment()" class="hidden w-full rounded-xl border border-[#E8D8B0] px-4 py-3 text-sm font-bold text-[#1E1B18]">
                         Xem lại đơn gần nhất
                     </button>
+
+                    <!-- CAM KẾT BẢO HÀNH & CHÍNH SÁCH MINH BẠCH -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#FFFDF8] border border-[#F0E4C8] text-[11px] text-[#6E6659]">
+                        <span class="flex items-center gap-1.5 font-semibold">
+                            <span>🛡️</span> Bảo hành 1 đổi 1 trọn gói · Đổi máy/reset DNS miễn phí
+                        </span>
+                        <button type="button" onclick="openWarrantyPolicyModal()" class="text-[#D97706] hover:text-[#B45309] font-fredoka font-bold underline cursor-pointer shrink-0">
+                            Xem chính sách bảo hành &amp; hoàn tiền
+                        </button>
+                    </div>
 
                     <!-- Ô NHẬP MÃ GIẢM GIÁ (COUPON) -->
                     <div id="couponBoxWrapper" class="pt-3 border-t border-[#F0E4C8]">
@@ -2727,6 +2678,31 @@
                     </a>
                 </div>
 
+                <!-- CHẨN ĐOÁN NHANH LỖI CÀI ĐẶT IOS (SELF-SERVICE) -->
+                <div class="mt-6 pt-6 border-t border-[#F0E4C8]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="font-fredoka text-lg sm:text-xl font-black text-[#1E1B18]">🩺 Tự Chẩn Đoán Nhanh Theo Triệu Chứng</h3>
+                            <p class="text-xs text-[#6E6659]">Chọn đúng tình huống bạn đang gặp để xem hướng xử lý ngay trong 10 giây:</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        <button type="button" onclick="showIosDiagnostic('no_profile', this)" class="ios-diag-btn text-left p-3 rounded-2xl border-2 border-[#E8D8B0] bg-[#FFFDF8] hover:border-[#FFB800] text-xs font-fredoka font-bold text-[#1E1B18] transition-all cursor-pointer">
+                            📥 Bấm tải nhưng không thấy "Đã tải về hồ sơ"
+                        </button>
+                        <button type="button" onclick="showIosDiagnostic('no_gold', this)" class="ios-diag-btn text-left p-3 rounded-2xl border-2 border-[#E8D8B0] bg-[#FFFDF8] hover:border-[#FFB800] text-xs font-fredoka font-bold text-[#1E1B18] transition-all cursor-pointer">
+                            👑 Cài xong hết bước mà Locket chưa lên Gold
+                        </button>
+                        <button type="button" onclick="showIosDiagnostic('no_trust', this)" class="ios-diag-btn text-left p-3 rounded-2xl border-2 border-[#E8D8B0] bg-[#FFFDF8] hover:border-[#FFB800] text-xs font-fredoka font-bold text-[#1E1B18] transition-all cursor-pointer">
+                            🔐 Không thấy mục "Tin cậy chứng nhận"
+                        </button>
+                        <button type="button" onclick="showIosDiagnostic('slow_net', this)" class="ios-diag-btn text-left p-3 rounded-2xl border-2 border-[#E8D8B0] bg-[#FFFDF8] hover:border-[#FFB800] text-xs font-fredoka font-bold text-[#1E1B18] transition-all cursor-pointer">
+                            📶 Bật DNS xong bị chậm mạng / không kết nối
+                        </button>
+                    </div>
+                    <div id="iosDiagnosticResult" class="hidden mt-3 p-4 rounded-2xl bg-[#FFF8E5] border-2 border-[#FFB800] text-xs text-[#423C32] space-y-2 leading-relaxed"></div>
+                </div>
+
                 <!-- FAQ XỬ LÝ SỰ CỐ KHI CÀI ĐẶT -->
                 <div class="mt-6 pt-6 border-t border-[#F0E4C8]">
                     <h3 class="font-fredoka text-lg sm:text-xl font-black text-[#1E1B18] mb-3">🛠 Gặp lỗi khi cài?</h3>
@@ -3236,6 +3212,43 @@
         Đã sao chép vào bộ nhớ tạm ✓
     </div>
 
+    <!-- MODAL CHÍNH SÁCH BẢO HÀNH & HOÀN TIỀN -->
+    <div id="warrantyPolicyModal" onclick="closeWarrantyPolicyModal(event)" class="fixed inset-0 z-[95] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-lg rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xl shadow-sm shrink-0">🛡️</div>
+                    <div>
+                        <h3 class="font-fredoka text-lg font-black text-[#1E1B18]">Chính Sách Bảo Hành &amp; Hoàn Tiền</h3>
+                        <p class="text-[11px] text-[#6E6659]">Cam kết minh bạch tại AloPremium.Shop</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeWarrantyPolicyModal()" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer shrink-0">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs text-[#423C32] leading-relaxed">
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">1. Phạm vi bảo hành 1 đổi 1</p>
+                    <p>Bảo hành xuyên suốt thời hạn gói đã mua (6 Tháng / 1 Năm / Vĩnh Viễn). Nếu bị mất Gold do cập nhật iOS, lỗi chứng chỉ hoặc lỡ xóa hồ sơ, bạn được cấp lại cấu hình mới hoàn toàn miễn phí.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">2. Đổi iPhone mới &amp; Reset IP</p>
+                    <p>Hỗ trợ đổi sang máy mới và gỡ khóa IP Spotify tự động 24/7 tại tab <b>Đổi Máy</b> hoặc tải lại link DNS trong tab <b>Tra Cứu</b> mà không mất thêm phí.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">3. Chính sách hoàn tiền 100%</p>
+                    <p>Hoàn tiền 100% qua chuyển khoản ngân hàng nếu hệ thống gặp sự cố kỹ thuật không thể kích hoạt cho tài khoản của bạn sau khi CSKH đã kiểm tra hỗ trợ (không áp dụng hoàn tiền đối với trường hợp máy iPhone bị khóa MDM từ xa).</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <p class="font-fredoka font-black mb-1">4. Kênh tiếp nhận hỗ trợ nhanh</p>
+                    <p>Gửi mã đơn hàng qua <b>Zalo (0345.222.802)</b> hoặc <b>Telegram (@nguyennhuquynh28)</b> để được xử lý trực tiếp.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeWarrantyPolicyModal()" class="w-full py-3 rounded-2xl bg-[#1E1B18] hover:bg-black text-white font-fredoka font-bold text-xs cursor-pointer">
+                Đã Hiểu &amp; Đóng
+            </button>
+        </div>
+    </div>
+
     <!-- MODAL KẾT BẠN LOCKET & QR SHOP (KB LOCKET) -->
     <div id="kbLocketModal" class="fixed inset-0 z-[95] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
         <div class="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-6 text-center space-y-4">
@@ -3276,6 +3289,11 @@
     <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] py-8 text-center text-xs text-[#6E6659]">
         <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
         <div id="footerMenuLinks" class="hidden mt-2 flex flex-wrap items-center justify-center gap-3 text-xs"></div>
+        <p class="mt-1.5">
+            <button type="button" onclick="openWarrantyPolicyModal()" class="text-[#1E1B18] hover:text-[#D97706] underline font-bold cursor-pointer">🛡️ Chính sách bảo hành &amp; hoàn tiền</button>
+            <span class="mx-1.5 text-[#D6C7A3]">•</span>
+            <a href="/huong-dan" target="_blank" class="text-[#1E1B18] hover:text-[#D97706] underline font-bold">📖 Hướng dẫn 15 bước</a>
+        </p>
         <p class="mt-1.5">Hỗ trợ CSKH 24/7 qua Telegram: <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] underline font-bold">@nguyennhuquynh28</a> • <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a></p>
     </footer>
 
@@ -6284,13 +6302,47 @@
             }
         }
 
+        function syncPendingOrderTopBar(orderData) {
+            const bar = document.getElementById('pendingOrderTopBar');
+            const txt = document.getElementById('pendingOrderTopText');
+            if (!bar || !txt) return;
+            const order = orderData || restoreCheckout();
+            const isPendingStatus = order && order.order_id && ['pending', 'waiting_payment', 'pending_approval', 'paid_review'].includes(order.status || 'pending');
+            const notExpired = !order?.expires_at_ms || order.expires_at_ms > Date.now() || order.status === 'paid_review';
+            let dismissed = false;
+            try {
+                dismissed = sessionStorage.getItem('ap_dismissed_pending_bar') === String(order?.order_id || '');
+            } catch {}
+            if (isPendingStatus && notExpired && !dismissed) {
+                const label = [order.product_name, order.plan_label].filter(Boolean).join(' · ') || 'Đơn hàng VIP';
+                const memo = order.memo ? ` (${order.memo})` : '';
+                txt.textContent = `Bạn đang có đơn ${label}${memo} chờ xác nhận thanh toán.`;
+                bar.classList.remove('hidden');
+            } else {
+                bar.classList.add('hidden');
+            }
+        }
+
+        function dismissPendingOrderTopBar() {
+            const bar = document.getElementById('pendingOrderTopBar');
+            if (bar) bar.classList.add('hidden');
+            try {
+                const order = restoreCheckout();
+                if (order?.order_id) sessionStorage.setItem('ap_dismissed_pending_bar', String(order.order_id));
+            } catch {}
+        }
+
         function saveCheckout(data) {
             try {
                 sessionStorage.setItem(checkoutStorageKey, JSON.stringify(data));
+                if (data && data.status && data.status !== 'done') {
+                    sessionStorage.removeItem('ap_dismissed_pending_bar');
+                }
             } catch (error) {
                 console.warn('Cannot store checkout', error);
             }
             document.getElementById('resumePaymentButton').classList.remove('hidden');
+            syncPendingOrderTopBar(data);
         }
 
         function restoreCheckout() {
@@ -6408,6 +6460,7 @@
                 if (data.status === 'done') {
                     stopPaymentChecks();
                     document.getElementById('paymentFeedback').classList.add('hidden');
+                    syncPendingOrderTopBar({ ...checkoutSummary, status: 'done' });
                     showPaymentSuccess(orderId, data.download_url, data.product);
                     return;
                 }
@@ -7398,6 +7451,68 @@
             }
         }
 
+        function openWarrantyPolicyModal() {
+            const m = document.getElementById('warrantyPolicyModal');
+            if (m) m.classList.remove('hidden');
+        }
+
+        function closeWarrantyPolicyModal(event) {
+            const m = document.getElementById('warrantyPolicyModal');
+            if (!m) return;
+            if (!event || event.target === m) m.classList.add('hidden');
+        }
+
+        function showIosDiagnostic(symptom, btnEl) {
+            document.querySelectorAll('.ios-diag-btn').forEach(b => {
+                b.classList.remove('border-[#FFB800]', 'bg-[#FFF8E5]', 'shadow-sm');
+                b.classList.add('border-[#E8D8B0]', 'bg-[#FFFDF8]');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('border-[#E8D8B0]', 'bg-[#FFFDF8]');
+                btnEl.classList.add('border-[#FFB800]', 'bg-[#FFF8E5]', 'shadow-sm');
+            }
+            const box = document.getElementById('iosDiagnosticResult');
+            if (!box) return;
+            const guides = {
+                no_profile: {
+                    title: '📥 Xử lý không thấy "Đã tải về hồ sơ"',
+                    body: '1) Đảm bảo bạn đang mở link cài đặt bằng <b>Safari</b> (không dùng trình duyệt trong TikTok, Zalo, Telegram hay Chrome iOS).<br>2) Khi bấm nút cài đặt, phải chọn <b>Cho phép (Allow)</b> ở hộp thoại hiện lên.<br>3) Vào <b>Cài đặt</b> ngay lập tức, mục <b>Đã tải về hồ sơ</b> nằm ngay dưới tên Apple ID của bạn (hồ sơ chỉ lưu tạm 8 phút nếu chưa cài).',
+                    actionText: '🔍 Mở Tab Tra Cứu Tải Lại Link',
+                    actionFn: "switchMainTab('lookup')"
+                },
+                no_gold: {
+                    title: '👑 Xử lý cài xong nhưng Locket chưa hiện Gold',
+                    body: '1) Kiểm tra <b>Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận</b> xem công tắc <b>LocketGold</b> đã gạt bật xanh chưa.<br>2) Vào <b>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</b> và <b>xóa sạch các cấu hình DNS/VPN của bên khác</b> (nếu có app VPN như 1.1.1.1, AdGuard hãy tắt hẳn).<br>3) Vuốt tắt hẳn app Locket rồi mở lại; nếu vẫn chưa lên, hãy <b>xóa app Locket tải lại từ App Store</b>.',
+                    actionText: '🔄 Mở Tab Đổi Máy / Tải Lại Cấu Hình',
+                    actionFn: "switchMainTab('spotify_reset')"
+                },
+                no_trust: {
+                    title: '🔐 Xử lý không thấy mục "Tin cậy chứng nhận"',
+                    body: 'Mục này chỉ xuất hiện sau khi bạn đã hoàn tất cài đặt hồ sơ ở mục <b>Đã tải về hồ sơ</b> (bấm Cài đặt ở góc trên phải → nhập mật mã iPhone → Cài đặt). Sau đó kéo xuống cuối trang <b>Cài đặt → Cài đặt chung → Giới thiệu</b> mới thấy.',
+                    actionText: '📖 Xem Hướng Dẫn 15 Bước Có Ảnh',
+                    actionFn: "window.open('/huong-dan', '_blank')"
+                },
+                slow_net: {
+                    title: '📶 Xử lý bật DNS xong bị chậm hoặc chập chờn mạng',
+                    body: '1) Tắt các ứng dụng VPN bên thứ ba đang chạy song song (1.1.1.1, AdGuard, Shadowrocket...) để tránh xung đột.<br>2) Chuyển đổi thử giữa Wi-Fi và 4G/5G hoặc bật/tắt Chế độ máy bay 5 giây.<br>3) Nếu vẫn chậm ở nhà mạng hiện tại, vào tab <b>Tra Cứu</b> tải lại hồ sơ mới nhất hoặc nhắn CSKH kiểm tra.',
+                    actionText: '💬 Nhắn CSKH Kiểm Tra Ngay',
+                    actionFn: "window.open('https://zalo.me/0345222802', '_blank')"
+                }
+            };
+            const item = guides[symptom];
+            if (!item) return;
+            box.innerHTML = `
+                <div class="font-fredoka font-black text-sm text-[#1E1B18]">${item.title}</div>
+                <div class="leading-relaxed">${item.body}</div>
+                <div class="pt-1">
+                    <button type="button" onclick="${item.actionFn}" class="px-4 py-2 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-bold text-xs cursor-pointer shadow-xs">
+                        ${item.actionText}
+                    </button>
+                </div>
+            `;
+            box.classList.remove('hidden');
+        }
+
         function toggleFaq(btn) {
             const content = btn.nextElementSibling;
             const icon = btn.querySelector('.faq-icon');
@@ -7580,14 +7695,21 @@
             initSystem();
             if (typeof initFeaturesSection === 'function') initFeaturesSection();
             if (typeof loadRecentActivity === 'function') loadRecentActivity();
-            if (restoreCheckout()?.order_id) document.getElementById('resumePaymentButton').classList.remove('hidden');
+            const restored = restoreCheckout();
+            if (restored?.order_id) {
+                document.getElementById('resumePaymentButton').classList.remove('hidden');
+                syncPendingOrderTopBar(restored);
+            }
         });
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) refreshPaymentStatus();
         });
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !document.getElementById('paymentModal').classList.contains('hidden')) {
-                closePaymentModal();
+            if (event.key === 'Escape') {
+                const pm = document.getElementById('paymentModal');
+                if (pm && !pm.classList.contains('hidden')) closePaymentModal();
+                const wm = document.getElementById('warrantyPolicyModal');
+                if (wm && !wm.classList.contains('hidden')) closeWarrantyPolicyModal();
             }
         });
     </script>

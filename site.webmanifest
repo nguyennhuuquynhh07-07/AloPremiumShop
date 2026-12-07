@@ -1,13 +1,13 @@
 {
-  "name": "LOCKET GOLD",
-  "short_name": "LOCKET GOLD",
-  "description": "Nâng cấp Locket Gold miễn phí, kích hoạt tự động.",
+  "name": "AloPremium.Shop • Locket Gold & Spotify VIP",
+  "short_name": "AloPremium",
+  "description": "Nâng cấp Locket Gold VIP & Spotify Premium tự động 24/7 tại AloPremium.Shop. Bảo hành trọn đời.",
   "icons": [
     { "src": "/seo/icon-192.png?v=3", "sizes": "192x192", "type": "image/png" },
     { "src": "/seo/icon-512.png?v=3", "sizes": "512x512", "type": "image/png" }
   ],
-  "theme_color": "#FFC132",
-  "background_color": "#FFFBF1",
+  "theme_color": "#FFB800",
+  "background_color": "#FFF9ED",
   "display": "standalone",
   "start_url": "/"
 }

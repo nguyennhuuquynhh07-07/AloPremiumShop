@@ -12,6 +12,7 @@ Phục vụ:
 import os
 import sys
 import json
+import gzip
 import base64
 import uuid
 import hashlib
@@ -563,6 +564,22 @@ def _protect_html_response(html_text: str) -> bytes:
     return "".join(out).encode("utf-8")
 
 
+def _maybe_gzip_bytes(body: bytes, accept_encoding: str | None) -> tuple[bytes, bool]:
+    """Nén gzip nếu trình duyệt hỗ trợ và payload đủ lớn (>= 1KB)."""
+    if not body or len(body) < 1024:
+        return body, False
+    ae = str(accept_encoding or "").lower()
+    if "gzip" not in ae:
+        return body, False
+    try:
+        compressed = gzip.compress(body, compresslevel=6)
+        if len(compressed) < len(body):
+            return compressed, True
+    except Exception:
+        pass
+    return body, False
+
+
 def _get_admin_pin() -> str:
     return str(getattr(config, "ADMIN_PIN", "") or "").strip()
 
@@ -999,9 +1016,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, status_code: int, data: dict):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        body, is_gzip = _maybe_gzip_bytes(body, self.headers.get("Accept-Encoding"))
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if is_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
@@ -1405,6 +1426,29 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": f"{cfg_name} not found"})
             return
 
+        # 1.15 Phục vụ robots.txt & sitemap.xml chuẩn SEO
+        if raw_path in ("/robots.txt", "/sitemap.xml"):
+            seo_file = "robots.txt" if raw_path == "/robots.txt" else "sitemap.xml"
+            seo_path = os.path.join(os.path.dirname(__file__), seo_file)
+            if os.path.exists(seo_path) and os.path.isfile(seo_path):
+                with open(seo_path, "rb") as f_seo:
+                    seo_bytes = f_seo.read()
+                seo_bytes, is_gzip = _maybe_gzip_bytes(seo_bytes, self.headers.get("Accept-Encoding"))
+                ctype_seo = "text/plain; charset=utf-8" if seo_file.endswith(".txt") else "application/xml; charset=utf-8"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype_seo)
+                self.send_header("Content-Length", str(len(seo_bytes)))
+                if is_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(seo_bytes)
+                return
+            self._send_json(404, {"ok": False, "error": f"{seo_file} not found"})
+            return
+
         # 1.2 Phục vụ trang Hướng dẫn cài đặt DNS (Clean URL)
         if raw_path in ("/huong-dan", "/huong-dan.html", "/cai-dns", "/cai-dns.html"):
             guide_path = os.path.join(os.path.dirname(__file__), "huong-dan.html")
@@ -1413,9 +1457,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if os.path.exists(guide_path) and os.path.isfile(guide_path):
                 with open(guide_path, "rb") as f:
                     guide_bytes = f.read()
+                guide_bytes, is_gzip = _maybe_gzip_bytes(guide_bytes, self.headers.get("Accept-Encoding"))
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(guide_bytes)))
+                if is_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Cache-Control", "public, max-age=3600")
                 self._send_cors_headers()
                 self.end_headers()
@@ -2711,9 +2759,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 with open(index_path, "r", encoding="utf-8") as f:
                     raw_idx = admin_api.apply_website_seo_to_html(f.read(), sys_cfg)
                     html_bytes = _protect_html_response(raw_idx)
+                html_bytes, is_gzip = _maybe_gzip_bytes(html_bytes, self.headers.get("Accept-Encoding"))
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html_bytes)))
+                if is_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
                 self.send_header("Pragma", "no-cache")
                 self.send_header("Expires", "0")
