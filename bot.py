@@ -291,6 +291,12 @@ def main():
         .post_init(post_init)
         .concurrent_updates(True)
         .connection_pool_size(64)
+        .connect_timeout(20.0)
+        .read_timeout(30.0)
+        .write_timeout(20.0)
+        .pool_timeout(20.0)
+        .get_updates_connect_timeout(20.0)
+        .get_updates_read_timeout(30.0)
         .build()
     )
 
@@ -473,7 +479,7 @@ def main():
     # Khởi động Web App Storefront & API Server trên cổng 8080 (hoặc $PORT trên Render)
     web_server.start_web_server(bot=app.bot)
     print("✅ Web App Storefront & Bot Telegram đã sẵn sàng hoạt động 24/7!")
-    app.run_polling(drop_pending_updates=True)
+    app.run_polling(drop_pending_updates=True, bootstrap_retries=-1)
 
 
 if __name__ == "__main__":
