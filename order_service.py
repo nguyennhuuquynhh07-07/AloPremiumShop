@@ -10,7 +10,7 @@ import asyncio
 import re
 import threading
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 try:
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
     from telegram.constants import ParseMode
@@ -1516,6 +1516,35 @@ def _resolve_synced_plan_pricing(service: str, plan_key: str, pkg: dict | None =
     return retail_price, coin_cost
 
 
+def _resolve_synced_done_at(
+    created_at: str | None,
+    expires_at: str | None,
+    duration_days: int | float | None,
+) -> str:
+    """Khi UID được gia hạn/nâng cấp gói sau ngày tạo đầu tiên, suy ra thời điểm kích hoạt mới từ expiresAt - durationDays."""
+    base_str = str(created_at or "").strip() or datetime.now(timezone.utc).isoformat()
+    try:
+        days = int(duration_days or 0)
+    except (TypeError, ValueError):
+        days = 0
+    if not expires_at or days <= 0 or days >= 3650:
+        return base_str
+    try:
+        exp_dt = datetime.fromisoformat(str(expires_at).strip().replace("Z", "+00:00"))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        derived_dt = exp_dt - timedelta(days=days)
+        now_utc = datetime.now(timezone.utc)
+        created_dt = datetime.fromisoformat(base_str.replace("Z", "+00:00"))
+        if created_dt.tzinfo is None:
+            created_dt = created_dt.replace(tzinfo=timezone.utc)
+        if derived_dt > created_dt and derived_dt <= (now_utc + timedelta(minutes=15)):
+            return derived_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    except Exception:
+        pass
+    return base_str
+
+
 def sync_upstream_orders(sync_specs: bool = True) -> int:
     """
     Đồng bộ toàn bộ danh sách tài khoản đã kích hoạt từ máy chủ API CTV (web chủ)
@@ -1572,6 +1601,11 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
             created_at = item.get("createdAt") or datetime.now().isoformat()
             expires_at = item.get("expiresAt")
             avatar_url = item.get("avatarUrl")
+            dur_days = pkg.get("durationDays")
+            if not dur_days:
+                svc_norm = "combo" if service == "locket_spotify" else service
+                dur_days = ((config.PRODUCTS.get(svc_norm, {}) or {}).get("plans", {}) or {}).get(plan_key, {}).get("durationDays")
+            effective_done_at = _resolve_synced_done_at(created_at, expires_at, dur_days)
 
             if matched_oid:
                 cur_od = orders[matched_oid]
@@ -1585,11 +1619,16 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
                 if not cur_od.get("uid"):
                     cur_od["uid"] = uid_str
                 is_synced_rec = (cur_od.get("source") == "web_chu") or str(matched_oid).startswith("CTV_")
-                if is_synced_rec and int(cur_od.get("price") or 0) <= 0 and est_price > 0:
+                if is_synced_rec:
+                    cur_od["plan"] = plan_key
+                    cur_od["plan_label"] = pkg_name
+                if is_synced_rec and (int(cur_od.get("price") or 0) <= 0 or cur_od.get("price_estimated")) and est_price > 0:
                     cur_od["price"] = est_price
                     cur_od["price_estimated"] = True
-                if is_synced_rec and cur_od.get("ctv_cost_coin") is None and est_coin is not None:
+                if is_synced_rec and (cur_od.get("ctv_cost_coin") is None or cur_od.get("price_estimated")) and est_coin is not None:
                     cur_od["ctv_cost_coin"] = est_coin
+                if is_synced_rec and effective_done_at != created_at:
+                    cur_od["done_at"] = effective_done_at
                 changes[matched_oid] = cur_od
             else:
                 safe_oid_suffix = (uid_str[:8] if len(uid_str) >= 8 else username[:8]).upper()
@@ -1610,7 +1649,7 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
                     "status": "done",
                     "avatar": avatar_url,
                     "created_at": created_at,
-                    "done_at": created_at,
+                    "done_at": effective_done_at,
                     "expires_at": expires_at,
                     "dns_link": dns_link,
                     "source": "web_chu"
