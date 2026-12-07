@@ -2484,6 +2484,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             month_start_date = today_date.replace(day=1)
             last_month_end_date = month_start_date - timedelta(days=1)
             last_month_start_date = last_month_end_date.replace(day=1)
+            mtd_cutoff_day = min(today_date.day, last_month_end_date.day)
+            last_month_mtd_end_date = last_month_start_date.replace(day=mtd_cutoff_day)
 
             def _ord_dt(o, prefer_done=True):
                 raw_ts = (o.get("done_at") or o.get("created_at")) if prefer_done else (o.get("created_at") or o.get("done_at"))
@@ -2511,6 +2513,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             week_orders = []
             month_orders = []
             last_month_orders = []
+            last_month_mtd_orders = []
             for o in done_orders:
                 dt = _ord_dt(o, prefer_done=True)
                 if not dt:
@@ -2526,12 +2529,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     month_orders.append(o)
                 elif last_month_start_date <= d <= last_month_end_date:
                     last_month_orders.append(o)
+                    if d <= last_month_mtd_end_date:
+                        last_month_mtd_orders.append(o)
 
             today_revenue = sum(o.get("price", 0) for o in today_orders)
             yesterday_revenue = sum(o.get("price", 0) for o in yesterday_orders)
             week_revenue = sum(o.get("price", 0) for o in week_orders)
             month_revenue = sum(o.get("price", 0) for o in month_orders)
             last_month_revenue = sum(o.get("price", 0) for o in last_month_orders)
+            last_month_mtd_revenue = sum(o.get("price", 0) for o in last_month_mtd_orders)
 
             total_coin_spent = round(sum(float(o.get("ctv_cost_coin", 0) or 0) for o in done_orders), 2)
             month_coin_spent = round(sum(float(o.get("ctv_cost_coin", 0) or 0) for o in month_orders), 2)
@@ -2600,6 +2606,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "last_month_revenue": last_month_revenue,
                     "last_month_count": len(last_month_orders),
                     "last_month_label": last_month_start_date.strftime("T%m/%Y"),
+                    "last_month_mtd_revenue": last_month_mtd_revenue,
+                    "last_month_mtd_count": len(last_month_mtd_orders),
+                    "last_month_mtd_label": f"{last_month_start_date.strftime('%d/%m')}-{last_month_mtd_end_date.strftime('%d/%m')}",
                     "total_coin_spent": total_coin_spent,
                     "month_coin_spent": month_coin_spent,
                     "total_orders": len(orders),

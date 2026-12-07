@@ -194,6 +194,13 @@ def ensure_data_dir_seeded(target_dir: str | None = None) -> str:
 
 ensure_data_dir_seeded(DATA_DIR)
 
+# Đồng bộ kéo dữ liệu từ PostgreSQL Cloud (nếu cấu hình DATABASE_URL) trước khi nạp các module dữ liệu
+try:
+    import pg_sync as _pg_sync
+    _pg_sync.bootstrap_pull_to_dir(DATA_DIR)
+except Exception:
+    pass
+
 DB_ORDERS = os.path.join(DATA_DIR, "orders.json")
 DB_STATS  = os.path.join(DATA_DIR, "stats.json")
 

@@ -303,6 +303,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                     "is_persistent_mount": db_info.get("is_persistent_mount", False),
                     "on_render": db_info.get("on_render", False),
                     "storage_mode": db_info.get("storage_mode", "local_filesystem"),
+                    "cloud_sync": db_info.get("cloud_sync", {}),
                 },
                 "apis": {
                     "locket": _svc_status("locket_api", bool(getattr(config, "SECRET_KEY", ""))),
@@ -942,11 +943,8 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
                 handler._send_json(400, {"ok": False, "error": "Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF!"})
                 return True
 
-            up_dir = db.get_showcase_upload_dir()
             fname = f"{prefix}_{uuid.uuid4().hex[:12]}.{ext}"
-            fpath = os.path.join(up_dir, fname)
-            with open(fpath, "wb") as f_out:
-                f_out.write(raw_img)
+            db.save_showcase_media_bytes(fname, raw_img)
 
             public_rel = f"/api/showcase_media/{fname}"
             adm_sec.record_audit_log(
@@ -970,11 +968,8 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
         try:
             import uuid
             qr_buf = utils.generate_qr_code(target_url)
-            up_dir = db.get_showcase_upload_dir()
             fname = f"kbqr_{uuid.uuid4().hex[:10]}.png"
-            fpath = os.path.join(up_dir, fname)
-            with open(fpath, "wb") as f_qr:
-                f_qr.write(qr_buf.getvalue())
+            db.save_showcase_media_bytes(fname, qr_buf.getvalue())
             public_rel = f"/api/showcase_media/{fname}"
             handler._send_json(200, {"ok": True, "url": public_rel, "filename": fname, "message": "Đã tạo mã QR từ Link thành công!"})
         except Exception as e_qr:

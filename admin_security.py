@@ -17,6 +17,7 @@ from collections import deque
 from datetime import datetime
 
 import config
+import pg_sync
 
 _SEC_LOCK = threading.RLock()
 
@@ -128,6 +129,7 @@ def _save_json(path: str, data):
                 json.dump(data, f, ensure_ascii=False, indent=2)
                 f.close()
                 os.replace(tmp_path, path)
+                pg_sync.enqueue_json_sync(path, data, data_dir=DATA_DIR)
             finally:
                 if not f.closed:
                     f.close()

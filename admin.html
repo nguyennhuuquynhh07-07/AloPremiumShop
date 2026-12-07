@@ -3242,7 +3242,9 @@
                 setTxt('statWeekSub', `${st.week_count || 0} đơn · từ thứ 2`);
 
                 setTxt('statMonthRevenue', formatVND(st.month_revenue || 0));
-                setTxt('statMonthSub', `${st.month_count || 0} đơn · ${st.month_label || 'Tháng này'}`);
+                const mtdPrevRev = st.last_month_mtd_revenue !== undefined ? st.last_month_mtd_revenue : st.last_month_revenue;
+                const mtdLabelPart = st.last_month_mtd_label ? ` · cùng kỳ ${st.last_month_mtd_label}: ${formatVND(mtdPrevRev || 0)}` : '';
+                setTxt('statMonthSub', `${st.month_count || 0} đơn · ${st.month_label || 'Tháng này'}${mtdLabelPart}`);
 
                 setTxt('statLastMonthRevenue', formatVND(st.last_month_revenue || 0));
                 setTxt('statLastMonthSub', `${st.last_month_count || 0} đơn · ${st.last_month_label || 'Tháng trước'}`);
@@ -3252,7 +3254,7 @@
                 if (todayTrendEl) {
                     if (todayTrend) {
                         const isPos = !todayTrend.startsWith('-');
-                        todayTrendEl.textContent = `${isPos ? '↑' : '↓'} ${todayTrend.replace('+', '')}`;
+                        todayTrendEl.textContent = `${isPos ? '↑' : '↓'} ${todayTrend.replace(/^[+-]/, '')}`;
                         todayTrendEl.className = `px-2 py-0.5 rounded-full text-[10px] font-black ${isPos ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
                     } else {
                         todayTrendEl.className = 'hidden';
@@ -3260,11 +3262,14 @@
                 }
 
                 const monthTrendEl = document.getElementById('statMonthTrend');
-                const monthTrend = calcTrendPct(st.month_revenue, st.last_month_revenue);
+                const monthTrend = calcTrendPct(st.month_revenue, mtdPrevRev);
                 if (monthTrendEl) {
                     if (monthTrend) {
                         const isPos = !monthTrend.startsWith('-');
-                        monthTrendEl.textContent = `${isPos ? '↑' : '↓'} ${monthTrend.replace('+', '')}`;
+                        monthTrendEl.textContent = `${isPos ? '↑' : '↓'} ${monthTrend.replace(/^[+-]/, '')}`;
+                        monthTrendEl.title = st.last_month_mtd_label
+                            ? `So sánh cùng kỳ với ${st.last_month_mtd_label} (${formatVND(mtdPrevRev || 0)})`
+                            : 'So sánh với tháng trước';
                         monthTrendEl.className = `px-2 py-0.5 rounded-full text-[10px] font-black ${isPos ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
                     } else {
                         monthTrendEl.className = 'hidden';
@@ -5457,8 +5462,15 @@
                     `;
                     const webOk = h.website?.enabled && !h.website?.maintenance_mode;
                     const botOk = h.bot?.online && h.bot?.enabled;
-                    const isEphWarn = h.database?.storage_mode === 'render_ephemeral_warning';
+                    const storageMode = h.database?.storage_mode || 'local_filesystem';
+                    const isEphWarn = storageMode === 'render_ephemeral_warning';
+                    const isCloudPg = storageMode === 'cloud_postgres';
                     const dbOk = h.database?.connected && !isEphWarn;
+                    const dbSub = isEphWarn
+                        ? 'Ephemeral Disk! Gắn DATABASE_URL hoặc /var/data'
+                        : (isCloudPg
+                            ? `☁️ ${h.database?.cloud_sync?.provider || 'PostgreSQL'} · ${h.database?.total_tables || 0} bảng`
+                            : `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`);
                     const apiOk = h.apis?.locket?.ok !== false && h.apis?.bank?.ok !== false;
                     const errCount = Number(h.system_errors_count || 0);
                     const latestErr = String(h.latest_system_error || '').trim();
@@ -5469,7 +5481,7 @@
                     strip.innerHTML =
                         cardItem('🌐 Website', webOk, h.website?.maintenance_mode ? 'Đang bật chế độ bảo trì' : (h.website?.enabled ? 'Hoạt động bình thường' : 'Đang tắt Website')) +
                         cardItem('🤖 Telegram Bot', botOk, `${h.bot?.username || ''} · ${h.bot?.messages_handled || 0} msg`) +
-                        cardItem('🗄️ Database JSON', dbOk, isEphWarn ? 'Ephemeral Disk! Cần gắn /var/data' : `${h.database?.total_tables || 0} bảng · ${h.database?.total_kb || 0} KB`) +
+                        cardItem('🗄️ Database JSON', dbOk, dbSub) +
                         cardItem('⚠️ Lỗi Hệ Thống', errCount === 0, errSub, openErrClick, latestErr || 'Bấm để xem Lỗi & Log Hệ Thống');
                 }
 
@@ -6283,11 +6295,13 @@
                 const d = data.db;
                 const sumEl = document.getElementById('dbEngineSummary');
                 if (sumEl) {
-                    const storageTag = d.storage_mode === 'persistent_disk'
-                        ? '💾 Persistent Disk'
-                        : (d.storage_mode === 'render_ephemeral_warning'
-                            ? '⚠️ Render Ephemeral (chưa gắn Disk /var/data!)'
-                            : '📁 Local Storage');
+                    const storageTag = d.storage_mode === 'cloud_postgres'
+                        ? `☁️ ${d.cloud_sync?.provider || 'PostgreSQL Cloud'} (${d.cloud_sync?.masked_url || 'Connected'})`
+                        : (d.storage_mode === 'persistent_disk'
+                            ? '💾 Persistent Disk'
+                            : (d.storage_mode === 'render_ephemeral_warning'
+                                ? '⚠️ Render Ephemeral (gắn DATABASE_URL hoặc /var/data!)'
+                                : '📁 Local Storage'));
                     sumEl.textContent = `${d.engine} · ${storageTag} · ${d.total_tables} bảng · Tổng ${d.total_kb} KB · ${d.invalid_files === 0 ? '🟢 Tất cả JSON hợp lệ' : '🔴 Có file lỗi!'}`;
                 }
 

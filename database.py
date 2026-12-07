@@ -9,6 +9,8 @@ import tempfile
 import threading
 from datetime import datetime
 
+import pg_sync
+
 _db_lock = threading.RLock()
 UNPAID_ORDER_STATUSES = ("pending", "waiting_payment", "pending_approval")
 
@@ -51,6 +53,7 @@ def _save(path: str, data):
                 json.dump(data, f, ensure_ascii=False, indent=2)
                 f.close()
                 os.replace(temp_path, path)
+                pg_sync.enqueue_json_sync(path, data, data_dir=DATA_DIR)
             finally:
                 f.close()
                 if os.path.exists(temp_path):
@@ -1380,17 +1383,28 @@ def get_db_overview() -> dict:
         is_persistent_mount = bool(os.name != "nt" and os.path.ismount(data_dir))
     except Exception:
         is_persistent_mount = False
+    pg_info = pg_sync.get_status()
+    pg_active = bool(pg_info.get("enabled") and pg_info.get("connected"))
     on_render = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
     storage_mode = (
-        "persistent_disk" if is_persistent_mount
-        else ("render_ephemeral_warning" if on_render else "local_filesystem")
+        "cloud_postgres" if pg_active
+        else (
+            "persistent_disk" if is_persistent_mount
+            else ("render_ephemeral_warning" if on_render else "local_filesystem")
+        )
+    )
+    engine_label = (
+        f"JSON + {pg_info.get('provider') or 'PostgreSQL'} Cloud Sync"
+        if pg_active
+        else "JSON File Store (Thread-Safe RLock + Atomic Replace)"
     )
     return {
-        "engine": "JSON File Store (Thread-Safe RLock + Atomic Replace)",
+        "engine": engine_label,
         "data_dir": data_dir,
         "is_persistent_mount": is_persistent_mount,
         "on_render": on_render,
         "storage_mode": storage_mode,
+        "cloud_sync": pg_info,
         "connected": os.path.isdir(data_dir) and invalid_count == 0,
         "invalid_files": invalid_count,
         "total_tables": len(tables),
@@ -1530,6 +1544,14 @@ def restore_db_backup(
                         tf.write(raw_bytes)
                         tf.close()
                         os.replace(tmp, target)
+                        try:
+                            pg_sync.enqueue_json_sync(
+                                target,
+                                json.loads(raw_bytes.decode("utf-8")),
+                                data_dir=DATA_DIR_PATH,
+                            )
+                        except Exception:
+                            pass
                     finally:
                         if not tf.closed:
                             tf.close()
@@ -1543,6 +1565,7 @@ def restore_db_backup(
                 admin_security.sync_env_super_admin()
             except Exception:
                 pass
+    pg_sync.flush(timeout=5.0)
 
     return True, f"Đã khôi phục {len(parsed_files)} bảng dữ liệu (đã bảo vệ {len(skipped_files)} file bảo mật, tự sao lưu trước đó vào {pre_backup['filename']}).", {
         "restored_files": sorted(parsed_files.keys()),
@@ -1595,6 +1618,17 @@ def get_showcase_upload_dir() -> str:
     up_dir = os.path.join(base_dir, "uploads", "showcase")
     os.makedirs(up_dir, exist_ok=True)
     return up_dir
+
+
+def save_showcase_media_bytes(filename: str, raw_bytes: bytes) -> str:
+    """Lưu file ảnh showcase xuống DATA_DIR và đồng bộ lên Postgres Cloud (nếu bật)."""
+    up_dir = get_showcase_upload_dir()
+    safe_name = os.path.basename(str(filename or "").strip())
+    fpath = os.path.join(up_dir, safe_name)
+    with open(fpath, "wb") as f_out:
+        f_out.write(raw_bytes)
+    pg_sync.enqueue_media_upsert(safe_name, raw_bytes)
+    return fpath
 
 
 def resolve_safe_showcase_media_path(filename: str) -> str | None:
@@ -1713,6 +1747,7 @@ def delete_locket_showcase_item(item_id: str) -> tuple[bool, dict | None]:
                 if fpath and os.path.isfile(fpath):
                     try:
                         os.unlink(fpath)
+                        pg_sync.enqueue_media_delete(fname)
                     except OSError:
                         pass
         return True, removed
