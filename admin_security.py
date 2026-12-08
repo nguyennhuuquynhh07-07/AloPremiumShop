@@ -706,6 +706,12 @@ class AdminLogHandler(logging.Handler):
     def emit(self, record: logging.LogRecord):
         try:
             msg = self.format(record) if self.formatter else record.getMessage()
+            if record.exc_info and record.exc_info[1] is not None:
+                exc_type = record.exc_info[0].__name__ if record.exc_info[0] else type(record.exc_info[1]).__name__
+                exc_msg = str(record.exc_info[1]).strip()
+                exc_summary = f"{exc_type}: {exc_msg}" if exc_msg else exc_type
+                if exc_summary and exc_summary not in msg:
+                    msg = f"{msg.rstrip()} {exc_summary}".strip()
             msg = _mask_inline_secrets(str(msg))
             _SYSTEM_LOGS.appendleft({
                 "timestamp": datetime.fromtimestamp(record.created).isoformat(),
@@ -723,6 +729,7 @@ def _mask_inline_secrets(text: str) -> str:
     s = re.sub(r"(Bearer\s+|Apikey\s+|sk_|pk_)[A-Za-z0-9._-]{6,}", r"\1***", text, flags=re.I)
     s = re.sub(r"([?&](?:pin|token|apikey|secret)=)[^&\s\"]+", r"\1***", s, flags=re.I)
     s = re.sub(r"\b\d{8,12}:[A-Za-z0-9_-]{20,}\b", "***BOT_TOKEN***", s)
+    s = re.sub(r"(postgres(?:ql)?://[^:\s]+:)[^@\s]+(@)", r"\1***\2", s, flags=re.I)
     return s
 
 
