@@ -2160,10 +2160,13 @@ def sync_all_upstream_features(
 def notify_admins_upstream_telegram(report: dict) -> bool:
     """Gửi thông báo ngay cho Admin qua Telegram Bot khi phát hiện tính năng/gói mới từ locket.2707226.xyz."""
     try:
-        if not db.get_system_settings().get("system_notifications_enabled", True):
+        sys_cfg = db.get_system_settings()
+        if not sys_cfg.get("system_notifications_enabled", True):
+            return False
+        if not sys_cfg.get("upstream_telegram_alerts_enabled", False):
             return False
     except Exception:
-        pass
+        return False
     bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
     admin_ids = list(getattr(config, "ADMIN_IDS", []) or [])
     if not bot_token or not admin_ids:

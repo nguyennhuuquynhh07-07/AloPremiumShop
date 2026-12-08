@@ -5418,7 +5418,7 @@ def start_web_server(bot=None, loop=None, port=None):
                 force=False,
                 include_orders=True,
                 apply_changes=False,
-                notify_admin=(bot is None),
+                notify_admin=False,
             ),
             daemon=True,
         ).start()

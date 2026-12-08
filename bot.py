@@ -267,7 +267,7 @@ async def post_init(application):
         from order_service import sync_all_upstream_features
         while True:
             try:
-                await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, True)
+                await asyncio.to_thread(sync_all_upstream_features, True, "", True, False, False)
                 adm_sec.update_bot_runtime(last_sync_at=datetime.now().isoformat())
             except Exception as e_s:
                 adm_sec.update_bot_runtime(_inc_sync_error=True, last_bot_error=str(e_s)[:200], last_bot_error_at=datetime.now().isoformat())
