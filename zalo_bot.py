@@ -208,7 +208,8 @@ def _build_pricing_text() -> str:
             p_str = "Miễn phí" if p_val == 0 else utils.fmt_price(p_val)
             plan_lines.append(f"  • {plv.get('label', plk)} (mã: {plk}): {p_str}")
         if plan_lines:
-            lines.append(f"{pv.get('emoji', '📦')} {pv.get('name', pk)} (lệnh: {pk}):")
+            cmd_alias = "combo" if pk == "locket_spotify" else pk
+            lines.append(f"{pv.get('emoji', '📦')} {pv.get('name', pk)} (lệnh: {cmd_alias}):")
             lines.extend(plan_lines)
     lines.append("")
     lines.append("🛒 Mua nhanh ngay tại Zalo:")
@@ -424,7 +425,9 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         "lk": "locket",
         "spotify": "spotify",
         "sp": "spotify",
-        "combo": "combo",
+        "combo": "locket_spotify",
+        "locket_spotify": "locket_spotify",
+        "cb": "locket_spotify",
     }
     product = prod_alias.get(parts[0].lower())
     if not product or product not in config.PRODUCTS:
@@ -478,7 +481,7 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         display_name=identifier,
         source="zalo",
         account_target=identifier,
-        locket_username=identifier if product in ("locket", "combo") else "",
+        locket_username=identifier if product in ("locket", "combo", "locket_spotify") else "",
         spotify_uid=identifier if product == "spotify" else "",
         zalo_chat_id=str(chat_id),
     )

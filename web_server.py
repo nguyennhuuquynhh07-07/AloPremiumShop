@@ -745,10 +745,11 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
     _RECENT_DISPATCHED_ALERTS[order_id] = (now, price)
 
     def _worker():
+        from html import escape as _html_esc
         if applied_code and discount_amount > 0:
             price_line = (
                 f"• Giá niêm yết: <s>{utils.fmt_price(orig_price)}</s>\n"
-                f"• Mã giảm giá: <code>{applied_code}</code> (-{utils.fmt_price(discount_amount)})\n"
+                f"• Mã giảm giá: <code>{_html_esc(str(applied_code))}</code> (-{utils.fmt_price(discount_amount)})\n"
                 f"• Cần thanh toán: <b>{utils.fmt_price(price)}</b>"
             )
         else:
@@ -758,8 +759,8 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
             f"🛒 <b>[ĐƠN HÀNG WEB MỚI]</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-            f"• Dịch vụ: <b>{pv.get('name', 'Gói VIP')} - {plnv.get('label', '')}</b>\n"
-            f"• Khách: {display_name} (<code>@{identifier}</code>)\n"
+            f"• Dịch vụ: <b>{_html_esc(str(pv.get('name', 'Gói VIP')))} - {_html_esc(str(plnv.get('label', '')))}</b>\n"
+            f"• Khách: {_html_esc(str(display_name or ''))} (<code>@{_html_esc(str(identifier or ''))}</code>)\n"
             f"{price_line}\n"
             f"• Đang chờ chuyển khoản VietQR..."
         )

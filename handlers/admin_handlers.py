@@ -14,6 +14,7 @@ if _root not in sys.path:
 
 import asyncio
 import logging
+from html import escape
 import httpx
 from datetime import datetime
 from telegram import Update
@@ -1340,9 +1341,9 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 text=(
                     f"✅ <b>ĐÃ DUYỆT ĐƠN HÀNG THÀNH CÔNG!</b>\n\n"
                     f"🧾 Mã đơn: <code>ORDER_{order_id}</code>\n"
-                    f"👤 Khách: @{order['username']} (ID: <code>{order['user_id']}</code>)\n"
-                    f"📦 Gói: {pv['emoji']} {pv['name']} ({plnv['label']})\n"
-                    f"🎯 Tài khoản: <b>{order['display_name']}</b> (<code>{order['uid']}</code>)\n"
+                    f"👤 Khách: @{escape(str(order.get('username') or ''))} (ID: <code>{order['user_id']}</code>)\n"
+                    f"📦 Gói: {pv['emoji']} {escape(str(pv['name']))} ({escape(str(plnv['label']))})\n"
+                    f"🎯 Tài khoản: <b>{escape(str(order.get('display_name') or ''))}</b> (<code>{escape(str(order.get('uid') or ''))}</code>)\n"
                     f"💰 Đã nhận: <b>{utils.fmt_price(order['price'])}</b>\n\n"
                     f"🎉 <i>Hệ thống đã kích hoạt và gửi đầy đủ cấu hình cho khách!</i>"
                 ),
@@ -1356,9 +1357,9 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(
             f"❌ <b>Duyệt đơn thất bại (Lỗi API)!</b>\n\n"
             f"🧾 Mã đơn: <code>ORDER_{order_id}</code>\n"
-            f"👤 Khách: @{order.get('username', 'N/A')}\n"
-            f"🎯 Tài khoản khách đã gửi: <code>{acc_info}</code>\n"
-            f"⚠️ Chi tiết lỗi: <code>{act_msg}</code>\n\n"
+            f"👤 Khách: @{escape(str(order.get('username', 'N/A')))} \n"
+            f"🎯 Tài khoản khách đã gửi: <code>{escape(str(acc_info))}</code>\n"
+            f"⚠️ Chi tiết lỗi: <code>{escape(str(act_msg or ''))}</code>\n\n"
             f"💡 <b>Cách xử lý nếu khách nhập sai Username:</b>\n"
             f"Nhắn khách gửi lại Username/Link chuẩn, sau đó gửi lệnh:\n"
             f"<code>/duyet {order_id} &lt;username_đúng&gt;</code> để hệ thống sửa và tự động duyệt lại!",

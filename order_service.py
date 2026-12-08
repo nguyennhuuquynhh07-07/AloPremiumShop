@@ -264,7 +264,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
         # Danh sách tài khoản thử kích hoạt:
         # Đối với Locket & Combo: API yêu cầu Username Locket (ví dụ: nminhtruong) chứ KHÔNG nhận UID Firebase 28 ký tự hay Tên hiển thị có dấu.
         # Do đó với Locket và Combo, ưu tiên locket_username / account_target / display_name trước UID!
-        if pv.get("service") in ("locket", "combo") or product_key in ("locket", "combo"):
+        if pv.get("service") in ("locket", "combo") or product_key in ("locket", "combo", "locket_spotify"):
             raw_cands = [
                 str(order.get("locket_username") or "").strip().lstrip("@"),
                 str(order.get("account_target") or "").strip().lstrip("@"),
@@ -734,6 +734,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 admin_header = "💰 <b>[KÍCH HOẠT THÀNH CÔNG]</b>"
             coin_line = f"\n• Phí API: <b>{order.get('ctv_cost_coin')} Coin</b>" if order.get("ctv_cost_coin") is not None else ""
             exp_line = f"\n• Hết hạn: <code>{utils.fmt_datetime(order.get('expires_at'))}</code>" if order.get("expires_at") and not str(order.get("expires_at")).startswith("2099") else ""
+            from html import escape as _html_esc
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(
@@ -741,9 +742,9 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         text=(
                             f"{admin_header}\n"
                             f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-                            f"• Gói: <b>{pv['name']} ({plnv['label']})</b>\n"
-                            f"• Khách: {order.get('display_name')} (<code>@{order.get('uid')}</code>)\n"
-                            f"• Nguồn: <b>{order.get('source', 'Telegram').upper()}</b>\n"
+                            f"• Gói: <b>{_html_esc(str(pv['name']))} ({_html_esc(str(plnv['label']))})</b>\n"
+                            f"• Khách: {_html_esc(str(order.get('display_name') or ''))} (<code>@{_html_esc(str(order.get('uid') or ''))}</code>)\n"
+                            f"• Nguồn: <b>{_html_esc(str(order.get('source', 'Telegram')).upper())}</b>\n"
                             f"• Số tiền: <b>{utils.fmt_price(order['price'])}</b>{coin_line}{exp_line}"
                         ),
                         parse_mode=ParseMode.HTML
@@ -1223,7 +1224,8 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
     except Exception:
         adm_kb = None
 
-    reason_line = f"\n⚠️ Lý do chưa tự kích hoạt: <code>{err_detail}</code>" if err_detail else ""
+    from html import escape as _html_esc
+    reason_line = f"\n⚠️ Lý do chưa tự kích hoạt: <code>{_html_esc(str(err_detail))}</code>" if err_detail else ""
     err_low = str(err_detail or "").lower()
     hint_line = ""
     if "402" in err_low or "coin" in err_low or "insufficient" in err_low:
@@ -1239,7 +1241,7 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
                 chat_id=aid,
                 text=(
                     f"💳 <b>ĐÃ NHẬN TIỀN ĐƠN <code>{utils.format_bank_memo(order_id)}</code> (CẦN KIỂM TRA)</b>\n"
-                    f"• Tài khoản: <b>{order.get('display_name') or order.get('uid')}</b>\n"
+                    f"• Tài khoản: <b>{_html_esc(str(order.get('display_name') or order.get('uid') or ''))}</b>\n"
                     f"• Số tiền: <b>{utils.fmt_price(order.get('price', 0))}</b>{reason_line}{hint_line}\n"
                     f"👉 Bấm nút bên dưới để kích hoạt lại nếu cần."
                 ),

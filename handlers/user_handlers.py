@@ -66,7 +66,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     web_url = getattr(config, "WEBSITE_URL", "https://alopremium.shop")
     text = (
-        f"👋 Xin chào <b>{user.first_name}</b>!\n"
+        f"👋 Xin chào <b>{escape(user.first_name or '')}</b>!\n"
         f"Chào mừng bạn đến với <b>AloPremium.Shop — Dịch Vụ Tự Động</b> 🌟\n\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"{banner_line}"
@@ -202,8 +202,8 @@ def _render_account_summary(user) -> tuple[str, InlineKeyboardMarkup]:
         "👤 <b>THÔNG TIN TÀI KHOẢN CÁ NHÂN</b>",
         "━━━━━━━━━━━━━━━━━━━━━━━━━",
         f"🆔 <b>Telegram ID:</b> <code>{user.id}</code>",
-        f"👤 <b>Họ tên:</b> {user.full_name}",
-        f"🔗 <b>Username:</b> @{user.username or 'Chưa đặt'}",
+        f"👤 <b>Họ tên:</b> {escape(user.full_name or '')}",
+        f"🔗 <b>Username:</b> @{escape(user.username or 'Chưa đặt')}",
         f"🌐 <b>Ngôn ngữ:</b> {lang_name}",
         f"📦 <b>Tổng đơn hàng:</b> <b>{len(orders)}</b> (Đã kích hoạt: {len(done_orders)})\n",
         "💎 <b>DỊCH VỤ ĐÃ KÍCH HOẠT:</b>"
@@ -1175,7 +1175,7 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🧾 <b>Mã đơn hàng:</b> <code>{memo_code}</code>\n"
         f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
-        f"👤 <b>Tài khoản:</b> <b>{order['display_name']}</b>\n"
+        f"👤 <b>Tài khoản:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
         f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "Hệ thống chưa xác nhận được giao dịch. Hãy giữ mã đơn để đối soát."
@@ -1191,10 +1191,10 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"🔔 <b>YÊU CẦU DUYỆT ĐƠN HÀNG MỚI!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🧾 <b>Mã đơn:</b> <code>{memo_code}</code>\n"
-        f"👤 <b>Khách:</b> @{order['username']} (ID: <code>{order['user_id']}</code>)\n"
+        f"👤 <b>Khách:</b> @{escape(str(order.get('username') or ''))} (ID: <code>{order['user_id']}</code>)\n"
         f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
-        f"🎯 <b>Tài khoản nạp:</b> <b>{order['display_name']}</b>\n"
-        f"🆔 <b>UID:</b> <code>{order['uid']}</code>\n"
+        f"🎯 <b>Tài khoản nạp:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
+        f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
         f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
         f"📝 <b>Nội dung CK:</b> <code>{memo_code}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1253,8 +1253,8 @@ async def cb_ai_studio_opt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"📦 <b>Dịch vụ:</b> {pv.get('emoji', '✨')} {pv.get('name')} — {plnv.get('label')}\n"
-        f"👤 <b>Tài khoản:</b> <b>{order.get('display_name')}</b>\n"
-        f"🆔 <b>UID:</b> <code>{order.get('uid')}</code>\n"
+        f"👤 <b>Tài khoản:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
+        f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
         f"{studio_line}"
         f"💵 <b>Số tiền thanh toán:</b> <b>{utils.fmt_price(final_price)}</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1426,9 +1426,9 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
     return (
         f"🎉 <b>ĐƠN HÀNG ĐÃ ĐƯỢC KÍCH HOẠT THÀNH CÔNG!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"📦 <b>Gói:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
-        f"👤 <b>Tài khoản:</b> <b>{order['display_name']}</b>\n"
-        f"🆔 <b>UID:</b> <code>{order['uid']}</code>\n"
+        f"📦 <b>Gói:</b> {pv['emoji']} {escape(str(pv['name']))} — {escape(str(plnv['label']))}\n"
+        f"👤 <b>Tài khoản:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
+        f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
         f"💰 <b>Đã thanh toán:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
         f"🧾 <b>Mã đơn hàng:</b> <code>{order['order_id']}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
