@@ -169,7 +169,11 @@ def _probe_external_api(service: str) -> dict:
                     headers={"Accept": "application/json", "User-Agent": "AloPremiumAdmin/2.0"},
                 )
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            ok_probe = r.status_code == 200 and isinstance(r.json().get("transactionInfos"), list)
+            j_probe = r.json() if r.status_code == 200 else {}
+            ok_probe = r.status_code == 200 and (
+                isinstance(j_probe.get("transactions"), list)
+                or isinstance(j_probe.get("transactionInfos"), list)
+            )
             adm_sec.record_api_call(service="thueapibank_api", method="GET", endpoint="/historyapitpb/***", status_code=r.status_code, latency_ms=ms, ok=ok_probe, error="" if ok_probe else r.text[:120])
             return {
                 "service": "thueapibank_api",

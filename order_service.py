@@ -92,8 +92,14 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
     shop_account = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
     tx_account = re.sub(r"\s+", "", str(account or "").strip())
     raw_oid = str(order.get("order_id") or "").upper().strip()
-    if not raw_oid or not shop_account or (tx_account and tx_account != shop_account):
+    if not raw_oid or not shop_account:
         return False
+    # Chuẩn hóa số 0 đầu (vd: 034528022007 vs 34528022007); chỉ từ chối nếu tx_account thực sự là số tài khoản khác
+    if tx_account:
+        shop_norm = shop_account.lstrip("0") or shop_account
+        tx_norm = tx_account.lstrip("0") or tx_account
+        if tx_norm != shop_norm and tx_account != shop_account:
+            return False
     if not (math.isfinite(amount) and 0 < order.get("price", 0) <= amount):
         return False
 
@@ -861,6 +867,19 @@ def _parse_thueapibank_perform_date(perform_date: str, fallback_date: str = "") 
     return raw or str(fallback_date or "").strip()
 
 
+def _parse_tx_amount(raw_amount) -> float:
+    s = str(raw_amount or "0").replace(",", "").strip()
+    if not s:
+        return 0.0
+    # Nếu chuỗi có dạng ngăn cách hàng nghìn bằng dấu chấm (vd: "60.000" hoặc "1.200.000")
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", s):
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except (ValueError, TypeError):
+        return 0.0
+
+
 def _normalize_thueapibank_tx(item: dict) -> dict | None:
     if not isinstance(item, dict):
         return None
@@ -868,25 +887,34 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
     if not tx_id:
         return None
 
-    raw_amt = str(item.get("amount") or "0").replace(",", "").strip()
-    try:
-        amt_val = float(raw_amt or 0)
-    except (ValueError, TypeError):
-        amt_val = 0.0
+    amt_val = _parse_tx_amount(item.get("amount"))
 
     cd_raw = str(item.get("creditDebitIndicator") or "").strip().upper()
     type_raw = str(item.get("type") or "").strip().upper()
     if cd_raw:
-        is_credit = cd_raw == "CRDT"
-        indicator = cd_raw
+        is_credit = cd_raw in ("CRDT", "CREDIT", "IN")
+        indicator = "CRDT" if is_credit else cd_raw
+    elif type_raw:
+        is_credit = type_raw in ("IN", "CRDT", "CREDIT", "RECEIVE")
+        indicator = "CRDT" if is_credit else ("DBIT" if type_raw in ("OUT", "DBIT", "DEBIT") else type_raw)
     else:
-        is_credit = type_raw == "IN"
-        indicator = "CRDT" if is_credit else ("DBIT" if type_raw == "OUT" else type_raw)
+        is_credit = amt_val > 0
+        indicator = "CRDT" if is_credit else ""
 
+    shop_acct = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
+    explicit_acct = str(
+        item.get("accountNumber") or item.get("accountNo") or item.get("acctNo") or ""
+    ).strip()
     arrangement = str(item.get("arrangementId") or "").strip()
-    acct_no = arrangement.split(",")[0].strip() if arrangement else ""
+    arr_acct = arrangement.split(",")[0].strip() if arrangement else ""
+    acct_no = explicit_acct
+    if not acct_no and arr_acct:
+        # TPBank arrangementId đôi khi là mã nội bộ (không phải STK): chỉ dùng nếu khớp STK shop (bỏ số 0 đầu)
+        arr_clean = re.sub(r"\s+", "", arr_acct)
+        if not shop_acct or (arr_clean.lstrip("0") == shop_acct.lstrip("0")):
+            acct_no = arr_clean
     if not acct_no:
-        acct_no = str(getattr(config, "ACCOUNT_NO", "") or "").strip()
+        acct_no = shop_acct
 
     tx_date = _parse_thueapibank_perform_date(
         str(item.get("performDate") or ""),
@@ -985,10 +1013,9 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                 if is_ok:
                     max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
                     total_rows = str(parsed_json.get("totalRows") or len(raw_list)).strip()
-                    edge_items = list(raw_list[:3]) + (list(raw_list[-2:]) if len(raw_list) > 5 else [])
                     head_fp = "|".join(
                         f"{it.get('transactionID') or it.get('id') or it.get('reference') or ''}:{it.get('amount') or ''}:{it.get('type') or it.get('creditDebitIndicator') or ''}"
-                        for it in edge_items if isinstance(it, dict)
+                        for it in raw_list if isinstance(it, dict)
                     )
                     fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{head_fp}"
 
