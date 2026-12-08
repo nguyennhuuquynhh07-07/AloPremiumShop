@@ -332,7 +332,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
             "ok": True,
             "website": {
                 "banner": db.get_banner_config(),
-                "free_enabled": bool(settings.get("free_enabled", False)),
+                "free_enabled": db.is_free_tier_enabled(),
                 "website_enabled": bool(settings.get("website_enabled", True)),
                 "maintenance_mode": bool(settings.get("maintenance_mode", False)),
                 "maintenance_message": settings.get("maintenance_message", ""),
