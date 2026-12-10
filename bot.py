@@ -158,7 +158,7 @@ logger = logging.getLogger(__name__)
 # ── Luồng quét tự động số dư ngân hàng TPBank qua ThueAPIBank.vn ────────────────
 
 async def bank_worker(bot):
-    """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động hủy đơn hết hạn 5 phút"""
+    """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động từ chối đơn quá hạn 20 phút"""
     logger.info("🚀 Luồng ThueAPIBank worker đã khởi động...")
     import order_service
     cancel_counter = 0

@@ -1107,7 +1107,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"📝 <b>Nội dung CK:</b> <code>{transfer_memo}</code>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"⚠️ <b>LƯU Ý:</b>\n"
-            f"• Thời gian chuyển khoản là <b>5 phút</b> (đơn sẽ tự động hủy nếu quá hạn).\n"
+            f"• Thời gian chuyển khoản là <b>20 phút</b> (đơn sẽ tự động từ chối nếu quá hạn).\n"
             f"• Quét mã QR để chuyển khoản chính xác số tiền & nội dung.\n"
             f"• Hệ thống tự động kích hoạt ngay khi nhận tiền hoặc bấm nút <b>\"✅ Tôi đã chuyển khoản\"</b> bên dưới!"
         )

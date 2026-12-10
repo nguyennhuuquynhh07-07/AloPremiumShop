@@ -4757,7 +4757,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if pending_count_user >= 5 and not pending_same_order:
                     self._send_json(429, {
                         "ok": False,
-                        "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất chuyển khoản đơn hàng trước đó hoặc chờ 5 phút."
+                        "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất chuyển khoản đơn hàng trước đó hoặc chờ 20 phút."
                     })
                     return
 
@@ -4877,7 +4877,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if clean_ident in (str(od.get("uid", "")).lower().lstrip("@"), str(od.get("account_target", "")).lower().lstrip("@")):
                         pending_count_user += 1
             if pending_count_user >= 5:
-                self._send_json(429, {"ok": False, "error": "Bạn đang có quá nhiều đơn chưa thanh toán. Vui lòng hoàn tất đơn cũ hoặc chờ 5 phút."})
+                self._send_json(429, {"ok": False, "error": "Bạn đang có quá nhiều đơn chưa thanh toán. Vui lòng hoàn tất đơn cũ hoặc chờ 20 phút."})
                 return
 
             sub_order_id = utils.gen_order_id()
@@ -4988,7 +4988,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if pending_count_user >= 5 and not pending_same_order:
                 self._send_json(429, {
                     "ok": False,
-                    "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất chuyển khoản đơn trước đó hoặc chờ 5 phút."
+                    "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất chuyển khoản đơn trước đó hoặc chờ 20 phút."
                 })
                 return
 
@@ -5124,7 +5124,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if pending_count_user >= 5 and not pending_same_order:
                 self._send_json(429, {
                     "ok": False,
-                    "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 5 phút."
+                    "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."
                 })
                 return
 

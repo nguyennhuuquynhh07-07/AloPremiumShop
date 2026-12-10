@@ -27,8 +27,8 @@ import config
 from config import PRODUCTS, DNS_BASE_URL, DNS_SLUG
 
 logger = logging.getLogger(__name__)
-PAYMENT_WINDOW_SECONDS = 300
-AUTO_ACTIVATE_WINDOW_SECONDS = 1800  # 30 phút ân hạn tự động kích hoạt nếu khách chuyển chậm vài phút
+PAYMENT_WINDOW_SECONDS = 1200  # 20 phút giữ đơn chờ thanh toán
+AUTO_ACTIVATE_WINDOW_SECONDS = 1200  # 20 phút tự động kích hoạt trước khi tự từ chối
 _processing_orders = set()
 _processing_lock = threading.Lock()
 _bank_fetch_lock = threading.Lock()
@@ -1386,6 +1386,57 @@ async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = Fal
         await process_registered_payment(bot, matched_oid, act)
 
 
+def _expire_admin_telegram_alerts(order: dict) -> None:
+    """Cập nhật tin nhắn [ĐƠN HÀNG WEB MỚI] sang trạng thái Đã tự động từ chối & gỡ nút bấm."""
+    refs = order.get("admin_alert_messages") or []
+    if not refs:
+        return
+    bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
+    if not bot_token:
+        return
+    from html import escape as _html_esc
+    oid = str(order.get("order_id") or "")
+    pv, plnv = resolve_order_product_meta(order)
+    disp = _html_esc(str(order.get("display_name") or order.get("uid") or ""))
+    ident = _html_esc(str(order.get("uid") or order.get("account_target") or ""))
+    expired_text = (
+        f"🚫 <b>[ĐÃ TỰ ĐỘNG TỪ CHỐI - QUÁ 20 PHÚT]</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"• Mã đơn: <code>{utils.format_bank_memo(oid)}</code>\n"
+        f"• Dịch vụ: <b>{_html_esc(str(pv.get('name', 'Gói VIP')))} - {_html_esc(str(plnv.get('label', '')))}</b>\n"
+        f"• Khách: {disp} (<code>@{ident}</code>)\n"
+        f"• Số tiền: <b>{utils.fmt_price(int(order.get('price') or 0))}</b>\n"
+        f"• Lý do: <i>Quá 20 phút chưa nhận được chuyển khoản.</i>"
+    )
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            for ref in refs:
+                cid = ref.get("chat_id")
+                mid = ref.get("message_id")
+                if not cid or not mid:
+                    continue
+                try:
+                    r = client.post(
+                        f"https://api.telegram.org/bot{bot_token}/editMessageText",
+                        json={
+                            "chat_id": cid,
+                            "message_id": mid,
+                            "text": expired_text,
+                            "parse_mode": "HTML",
+                            "reply_markup": {"inline_keyboard": []},
+                        },
+                    )
+                    if r.status_code != 200:
+                        client.post(
+                            f"https://api.telegram.org/bot{bot_token}/editMessageReplyMarkup",
+                            json={"chat_id": cid, "message_id": mid, "reply_markup": {"inline_keyboard": []}},
+                        )
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+
 def cancel_expired_pending_orders() -> list[str]:
     expired_ids = []
     now = time.time()
@@ -1394,10 +1445,19 @@ def cancel_expired_pending_orders() -> list[str]:
             continue
         deadline = payment_deadline(order)
         if deadline is not None and now >= deadline and db.update_order(
-            order_id, expected_statuses=("waiting_payment", "pending"),
-            status="cancelled", cancel_reason="Hết thời gian thanh toán (5 phút)",
+            order_id,
+            expected_statuses=("waiting_payment", "pending"),
+            status="rejected",
+            cancel_reason="Tự động từ chối sau 20 phút chưa thanh toán",
+            rejected_at=datetime.now().isoformat(),
         ):
             expired_ids.append(order_id)
+            _expire_admin_telegram_alerts(order)
+            if order.get("admin_alert_messages"):
+                try:
+                    db.update_order(order_id, admin_alert_messages=[])
+                except Exception:
+                    pass
     return expired_ids
 
 
