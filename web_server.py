@@ -2372,7 +2372,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not self._require_permission("api_ops", params=params):
                 return
             svc_filter = params.get("service", ["all"])[0].strip().lower()
-            if svc_filter not in ("all", "spotify", "locket"):
+            if svc_filter not in ("all", "spotify", "locket", "filter"):
                 svc_filter = "all"
             try:
                 acc = api.get_account_info().get("data", {})
@@ -2402,6 +2402,21 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # API Admin: Tìm kiếm UID & dnsV2Token trực tiếp trên máy chủ CTV (GET /api/uid/list?q=...)
+        if path == "/api/admin/uid/search":
+            if not self._require_permission("api_ops", params=params):
+                return
+            q_val = params.get("q", [""])[0].strip()
+            svc_val = params.get("service", ["locket"])[0].strip().lower()
+            if svc_val not in ("locket", "spotify"):
+                svc_val = "locket"
+            try:
+                items = api.search_uid_list(q_val, service=svc_val, page=1, page_size=50, force_refresh=True)
+                self._send_json(200, {"ok": True, "items": items, "total": len(items), "service": svc_val})
+            except Exception as e_s:
+                self._send_json(400, {"ok": False, "error": str(e_s)})
+            return
+
         # API Admin: Tải file .mobileconfig V2 trực tiếp theo UID hoặc dnsV2Token (GET /api/profile/v2)
         if path == "/api/admin/uid/profile_v2":
             if not self._require_permission("api_ops", params=params):
@@ -2422,12 +2437,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_cors_headers()
                 self.end_headers()
                 self.wfile.write(profile_bytes)
-                return
-            if tok_q:
-                self.send_response(302)
-                self.send_header("Location", api.build_dns_v2_url(tok_q))
-                self._send_cors_headers()
-                self.end_headers()
                 return
             self._send_json(404, {"ok": False, "error": "Không tải được profile V2 từ máy chủ CTV"})
             return
@@ -2504,6 +2513,34 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(200, res)
             except Exception as e_c:
                 self._send_json(400, {"ok": False, "error": str(e_c)})
+            return
+
+        # API Admin: Tra cứu thư viện 446+ Apple SF Symbols (GET /api/v1/ctv/captions/symbols)
+        if path == "/api/admin/ctv/symbols":
+            if not self._require_permission("api_ops", params=params):
+                return
+            cat_q = params.get("category", ["all"])[0].strip()
+            q_sym = params.get("q", [""])[0].strip()
+            try:
+                sym_data = api.ctv_get_symbols(category=cat_q, q=q_sym, force_refresh=False)
+                if isinstance(sym_data, dict) and isinstance(sym_data.get("symbols"), list):
+                    sym_copy = dict(sym_data)
+                    masked_syms = []
+                    for s in sym_data["symbols"]:
+                        if isinstance(s, dict):
+                            sc = dict(s)
+                            if sc.get("previewUrl"):
+                                sc["previewUrl"] = _proxy_media_url(sc["previewUrl"])
+                            if sc.get("url"):
+                                sc["url"] = _proxy_media_url(sc["url"])
+                            masked_syms.append(sc)
+                        else:
+                            masked_syms.append(s)
+                    sym_copy["symbols"] = masked_syms
+                    sym_data = sym_copy
+                self._send_json(200, sym_data)
+            except Exception as e_sym:
+                self._send_json(400, {"ok": False, "error": str(e_sym)})
             return
 
         # API Admin: Lấy trạng thái & báo cáo tính năng mới đồng bộ từ locket.2707226.xyz
@@ -3266,6 +3303,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             merged["isMine"] = uid_dt["isMine"]
                         if uid_dt.get("expiresAt") and not merged.get("expiresAt"):
                             merged["expiresAt"] = uid_dt["expiresAt"]
+                        if uid_dt.get("status") and not merged.get("status"):
+                            merged["status"] = uid_dt["status"]
+                    except Exception:
+                        pass
+                    try:
+                        v2_sp = api.lookup_dns_v2_for_customer(cleaned_sp, "spotify", force_refresh=True)
+                        if v2_sp:
+                            if v2_sp.get("dns_v2_token"):
+                                merged["dnsV2Token"] = v2_sp["dns_v2_token"]
+                            if v2_sp.get("dns_v2_profile_url"):
+                                merged["dnsV2ProfileUrl"] = v2_sp["dns_v2_profile_url"]
+                            if v2_sp.get("status") and not merged.get("status"):
+                                merged["status"] = v2_sp["status"]
                     except Exception:
                         pass
                     self._send_json(200, {"ok": True, "data": {"ok": True, "data": merged}})
@@ -3286,6 +3336,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 data_lk["uid"] = r_dt["uid"]
                         except Exception:
                             pass
+                    try:
+                        v2_lk = api.lookup_dns_v2_for_customer(clean_lk, "locket", force_refresh=True)
+                        if v2_lk:
+                            if v2_lk.get("uid") and not data_lk.get("uid"):
+                                data_lk["uid"] = v2_lk["uid"]
+                            if v2_lk.get("dns_v2_token"):
+                                data_lk["dnsV2Token"] = v2_lk["dns_v2_token"]
+                            if v2_lk.get("dns_v2_profile_url"):
+                                data_lk["dnsV2ProfileUrl"] = v2_lk["dns_v2_profile_url"]
+                            if v2_lk.get("status") and not data_lk.get("status"):
+                                data_lk["status"] = v2_lk["status"]
+                    except Exception:
+                        pass
                     self._send_json(200, {"ok": True, "data": {"ok": True, "data": data_lk}})
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": str(e)})
@@ -3862,7 +3925,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/admin/ctv/frames":
             if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
-            url_img = _resolve_frame_url(str(body.get("url", "")).strip())
+            url_img = _resolve_frame_url(str(body.get("url") or body.get("image_url") or "").strip())
             name = str(body.get("name", "")).strip()
             frame_id = str(body.get("frame_id") or body.get("id") or "").strip()
             target_uid = str(body.get("targetUid", "ALL")).strip() or "ALL"

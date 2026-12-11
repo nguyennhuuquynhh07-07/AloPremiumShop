@@ -1823,11 +1823,11 @@
                             <span>📦 Bảng Giá &amp; Mã Gói Cước Nhập Sỉ API</span>
                         </h3>
                         <p class="text-xs text-slate-400 mt-0.5">Đồng bộ từ
-                            <code>GET /api/packages?service=all|spotify|locket</code> trên máy chủ CTV</p>
+                            <code>GET /api/packages?service=all|spotify|locket|filter</code> trên máy chủ CTV</p>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <div
-                            class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
+                            class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs flex-wrap">
                             <button onclick="syncApiData('all')" id="pkgFilter_all"
                                 class="px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer">Tất
                                 cả</button>
@@ -1837,6 +1837,9 @@
                             <button onclick="syncApiData('locket')" id="pkgFilter_locket"
                                 class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">💛
                                 Locket Gold</button>
+                            <button onclick="syncApiData('filter')" id="pkgFilter_filter"
+                                class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎭
+                                Filter AI</button>
                         </div>
                         <span id="packageCountBadge"
                             class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">0 gói</span>
@@ -1877,8 +1880,12 @@
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <input type="text" id="activatedUidSearch" oninput="renderActivatedUidsTable()"
-                            placeholder="🔍 Lọc UID, Username, gói..."
-                            class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 w-48">
+                            placeholder="🔍 Lọc UID, Username, V2 Token..."
+                            class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 w-52">
+                        <button type="button" onclick="searchActivatedUidsRemote()" id="btnSearchUidsRemote"
+                            class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold cursor-pointer">
+                            🔎 Tìm Trên Server
+                        </button>
                         <button type="button" onclick="syncUpstreamToDb()" id="btnSyncUpstreamDb"
                             class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold cursor-pointer">
                             🔄 Đồng Bộ Về DB Web
@@ -1905,6 +1912,162 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- QUẢN LÝ LOCKET CUSTOM STUDIO CTV (FRAMES, CAPTIONS, SF SYMBOLS & 3D LUT) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>🎨 Quản Lý Locket Custom Studio CTV (API v1)</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Quản lý trực tiếp Khung Widget Live, Brand Captions / Caption theo UID, Kho 446+ Apple SF Symbols &amp; Bộ Lọc Màu 3D LUT (.cube)</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <div class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
+                            <button type="button" onclick="switchCtvStudioTab('frames')" id="ctvSubTabBtn_frames" class="px-3 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer">🖼️ Khung Widget</button>
+                            <button type="button" onclick="switchCtvStudioTab('captions')" id="ctvSubTabBtn_captions" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">💬 Captions &amp; Symbols</button>
+                            <button type="button" onclick="switchCtvStudioTab('filters')" id="ctvSubTabBtn_filters" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎭 Bộ Lọc LUT</button>
+                        </div>
+                        <button type="button" onclick="loadCtvStudioOverview(true)" id="btnRefreshCtvStudio" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải Studio</button>
+                    </div>
+                </div>
+
+                <!-- SUBTAB 1: KHUNG WIDGET LIVE -->
+                <div id="ctvStudioPanel_frames" class="space-y-4 text-xs">
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                        <div class="font-bold text-amber-400">➕ Thêm / Cập Nhật Khung Widget (<code>POST /api/v1/ctv/frames</code>)</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Tên khung:</label>
+                                <input type="text" id="ctvFrameNameInput" placeholder="VD: Khung Noen VIP" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">URL ảnh khung PNG/WEBP:</label>
+                                <input type="text" id="ctvFrameUrlInput" placeholder="https://... hoặc tải file bên dưới" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Áp dụng cho UID (ALL = toàn shop):</label>
+                                <input type="text" id="ctvFrameTargetInput" value="ALL" placeholder="ALL hoặc uid1, uid2" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Upload ảnh khung (PNG/WEBP):</label>
+                                <input type="file" id="ctvFrameFileInput" accept="image/png,image/webp,image/jpeg" onchange="uploadWebAssetImage(this, 'ctvFrameUrlInput')" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold cursor-pointer">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between flex-wrap gap-3 pt-1">
+                            <label class="flex items-center gap-2 font-bold text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="ctvFrameActiveCb" checked class="w-4 h-4 cursor-pointer">
+                                <span>Hiển thị ngay cho người dùng</span>
+                            </label>
+                            <button type="button" onclick="submitCtvFrameForm()" id="btnSubmitCtvFrame" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer">➕ Lưu Khung Lên CTV API</button>
+                        </div>
+                    </div>
+                    <div id="ctvFramesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="col-span-full py-6 text-center text-slate-500">Đang tải danh sách khung widget CTV...</div>
+                    </div>
+                </div>
+
+                <!-- SUBTAB 2: BRAND CAPTIONS, CAPTION THEO UID & SF SYMBOLS -->
+                <div id="ctvStudioPanel_captions" class="hidden space-y-4 text-xs">
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="font-bold text-amber-400">💬 Thêm Brand Caption / Caption Theo UID (<code>POST /api/v1/ctv/captions</code>)</div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="ctvCaptionLookupUid" placeholder="Để trống = Brand ALL, hoặc nhập UID..." class="px-3 py-1.5 rounded-xl border text-xs font-mono w-56">
+                                <button type="button" onclick="loadCtvCaptions()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">🔍 Tải Captions</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div class="lg:col-span-2">
+                                <label class="block text-slate-400 font-bold mb-1">Nội dung Caption (tối đa 100 ký tự):</label>
+                                <input type="text" id="ctvCapTextInput" maxlength="100" placeholder="VD: ✨ AloPremium.Shop VIP" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Nhóm (groupName):</label>
+                                <input type="text" id="ctvCapGroupInput" placeholder="VD: Thương Hiệu" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Emoji / Icon:</label>
+                                <input type="text" id="ctvCapIconInput" placeholder="VD: 👑" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Apple SF Symbol:</label>
+                                <input type="text" id="ctvCapSymbolInput" placeholder="VD: sparkles" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Màu Gradient (1 &amp; 2):</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" id="ctvCapColor1" value="#FF8A00" class="w-10 h-9 rounded-lg border cursor-pointer">
+                                    <input type="color" id="ctvCapColor2" value="#E52E71" class="w-10 h-9 rounded-lg border cursor-pointer">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Phạm vi (ALL hoặc UID):</label>
+                                <input type="text" id="ctvCapTargetInput" value="ALL" placeholder="ALL hoặc uid_khach" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                            </div>
+                            <div class="sm:col-span-2 flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 font-bold text-slate-300 cursor-pointer">
+                                    <input type="checkbox" id="ctvCapActiveCb" checked class="w-4 h-4 cursor-pointer">
+                                    <span>Đang bật</span>
+                                </label>
+                                <button type="button" onclick="submitCtvCaptionForm()" id="btnSubmitCtvCap" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer">➕ Lưu Caption Lên CTV</button>
+                            </div>
+                        </div>
+                        <!-- Kho tìm nhanh 446+ Apple SF Symbols -->
+                        <div class="pt-3 border-t border-slate-800 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold text-cyan-400">✨ Chọn nhanh Apple SF Symbols (446+ icon)</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="ctvSymbolSearchInput" placeholder="Tìm symbol (heart, star, sparkles...)" class="px-3 py-1.5 rounded-xl border text-xs w-56">
+                                    <button type="button" onclick="searchCtvSymbols()" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 font-bold cursor-pointer">🔍 Tìm Symbol</button>
+                                </div>
+                            </div>
+                            <div id="ctvSymbolsListBox" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scrollbar">
+                                <span class="text-slate-500">Bấm "Tìm Symbol" để duyệt thư viện Apple SF Symbols.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="ctvCaptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <div class="col-span-full py-6 text-center text-slate-500">Đang tải danh sách Captions CTV...</div>
+                    </div>
+                </div>
+
+                <!-- SUBTAB 3: BỘ LỌC MÀU 3D LUT (.CUBE) -->
+                <div id="ctvStudioPanel_filters" class="hidden space-y-4 text-xs">
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                        <div class="font-bold text-amber-400">📤 Tải Lên Bộ Lọc 3D LUT Mới (.cube tối đa 20MB · <code>POST /api/v1/ctv/filters/upload</code>)</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Tên bộ lọc hiển thị:</label>
+                                <input type="text" id="ctvLutNameInput" placeholder="VD: Film Vintage HN" class="w-full px-3 py-2 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Chọn file .cube từ máy tính:</label>
+                                <div class="flex gap-2">
+                                    <input type="file" id="ctvLutFileInput" accept=".cube" class="flex-1 text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold cursor-pointer">
+                                    <button type="button" onclick="uploadCtvLutFile()" id="btnUploadLutFile" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer shrink-0">Upload</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 font-bold mb-1">Hoặc tải từ URL (Drive / Dropbox / GitHub):</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="ctvLutUrlInput" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl border text-xs font-mono">
+                                    <button type="button" onclick="uploadCtvLutUrl()" id="btnUploadLutUrl" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 font-bold cursor-pointer shrink-0">Tải Link</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 flex-wrap">
+                        <input type="text" id="ctvLutSearchInput" oninput="renderCtvFiltersList()" placeholder="🔍 Lọc tên hoặc danh mục LUT..." class="px-3.5 py-2 rounded-xl border text-xs w-64">
+                        <span id="ctvFiltersCountBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 font-bold">0 bộ lọc</span>
+                    </div>
+                    <div id="ctvFiltersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto custom-scrollbar">
+                        <div class="col-span-full py-6 text-center text-slate-500">Đang tải danh sách bộ lọc LUT...</div>
+                    </div>
                 </div>
             </div>
 
@@ -3119,7 +3282,7 @@
             if (tab === 'prices') loadAdminPrices();
             if (tab === 'website') loadWebsiteConfig();
             if (tab === 'bot') loadBotManagement();
-            if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); }
+            if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); loadCtvStudioOverview(); }
             if (tab === 'database') loadDatabaseOverview();
             if (tab === 'logs') loadAdminLogs();
             if (tab === 'system') {
@@ -4476,7 +4639,7 @@
         async function syncApiData(serviceFilter) {
             if (serviceFilter) {
                 currentApiSvcFilter = serviceFilter;
-                ['all', 'spotify', 'locket'].forEach(s => {
+                ['all', 'spotify', 'locket', 'filter'].forEach(s => {
                     const fBtn = document.getElementById('pkgFilter_' + s);
                     if (fBtn) {
                         fBtn.className = s === currentApiSvcFilter
@@ -4566,15 +4729,21 @@
 
             tbody.innerHTML = packages.map(pkg => {
                 const rawCode = pkg.code || pkg.packageCode || '---';
+                const rawPkgId = pkg.id || '';
                 const rawName = pkg.name || '---';
+                const rawSvc = String(pkg.service || '').toLowerCase();
                 const code = escapeAdminHtml(rawCode);
+                const pkgIdHtml = rawPkgId ? `<div class="text-[10px] text-slate-400 font-normal">ID: ${escapeAdminHtml(rawPkgId)}</div>` : '';
                 const name = escapeAdminHtml(rawName);
                 const price = escapeAdminHtml(pkg.priceCoin !== undefined ? pkg.priceCoin : '---');
                 const wholesale = escapeAdminHtml(pkg.wholesaleCoin !== undefined ? pkg.wholesaleCoin : '---');
                 const days = pkg.durationDays >= 9999 ? 'Vĩnh viễn' : (pkg.durationDays ? `${Number(pkg.durationDays)} ngày` : '---');
                 let svcEmoji = '💛';
                 let svcName = 'Locket';
-                if (rawCode.startsWith('SP') || rawName.toLowerCase().includes('spotify')) {
+                if (rawSvc.includes('filter') || rawCode.startsWith('FILTER')) {
+                    svcEmoji = '🎭';
+                    svcName = 'Filter AI';
+                } else if (rawSvc.includes('spotify') || rawCode.startsWith('SP') || rawName.toLowerCase().includes('spotify')) {
                     svcEmoji = '🎵';
                     svcName = 'Spotify';
                 }
@@ -4585,7 +4754,7 @@
                             <span>${svcEmoji}</span>
                             <span class="font-bold text-white">${svcName}</span>
                         </td>
-                        <td class="py-3 px-4 font-mono font-bold text-amber-400">${code}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">${code}${pkgIdHtml}</td>
                         <td class="py-3 px-4 text-slate-200 font-semibold">${name}</td>
                         <td class="py-3 px-4 text-center text-slate-300">${days}</td>
                         <td class="py-3 px-4 text-right font-black text-amber-400">${price} Coin</td>
@@ -4698,6 +4867,28 @@
                                     <li><b>Tắt hẳn app:</b> Vuốt tắt hoàn toàn app Locket (từ màn hình đa nhiệm) rồi mở lại.</li>
                                     <li><b>Kiểm tra DNS:</b> Vào <i>Cài đặt > Quản lý VPN & Thiết bị > DNS</i> > Tích chọn cấu hình DNS.</li>
                                 </ol>
+                            </div>
+                        `;
+                    }
+
+                    if (info.dnsV2Token || info.dnsV2ProfileUrl || info.isMine === true) {
+                        const v2Tok = String(info.dnsV2Token || '').trim();
+                        const v2UrlRaw = info.dnsV2ProfileUrl || (v2Tok ? `https://doh.2707226.xyz/combo-profile/${encodeURIComponent(v2Tok)}` : '');
+                        const safeV2Url = safeAdminUrl(v2UrlRaw, '');
+                        const isSleepingSt = String(info.status || '').toUpperCase() === 'SLEEPING';
+                        html += `
+                            <div class="p-3 bg-cyan-950/30 border border-cyan-500/30 rounded-xl text-xs space-y-2">
+                                <div class="flex items-center justify-between flex-wrap gap-2">
+                                    <span class="font-bold text-cyan-300">🔗 Hồ sơ DNS V2 &amp; Hành Động UID</span>
+                                    ${v2Tok ? `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 font-mono text-[10px]">Token: ${escapeAdminHtml(v2Tok)}</span>` : ''}
+                                </div>
+                                ${safeV2Url ? `<div class="font-mono text-[11px] text-slate-200 break-all bg-slate-950 p-2 rounded-lg border border-slate-800">${escapeAdminHtml(safeV2Url)}</div>` : ''}
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${safeV2Url ? `<button type="button" onclick="copyTextAdmin('${escapeAdminJsAttr(safeV2Url)}', 'Đã copy link DNS V2!')" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-bold cursor-pointer">📋 Copy Link V2</button>` : ''}
+                                    <button type="button" onclick="downloadAdminV2Profile('${escapeAdminJsAttr(rawUidVal)}', '${escapeAdminJsAttr(v2Tok)}', '${escapeAdminJsAttr(username)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold cursor-pointer">📥 Tải .mobileconfig V2</button>
+                                    ${isSleepingSt ? `<button type="button" onclick="reactivateUpstreamUid('${escapeAdminJsAttr(rawUidVal)}', '${escapeAdminJsAttr(username)}', '${safeSvc}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold cursor-pointer">⚡ Đánh Thức SLEEPING</button>` : ''}
+                                    ${info.isMine === true ? `<button type="button" onclick="deleteRemoteUidEntry('${escapeAdminJsAttr(rawUidVal)}', '${escapeAdminJsAttr(username)}', '${safeSvc}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold cursor-pointer">💸 Xóa / Hoàn Coin (60p)</button>` : ''}
+                                </div>
                             </div>
                         `;
                     }
@@ -4916,8 +5107,8 @@
                 const v2Url = v2Tok ? `https://doh.2707226.xyz/combo-profile/${encodeURIComponent(v2Tok)}` : '';
                 const jsTarget = escapeAdminJsAttr(rawUname !== '---' ? rawUname : rawUid);
                 const jsUid = escapeAdminJsAttr(rawUid);
+                const jsTok = escapeAdminJsAttr(v2Tok);
                 const jsSvc = escapeAdminJsAttr(rawSvc === 'spotify' ? 'spotify' : 'locket');
-                const dlV2Href = `/api/admin/uid/profile_v2?uid=${encodeURIComponent(rawUid)}${v2Tok ? '&token=' + encodeURIComponent(v2Tok) : ''}`;
                 return `
                     <tr class="hover:bg-slate-800/40 transition-colors">
                         <td class="py-2.5 px-4">
@@ -4936,8 +5127,8 @@
                         <td class="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">
                             <button type="button" onclick="quickCheckFromUidTable('${jsTarget}', '${jsSvc}')"
                                 class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer">🔍 Kiểm</button>
-                            <a href="${escapeAdminHtml(dlV2Href)}" target="_blank"
-                                class="inline-block px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-[10px] font-bold" title="Tải DNS V2 .mobileconfig">📥 V2</a>
+                            <button type="button" onclick="downloadAdminV2Profile('${jsUid}', '${jsTok}', '${jsTarget}')"
+                                class="px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-[10px] font-bold cursor-pointer" title="Tải DNS V2 .mobileconfig">📥 V2</button>
                             ${isSleeping ? `<button type="button" onclick="reactivateUpstreamUid('${jsUid}', '${jsTarget}', '${jsSvc}')"
                                 class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold cursor-pointer" title="Kích hoạt lại miễn phí nếu SLEEPING còn hạn">⚡ Đánh thức</button>` : ''}
                             ${rawSvc === 'spotify' ? `<button type="button" onclick="adminResetSpotify('${jsUid}')"
@@ -5016,6 +5207,472 @@
                 showAdminToast('✅ ' + (data.message || 'Đã xóa UID!'));
                 syncApiData();
             } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        function copyTextAdmin(txt, toastMsg) {
+            if (!txt) return;
+            navigator.clipboard?.writeText(txt).then(() => {
+                showAdminToast('📋 ' + (toastMsg || 'Đã sao chép!'));
+            }).catch(() => {
+                prompt('Copy nội dung bên dưới:', txt);
+            });
+        }
+
+        async function downloadAdminV2Profile(uidStr, tokenStr, labelStr) {
+            try {
+                showAdminToast('⏳ Đang tải hồ sơ DNS V2 (.mobileconfig)...');
+                const qs = new URLSearchParams();
+                if (uidStr && uidStr !== '---') qs.set('uid', uidStr);
+                if (tokenStr) qs.set('token', tokenStr);
+                const res = await fetch('/api/admin/uid/profile_v2?' + qs.toString(), { headers: adminHeaders() });
+                if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson.error || 'Không tải được hồ sơ V2');
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const safeName = String(labelStr || uidStr || tokenStr || 'VIP').replace(/[^A-Za-z0-9._-]+/g, '_');
+                a.href = url;
+                a.download = `AloPremiumShop_${safeName}.mobileconfig`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showAdminToast('📥 Đã tải file .mobileconfig V2!');
+            } catch (err) {
+                alert('❌ ' + err.message);
+            }
+        }
+
+        async function searchActivatedUidsRemote() {
+            const q = (document.getElementById('activatedUidSearch')?.value || '').trim();
+            const svcSel = document.getElementById('checkServiceSelect')?.value || 'locket';
+            const btn = document.getElementById('btnSearchUidsRemote');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang tìm...'; }
+            try {
+                const res = await fetch(`/api/admin/uid/search?q=${encodeURIComponent(q)}&service=${encodeURIComponent(svcSel)}`, { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Tìm kiếm thất bại');
+                cachedActivatedUids = Array.isArray(data.items) ? data.items : [];
+                renderActivatedUidsTable();
+                showAdminToast(`🔎 Tìm thấy ${cachedActivatedUids.length} tài khoản (${svcSel}) trên server!`);
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) { btn.disabled = false; btn.textContent = '🔎 Tìm Trên Server'; } }
+        }
+
+        // ── QUẢN LÝ LOCKET CUSTOM STUDIO CTV (FRAMES, CAPTIONS, SYMBOLS, LUT) ──
+        let cachedCtvFrames = [];
+        let cachedCtvCaptions = [];
+        let cachedCtvSampleLuts = [];
+        let cachedCtvCustomLuts = [];
+        let currentCtvStudioTab = 'frames';
+
+        function switchCtvStudioTab(subTab) {
+            currentCtvStudioTab = subTab;
+            ['frames', 'captions', 'filters'].forEach(t => {
+                const b = document.getElementById('ctvSubTabBtn_' + t);
+                const p = document.getElementById('ctvStudioPanel_' + t);
+                if (b) {
+                    b.className = t === subTab
+                        ? 'px-3 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer'
+                        : 'px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer';
+                }
+                if (p) p.classList.toggle('hidden', t !== subTab);
+            });
+        }
+
+        async function loadCtvStudioOverview(showToastFlag) {
+            const btn = document.getElementById('btnRefreshCtvStudio');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang tải...'; }
+            try {
+                const res = await fetch('/api/admin/ctv/overview', { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) return;
+                cachedCtvFrames = Array.isArray(data.frames) ? data.frames : [];
+                cachedCtvCaptions = Array.isArray(data.captions) ? data.captions : [];
+                cachedCtvSampleLuts = Array.isArray(data.sampleLuts) ? data.sampleLuts : [];
+                cachedCtvCustomLuts = Array.isArray(data.customFilters) ? data.customFilters : [];
+                renderCtvFramesList();
+                renderCtvCaptionsList();
+                renderCtvFiltersList();
+                if (showToastFlag) {
+                    showAdminToast(`✅ Đã tải Studio CTV: ${cachedCtvFrames.length} khung · ${cachedCtvCaptions.length} caption · ${cachedCtvSampleLuts.length + cachedCtvCustomLuts.length} LUT!`);
+                }
+            } catch (err) {
+                console.error(err);
+                if (showToastFlag) showAdminToast('❌ Lỗi tải Studio CTV: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🔄 Tải Studio'; }
+            }
+        }
+
+        function renderCtvFramesList() {
+            const grid = document.getElementById('ctvFramesGrid');
+            if (!grid) return;
+            if (!cachedCtvFrames.length) {
+                grid.innerHTML = '<div class="col-span-full py-6 text-center text-slate-500">Chưa có khung widget CTV nào trên locket.2707226.xyz.</div>';
+                return;
+            }
+            grid.innerHTML = cachedCtvFrames.map(fr => {
+                const fid = String(fr.id || fr._id || '').trim();
+                const name = String(fr.name || 'Khung CTV');
+                const imgUrl = safeAdminUrl(fr.url || fr.image || '', '/assets/logos/flat_yellow.webp');
+                const tgt = String(fr.targetUid || (Array.isArray(fr.targetUids) ? fr.targetUids.join(', ') : '') || 'ALL');
+                const isAct = fr.active !== false;
+                return `
+                    <div class="p-3 rounded-2xl bg-slate-950 border ${isAct ? 'border-slate-700' : 'border-slate-800 opacity-70'} flex flex-col gap-2">
+                        <div class="h-28 rounded-xl bg-slate-900 flex items-center justify-center overflow-hidden border border-slate-800">
+                            <img src="${escapeAdminHtml(imgUrl)}" alt="${escapeAdminHtml(name)}" class="max-h-full max-w-full object-contain" onerror="this.src='logo.png'">
+                        </div>
+                        <div class="font-bold text-white truncate" title="${escapeAdminHtml(name)}">${escapeAdminHtml(name)}</div>
+                        <div class="text-[10px] font-mono text-slate-400 truncate">Phạm vi: ${escapeAdminHtml(tgt)}</div>
+                        <div class="flex items-center justify-between gap-1.5 pt-1 mt-auto">
+                            <button type="button" onclick="toggleCtvFrame('${escapeAdminJsAttr(fid)}')" class="flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold cursor-pointer ${isAct ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+                                ${isAct ? '🟢 Đang Bật' : '⚫ Đang Tắt'}
+                            </button>
+                            <button type="button" onclick="deleteCtvFrame('${escapeAdminJsAttr(fid)}', '${escapeAdminJsAttr(name)}')" class="py-1.5 px-2.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer">🗑</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function submitCtvFrameForm() {
+            const name = (document.getElementById('ctvFrameNameInput')?.value || '').trim() || 'Khung Shop';
+            const url = (document.getElementById('ctvFrameUrlInput')?.value || '').trim();
+            const tgtRaw = (document.getElementById('ctvFrameTargetInput')?.value || 'ALL').trim() || 'ALL';
+            const active = Boolean(document.getElementById('ctvFrameActiveCb')?.checked);
+            if (!url) { alert('Vui lòng tải ảnh khung hoặc dán URL ảnh hợp lệ!'); return; }
+            const payload = { name, url, active };
+            if (tgtRaw.toUpperCase() === 'ALL') payload.targetUid = 'ALL';
+            else {
+                const arr = tgtRaw.split(',').map(x => x.trim()).filter(Boolean);
+                payload.targetUids = arr;
+                payload.targetUid = arr.join(',');
+            }
+            const btn = document.getElementById('btnSubmitCtvFrame');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/admin/ctv/frames', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Không lưu được khung');
+                showAdminToast('✅ Đã lưu khung Widget lên CTV API!');
+                if (document.getElementById('ctvFrameNameInput')) document.getElementById('ctvFrameNameInput').value = '';
+                if (document.getElementById('ctvFrameUrlInput')) document.getElementById('ctvFrameUrlInput').value = '';
+                if (document.getElementById('ctvFrameFileInput')) document.getElementById('ctvFrameFileInput').value = '';
+                loadCtvStudioOverview(false);
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) btn.disabled = false; }
+        }
+
+        async function toggleCtvFrame(fid) {
+            const fr = cachedCtvFrames.find(x => String(x.id || x._id || '') === fid);
+            if (!fr) return;
+            try {
+                const res = await fetch('/api/admin/ctv/frames', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: fid,
+                        name: fr.name || 'Khung Shop',
+                        url: fr.url || fr.image || '',
+                        targetUid: fr.targetUid || 'ALL',
+                        active: !(fr.active !== false),
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Đổi trạng thái thất bại');
+                showAdminToast('✅ Đã cập nhật trạng thái khung!');
+                loadCtvStudioOverview(false);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function deleteCtvFrame(fid, name) {
+            if (!fid || !confirm(`Xóa khung [${name}] khỏi máy chủ locket.2707226.xyz?`)) return;
+            try {
+                const res = await fetch('/api/admin/ctv/frames/delete', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ frame_id: fid }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Xóa khung thất bại');
+                showAdminToast('🗑 Đã xóa khung widget!');
+                loadCtvStudioOverview(false);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function loadCtvCaptions() {
+            const uidQ = (document.getElementById('ctvCaptionLookupUid')?.value || '').trim();
+            try {
+                const res = await fetch(`/api/admin/ctv/captions?uid=${encodeURIComponent(uidQ)}`, { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Tải Captions thất bại');
+                cachedCtvCaptions = Array.isArray(data.captions) ? data.captions : [];
+                renderCtvCaptionsList();
+                showAdminToast(`💬 Đã tải ${cachedCtvCaptions.length} Captions (${uidQ ? 'UID ' + uidQ : 'Brand ALL'})!`);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        function renderCtvCaptionsList() {
+            const grid = document.getElementById('ctvCaptionsGrid');
+            if (!grid) return;
+            if (!cachedCtvCaptions.length) {
+                grid.innerHTML = '<div class="col-span-full py-6 text-center text-slate-500">Chưa có Caption nào trong phạm vi đã chọn.</div>';
+                return;
+            }
+            grid.innerHTML = cachedCtvCaptions.map(cp => {
+                const cid = String(cp.id || cp._id || '').trim();
+                const text = String(cp.text || '');
+                const iconTxt = String(cp.icon || cp.symbolName || '✨');
+                const cols = Array.isArray(cp.colors) && cp.colors.length >= 2 ? cp.colors : ['#FF8A00', '#E52E71'];
+                const c1 = /^#[0-9A-Fa-f]{6}$/.test(cols[0]) ? cols[0] : '#FF8A00';
+                const c2 = /^#[0-9A-Fa-f]{6}$/.test(cols[1]) ? cols[1] : '#E52E71';
+                const tgt = String(cp.uid || cp.targetUid || 'ALL');
+                const isAct = cp.active !== false;
+                return `
+                    <div class="p-3 rounded-2xl bg-slate-950 border ${isAct ? 'border-slate-700' : 'border-slate-800 opacity-70'} space-y-2.5">
+                        <div class="px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 text-white font-bold text-xs shadow-sm max-w-full truncate"
+                             style="background: linear-gradient(90deg, ${c1}, ${c2});">
+                            <span>${escapeAdminHtml(iconTxt)}</span>
+                            <span class="truncate">${escapeAdminHtml(text)}</span>
+                        </div>
+                        <div class="text-[10px] font-mono text-slate-400 truncate">
+                            Phạm vi: ${escapeAdminHtml(tgt)}${cp.symbolName ? ' · SF: ' + escapeAdminHtml(cp.symbolName) : ''}
+                        </div>
+                        <div class="flex items-center justify-between gap-1.5">
+                            <button type="button" onclick="toggleCtvCaption('${escapeAdminJsAttr(cid)}')" class="flex-1 py-1.5 px-2 rounded-lg text-[10px] font-bold cursor-pointer ${isAct ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+                                ${isAct ? '🟢 Đang Bật' : '⚫ Đang Tắt'}
+                            </button>
+                            <button type="button" onclick="deleteCtvCaption('${escapeAdminJsAttr(cid)}', '${escapeAdminJsAttr(tgt)}')" class="py-1.5 px-2.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer">🗑 Xóa</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function submitCtvCaptionForm() {
+            const text = (document.getElementById('ctvCapTextInput')?.value || '').trim();
+            if (!text) { alert('Vui lòng nhập nội dung Caption!'); return; }
+            const groupName = (document.getElementById('ctvCapGroupInput')?.value || '').trim();
+            const icon = (document.getElementById('ctvCapIconInput')?.value || '').trim();
+            const symbolName = (document.getElementById('ctvCapSymbolInput')?.value || '').trim();
+            const c1 = document.getElementById('ctvCapColor1')?.value || '#FF8A00';
+            const c2 = document.getElementById('ctvCapColor2')?.value || '#E52E71';
+            const tgt = (document.getElementById('ctvCapTargetInput')?.value || 'ALL').trim() || 'ALL';
+            const active = Boolean(document.getElementById('ctvCapActiveCb')?.checked);
+            const payload = { text, colors: [c1, c2], active };
+            if (groupName) payload.groupName = groupName;
+            if (icon) payload.icon = icon;
+            if (symbolName) { payload.symbolName = symbolName; payload.iconType = 'sf_symbol'; }
+            if (tgt.toUpperCase() === 'ALL') payload.targetUid = 'ALL';
+            else payload.uid = tgt;
+
+            const btn = document.getElementById('btnSubmitCtvCap');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/admin/ctv/captions', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Không lưu được Caption');
+                showAdminToast('✅ Đã lưu Caption lên CTV API!');
+                if (document.getElementById('ctvCapTextInput')) document.getElementById('ctvCapTextInput').value = '';
+                if (payload.uid && document.getElementById('ctvCaptionLookupUid')) document.getElementById('ctvCaptionLookupUid').value = payload.uid;
+                loadCtvCaptions();
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) btn.disabled = false; }
+        }
+
+        async function toggleCtvCaption(cid) {
+            const cp = cachedCtvCaptions.find(x => String(x.id || x._id || '') === cid);
+            if (!cp) return;
+            const lookupUid = (document.getElementById('ctvCaptionLookupUid')?.value || '').trim();
+            const payload = {
+                id: cid,
+                text: cp.text || '',
+                icon: cp.icon || '',
+                symbolName: cp.symbolName || '',
+                colors: Array.isArray(cp.colors) ? cp.colors : undefined,
+                active: !(cp.active !== false),
+            };
+            if (cp.uid || lookupUid) payload.uid = cp.uid || lookupUid;
+            else payload.targetUid = cp.targetUid || 'ALL';
+            try {
+                const res = await fetch('/api/admin/ctv/captions', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Cập nhật thất bại');
+                showAdminToast('✅ Đã đổi trạng thái Caption!');
+                loadCtvCaptions();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function deleteCtvCaption(cid, tgt) {
+            if (!cid || !confirm('Xóa Caption này trên máy chủ CTV?')) return;
+            const lookupUid = (document.getElementById('ctvCaptionLookupUid')?.value || '').trim();
+            const uidVal = lookupUid || (tgt && tgt.toUpperCase() !== 'ALL' ? tgt : '');
+            try {
+                const res = await fetch('/api/admin/ctv/captions/delete', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ caption_id: cid, uid: uidVal }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Xóa Caption thất bại');
+                showAdminToast('🗑 Đã xóa Caption!');
+                loadCtvCaptions();
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function searchCtvSymbols() {
+            const q = (document.getElementById('ctvSymbolSearchInput')?.value || '').trim();
+            const box = document.getElementById('ctvSymbolsListBox');
+            if (box) box.innerHTML = '<span class="text-slate-400">⏳ Đang tải SF Symbols...</span>';
+            try {
+                const res = await fetch(`/api/admin/ctv/symbols?category=all&q=${encodeURIComponent(q)}`, { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Không tải được SF Symbols');
+                const syms = Array.isArray(data.symbols) ? data.symbols : [];
+                if (!syms.length) {
+                    if (box) box.innerHTML = '<span class="text-slate-500">Không tìm thấy symbol nào phù hợp.</span>';
+                    return;
+                }
+                if (box) {
+                    box.innerHTML = syms.slice(0, 60).map(s => {
+                        const sName = String(typeof s === 'string' ? s : (s.name || s.symbolName || s.id || '')).trim();
+                        const sLabel = String(typeof s === 'object' ? (s.label || s.title || sName) : sName);
+                        const prevU = typeof s === 'object' && (s.previewUrl || s.url) ? safeAdminUrl(s.previewUrl || s.url, '') : '';
+                        return `
+                            <button type="button" onclick="pickCtvSymbol('${escapeAdminJsAttr(sName)}')"
+                                class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 text-slate-200 text-[11px] flex items-center gap-1 cursor-pointer">
+                                ${prevU ? `<img src="${escapeAdminHtml(prevU)}" class="w-3.5 h-3.5 object-contain" alt="">` : ''}
+                                <span class="font-mono">${escapeAdminHtml(sLabel)}</span>
+                            </button>
+                        `;
+                    }).join('');
+                }
+            } catch (err) {
+                if (box) box.innerHTML = `<span class="text-rose-400">❌ ${escapeAdminHtml(err.message)}</span>`;
+            }
+        }
+
+        function pickCtvSymbol(symName) {
+            const inp = document.getElementById('ctvCapSymbolInput');
+            if (inp) inp.value = symName;
+            showAdminToast(`✨ Đã chọn SF Symbol: ${symName}`);
+        }
+
+        function renderCtvFiltersList() {
+            const grid = document.getElementById('ctvFiltersGrid');
+            const badge = document.getElementById('ctvFiltersCountBadge');
+            if (!grid) return;
+            const q = (document.getElementById('ctvLutSearchInput')?.value || '').toLowerCase().trim();
+            const merged = [
+                ...cachedCtvCustomLuts.map(x => ({ ...x, _isCustom: true })),
+                ...cachedCtvSampleLuts.map(x => ({ ...x, _isCustom: false })),
+            ];
+            const filtered = q
+                ? merged.filter(it => (`${it.name || ''} ${it.categoryLabel || ''} ${it.category || ''} ${it.id || ''}`).toLowerCase().includes(q))
+                : merged;
+            if (badge) badge.textContent = `${filtered.length} bộ lọc (${cachedCtvCustomLuts.length} custom)`;
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="col-span-full py-6 text-center text-slate-500">Không có bộ lọc LUT nào phù hợp.</div>';
+                return;
+            }
+            grid.innerHTML = filtered.map(lt => {
+                const lid = String(lt.id || '').trim();
+                const name = String(lt.name || lid);
+                const cat = String(lt.categoryLabel || lt.category || (lt._isCustom ? 'Custom LUT' : 'Sample'));
+                const iconU = safeAdminUrl(lt.iconUrl || lt.icon || '', '/assets/logos/flat_yellow.webp');
+                const enabled = lt.enabled !== false;
+                return `
+                    <div class="p-2.5 rounded-2xl bg-slate-950 border ${enabled ? 'border-slate-700' : 'border-slate-800 opacity-65'} flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img src="${escapeAdminHtml(iconU)}" alt="" class="w-10 h-10 rounded-xl object-cover bg-slate-900 border border-slate-800 shrink-0" onerror="this.src='logo.png'">
+                            <div class="min-w-0">
+                                <div class="font-bold text-white truncate">${escapeAdminHtml(name)}</div>
+                                <div class="text-[10px] text-slate-400 truncate">${lt._isCustom ? '⭐ Custom · ' : ''}${escapeAdminHtml(cat)}</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="toggleCtvFilter('${escapeAdminJsAttr(lid)}', ${enabled ? 'false' : 'true'})"
+                            class="px-2.5 py-1.5 rounded-xl text-[10px] font-bold shrink-0 cursor-pointer ${enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+                            ${enabled ? '🟢 Bật' : '⚫ Tắt'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function toggleCtvFilter(filterId, nextEnabled) {
+            if (!filterId) return;
+            try {
+                const res = await fetch('/api/admin/ctv/filters/toggle', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filterId, enabled: Boolean(nextEnabled) }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Bật/tắt LUT thất bại');
+                [...cachedCtvSampleLuts, ...cachedCtvCustomLuts].forEach(it => {
+                    if (String(it.id) === String(filterId)) it.enabled = Boolean(nextEnabled);
+                });
+                renderCtvFiltersList();
+                showAdminToast(`${nextEnabled ? '🟢 Đã bật' : '⚫ Đã tắt'} bộ lọc LUT!`);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function uploadCtvLutFile() {
+            const inp = document.getElementById('ctvLutFileInput');
+            const name = (document.getElementById('ctvLutNameInput')?.value || '').trim();
+            const file = inp?.files?.[0];
+            if (!file) { alert('Vui lòng chọn file .cube cần upload!'); return; }
+            if (file.size > 20 * 1024 * 1024) { alert('File .cube tối đa 20MB!'); return; }
+            const btn = document.getElementById('btnUploadLutFile');
+            if (btn) btn.disabled = true;
+            try {
+                const b64 = await new Promise((resolve, reject) => {
+                    const r = new FileReader();
+                    r.onload = () => resolve(String(r.result || ''));
+                    r.onerror = () => reject(new Error('Không đọc được file .cube'));
+                    r.readAsDataURL(file);
+                });
+                const res = await fetch('/api/admin/ctv/filters/upload', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, name: name || file.name.replace(/\.cube$/i, ''), file_b64: b64 }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Upload LUT thất bại');
+                showAdminToast('✅ Đã tải file .cube lên CTV API!');
+                if (inp) inp.value = '';
+                if (document.getElementById('ctvLutNameInput')) document.getElementById('ctvLutNameInput').value = '';
+                loadCtvStudioOverview(false);
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) btn.disabled = false; }
+        }
+
+        async function uploadCtvLutUrl() {
+            const extUrl = (document.getElementById('ctvLutUrlInput')?.value || '').trim();
+            const name = (document.getElementById('ctvLutNameInput')?.value || '').trim();
+            if (!extUrl) { alert('Vui lòng dán link tải file .cube!'); return; }
+            const btn = document.getElementById('btnUploadLutUrl');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/admin/ctv/filters/upload_url', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: extUrl, name }),
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error(data.error || 'Tải LUT từ URL thất bại');
+                showAdminToast('✅ Đã import file .cube từ URL lên CTV API!');
+                if (document.getElementById('ctvLutUrlInput')) document.getElementById('ctvLutUrlInput').value = '';
+                if (document.getElementById('ctvLutNameInput')) document.getElementById('ctvLutNameInput').value = '';
+                loadCtvStudioOverview(false);
+            } catch (err) { alert('❌ ' + err.message); }
+            finally { if (btn) btn.disabled = false; }
         }
 
         async function removeLocalUidEntry(target, service) {
@@ -6071,14 +6728,15 @@
                 const res = await fetch('/api/admin/ctv/frames', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: name || 'Khung Shop', image_url: imageUrl }),
+                    body: JSON.stringify({ name: name || 'Khung Shop', url: imageUrl }),
                 });
                 const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thêm được khung');
+                if (!res.ok || data.error || data.ok === false) throw new Error(data.error || 'Không thêm được khung');
                 showAdminToast('✅ Đã thêm khung lên Web qua API CTV!');
                 if (document.getElementById('shopFrameNameInput')) document.getElementById('shopFrameNameInput').value = '';
                 if (document.getElementById('shopFrameUrlInput')) document.getElementById('shopFrameUrlInput').value = '';
                 if (document.getElementById('shopFrameFileInput')) document.getElementById('shopFrameFileInput').value = '';
+                loadCtvStudioOverview(false);
             } catch (err) { alert('❌ ' + err.message); }
             finally { if (btn) btn.disabled = false; }
         }
