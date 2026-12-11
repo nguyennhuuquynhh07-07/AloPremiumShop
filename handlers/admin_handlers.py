@@ -565,16 +565,17 @@ async def rs_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 # ── /checkbank ────────────────────────────────────────────────────────────────
 
 async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Test VietQR PNG nội bộ & ThueAPIBank TPBank Live API."""
+    """Test VietQR PNG nội bộ & ThueAPIBank Live API."""
     if not is_admin(update.effective_user.id):
         return
 
+    bank_lbl = str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip()
     is_cb = bool(update.callback_query)
     if is_cb:
         await update.callback_query.answer()
-        msg = await update.callback_query.edit_message_text("⏳ Đang kiểm tra cổng VietQR & ThueAPIBank TPBank API…", parse_mode=ParseMode.HTML)
+        msg = await update.callback_query.edit_message_text(f"⏳ Đang kiểm tra cổng VietQR & ThueAPIBank {bank_lbl} API…", parse_mode=ParseMode.HTML)
     else:
-        msg = await update.message.reply_text("⏳ Đang kiểm tra cổng VietQR & ThueAPIBank TPBank API…", parse_mode=ParseMode.HTML)
+        msg = await update.message.reply_text(f"⏳ Đang kiểm tra cổng VietQR & ThueAPIBank {bank_lbl} API…", parse_mode=ParseMode.HTML)
 
     test_amount = 10000
     test_memo = "TESTAPIBANKOK"
@@ -597,7 +598,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             outbound_ip = str(probe.get("outbound_ip") or "").strip()
             if probe.get("ok"):
                 reconciled_list = await asyncio.to_thread(get_bank_reconciliation_list)
-                bank_api_status = f"200 OK · {probe.get('tx_count', len(reconciled_list))} GD TPBank ({probe.get('latency_ms', 0)}ms) 🟢"
+                bank_api_status = f"200 OK · {probe.get('tx_count', len(reconciled_list))} GD {bank_lbl} ({probe.get('latency_ms', 0)}ms) 🟢"
                 for it in (reconciled_list or [])[:5]:
                     amt_in = float(it.get("amount_in") or 0)
                     amt_out = float(it.get("amount_out") or 0)
@@ -615,7 +616,7 @@ async def checkbank_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     full_qr_url = f"{web_base}{qr_url}" if qr_url.startswith("/") else qr_url
     recent_block = (
         "\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        "📋 <b>5 giao dịch TPBank gần nhất:</b>\n" + "\n".join(recent_lines)
+        f"📋 <b>5 giao dịch {bank_lbl} gần nhất:</b>\n" + "\n".join(recent_lines)
         if recent_lines else ""
     )
     ip_line = f"\n🌐 <b>IP Outbound Server (Whitelist):</b> <code>{outbound_ip}</code>" if outbound_ip else ""

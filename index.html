@@ -83,7 +83,7 @@
               "name": "Sau khi chuyển khoản thì bao lâu được nhận gói?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Hệ thống tích hợp VietQR TPBank tự động 24/7. Ngay khi ngân hàng báo biến động số dư (thường 10 đến 30 giây), màn hình tự động chuyển sang trang tải cấu hình."
+                "text": "Hệ thống tích hợp VietQR AutoBank 24/7. Ngay khi ngân hàng báo biến động số dư (thường 10 đến 30 giây), màn hình tự động chuyển sang trang tải cấu hình."
               }
             }
           ]
@@ -1454,7 +1454,7 @@
                             <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
                         </button>
                         <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
-                            Hệ thống tích hợp cổng thanh toán <strong>VietQR TPBank tự động 24/7</strong>. Ngay khi ngân hàng báo biến động số dư (thường từ <strong>10 đến 30 giây</strong>), màn hình thanh toán sẽ tự động chuyển sang trang tải cấu hình để bạn cài đặt vào iPhone ngay lập tức mà không cần chờ đợi thủ công!
+                            Hệ thống tích hợp cổng thanh toán <strong>VietQR AutoBank tự động 24/7</strong>. Ngay khi ngân hàng báo biến động số dư (thường từ <strong>10 đến 30 giây</strong>), màn hình thanh toán sẽ tự động chuyển sang trang tải cấu hình để bạn cài đặt vào iPhone ngay lập tức mà không cần chờ đợi thủ công!
                         </div>
                     </div>
                 </div>
@@ -1579,12 +1579,12 @@
                         <div class="space-y-2 text-left bg-white/90 rounded-2xl p-3.5 border border-[#F0E0B8] text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[#6E6659]">Ngân hàng:</span>
-                                <span id="donateBankName" class="font-bold text-[#1E1B18]">TPBank</span>
+                                <span id="donateBankName" class="font-bold text-[#1E1B18]">ACB</span>
                             </div>
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[#6E6659]">Số tài khoản:</span>
                                 <button type="button" onclick="copyDonateAccount()" class="font-mono font-black text-amber-700 hover:text-amber-900 underline cursor-pointer flex items-center gap-1">
-                                    <span id="donateBankAccount">34528022007</span> 📋
+                                    <span id="donateBankAccount">8030720258</span> 📋
                                 </button>
                             </div>
                             <div class="flex items-center justify-between gap-2">
@@ -2874,23 +2874,32 @@
                         <span class="text-[10px] text-emerald-700 font-bold">Siêu nhanh</span>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5">
-                        <button type="button" onclick="openBankApp('mbbank')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('acb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                            🏦 ACB
+                        </button>
+                        <button type="button" onclick="openBankApp('mbbank')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 MB Bank
                         </button>
-                        <button type="button" onclick="openBankApp('vcb')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('vcb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 Vietcombank
                         </button>
-                        <button type="button" onclick="openBankApp('tcb')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('tcb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 Techcombank
                         </button>
-                        <button type="button" onclick="openBankApp('icb')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('icb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 VietinBank
                         </button>
-                        <button type="button" onclick="openBankApp('bidv')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('bidv')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 BIDV
                         </button>
-                        <button type="button" onclick="openBankApp('tpb')" class="py-2 px-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                        <button type="button" onclick="openBankApp('tpb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
                             🏦 TPBank
+                        </button>
+                        <button type="button" onclick="openBankApp('vpb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                            🏦 VPBank
+                        </button>
+                        <button type="button" onclick="openBankApp('stb')" class="py-1.5 px-1.5 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer shadow-2xs transition-all">
+                            🏦 Sacombank
                         </button>
                     </div>
                 </div>
@@ -2899,12 +2908,12 @@
                 <div class="space-y-2 text-left text-xs bg-[#FFF9ED] p-4 rounded-2xl border border-[#F0E0B8]">
                     <div class="flex items-center justify-between">
                         <span class="text-[#6E6659]">Ngân hàng:</span>
-                        <span class="font-black text-[#1E1B18]" id="modalBankName">TPBank</span>
+                        <span class="font-black text-[#1E1B18]" id="modalBankName">ACB</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-[#6E6659]">Số tài khoản:</span>
                         <div class="flex items-center gap-1.5">
-                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalAccountNo">34528022007</span>
+                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalAccountNo">8030720258</span>
                             <button onclick="copyToClipboard(currentOrderData.bank_account, this)" class="px-2 py-0.5 rounded bg-white hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-[10px] font-bold">Chép</button>
                         </div>
                     </div>
@@ -4976,7 +4985,7 @@
         }
 
         function copyDonateAccount() {
-            const acc = (document.getElementById('donateBankAccount')?.textContent || '34528022007').trim();
+            const acc = (document.getElementById('donateBankAccount')?.textContent || '8030720258').trim();
             navigator.clipboard?.writeText(acc).then(() => {
                 showToast(`📋 Đã sao chép STK ủng hộ: ${acc}`);
             }).catch(() => {
@@ -5894,13 +5903,15 @@
         function openBankApp(appId) {
             if (!currentOrderData) return;
             const acc = currentOrderData.bank_account || '';
-            const bankName = (currentOrderData.bank_name || 'TPB').toLowerCase();
-            let bankCode = 'tpb';
-            if (bankName.includes('mb')) bankCode = 'mbbank';
-            else if (bankName.includes('vietcombank') || bankName.includes('vcb')) bankCode = 'vcb';
-            else if (bankName.includes('techcombank') || bankName.includes('tcb')) bankCode = 'tcb';
-            else if (bankName.includes('bidv')) bankCode = 'bidv';
-            else if (bankName.includes('vietin') || bankName.includes('icb')) bankCode = 'icb';
+            const bankHint = `${currentOrderData.bank_id || ''} ${currentOrderData.bank_name || ''}`.toLowerCase();
+            let bankCode = 'acb';
+            if (bankHint.includes('acb') || bankHint.includes('970416') || bankHint.includes('a chau')) bankCode = 'acb';
+            else if (bankHint.includes('tpb') || bankHint.includes('tpbank') || bankHint.includes('970423')) bankCode = 'tpb';
+            else if (bankHint.includes('mbbank') || /\bmb\b/.test(bankHint) || bankHint.includes('970422')) bankCode = 'mbbank';
+            else if (bankHint.includes('vietcombank') || bankHint.includes('vcb') || bankHint.includes('970436')) bankCode = 'vcb';
+            else if (bankHint.includes('techcombank') || bankHint.includes('tcb') || bankHint.includes('970407')) bankCode = 'tcb';
+            else if (bankHint.includes('bidv') || bankHint.includes('970418')) bankCode = 'bidv';
+            else if (bankHint.includes('vietin') || bankHint.includes('icb') || bankHint.includes('970415')) bankCode = 'icb';
 
             const amt = currentOrderData.price || 0;
             const memo = currentOrderData.memo || '';

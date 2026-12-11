@@ -389,7 +389,7 @@ def admin_kb(pending_count: int = 0) -> InlineKeyboardMarkup:
         ],
         [
             InlineKeyboardButton("🪙 Số dư Coin CTV",     callback_data="admin:balance"),
-            InlineKeyboardButton("🏦 Sao kê TPBank & QR", callback_data="admin:checkbank"),
+            InlineKeyboardButton("🏦 Sao kê AutoBank & QR", callback_data="admin:checkbank"),
         ],
         [
             InlineKeyboardButton("🔄 Đồng bộ Web Chủ",    callback_data="admin:sync_upstream"),

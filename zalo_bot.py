@@ -512,7 +512,7 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         f"• Dịch vụ: {pv.get('name', product)} ({plnv.get('label', plan)})\n"
         f"• Tài khoản: @{identifier}\n"
         f"• Số tiền: {utils.fmt_price(price)}\n"
-        f"• Ngân hàng: {getattr(config, 'BANK_NAME', 'TPBank')} - {getattr(config, 'ACCOUNT_NO', '')}\n"
+        f"• Ngân hàng: {getattr(config, 'BANK_NAME', 'ACB') or 'ACB'} - {getattr(config, 'ACCOUNT_NO', '')}\n"
         f"• Chủ TK: {getattr(config, 'ACCOUNT_NAME', '')}\n"
         f"• Nội dung CK bắt buộc: {memo}\n\n"
         "⏳ Quét mã VietQR ở ảnh đính kèm để thanh toán. Sau khi chuyển khoản đúng nội dung, hệ thống sẽ tự động gửi link & QR cài DNS về đây!"

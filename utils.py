@@ -334,6 +334,8 @@ _VIETQR_BANK_BINS = {
     "TCB": "970407",
     "TECHCOMBANK": "970407",
     "ACB": "970416",
+    "ACBBANK": "970416",
+    "NGAN HANG A CHAU": "970416",
     "BIDV": "970418",
     "ICB": "970415",
     "VIETINBANK": "970415",
@@ -394,9 +396,9 @@ def format_bank_memo(order_id: str) -> str:
 
 def build_vietqr_emv_payload(amount: int, add_info: str = "") -> str:
     """Tạo chuỗi QR chuẩn NAPAS VietQR EMVCo CRC-16 (hỗ trợ mọi app ngân hàng VN)."""
-    bank_id = str(getattr(config, "BANK_ID", "TPB") or "TPB").strip().upper()
+    bank_id = str(getattr(config, "BANK_ID", "ACB") or "ACB").strip().upper()
     account_no = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
-    bank_bin = _VIETQR_BANK_BINS.get(bank_id, bank_id if bank_id.isdigit() and len(bank_id) == 6 else "970423")
+    bank_bin = _VIETQR_BANK_BINS.get(bank_id, bank_id if bank_id.isdigit() and len(bank_id) == 6 else "970416")
 
     beneficiary = _tlv("00", bank_bin) + _tlv("01", account_no)
     nai = _tlv("00", "A000000727") + _tlv("01", beneficiary) + _tlv("02", "QRIBFTTA")

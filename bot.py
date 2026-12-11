@@ -155,10 +155,10 @@ logger = logging.getLogger(__name__)
 
 
 
-# ── Luồng quét tự động số dư ngân hàng TPBank qua ThueAPIBank.vn ────────────────
+# ── Luồng quét tự động số dư ngân hàng (ACB / TPBank) qua ThueAPIBank.vn ─────
 
 async def bank_worker(bot):
-    """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động từ chối đơn quá hạn 20 phút"""
+    """Vòng lặp chạy ngầm quét biến động số dư ngân hàng và tự động từ chối đơn quá hạn 20 phút"""
     logger.info("🚀 Luồng ThueAPIBank worker đã khởi động...")
     import order_service
     cancel_counter = 5
@@ -258,7 +258,8 @@ async def post_init(application):
 
     if getattr(config, "THUEAPIBANK_TOKEN", ""):
         asyncio.create_task(bank_worker(application.bot))
-        logger.info("⚡ Đã kích hoạt quét giao dịch tự động ThueAPIBank (TPBank).")
+        _bank_lbl = getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB"
+        logger.info("⚡ Đã kích hoạt quét giao dịch tự động ThueAPIBank (%s).", _bank_lbl)
 
     asyncio.create_task(keep_alive_worker())
     logger.info("⚡ Đã kích hoạt cơ chế giữ máy chủ Render hoạt động 24/7.")

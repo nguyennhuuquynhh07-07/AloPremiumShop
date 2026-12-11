@@ -450,6 +450,24 @@ def _get_masked_vietqr_url(amount: int, add_info: str) -> str:
     return utils.get_vietqr_url(amount=amount, add_info=add_info)
 
 
+def _get_bank_public_info() -> dict:
+    """Thông tin tài khoản ngân hàng công khai cho VietQR / giao diện Web & Admin."""
+    return {
+        "bank_id": str(getattr(config, "BANK_ID", "") or "ACB").strip(),
+        "bank_name": str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip(),
+        "bank_account": str(getattr(config, "ACCOUNT_NO", "") or getattr(config, "BANK_ACCOUNT", "") or "8030720258").strip(),
+        "account_holder": str(getattr(config, "ACCOUNT_NAME", "") or getattr(config, "ACCOUNT_HOLDER", "") or "NGUYEN NHU QUYNH").strip(),
+    }
+
+
+def _get_safe_bank_gateway_label() -> str:
+    url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapiacb") or "https://thueapibank.vn/historyapiacb").strip().rstrip("/")
+    tok = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+    if tok and url.endswith(f"/{tok}"):
+        url = url[: -len(tok) - 1].rstrip("/")
+    return url
+
+
 _spotify_reset_lock = threading.Lock()
 _spotify_reset_cooldowns: dict[str, float] = {}
 
@@ -1655,10 +1673,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/config":
             self._send_json(200, {
                 "ok": True,
-                "bank_id": getattr(config, "BANK_ID", "TPB"),
-                "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                **_get_bank_public_info(),
                 "support_username": getattr(config, "SUPPORT_USERNAME", "nguyennhuquynh28"),
                 "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
                 "support_telegram": getattr(config, "SUPPORT_TELEGRAM", "https://t.me/nguyennhuquynh28"),
@@ -1742,10 +1757,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "zalo_group_qr": "/zalo_group_qr.png?v=2",
                 "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
                 "support_telegram": getattr(config, "SUPPORT_TELEGRAM", "https://t.me/nguyennhuquynh28"),
-                "bank_id": getattr(config, "BANK_ID", "TPB"),
-                "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                **_get_bank_public_info(),
             })
             return
 
@@ -2949,10 +2961,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "info": {
-                    "bank_id": getattr(config, "BANK_ID", "TPB"),
-                    "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                    "bank_account": getattr(config, "ACCOUNT_NO", getattr(config, "BANK_ACCOUNT", "34528022007")),
-                    "account_holder": getattr(config, "ACCOUNT_NAME", getattr(config, "ACCOUNT_HOLDER", "NGUYEN NHU QUYNH")),
+                    **_get_bank_public_info(),
+                    "thueapibank_api_url": _get_safe_bank_gateway_label(),
                     "bot_username": "@AloPremiumShop_Bot",
                     "domain": getattr(config, "WEBSITE_URL", "https://alopremium.shop"),
                     "bank_api_connected": bool(getattr(config, "THUEAPIBANK_TOKEN", "")),
@@ -5123,10 +5133,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "memo": p_memo,
                         "price": p_price,
                         "qr_url": qr_url,
-                        "bank_id": getattr(config, "BANK_ID", "TPB"),
-                        "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                        "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                        "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                        **_get_bank_public_info(),
                         "product": product,
                         "plan": plan,
                         "product_name": pv["name"],
@@ -5179,10 +5186,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "memo": order_memo,
                     "price": price,
                     "qr_url": qr_url,
-                    "bank_id": getattr(config, "BANK_ID", "TPB"),
-                    "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                    "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                    "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                    **_get_bank_public_info(),
                     "product": product,
                     "plan": plan,
                     "product_name": pv["name"],
@@ -5266,10 +5270,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "memo": sub_memo,
                 "price": studio_price,
                 "qr_url": qr_url,
-                "bank_id": getattr(config, "BANK_ID", "TPB"),
-                "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                **_get_bank_public_info(),
                 "product": "studio_caption",
                 "product_name": "Studio Chỉnh Chú Thích & Khung Viền",
                 "plan_label": "Gói Studio",
@@ -5355,10 +5356,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "memo": p_memo,
                     "price": p_price,
                     "qr_url": qr_url,
-                    "bank_id": getattr(config, "BANK_ID", "TPB"),
-                    "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                    "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                    "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                    **_get_bank_public_info(),
                     "product": "filter_topup",
                     "plan": pack,
                     "product_name": "Nạp Lượt Filter AI",
@@ -5404,10 +5402,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "memo": sub_memo,
                 "price": price,
                 "qr_url": qr_url,
-                "bank_id": getattr(config, "BANK_ID", "TPB"),
-                "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                **_get_bank_public_info(),
                 "product": "filter_topup",
                 "plan": pack,
                 "product_name": "Nạp Lượt Filter AI",
@@ -5491,10 +5486,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "memo": p_memo,
                     "price": p_price,
                     "qr_url": qr_url,
-                    "bank_id": getattr(config, "BANK_ID", "TPB"),
-                    "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                    "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                    "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                    **_get_bank_public_info(),
                     "product": "caption_pack",
                     "plan": pack,
                     "product_name": "Mua Thêm Caption VIP",
@@ -5540,10 +5532,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "memo": cap_memo,
                 "price": price,
                 "qr_url": qr_url,
-                "bank_id": getattr(config, "BANK_ID", "TPB"),
-                "bank_name": getattr(config, "BANK_NAME", "TPBank"),
-                "bank_account": getattr(config, "ACCOUNT_NO", "34528022007"),
-                "account_holder": getattr(config, "ACCOUNT_NAME", "NGUYEN NHU QUYNH"),
+                **_get_bank_public_info(),
                 "product": "caption_pack",
                 "plan": pack,
                 "product_name": "Mua Thêm Caption VIP",

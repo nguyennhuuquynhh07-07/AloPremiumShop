@@ -50,21 +50,26 @@ SUPER_ADMIN_USERNAME = os.getenv("SUPER_ADMIN_USERNAME", "").strip().lower()
 SUPER_ADMIN_PASSWORD = os.getenv("SUPER_ADMIN_PASSWORD", "").strip()
 
 # ============================================================
-#  2. CẤU HÌNH THANH TOÁN (VIETQR)
+#  2. CẤU HÌNH THANH TOÁN (VIETQR & THUEAPIBANK)
 # ============================================================
-BANK_ID = os.getenv("BANK_CODE", "").strip()
+BANK_ID = (os.getenv("BANK_CODE", "ACB") or "ACB").strip()
 BANK_CODE = BANK_ID
-BANK_NAME = os.getenv("BANK_NAME", "").strip()
-ACCOUNT_NO = os.getenv("BANK_ACCOUNT", "").strip()
+BANK_NAME = (os.getenv("BANK_NAME", "ACB") or "ACB").strip()
+ACCOUNT_NO = (os.getenv("BANK_ACCOUNT", "8030720258") or "8030720258").strip()
 BANK_ACCOUNT = ACCOUNT_NO
-ACCOUNT_NAME = os.getenv("ACCOUNT_HOLDER", "").strip()
+ACCOUNT_NAME = (os.getenv("ACCOUNT_HOLDER", "NGUYEN NHU QUYNH") or "NGUYEN NHU QUYNH").strip()
 ACCOUNT_HOLDER = ACCOUNT_NAME
 PRICE_VND = int(os.getenv("PRICE_VND", "200000"))
 AUTO_APPROVE = os.getenv("AUTO_APPROVE", "False").lower() in ("true", "1", "yes")
 THUEAPIBANK_TOKEN = os.getenv("THUEAPIBANK_TOKEN", "").strip()
+_DEFAULT_BANK_API_URL = (
+    "https://thueapibank.vn/historyapitpbv2"
+    if BANK_ID.upper() in ("TPB", "TPBANK", "970423")
+    else "https://thueapibank.vn/historyapiacb"
+)
 THUEAPIBANK_API_URL = (
-    os.getenv("THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2")
-    or "https://thueapibank.vn/historyapitpbv2"
+    os.getenv("THUEAPIBANK_API_URL", _DEFAULT_BANK_API_URL)
+    or _DEFAULT_BANK_API_URL
 ).strip().rstrip("/")
 
 # ============================================================

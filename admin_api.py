@@ -160,15 +160,16 @@ def _probe_external_api(service: str) -> dict:
 
     if svc == "bank":
         from order_service import probe_bank_api_live
+        bank_lbl = str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip()
         res = probe_bank_api_live(limit=1, include_ip=False)
         ok_probe = bool(res.get("ok"))
         return {
             "service": "thueapibank_api",
-            "name": "ThueAPIBank TPBank API",
+            "name": f"ThueAPIBank {bank_lbl} API",
             "ok": ok_probe,
             "status_code": res.get("http_status"),
             "latency_ms": float(res.get("latency_ms") or 0),
-            "detail": str(res.get("message") if ok_probe else res.get("error") or "Lỗi kết nối ThueAPIBank TPBank API")[:200],
+            "detail": str(res.get("message") if ok_probe else res.get("error") or f"Lỗi kết nối ThueAPIBank {bank_lbl} API")[:200],
         }
 
     if svc == "telegram":
@@ -468,6 +469,7 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
             unmatched = [t for t in txs if not t.get("reconciled") and float(t.get("amount_in") or 0) > 0]
             handler._send_json(200, {
                 "ok": True,
+                "bank_name": str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip(),
                 "live_ok": health.get("live_ok") is not False,
                 "live_error": health.get("last_error", ""),
                 "endpoint": health.get("endpoint", ""),
@@ -476,7 +478,8 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "unmatched_count": len(unmatched),
             })
         except Exception as e:
-            handler._send_json(500, {"ok": False, "error": f"Không thể tải giao dịch TPBank: {e}"})
+            bank_lbl = str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip()
+            handler._send_json(500, {"ok": False, "error": f"Không thể tải giao dịch {bank_lbl}: {e}"})
         return True
 
     if path == "/api/admin/integrations":
@@ -486,6 +489,11 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         settings = db.get_system_settings()
         svc_filter = str(params.get("service", [""])[0] or "").strip()
         logs = adm_sec.get_api_logs(service=svc_filter, limit=80)
+        bank_lbl = str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip()
+        raw_bank_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapiacb") or "https://thueapibank.vn/historyapiacb").strip().rstrip("/")
+        raw_bank_tok = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
+        if raw_bank_tok and raw_bank_url.endswith(f"/{raw_bank_tok}"):
+            raw_bank_url = raw_bank_url[: -len(raw_bank_tok) - 1].rstrip("/")
         handler._send_json(200, {
             "ok": True,
             "integrations": [
@@ -498,11 +506,11 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 },
                 {
                     "id": "bank",
-                    "name": "ThueAPIBank.vn (TPBank API V2)",
-                    "base_url": getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2"),
-                    "key_masked": adm_sec.mask_secret(getattr(config, "THUEAPIBANK_TOKEN", ""), 4, 4),
-                    "configured": bool(getattr(config, "THUEAPIBANK_TOKEN", "")),
-                    "webhook_path": "Polling tự động API V2 (~0.85s) + Dự phòng V1",
+                    "name": f"ThueAPIBank.vn ({bank_lbl} AutoBank)",
+                    "base_url": raw_bank_url,
+                    "key_masked": adm_sec.mask_secret(raw_bank_tok, 4, 4),
+                    "configured": bool(raw_bank_tok),
+                    "webhook_path": f"Auto Polling {bank_lbl} · {raw_bank_url}",
                 },
                 {
                     "id": "telegram",

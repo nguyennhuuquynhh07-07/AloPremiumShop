@@ -1113,7 +1113,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         # Tạo ảnh QR VietQR chuẩn PNG (nội bộ, không phụ thuộc cổng ngoài; không gạch dưới tương thích mọi ngân hàng)
         transfer_memo = utils.format_bank_memo(order_id)
         qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
-        bank_id = getattr(config, "BANK_ID", "TPB")
+        bank_id = getattr(config, "BANK_ID", "ACB") or "ACB"
         account_no = getattr(config, "ACCOUNT_NO", "")
         account_name = getattr(config, "ACCOUNT_NAME", "")
 
@@ -1232,7 +1232,7 @@ async def cb_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
         f"📝 <b>Nội dung CK:</b> <code>{memo_code}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"Kiểm tra tài khoản {getattr(config, 'BANK_NAME', 'TPBank')} và chọn hành động:"
+        f"Kiểm tra tài khoản {getattr(config, 'BANK_NAME', 'ACB') or 'ACB'} và chọn hành động:"
     )
     for admin_id in ADMIN_IDS:
         try:
@@ -1274,7 +1274,7 @@ async def cb_ai_studio_opt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     transfer_memo = utils.format_bank_memo(order_id)
     qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
-    bank_id = getattr(config, "BANK_ID", "TPB")
+    bank_id = getattr(config, "BANK_ID", "ACB") or "ACB"
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
 
@@ -1351,7 +1351,7 @@ async def cb_buy_studio(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     transfer_memo = utils.format_bank_memo(sub_order_id)
     qr_url = utils.generate_vietqr_png(studio_price, transfer_memo)
-    bank_id = getattr(config, "BANK_ID", "TPB")
+    bank_id = getattr(config, "BANK_ID", "ACB") or "ACB"
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
 
@@ -1581,7 +1581,7 @@ async def show_order_details(message, order: dict):
     )
     if status_text == "Chờ chuyển khoản":
         text += (
-            f"\nNgân hàng: {escape(str(getattr(config, 'BANK_NAME', 'TPBank')))}"
+            f"\nNgân hàng: {escape(str(getattr(config, 'BANK_NAME', 'ACB') or 'ACB'))}"
             f"\nSố tài khoản: <code>{escape(str(config.ACCOUNT_NO))}</code>"
             f"\nChủ tài khoản: {escape(str(config.ACCOUNT_NAME))}"
             f"\nNội dung: <code>{escape(memo)}</code>"
@@ -2342,7 +2342,7 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
 
     transfer_memo = utils.format_bank_memo(order_id)
     qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
-    bank_id = getattr(config, "BANK_ID", "TPB")
+    bank_id = getattr(config, "BANK_ID", "ACB") or "ACB"
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
     display = order.get("display_name") or order.get("uid")

@@ -864,12 +864,22 @@ def _get_bank_http_client(timeout_sec: float) -> httpx.Client:
     return _BANK_HTTP_CLIENT
 
 
+def _get_bank_display_name() -> str:
+    return str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip()
+
+
 def _resolve_thueapibank_endpoints(token: str) -> list[tuple[str, str]]:
-    """Ưu tiên API V2 (~0.85s, gọn nhẹ) và tự động dự phòng API V1 nếu V2 lỗi."""
-    base_url = str(
-        getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpbv2")
-        or "https://thueapibank.vn/historyapitpbv2"
-    ).strip().rstrip("/")
+    """Tạo danh sách endpoint ThueAPIBank (hỗ trợ ACB /historyapiacb, /openapiacbv2 và TPBank V2/V1)."""
+    from urllib.parse import urlparse
+
+    default_url = (
+        "https://thueapibank.vn/historyapitpbv2"
+        if str(getattr(config, "BANK_ID", "ACB") or "ACB").strip().upper() in ("TPB", "TPBANK", "970423")
+        else "https://thueapibank.vn/historyapiacb"
+    )
+    base_url = str(getattr(config, "THUEAPIBANK_API_URL", default_url) or default_url).strip().rstrip("/")
+    if token and base_url.endswith(f"/{token}"):
+        base_url = base_url[: -len(token) - 1].rstrip("/")
     low = base_url.lower()
     if low.endswith("/historyapitpb") or low.endswith("/historyapitpbv2"):
         prefix = base_url[: base_url.rfind("/")]
@@ -877,11 +887,12 @@ def _resolve_thueapibank_endpoints(token: str) -> list[tuple[str, str]]:
             (f"{prefix}/historyapitpbv2/{token}", "/historyapitpbv2/***"),
             (f"{prefix}/historyapitpb/{token}", "/historyapitpb/***"),
         ]
-    return [(f"{base_url}/{token}", "/historyapitpb/***")]
+    route_path = (urlparse(base_url).path or "").rstrip("/") or "/historyapiacb"
+    return [(f"{base_url}/{token}", f"{route_path}/***")]
 
 
 def _calc_bank_backoff_seconds(consecutive_errors: int) -> float:
-    """Giãn nhịp gọi lại khi ThueAPIBank/TPBank đang lỗi để tránh spam khóa phiên."""
+    """Giãn nhịp gọi lại khi ThueAPIBank đang lỗi để tránh spam khóa phiên."""
     if consecutive_errors <= 0:
         return 0.0
     schedule = (5.0, 15.0, 30.0, 60.0)
@@ -891,25 +902,41 @@ def _calc_bank_backoff_seconds(consecutive_errors: int) -> float:
 def _extract_thueapibank_error_msg(parsed_json) -> str:
     if not isinstance(parsed_json, dict):
         return ""
-    return str(
-        parsed_json.get("msg")
-        or parsed_json.get("message")
-        or parsed_json.get("error")
-        or ""
-    ).strip()
+    for k in ("msg", "message", "error"):
+        val = str(parsed_json.get(k) or "").strip()
+        if val:
+            return val
+    ms = str(parsed_json.get("messageStatus") or "").strip()
+    if ms and ms.lower() not in ("success", "ok", "true", "200"):
+        desc = str(parsed_json.get("description") or "").strip()
+        return f"{ms}: {desc}" if desc else ms
+    return ""
 
 
 def _extract_thueapibank_raw_list(parsed_json) -> tuple[bool, list]:
-    """Tách danh sách giao dịch từ cả API V2 (transactions) và API V1 (transactionInfos)."""
+    """Tách danh sách giao dịch từ API ACB (data/transactions) và TPBank V2/V1 (transactions/transactionInfos)."""
     if not isinstance(parsed_json, dict):
         return False, []
+    st = str(parsed_json.get("status") or "").strip().lower()
+    ms = str(parsed_json.get("messageStatus") or "").strip().lower()
+    cs = parsed_json.get("codeStatus")
+    bad_status = (
+        (st and st not in ("success", "ok", "true", "200"))
+        or (ms and ms not in ("success", "ok", "true", "200"))
+        or (cs not in (None, "", 200, "200", True))
+    )
+
     if isinstance(parsed_json.get("transactions"), list):
-        st = str(parsed_json.get("status") or "").strip().lower()
-        if st and st not in ("success", "ok", "true", "200"):
-            return False, []
-        return True, parsed_json["transactions"]
+        return (False, []) if bad_status else (True, parsed_json["transactions"])
     if isinstance(parsed_json.get("transactionInfos"), list):
-        return True, parsed_json["transactionInfos"]
+        return (False, []) if bad_status else (True, parsed_json["transactionInfos"])
+    data_box = parsed_json.get("data")
+    if isinstance(data_box, list):
+        return (False, []) if bad_status else (True, data_box)
+    if isinstance(data_box, dict):
+        for inner_k in ("transactions", "transactionInfos", "items", "list"):
+            if isinstance(data_box.get(inner_k), list):
+                return (False, []) if bad_status else (True, data_box[inner_k])
     return False, []
 
 
@@ -924,15 +951,35 @@ def _reset_bank_http_client() -> None:
     _BANK_HTTP_TIMEOUT = 0.0
 
 
-def _parse_thueapibank_perform_date(perform_date: str, fallback_date: str = "") -> str:
-    raw = str(perform_date or "").strip()
-    if raw:
+def _parse_thueapibank_perform_date(perform_date, fallback_date="") -> str:
+    vn_tz = timezone(timedelta(hours=7))
+    candidate = perform_date if (perform_date is not None and str(perform_date).strip()) else fallback_date
+    if candidate is None:
+        return ""
+    if isinstance(candidate, (int, float)) or re.fullmatch(r"\d{10,13}", str(candidate).strip()):
         try:
-            dt = datetime.strptime(raw, "%d-%m-%Y %H:%M:%S")
+            ts = float(candidate)
+            if ts > 1e12:
+                ts /= 1000.0
+            if ts > 0:
+                return datetime.fromtimestamp(ts, tz=vn_tz).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+    raw = str(candidate).strip()
+    if raw:
+        for fmt in ("%d-%m-%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
+            try:
+                return datetime.strptime(raw, fmt).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:
+                continue
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                dt = dt.astimezone(vn_tz)
             return dt.strftime("%Y-%m-%d %H:%M:%S")
         except Exception:
             pass
-    return raw or str(fallback_date or "").strip()
+    return raw
 
 
 def _parse_tx_amount(raw_amount) -> float:
@@ -940,7 +987,7 @@ def _parse_tx_amount(raw_amount) -> float:
     if not s:
         return 0.0
     # Nếu chuỗi có dạng ngăn cách hàng nghìn bằng dấu chấm (vd: "60.000" hoặc "1.200.000")
-    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", s):
+    if re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+", s):
         s = s.replace(".", "")
     try:
         return float(s)
@@ -951,11 +998,17 @@ def _parse_tx_amount(raw_amount) -> float:
 def _normalize_thueapibank_tx(item: dict) -> dict | None:
     if not isinstance(item, dict):
         return None
-    tx_id = str(item.get("transactionID") or item.get("id") or item.get("reference") or "").strip()
+    tx_id = ""
+    for k in ("transactionID", "transactionNumber", "txId", "id", "reference"):
+        v = item.get(k)
+        if v is not None and str(v).strip():
+            tx_id = str(v).strip()
+            break
     if not tx_id:
         return None
 
     amt_val = _parse_tx_amount(item.get("amount"))
+    amt_abs = abs(amt_val)
 
     cd_raw = str(item.get("creditDebitIndicator") or "").strip().upper()
     type_raw = str(item.get("type") or "").strip().upper()
@@ -967,42 +1020,55 @@ def _normalize_thueapibank_tx(item: dict) -> dict | None:
         indicator = "CRDT" if is_credit else ("DBIT" if type_raw in ("OUT", "DBIT", "DEBIT") else type_raw)
     else:
         is_credit = amt_val > 0
-        indicator = "CRDT" if is_credit else ""
+        indicator = "CRDT" if is_credit else ("DBIT" if amt_val < 0 else "")
 
     shop_acct = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
-    explicit_acct = str(
-        item.get("accountNumber") or item.get("accountNo") or item.get("acctNo") or ""
-    ).strip()
+    explicit_acct = ""
+    for ak in ("accountNumber", "accountNo", "acctNo", "account"):
+        av = item.get(ak)
+        if av is not None and str(av).strip():
+            explicit_acct = str(av).strip()
+            break
     arrangement = str(item.get("arrangementId") or "").strip()
     arr_acct = arrangement.split(",")[0].strip() if arrangement else ""
     acct_no = explicit_acct
     if not acct_no and arr_acct:
-        # TPBank arrangementId đôi khi là mã nội bộ (không phải STK): chỉ dùng nếu khớp STK shop (bỏ số 0 đầu)
+        # arrangementId đôi khi là mã nội bộ (không phải STK): chỉ dùng nếu khớp STK shop (bỏ số 0 đầu)
         arr_clean = re.sub(r"\s+", "", arr_acct)
         if not shop_acct or (arr_clean.lstrip("0") == shop_acct.lstrip("0")):
             acct_no = arr_clean
     if not acct_no:
         acct_no = shop_acct
 
-    tx_date = _parse_thueapibank_perform_date(
-        str(item.get("performDate") or ""),
-        str(item.get("transactionDate") or item.get("bookingDate") or ""),
-    )
+    raw_dt = None
+    for dk in ("performDate", "transactionDate", "bookingDate", "activeDatetime", "postingDate", "effectiveDate"):
+        dv = item.get(dk)
+        if dv is not None and str(dv).strip():
+            raw_dt = dv
+            break
+    tx_date = _parse_thueapibank_perform_date(raw_dt)
+
+    ref_val = ""
+    for rk in ("reference", "transactionID", "transactionNumber"):
+        rv = item.get(rk)
+        if rv is not None and str(rv).strip():
+            ref_val = str(rv).strip()
+            break
 
     return {
         "id": tx_id,
-        "reference": str(item.get("reference") or item.get("transactionID") or "").strip(),
+        "reference": ref_val or tx_id,
         "transaction_date": tx_date,
         "account_number": acct_no,
-        "amount_in": amt_val if is_credit else 0.0,
-        "amount_out": 0.0 if is_credit else amt_val,
+        "amount_in": amt_abs if is_credit else 0.0,
+        "amount_out": 0.0 if is_credit else amt_abs,
         "transaction_content": str(item.get("description") or "").strip(),
         "credit_debit": indicator,
     }
 
 
 def fetch_bank_transactions(force_refresh: bool = False) -> list:
-    """Tải lịch sử giao dịch TPBank từ thueapibank.vn (Ưu tiên API V2 ~0.85s + dự phòng V1 + Keep-Alive)."""
+    """Tải lịch sử giao dịch ngân hàng (ACB / TPBank) từ thueapibank.vn (Keep-Alive + Backoff)."""
     token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
     if not token:
         return []
@@ -1081,7 +1147,7 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     max_ac = str(parsed_json.get("maxAcentrysmo") or "").strip()
                     total_rows = str(parsed_json.get("totalRows") or len(raw_list)).strip()
                     head_fp = "|".join(
-                        f"{it.get('transactionID') or it.get('id') or it.get('reference') or ''}:{it.get('amount') or ''}:{it.get('type') or it.get('creditDebitIndicator') or ''}"
+                        f"{it.get('transactionID') or it.get('transactionNumber') or it.get('id') or it.get('reference') or ''}:{it.get('amount') or ''}:{it.get('type') or it.get('creditDebitIndicator') or ''}:{it.get('activeDatetime') or ''}"
                         for it in raw_list if isinstance(it, dict)
                     )
                     fp = f"{max_ac}|{total_rows}|{len(raw_list)}|{head_fp}"
@@ -1206,6 +1272,7 @@ def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
             err_msg = adm_sec.get_bot_runtime().get("bank_last_error", "")
         except Exception:
             err_msg = ""
+    bank_lbl = _get_bank_display_name()
     if live_ok is True:
         ep = _BANK_CACHE.get("endpoint") or ""
         ep_tag = f" [{ep}]" if ep else ""
@@ -1216,7 +1283,7 @@ def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
             "latency_ms": round(ms, 1),
             "tx_count": len(txs),
             "recent_transactions": sample,
-            "message": f"ThueAPIBank TPBank 200 OK{ep_tag} · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
+            "message": f"ThueAPIBank {bank_lbl} 200 OK{ep_tag} · Đọc được {len(txs)} giao dịch ({round(ms)}ms)!",
         }
         if outbound_ip:
             res["outbound_ip"] = outbound_ip
@@ -1227,7 +1294,7 @@ def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
         "latency_ms": round(ms, 1),
         "cached_tx_count": len(txs or []),
         "recent_transactions": sample,
-        "error": f"Lỗi ThueAPIBank TPBank API: {err_msg or 'Không nhận được dữ liệu giao dịch hợp lệ'}",
+        "error": f"Lỗi ThueAPIBank {bank_lbl} API: {err_msg or 'Không nhận được dữ liệu giao dịch hợp lệ'}",
     }
     if outbound_ip:
         res["outbound_ip"] = outbound_ip
@@ -1455,17 +1522,19 @@ async def notify_admin_bank_health_if_needed(bot) -> None:
             _BANK_ALERT_STATE["last_alert_ts"] = now
             _BANK_ALERT_STATE["last_error"] = err_msg
             from html import escape as _html_esc
-            err_safe = _html_esc(err_msg or "Không lấy được sao kê TPBank")
+            bank_lbl = _get_bank_display_name()
+            bank_esc = _html_esc(bank_lbl)
+            err_safe = _html_esc(err_msg or f"Không lấy được sao kê {bank_lbl}")
             for aid in getattr(config, "ADMIN_IDS", []):
                 try:
                     await bot.send_message(
                         chat_id=aid,
                         text=(
-                            "🚨 <b>CẢNH BÁO: AUTOBANK TPBANK ĐANG MẤT KẾT NỐI!</b>\n"
+                            f"🚨 <b>CẢNH BÁO: AUTOBANK {bank_esc.upper()} ĐANG MẤT KẾT NỐI!</b>\n"
                             "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                             f"• Lỗi từ ThueAPIBank.vn: <code>{err_safe}</code>\n"
                             "• Ảnh hưởng: Hệ thống <b>tạm thời không thể tự động kích hoạt</b> đơn khi khách chuyển khoản.\n"
-                            "• Cách xử lý: Đăng nhập lại <b>thueapibank.vn</b> để làm mới phiên/kết nối TPBank (nếu báo HTTP 400 hoặc hết phiên), kiểm tra IP Whitelist/Token bằng <code>/checkbank</code>, và duyệt tay đơn chờ qua <code>/duyet</code> hoặc Web Admin."
+                            f"• Cách xử lý: Kiểm tra phiên/kết nối {bank_esc} trên <b>thueapibank.vn</b> (làm mới Token / IP Whitelist nếu cần), chạy <code>/checkbank</code> để kiểm tra, và duyệt tay đơn chờ qua <code>/duyet</code> hoặc Web Admin."
                         ),
                         parse_mode=ParseMode.HTML,
                     )
@@ -1474,12 +1543,14 @@ async def notify_admin_bank_health_if_needed(bot) -> None:
     elif live_ok is True and _BANK_ALERT_STATE.get("alerting"):
         _BANK_ALERT_STATE["alerting"] = False
         _BANK_ALERT_STATE["last_error"] = ""
+        from html import escape as _html_esc
+        bank_esc = _html_esc(_get_bank_display_name().upper())
         for aid in getattr(config, "ADMIN_IDS", []):
             try:
                 await bot.send_message(
                     chat_id=aid,
                     text=(
-                        "🟢 <b>AUTOBANK TPBANK ĐÃ HOẠT ĐỘNG TRỞ LẠI!</b>\n"
+                        f"🟢 <b>AUTOBANK {bank_esc} ĐÃ HOẠT ĐỘNG TRỞ LẠI!</b>\n"
                         "• Kết nối ThueAPIBank.vn đã phục hồi bình thường và tự động quét tiếp các đơn hàng chờ."
                     ),
                     parse_mode=ParseMode.HTML,

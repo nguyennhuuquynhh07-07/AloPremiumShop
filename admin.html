@@ -304,6 +304,11 @@
             color: #0369A1 !important;
         }
 
+        .admin-light-panel .text-indigo-400,
+        .admin-light-panel .text-indigo-300 {
+            color: #4338CA !important;
+        }
+
         .admin-light-panel .hover\:text-white:hover {
             color: #0F172A !important;
         }
@@ -406,6 +411,11 @@
         html.admin-dark .admin-light-panel .text-emerald-400,
         html.admin-dark .admin-light-panel .text-emerald-300 {
             color: #34D399 !important;
+        }
+
+        html.admin-dark .admin-light-panel .text-indigo-400,
+        html.admin-dark .admin-light-panel .text-indigo-300 {
+            color: #A5B4FC !important;
         }
 
         html.admin-dark .admin-light-panel input,
@@ -1113,19 +1123,19 @@
                         </button>
                         <button type="button" onclick="toggleBankReconcilePanel()"
                             class="px-3 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition-all cursor-pointer shrink-0">
-                            🏦 Đối Soát TPBank Live
+                            🏦 Đối Soát AutoBank Live
                         </button>
                     </div>
                 </div>
 
-                <!-- ĐỐI SOÁT GIAO DỊCH TPBANK LIVE -->
+                <!-- ĐỐI SOÁT GIAO DỊCH AUTOBANK LIVE -->
                 <div id="bankReconcileBox" class="hidden p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div>
-                            <h4 class="font-black text-white text-sm">🏦 Giao Dịch TPBank Gần Nhất (ThueAPIBank.vn) &amp; Đối Soát Đơn</h4>
-                            <p class="text-[11px] text-slate-400">Tự động đối chiếu 30 giao dịch TPBank mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
+                            <h4 class="font-black text-white text-sm" id="bankReconcileTitle">🏦 Giao Dịch Ngân Hàng Gần Nhất (ThueAPIBank.vn) &amp; Đối Soát Đơn</h4>
+                            <p class="text-[11px] text-slate-400">Tự động đối chiếu 30 giao dịch ngân hàng mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
                         </div>
-                        <button type="button" onclick="loadBankReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét TPBank Ngay</button>
+                        <button type="button" onclick="loadBankReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét Giao Dịch Ngay</button>
                     </div>
                     <div id="bankReconcileList" class="overflow-x-auto custom-scrollbar text-xs">Đang tải...</div>
                 </div>
@@ -2592,12 +2602,12 @@
                     <div class="space-y-3 text-xs">
                         <div class="flex justify-between py-2 border-b border-slate-800/50">
                             <span class="text-slate-400">Ngân hàng:</span>
-                            <span class="font-bold text-white" id="sysBankName">TPBank</span>
+                            <span class="font-bold text-white" id="sysBankName">ACB</span>
                         </div>
                         <div class="flex justify-between py-2 border-b border-slate-800/50">
                             <span class="text-slate-400">Số tài khoản:</span>
                             <span class="font-mono font-bold text-amber-400 text-sm"
-                                id="sysBankAccount">34528022007</span>
+                                id="sysBankAccount">8030720258</span>
                         </div>
                         <div class="flex justify-between py-2 border-b border-slate-800/50">
                             <span class="text-slate-400">Chủ tài khoản:</span>
@@ -2605,7 +2615,7 @@
                         </div>
                         <div class="flex justify-between py-2">
                             <span class="text-slate-400">Cổng thanh toán tự động:</span>
-                            <span class="text-emerald-400 font-bold">ThueAPIBank.vn (TPBank Auto Polling)</span>
+                            <span class="text-emerald-400 font-bold" id="sysBankGateway">ThueAPIBank.vn (ACB Auto Polling)</span>
                         </div>
                     </div>
                 </div>
@@ -2652,7 +2662,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div id="sysMaintCard" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                     <h3 class="text-base font-black text-white flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra TPBank Live
+                        <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra AutoBank Live
                     </h3>
                     <div class="flex flex-wrap gap-3">
                         <button type="button" onclick="toggleAdminFreeTier()" id="btnSysToggleFree"
@@ -2665,7 +2675,7 @@
                         </button>
                         <button type="button" onclick="adminTestBankLive()" id="btnAdminTestBank"
                             class="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-black cursor-pointer">
-                            💳 Test TPBank Live API
+                            💳 Test AutoBank Live API
                         </button>
                     </div>
                     <div id="sysMaintenanceResult" class="hidden p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-2"></div>
@@ -3144,7 +3154,7 @@
 
         const ADMIN_TAB_TITLES = {
             analytics: ['Tổng quan', 'Theo dõi doanh thu, sức khỏe hệ thống, Bot & Database realtime'],
-            orders: ['Đơn hàng & Auto Bank', 'Quản lý đơn hàng phân trang, đối soát TPBank Live & xử lý hoàn tiền'],
+            orders: ['Đơn hàng & Auto Bank', 'Quản lý đơn hàng phân trang, đối soát AutoBank Live & xử lý hoàn tiền'],
             users: ['Khách hàng (CRM)', 'Danh sách người dùng Bot & Web, lịch sử mua hàng & ghi chú CSKH'],
             prices: ['Sản phẩm & bảng giá', 'Đồng bộ giá bán Web + Bot Telegram, banner & gói Free 0đ'],
             codes: ['Mã giảm giá', 'Tạo, theo dõi lượt sử dụng và quản lý mã khuyến mãi'],
@@ -5998,7 +6008,8 @@
         async function adminTestBankLive() {
             const btn = document.getElementById('btnAdminTestBank');
             const box = document.getElementById('sysMaintenanceResult');
-            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra TPBank...'; }
+            const bankLbl = (document.getElementById('sysBankName')?.textContent || 'ACB').trim();
+            if (btn) { btn.disabled = true; btn.textContent = `⏳ Đang kiểm tra ${bankLbl}...`; }
             if (box) { box.classList.remove('hidden'); box.textContent = '⏳ Đang ping ThueAPIBank.vn & VietQR...'; }
             try {
                 const res = await fetch('/api/admin/test_bank', {
@@ -6031,7 +6042,7 @@
             } catch (err) {
                 if (box) box.innerHTML = `<div class="text-rose-400 font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
             } finally {
-                if (btn) { btn.disabled = false; btn.textContent = '💳 Test TPBank Live API'; }
+                if (btn) { btn.disabled = false; btn.textContent = '💳 Test AutoBank Live API'; }
             }
         }
 
@@ -6082,9 +6093,12 @@
                 if (!data.ok) return;
 
                 const inf = data.info || {};
-                document.getElementById('sysBankName').textContent = inf.bank_name || 'TPBank';
-                document.getElementById('sysBankAccount').textContent = inf.bank_account || '34528022007';
+                const bankDisplay = inf.bank_name || inf.bank_id || 'ACB';
+                document.getElementById('sysBankName').textContent = bankDisplay;
+                document.getElementById('sysBankAccount').textContent = inf.bank_account || '8030720258';
                 document.getElementById('sysAccountHolder').textContent = inf.account_holder || 'NGUYEN NHU QUYNH';
+                const gwEl = document.getElementById('sysBankGateway');
+                if (gwEl) gwEl.textContent = `ThueAPIBank.vn (${bankDisplay}${inf.thueapibank_api_url ? ' · ' + inf.thueapibank_api_url.replace(/^https?:\/\/[^/]+/, '') : ''})`;
                 if (document.getElementById('sysDnsComboUrl')) document.getElementById('sysDnsComboUrl').textContent = inf.dns_combo_url || 'https://doh.2707226.xyz/alopremiumshop';
                 if (document.getElementById('sysCountsSummary')) document.getElementById('sysCountsSummary').textContent = `${inf.free_caption_quota ?? 5} free · ${inf.users_count ?? 0} users · ${inf.orders_count ?? 0} đơn`;
                 if (typeof inf.free_enabled === 'boolean') syncAdminFreeUI(inf.free_enabled);
@@ -6501,7 +6515,7 @@
             } catch (e) { console.error(e); }
         }
 
-        // ── THUEAPIBANK TPBANK RECONCILE & REFUND ──
+        // ── THUEAPIBANK RECONCILE & REFUND ──
         function toggleBankReconcilePanel() {
             const box = document.getElementById('bankReconcileBox');
             if (!box) return;
@@ -6513,14 +6527,17 @@
         async function loadBankReconciliation() {
             const el = document.getElementById('bankReconcileList');
             if (!el) return;
-            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê TPBank từ ThueAPIBank.vn...</div>';
+            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê từ ThueAPIBank.vn...</div>';
             try {
                 const res = await fetch('/api/admin/bank/transactions');
                 const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tải giao dịch TPBank');
+                const bankLbl = data.bank_name || document.getElementById('sysBankName')?.textContent || 'Ngân hàng';
+                const titleEl = document.getElementById('bankReconcileTitle');
+                if (titleEl) titleEl.textContent = `🏦 Giao Dịch ${bankLbl} Gần Nhất (ThueAPIBank.vn) & Đối Soát Đơn`;
+                if (!res.ok || !data.ok) throw new Error(data.error || `Lỗi tải giao dịch ${bankLbl}`);
                 const txs = data.transactions || [];
                 const liveWarn = data.live_ok === false
-                    ? `<div class="mb-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">🚨 Cảnh báo AutoBank đang lỗi kéo sao kê TPBank: ${escapeAdminHtml(data.live_error || 'Không kết nối được ThueAPIBank.vn')} — Hãy đăng nhập lại ThueAPIBank.vn để làm mới phiên TPBank!</div>`
+                    ? `<div class="mb-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">🚨 Cảnh báo AutoBank đang lỗi kéo sao kê ${escapeAdminHtml(bankLbl)}: ${escapeAdminHtml(data.live_error || 'Không kết nối được ThueAPIBank.vn')} — Hãy kiểm tra Token/phiên ${escapeAdminHtml(bankLbl)} trên ThueAPIBank.vn!</div>`
                     : '';
                 if (!txs.length) {
                     el.innerHTML = liveWarn + (data.live_ok === false ? '' : '<div class="py-4 text-center text-slate-400">Không có giao dịch gần đây.</div>');
@@ -7128,7 +7145,7 @@
                     mg.innerHTML = `
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Bot &amp; Token</div><div class="font-black text-white">${escapeAdminHtml(b.username)}</div><div class="font-mono text-[10px] text-slate-400">${escapeAdminHtml(b.token_masked)}</div></div>
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Users / Đơn Bot</div><div class="font-black text-white">${b.users_count || 0} user · ${b.bot_orders_done || 0}/${b.bot_orders_total || 0} đơn</div><div class="text-[11px] text-emerald-400 font-bold">${formatVND(b.bot_revenue)}</div></div>
-                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Tin nhắn / Đã chặn</div><div class="font-black text-white">${b.messages_handled || 0} xử lý · ${b.commands_blocked_count || 0} chặn</div><div class="text-[11px] text-slate-400">Quét TPBank: ${b.bank_scan_count || 0} lần</div></div>
+                        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Tin nhắn / Đã chặn</div><div class="font-black text-white">${b.messages_handled || 0} xử lý · ${b.commands_blocked_count || 0} chặn</div><div class="text-[11px] text-slate-400">Quét AutoBank: ${b.bank_scan_count || 0} lần</div></div>
                         <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800"><div class="text-slate-400 text-[11px]">Worker &amp; Lỗi</div><div class="font-bold text-slate-200 truncate">${b.last_bot_error ? escapeAdminHtml(b.last_bot_error) : '🟢 Không có lỗi'}</div><div class="text-[10px] text-slate-400 mt-0.5">Sync: ${b.last_sync_at ? String(b.last_sync_at).substring(11, 19) : '---'}</div></div>
                     `;
                 }
