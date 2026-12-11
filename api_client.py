@@ -764,6 +764,134 @@ def reactivate_uid(uid_string: str) -> dict:
     return res
 
 
+UID_APP_DEFS: tuple[tuple[str, str], ...] = (
+    ("duolingo", "Duolingo"),
+    ("locket", "Locket Gold"),
+    ("rc-unlock", "RC Unlock"),
+    ("spotify", "Spotify"),
+    ("wink", "Wink VIP"),
+)
+_UID_APP_LABEL_MAP = dict(UID_APP_DEFS)
+_UID_APP_ORDER = {app_id: idx for idx, (app_id, _) in enumerate(UID_APP_DEFS)}
+
+
+def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dict:
+    """Chuẩn hóa danh sách app bật/tắt (duolingo, locket, rc-unlock, spotify, wink) từ /api/uid/apps."""
+    data = res.get("data") if isinstance(res, dict) and isinstance(res.get("data"), dict) else (res if isinstance(res, dict) else {})
+    uid_str = str(data.get("uidString") or data.get("uid") or fallback_uid or "").strip()
+    raw_apps = data.get("apps")
+
+    parsed_by_id: dict[str, dict] = {}
+    if isinstance(raw_apps, list):
+        for item in raw_apps:
+            if not isinstance(item, dict):
+                continue
+            aid = str(item.get("appId") or item.get("id") or "").strip().lower()
+            if not aid:
+                continue
+            enabled = bool(item.get("enabled", True))
+            effective = bool(item.get("effective", enabled))
+            parsed_by_id[aid] = {
+                "appId": aid,
+                "name": str(item.get("name") or _UID_APP_LABEL_MAP.get(aid) or aid).strip(),
+                "enabled": enabled,
+                "effective": effective,
+            }
+    elif isinstance(raw_apps, dict):
+        for k, v in raw_apps.items():
+            aid = str(k or "").strip().lower()
+            if not aid:
+                continue
+            enabled = bool(v.get("enabled", True)) if isinstance(v, dict) else bool(v)
+            effective = bool(v.get("effective", enabled)) if isinstance(v, dict) else enabled
+            parsed_by_id[aid] = {
+                "appId": aid,
+                "name": _UID_APP_LABEL_MAP.get(aid) or aid,
+                "enabled": enabled,
+                "effective": effective,
+            }
+
+    apps_list: list[dict] = []
+    seen_ids: set[str] = set()
+    for aid, label in UID_APP_DEFS:
+        if aid in parsed_by_id:
+            apps_list.append(parsed_by_id[aid])
+            seen_ids.add(aid)
+        elif not raw_apps:
+            apps_list.append({"appId": aid, "name": label, "enabled": True, "effective": True})
+            seen_ids.add(aid)
+    for aid, obj in parsed_by_id.items():
+        if aid not in seen_ids:
+            apps_list.append(obj)
+
+    apps_list.sort(key=lambda x: (_UID_APP_ORDER.get(x["appId"], 999), x["appId"]))
+    return {
+        "uidString": uid_str,
+        "apps": apps_list,
+        "raw": data,
+    }
+
+
+def get_uid_apps(uid_string: str = "", token: str = "") -> dict:
+    """
+    GET /api/uid/apps?uidString=<uid> (hoặc ?token=<dnsV2Token>)
+    Xem trạng thái Bật/Tắt từng App (locket, spotify, duolingo, wink, rc-unlock) của UID thuộc CTV.
+    """
+    uid_clean = str(uid_string or "").strip()
+    tok_clean = str(token or "").strip()
+    if uid_clean:
+        req_params = {"uidString": uid_clean}
+    elif tok_clean:
+        req_params = {"token": tok_clean}
+    else:
+        raise ValueError("Thiếu uidString hoặc token DNS V2.")
+
+    url = f"{API_BASE_URL}/api/uid/apps"
+    resp = _client.get(url, params=req_params, headers=_auth_only_headers(), timeout=15)
+    if resp.is_error:
+        _raise_api_error(resp)
+    return _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+
+
+def set_uid_apps(
+    uid_string: str = "",
+    app_id: str = "",
+    enabled: bool | None = None,
+    apps: dict | None = None,
+    token: str = "",
+) -> dict:
+    """
+    POST /api/uid/apps
+    Bật hoặc tắt 1 app (appId + enabled) hoặc nhiều app cùng lúc (apps: {...}) cho UID thuộc CTV.
+    """
+    uid_clean = str(uid_string or "").strip()
+    tok_clean = str(token or "").strip()
+    payload: dict = {}
+    if uid_clean:
+        payload["uidString"] = uid_clean
+    elif tok_clean:
+        payload["token"] = tok_clean
+    else:
+        raise ValueError("Thiếu uidString hoặc token DNS V2.")
+
+    if isinstance(apps, dict) and apps:
+        cleaned_apps = {str(k).strip().lower(): bool(v) for k, v in apps.items() if str(k).strip()}
+        if not cleaned_apps:
+            raise ValueError("Danh sách apps không hợp lệ.")
+        payload["apps"] = cleaned_apps
+    elif app_id and str(app_id).strip() and enabled is not None:
+        payload["appId"] = str(app_id).strip().lower()
+        payload["enabled"] = bool(enabled)
+    else:
+        raise ValueError("Thiếu appId/enabled hoặc danh sách apps cần cập nhật.")
+
+    url = f"{API_BASE_URL}/api/uid/apps"
+    resp = _client.post(url, json=payload, headers=_headers(), timeout=15)
+    if resp.is_error:
+        _raise_api_error(resp)
+    return _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+
+
 _uids_cache = []
 _uids_cache_time = 0.0
 

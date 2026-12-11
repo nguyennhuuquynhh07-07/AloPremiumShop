@@ -2460,6 +2460,27 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"ok": False, "error": "Không tải được profile V2 từ máy chủ CTV"})
             return
 
+        # API Admin: Xem trạng thái Bật/Tắt từng App của UID (GET /api/uid/apps)
+        if path == "/api/admin/uid/apps":
+            if not self._require_permission("api_ops", params=params):
+                return
+            uid_q = (params.get("uidString", [""])[0] or params.get("uid", [""])[0]).strip()
+            if uid_q == "---":
+                uid_q = ""
+            tok_q = params.get("token", [""])[0].strip()
+            try:
+                res = api.get_uid_apps(uid_string=uid_q, token=tok_q)
+                self._send_json(200, {
+                    "ok": True,
+                    "uidString": res.get("uidString") or uid_q,
+                    "apps": res.get("apps", []),
+                    "data": res.get("raw", {}),
+                })
+            except Exception as e_app:
+                sc = getattr(e_app, "status_code", None)
+                self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
+            return
+
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
         if path == "/api/admin/ctv/overview":
             if not self._require_permission("api_ops", params=params):
@@ -3572,6 +3593,57 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 })
                 return
             self._send_json(400, {"ok": False, "error": "Hành động không hợp lệ"})
+            return
+
+        # API Admin: Bật / Tắt từng App hoặc hàng loạt App cho UID (POST /api/uid/apps)
+        if path == "/api/admin/uid/apps":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            uid_str = str(body.get("uidString") or body.get("uid") or "").strip()
+            if uid_str == "---":
+                uid_str = ""
+            tok_str = str(body.get("token") or "").strip()
+            app_id = str(body.get("appId") or body.get("app_id") or "").strip()
+            apps_map = body.get("apps") if isinstance(body.get("apps"), dict) else None
+            raw_enabled = body.get("enabled") if "enabled" in body else None
+            if raw_enabled is None:
+                enabled_bool = None
+            elif isinstance(raw_enabled, str):
+                enabled_bool = raw_enabled.strip().lower() not in ("false", "0", "no", "off", "")
+            else:
+                enabled_bool = bool(raw_enabled)
+
+            try:
+                res = api.set_uid_apps(
+                    uid_string=uid_str,
+                    app_id=app_id,
+                    enabled=enabled_bool,
+                    apps=apps_map,
+                    token=tok_str,
+                )
+                self._audit_admin(
+                    "uid_toggle_apps",
+                    "api_ops",
+                    uid_str or tok_str,
+                    {"appId": app_id, "enabled": enabled_bool, "apps": apps_map},
+                )
+                self._send_json(200, {
+                    "ok": True,
+                    "uidString": res.get("uidString") or uid_str,
+                    "apps": res.get("apps", []),
+                    "data": res.get("raw", {}),
+                    "message": "Đã cập nhật trạng thái App trên DNS V2!",
+                })
+            except Exception as e_app:
+                self._audit_admin(
+                    "uid_toggle_apps",
+                    "api_ops",
+                    uid_str or tok_str,
+                    {"appId": app_id, "error": str(e_app)},
+                    result="error",
+                )
+                sc = getattr(e_app, "status_code", None)
+                self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
             return
 
         # API Admin: Duyệt đơn và kích hoạt tự động 1-chạm
