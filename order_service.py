@@ -29,6 +29,8 @@ from config import PRODUCTS, DNS_BASE_URL, DNS_SLUG
 logger = logging.getLogger(__name__)
 PAYMENT_WINDOW_SECONDS = 1200  # 20 phút giữ đơn chờ thanh toán
 AUTO_ACTIVATE_WINDOW_SECONDS = 1200  # 20 phút tự động kích hoạt trước khi tự từ chối
+_GRACE_WINDOW_SECONDS = 3600  # Chỉ quét nền nhẹ cho đơn vừa hủy/từ chối trong 1 giờ gần nhất
+_GRACE_POLL_INTERVAL = 30.0  # Chu kỳ quét nền cho đơn grace (giây) when không còn đơn đang chờ
 _processing_orders = set()
 _processing_lock = threading.Lock()
 _bank_fetch_lock = threading.Lock()
@@ -780,13 +782,18 @@ _BANK_CACHE = {
     "fingerprint": "",
     "live_ok": None,
     "last_error": "",
+    "last_http_status": None,
     "consecutive_errors": 0,
+    "next_retry_at": 0.0,
+    "last_attempt_at": 0.0,
+    "last_grace_poll_at": 0.0,
     "endpoint": "",
 }
 _BANK_ALERT_STATE = {
     "alerting": False,
     "last_alert_ts": 0.0,
     "last_error": "",
+    "last_handled_attempt_at": 0.0,
 }
 _BANK_ALERT_COOLDOWN_SEC = 1800.0
 _SCAN_STATE = {
@@ -830,6 +837,25 @@ def _resolve_thueapibank_endpoints(token: str) -> list[tuple[str, str]]:
             (f"{prefix}/historyapitpb/{token}", "/historyapitpb/***"),
         ]
     return [(f"{base_url}/{token}", "/historyapitpb/***")]
+
+
+def _calc_bank_backoff_seconds(consecutive_errors: int) -> float:
+    """Giãn nhịp gọi lại khi ThueAPIBank/TPBank đang lỗi để tránh spam khóa phiên."""
+    if consecutive_errors <= 0:
+        return 0.0
+    schedule = (5.0, 15.0, 30.0, 60.0)
+    return schedule[min(consecutive_errors - 1, len(schedule) - 1)]
+
+
+def _extract_thueapibank_error_msg(parsed_json) -> str:
+    if not isinstance(parsed_json, dict):
+        return ""
+    return str(
+        parsed_json.get("msg")
+        or parsed_json.get("message")
+        or parsed_json.get("error")
+        or ""
+    ).strip()
 
 
 def _extract_thueapibank_raw_list(parsed_json) -> tuple[bool, list]:
@@ -946,6 +972,9 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
         now = time.time()
         if not force_refresh and (now - _BANK_CACHE["timestamp"] < _BANK_CACHE_TTL):
             return _BANK_CACHE["transactions"]
+        if not force_refresh and _BANK_CACHE.get("live_ok") is False:
+            if now < float(_BANK_CACHE.get("next_retry_at") or 0.0):
+                return _BANK_CACHE.get("transactions", [])
 
         try:
             t_sec = float(db.get_system_settings().get("api_timeout_seconds", 8) or 8)
@@ -953,7 +982,9 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
         except Exception:
             t_sec = 8.0
 
+        _BANK_CACHE["last_attempt_at"] = time.time()
         last_err = ""
+        last_status = None
         for url, endpoint_label in endpoints:
             t0 = time.perf_counter()
             try:
@@ -966,6 +997,7 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     r = client.get(url)
 
                 ms = (time.perf_counter() - t0) * 1000.0
+                last_status = r.status_code
                 parsed_json = None
                 err_txt = ""
                 if r.status_code == 200:
@@ -982,14 +1014,7 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     else (False, [])
                 )
                 if r.status_code == 200 and not is_ok and not err_txt:
-                    api_msg = ""
-                    if isinstance(parsed_json, dict):
-                        api_msg = str(
-                            parsed_json.get("msg")
-                            or parsed_json.get("message")
-                            or parsed_json.get("error")
-                            or ""
-                        ).strip()
+                    api_msg = _extract_thueapibank_error_msg(parsed_json)
                     err_txt = api_msg or "Unexpected JSON schema from thueapibank.vn"
 
                 try:
@@ -1022,7 +1047,9 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
 
                     _BANK_CACHE["live_ok"] = True
                     _BANK_CACHE["last_error"] = ""
+                    _BANK_CACHE["last_http_status"] = r.status_code
                     _BANK_CACHE["consecutive_errors"] = 0
+                    _BANK_CACHE["next_retry_at"] = 0.0
                     _BANK_CACHE["endpoint"] = endpoint_label
 
                     if fp == _BANK_CACHE.get("fingerprint") and _BANK_CACHE.get("transactions"):
@@ -1045,8 +1072,19 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     _BANK_CACHE["fingerprint"] = fp
                     return normalized
                 last_err = err_txt
+                # Nếu server thueapibank.vn đã trả JSON báo lỗi nghiệp vụ rõ ràng (vd: lỗi TPBank HTTP 400, sai token/IP),
+                # không cần gọi lặp ngay V1 vì dùng chung phiên TPBank — tránh tăng gấp đôi tần suất spam.
+                st_val = str(parsed_json.get("status") or "").strip().lower() if isinstance(parsed_json, dict) else ""
+                if (
+                    r.status_code == 200
+                    and st_val
+                    and st_val not in ("success", "ok", "true", "200")
+                    and not any(k in err_txt.lower() for k in ("not found", "endpoint", "deprecated", "unsupported"))
+                ):
+                    break
             except Exception as e:
                 ms = (time.perf_counter() - t0) * 1000.0
+                last_status = None
                 last_err = str(e)
                 try:
                     import admin_security as adm_sec
@@ -1062,11 +1100,14 @@ def fetch_bank_transactions(force_refresh: bool = False) -> list:
                     adm_sec.update_bot_runtime(bank_last_error=last_err[:200])
                 except Exception:
                     pass
+        consec = int(_BANK_CACHE.get("consecutive_errors") or 0) + 1
         _BANK_CACHE["live_ok"] = False
         _BANK_CACHE["last_error"] = str(last_err or "Không thể kết nối ThueAPIBank API")[:240]
-        _BANK_CACHE["consecutive_errors"] = int(_BANK_CACHE.get("consecutive_errors") or 0) + 1
-        if last_err:
-            logger.warning(f"ThueAPIBank API issue: {last_err[:200]}")
+        _BANK_CACHE["last_http_status"] = last_status
+        _BANK_CACHE["consecutive_errors"] = consec
+        _BANK_CACHE["next_retry_at"] = time.time() + _calc_bank_backoff_seconds(consec)
+        if last_err and (force_refresh or consec in (1, 3) or consec % 10 == 0):
+            logger.warning(f"ThueAPIBank API issue (x{consec}): {last_err[:200]}")
         return _BANK_CACHE.get("transactions", [])
 
 
@@ -1141,6 +1182,7 @@ def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
         return res
     res = {
         "ok": False,
+        "http_status": _BANK_CACHE.get("last_http_status"),
         "latency_ms": round(ms, 1),
         "cached_tx_count": len(txs or []),
         "recent_transactions": sample,
@@ -1262,15 +1304,42 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
             logger.warning("Could not send buyer payment review alert for %s", order_id)
 
 
+def _order_created_ts(order: dict) -> float | None:
+    try:
+        return datetime.fromisoformat(str(order["created_at"]).replace("Z", "+00:00")).timestamp()
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
     """Quét giao dịch TPBank qua thueapibank.vn (ưu tiên lọc CRDT & bỏ qua khi maxAcentrysmo không đổi)."""
     with _bank_scan_lock:
         db.recover_order_payments()
         orders = db.get_orders()
-        candidates = [
+        now_ts = time.time()
+        active_unpaid = [
             order for order in orders.values()
-            if order and order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled", "rejected")
+            if order and order.get("status") in db.UNPAID_ORDER_STATUSES
         ]
+        if force_refresh:
+            candidates = [
+                order for order in orders.values()
+                if order and order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled", "rejected")
+            ]
+        else:
+            grace_candidates = [
+                order for order in orders.values()
+                if order
+                and order.get("status") in ("cancelled", "rejected")
+                and (_order_created_ts(order) or 0.0) >= (now_ts - _GRACE_WINDOW_SECONDS)
+            ]
+            if not active_unpaid:
+                if not grace_candidates:
+                    return []
+                if (now_ts - float(_BANK_CACHE.get("last_grace_poll_at") or 0.0)) < _GRACE_POLL_INTERVAL:
+                    return []
+                _BANK_CACHE["last_grace_poll_at"] = now_ts
+            candidates = active_unpaid + grace_candidates
         if not candidates:
             return []
 
@@ -1327,8 +1396,12 @@ async def notify_admin_bank_health_if_needed(bot) -> None:
     if not bot or not str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip():
         return
     live_ok = _BANK_CACHE.get("live_ok")
-    if live_ok is None:
+    last_attempt = float(_BANK_CACHE.get("last_attempt_at") or 0.0)
+    if live_ok is None or last_attempt <= 0.0:
         return
+    if last_attempt == float(_BANK_ALERT_STATE.get("last_handled_attempt_at") or 0.0):
+        return
+    _BANK_ALERT_STATE["last_handled_attempt_at"] = last_attempt
 
     now = time.time()
     consec = int(_BANK_CACHE.get("consecutive_errors") or 0)
@@ -1351,7 +1424,7 @@ async def notify_admin_bank_health_if_needed(bot) -> None:
                             "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                             f"• Lỗi từ ThueAPIBank.vn: <code>{err_safe}</code>\n"
                             "• Ảnh hưởng: Hệ thống <b>tạm thời không thể tự động kích hoạt</b> đơn khi khách chuyển khoản.\n"
-                            "• Cách xử lý: Đăng nhập lại <b>thueapibank.vn</b> để làm mới phiên/Token TPBank, đồng thời kiểm tra &amp; duyệt tay các đơn đang chờ bằng <code>/duyet</code> hoặc Web Admin."
+                            "• Cách xử lý: Đăng nhập lại <b>thueapibank.vn</b> để làm mới phiên/kết nối TPBank (nếu báo HTTP 400 hoặc hết phiên), kiểm tra IP Whitelist/Token bằng <code>/checkbank</code>, và duyệt tay đơn chờ qua <code>/duyet</code> hoặc Web Admin."
                         ),
                         parse_mode=ParseMode.HTML,
                     )

@@ -1928,7 +1928,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
             from order_service import payment_deadline, auto_activate_deadline, check_bank_payments
             auto_dl = auto_activate_deadline(order)
             if (
-                order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled")
+                (
+                    order.get("status") in (*db.UNPAID_ORDER_STATUSES, "cancelled")
+                    or (force_check and order.get("status") == "rejected")
+                )
                 and getattr(config, "THUEAPIBANK_TOKEN", "")
                 and (force_check or (auto_dl is not None and time.time() < auto_dl))
             ):

@@ -161,18 +161,18 @@ async def bank_worker(bot):
     """Vòng lặp chạy ngầm quét biến động số dư TPBank và tự động từ chối đơn quá hạn 20 phút"""
     logger.info("🚀 Luồng ThueAPIBank worker đã khởi động...")
     import order_service
-    cancel_counter = 0
+    cancel_counter = 5
     while True:
         interval = 2
         try:
-            cfg = db.get_system_settings()
-            interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 2) or 2)))
-            if cfg.get("payments_enabled", True):
-                await order_service.check_bank_payments(bot)
             cancel_counter += 1
             if cancel_counter >= 5:
                 cancel_counter = 0
                 await asyncio.to_thread(order_service.cancel_expired_pending_orders)
+            cfg = db.get_system_settings()
+            interval = max(2, min(120, int(cfg.get("bot_check_interval_sec", 2) or 2)))
+            if cfg.get("payments_enabled", True):
+                await order_service.check_bank_payments(bot)
         except Exception as e:
             adm_sec.update_bot_runtime(bank_last_error=str(e)[:200])
             logger.warning(f"Bank worker loop error: {e}")

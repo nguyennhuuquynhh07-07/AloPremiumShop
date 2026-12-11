@@ -158,35 +158,17 @@ def _probe_external_api(service: str) -> dict:
             }
 
     if svc == "bank":
-        token = str(getattr(config, "THUEAPIBANK_TOKEN", "") or "").strip()
-        if not token:
-            return {"service": "thueapibank_api", "name": "ThueAPIBank TPBank API", "ok": False, "status_code": None, "latency_ms": 0, "detail": "Chưa cấu hình THUEAPIBANK_TOKEN"}
-        base_url = str(getattr(config, "THUEAPIBANK_API_URL", "https://thueapibank.vn/historyapitpb") or "https://thueapibank.vn/historyapitpb").strip().rstrip("/")
-        try:
-            with httpx.Client(timeout=8.0) as client:
-                r = client.get(
-                    f"{base_url}/{token}",
-                    headers={"Accept": "application/json", "User-Agent": "AloPremiumAdmin/2.0"},
-                )
-            ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            j_probe = r.json() if r.status_code == 200 else {}
-            ok_probe = r.status_code == 200 and (
-                isinstance(j_probe.get("transactions"), list)
-                or isinstance(j_probe.get("transactionInfos"), list)
-            )
-            adm_sec.record_api_call(service="thueapibank_api", method="GET", endpoint="/historyapitpb/***", status_code=r.status_code, latency_ms=ms, ok=ok_probe, error="" if ok_probe else r.text[:120])
-            return {
-                "service": "thueapibank_api",
-                "name": "ThueAPIBank TPBank API",
-                "ok": ok_probe,
-                "status_code": r.status_code,
-                "latency_ms": ms,
-                "detail": "Kết nối TPBank qua ThueAPIBank ổn định (HTTP 200)" if ok_probe else f"HTTP {r.status_code}",
-            }
-        except Exception as e:
-            ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            adm_sec.record_api_call(service="thueapibank_api", method="GET", endpoint="/historyapitpb/***", status_code=None, latency_ms=ms, ok=False, error=str(e))
-            return {"service": "thueapibank_api", "name": "ThueAPIBank TPBank API", "ok": False, "status_code": None, "latency_ms": ms, "detail": str(e)[:200]}
+        from order_service import probe_bank_api_live
+        res = probe_bank_api_live(limit=1, include_ip=False)
+        ok_probe = bool(res.get("ok"))
+        return {
+            "service": "thueapibank_api",
+            "name": "ThueAPIBank TPBank API",
+            "ok": ok_probe,
+            "status_code": res.get("http_status"),
+            "latency_ms": float(res.get("latency_ms") or 0),
+            "detail": str(res.get("message") if ok_probe else res.get("error") or "Lỗi kết nối ThueAPIBank TPBank API")[:200],
+        }
 
     if svc == "telegram":
         bot_token = str(getattr(config, "BOT_TOKEN", "") or "").strip()
