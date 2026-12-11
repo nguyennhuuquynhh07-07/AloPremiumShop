@@ -1153,6 +1153,50 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "expires_at": expires_at,
         }
 
+    def _ensure_order_dns_v2(self, order: dict) -> tuple[str, str, str]:
+        """Lấy (official_dns_url, dns_v2_token, uid_for_profile) theo chuẩn DNS V2, tự tra cứu /api/uid/list nếu thiếu."""
+        prod_k = str(order.get("product") or "locket").lower()
+        svc_chk = "spotify" if prod_k == "spotify" else "locket"
+        uid_for_profile = str(
+            order.get("spotify_uid") if prod_k == "spotify"
+            else (order.get("locket_uid") or order.get("upstream_uid") or order.get("uid") or order.get("locket_username") or order.get("account_target") or order.get("display_name") or "")
+        ).strip().lstrip("@")
+        if " | " in uid_for_profile:
+            uid_for_profile = str(order.get("locket_uid") or order.get("locket_username") or order.get("account_target") or "").strip().lstrip("@")
+
+        tok = str(order.get("dns_v2_token") or "").strip()
+        raw_dns = str(order.get("dns_link") or "").strip()
+        if not tok and "/combo-profile/" in raw_dns:
+            m_tok = re.search(r"/combo-profile/([A-Za-z0-9_-]+)", raw_dns)
+            if m_tok:
+                tok = m_tok.group(1).strip()
+
+        if not tok and uid_for_profile:
+            try:
+                lookup_q = str(order.get("locket_username") or order.get("account_target") or uid_for_profile).strip().lstrip("@")
+                looked = api.lookup_dns_v2_for_customer(lookup_q or uid_for_profile, svc_chk)
+                if looked:
+                    if looked.get("uid"):
+                        uid_for_profile = str(looked["uid"]).strip()
+                    if looked.get("dns_v2_token"):
+                        tok = str(looked["dns_v2_token"]).strip()
+                    if looked.get("dns_v2_profile_url"):
+                        raw_dns = str(looked["dns_v2_profile_url"]).strip()
+                    oid = str(order.get("order_id") or "").strip()
+                    if oid and db.get_order(oid):
+                        upd = {}
+                        if tok:
+                            upd["dns_v2_token"] = tok
+                        if raw_dns and "/combo-profile/" in raw_dns:
+                            upd["dns_link"] = raw_dns
+                        if upd:
+                            db.update_order(oid, **upd)
+            except Exception:
+                pass
+
+        official_url = api.build_dns_v2_url(tok, raw_dns if "/combo-profile/" in raw_dns else "", fallback_url=raw_dns)
+        return official_url, tok, uid_for_profile
+
     def _upsert_ctv_lookup_order(
         self,
         ret_oid: str,
@@ -1163,11 +1207,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
         created_at: str | None,
         expires_at: str | None,
         avatar: str | None,
+        dns_v2_token: str = "",
+        dns_v2_url: str = "",
     ) -> dict:
         """Đồng bộ đơn CTV vào DB nội bộ khi tra cứu và trả về bản ghi hiển thị."""
         from order_service import _infer_plan_key_from_pkg, _resolve_synced_plan_pricing
         created_str = created_at or datetime.now().isoformat()
-        dns_str = f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
+        dns_str = api.build_dns_v2_url(dns_v2_token, dns_v2_url)
         inferred_plan = _infer_plan_key_from_pkg("", plan_name)
         est_price, est_coin = _resolve_synced_plan_pricing(product, inferred_plan)
         fields_ctv = {
@@ -1185,6 +1231,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "expires_at": expires_at,
             "avatar": avatar,
             "dns_link": dns_str,
+            "dns_v2_token": str(dns_v2_token or "").strip(),
             "source": "web_chu",
         }
         existing_od = db.get_order(ret_oid)
@@ -1208,7 +1255,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "avatar": masked_avatar,
             "expires_at": expires_at,
             "created_at": created_str,
-            "download_url": f"/api/download_profile?order_id={ret_oid}",
+            "dns_v2_token": str(dns_v2_token or "").strip(),
+            "dns_v2_url": dns_str if "/combo-profile/" in dns_str else None,
+            "download_url": f"/api/download_profile?order_id={ret_oid}&mode=file",
             "direct_safari_url": f"/api/download_profile?order_id={ret_oid}",
         }
 
@@ -1966,8 +2015,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             if is_locket_ai or is_filter_topup or is_caption_pack:
                 download_url = None
+                safari_url = None
+                v2_url = None
             else:
-                download_url = f"/api/download_profile?order_id={order_id}" if is_done else None
+                safari_url = f"/api/download_profile?order_id={order_id}" if is_done else None
+                download_url = f"/api/download_profile?order_id={order_id}&mode=file" if is_done else None
+                raw_dns_od = str(order.get("dns_link") or "").strip()
+                v2_url = raw_dns_od if (is_done and "/combo-profile/" in raw_dns_od) else None
 
             self._send_json(200, {
                 "ok": True,
@@ -1982,8 +2036,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "uid": order.get("uid"),
                 "display_name": order.get("display_name"),
                 "download_url": download_url,
-                "dns_link": download_url,
-                "direct_safari_url": download_url,
+                "dns_link": safari_url,
+                "direct_safari_url": safari_url,
+                "dns_v2_token": (order.get("dns_v2_token") or "") if is_done else "",
+                "dns_v2_url": v2_url,
                 "created_at": order.get("created_at"),
                 "is_locket_ai": is_locket_ai,
                 "is_caption_pack": is_caption_pack,
@@ -2020,17 +2076,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         if clean_u in u_list:
                             order = od
                             break
-                # Fallback: kiểm tra trực tiếp trên máy chủ API CTV (chỉ cho tài khoản của chính shop)
+                # Fallback: kiểm tra trực tiếp trên máy chủ API CTV (/api/uid/check + /api/uid/list)
                 if not order and len(clean_u) >= 3:
                     try:
                         ctv_info = api.check_uid_details(clean_u, "locket")
                         dt = ctv_info.get("data", {}) if isinstance(ctv_info, dict) else {}
                         if (dt.get("active") is True or dt.get("status") == "ACTIVE") and (dt.get("isMine") is True):
+                            looked_v2 = api.lookup_dns_v2_for_customer(clean_u, dt.get("service") or "locket")
                             order = {
                                 "order_id": f"CTV_{clean_u.upper()}",
                                 "product": dt.get("service") or "locket",
                                 "display_name": dt.get("username") or clean_u,
-                                "uid": dt.get("uid") or clean_u,
+                                "uid": (looked_v2 or {}).get("uid") or dt.get("uid") or clean_u,
+                                "dns_v2_token": (looked_v2 or {}).get("dns_v2_token") or "",
+                                "dns_link": (looked_v2 or {}).get("dns_v2_profile_url") or "",
                                 "status": "done"
                             }
                     except Exception:
@@ -2052,16 +2111,30 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 })
                 return
 
-            if product_key in ("combo", "locket_spotify"):
-                combo_dns = order.get("dns_link") or f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
-                self.send_response(302)
-                self.send_header("Location", combo_dns)
-                self._send_cors_headers()
-                self.end_headers()
-                return
+            official_dns_url, dns_v2_tok, uid_for_profile = self._ensure_order_dns_v2(order)
+            want_file = (
+                params.get("mode", [""])[0].strip().lower() == "file"
+                or params.get("download", [""])[0].strip() == "1"
+                or path.endswith(".mobileconfig")
+            )
+            if want_file:
+                profile_bytes = api.download_profile_v2(uid=uid_for_profile, token=dns_v2_tok)
+                if profile_bytes:
+                    safe_name = re.sub(
+                        r"[^A-Za-z0-9._-]+",
+                        "_",
+                        str(order.get("display_name") or order.get("uid") or order.get("order_id") or "VIP"),
+                    ).strip("_") or "VIP"
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/x-apple-aspen-config")
+                    self.send_header("Content-Disposition", f'attachment; filename="AloPremiumShop_{safe_name}.mobileconfig"')
+                    self.send_header("Content-Length", str(len(profile_bytes)))
+                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+                    self._send_cors_headers()
+                    self.end_headers()
+                    self.wfile.write(profile_bytes)
+                    return
 
-            # Chuyển hướng trực tiếp về hồ sơ chính chủ AloPremiumShop trên server CTV cho Locket và Spotify
-            official_dns_url = order.get("dns_link") or f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
             self.send_response(302)
             self.send_header("Location", official_dns_url)
             self._send_cors_headers()
@@ -2113,8 +2186,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         exact_safari = None
                         exact_dl = None
                     else:
-                        exact_dl = f"/api/download_profile?order_id={oid}" if is_done else None
-                        exact_safari = exact_dl
+                        exact_safari = f"/api/download_profile?order_id={oid}" if is_done else None
+                        exact_dl = f"/api/download_profile?order_id={oid}&mode=file" if is_done else None
 
                     exp_val = od.get("expires_at")
                     if is_done and not exp_val and prod_k in ("locket", "spotify", "combo", "locket_spotify"):
@@ -2144,6 +2217,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "avatar": _proxy_media_url(od.get("avatar")),
                         "created_at": od.get("created_at"),
                         "expires_at": exp_val,
+                        "dns_v2_token": (od.get("dns_v2_token") or "") if is_done else "",
+                        "dns_v2_url": od.get("dns_link") if (is_done and "/combo-profile/" in str(od.get("dns_link") or "")) else None,
                         "download_url": exact_dl,
                         "direct_safari_url": exact_safari,
                         "dns_link": exact_safari,
@@ -2153,34 +2228,64 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             # Nếu chưa thấy trong database local nhưng tài khoản đã kích hoạt trên máy chủ API CTV (web chủ)
             if len(results) == 0 and len(q_clean) >= 3:
-                # 1. Quét nhanh trong danh sách UIDs đã kích hoạt từ web chủ
-                try:
-                    uids = api.get_activated_uids()
-                    for it in uids:
-                        if it.get("isMine") is False:
-                            continue
-                        it_u = str(it.get("username", "")).lower().lstrip("@")
-                        it_uid = str(it.get("uidString", "")).lower()
-                        if q_clean == it_u or q_clean == it_uid:
-                            pkg_it = it.get("package") or {}
-                            svc_it = it.get("service") or "locket"
+                # 1. Tra cứu trực tiếp theo query qua GET /api/uid/list?q=... (lấy kèm dnsV2Token)
+                for svc in ("locket", "spotify"):
+                    try:
+                        matched_v2 = api.lookup_dns_v2_for_customer(q_clean, svc)
+                        if matched_v2 and matched_v2.get("uid"):
+                            pkg_it = matched_v2.get("package") or {}
+                            it_uid = str(matched_v2.get("uid") or q_clean)
+                            it_u = str(matched_v2.get("username") or q_clean)
                             safe_suffix = (it_uid[:8] if len(it_uid) >= 8 else it_u[:8]).upper()
                             oid_it = f"CTV_{safe_suffix}"
                             results.append(self._upsert_ctv_lookup_order(
                                 ret_oid=oid_it,
-                                product=svc_it,
+                                product=svc,
                                 plan_name=pkg_it.get("name") or "VIP",
-                                ret_user=it.get("username") or it_u or q_clean,
-                                ret_uid=it.get("uidString") or q_clean,
-                                created_at=it.get("createdAt"),
-                                expires_at=it.get("expiresAt"),
-                                avatar=it.get("avatarUrl"),
+                                ret_user=it_u,
+                                ret_uid=it_uid,
+                                created_at=None,
+                                expires_at=matched_v2.get("expires_at"),
+                                avatar=None,
+                                dns_v2_token=matched_v2.get("dns_v2_token") or "",
+                                dns_v2_url=matched_v2.get("dns_v2_profile_url") or "",
                             ))
                             break
-                except Exception as e_q_uids:
-                    logger.warning(f"Error checking active UIDs during lookup: {e_q_uids}")
+                    except Exception:
+                        pass
 
-                # 2. Nếu vẫn chưa có, gọi tra cứu chi tiết UID (cả Locket và Spotify)
+                # 2. Quét danh sách UIDs đã kích hoạt từ web chủ (cache/phân trang)
+                if len(results) == 0:
+                    try:
+                        uids = api.get_activated_uids()
+                        for it in uids:
+                            if it.get("isMine") is False:
+                                continue
+                            it_u = str(it.get("username", "")).lower().lstrip("@")
+                            it_uid = str(it.get("uidString", "")).lower()
+                            if q_clean == it_u or q_clean == it_uid:
+                                pkg_it = it.get("package") or {}
+                                svc_it = it.get("service") or "locket"
+                                v2_tok, v2_url = api.extract_dns_v2_from_response(it)
+                                safe_suffix = (it_uid[:8] if len(it_uid) >= 8 else it_u[:8]).upper()
+                                oid_it = f"CTV_{safe_suffix}"
+                                results.append(self._upsert_ctv_lookup_order(
+                                    ret_oid=oid_it,
+                                    product=svc_it,
+                                    plan_name=pkg_it.get("name") or "VIP",
+                                    ret_user=it.get("username") or it_u or q_clean,
+                                    ret_uid=it.get("uidString") or q_clean,
+                                    created_at=it.get("createdAt"),
+                                    expires_at=it.get("expiresAt"),
+                                    avatar=it.get("avatarUrl"),
+                                    dns_v2_token=v2_tok,
+                                    dns_v2_url=v2_url,
+                                ))
+                                break
+                    except Exception as e_q_uids:
+                        logger.warning(f"Error checking active UIDs during lookup: {e_q_uids}")
+
+                # 3. Nếu vẫn chưa có, gọi tra cứu chi tiết UID (cả Locket và Spotify)
                 if len(results) == 0:
                     for svc in ("locket", "spotify"):
                         try:
@@ -2190,6 +2295,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 pkg_info = dt.get("package") or {}
                                 ret_uid = dt.get("uid") or q_clean
                                 ret_user = dt.get("username") or q_clean
+                                v2_tok, v2_url = api.extract_dns_v2_from_response(dt)
                                 safe_suffix = (ret_uid[:8] if len(ret_uid) >= 8 else ret_user[:8]).upper()
                                 ret_oid = f"CTV_{safe_suffix}"
                                 results.append(self._upsert_ctv_lookup_order(
@@ -2201,6 +2307,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                     created_at=dt.get("createdAt"),
                                     expires_at=dt.get("expiresAt"),
                                     avatar=dt.get("avatarUrl"),
+                                    dns_v2_token=v2_tok,
+                                    dns_v2_url=v2_url,
                                 ))
                                 break
                         except Exception:
@@ -2290,7 +2398,38 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "codes": codes,
                 "activated_uids": activated_uids,
                 "api_base_url": config.API_BASE_URL,
+                "dns_combo_url": getattr(config, "DNS_COMBO_URL", ""),
             })
+            return
+
+        # API Admin: Tải file .mobileconfig V2 trực tiếp theo UID hoặc dnsV2Token (GET /api/profile/v2)
+        if path == "/api/admin/uid/profile_v2":
+            if not self._require_permission("api_ops", params=params):
+                return
+            uid_q = params.get("uid", [""])[0].strip()
+            tok_q = params.get("token", [""])[0].strip()
+            if not uid_q and not tok_q:
+                self._send_json(400, {"ok": False, "error": "Thiếu uid hoặc token DNS V2"})
+                return
+            profile_bytes = api.download_profile_v2(uid=uid_q, token=tok_q)
+            if profile_bytes:
+                safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", uid_q or tok_q).strip("_") or "V2"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-apple-aspen-config")
+                self.send_header("Content-Disposition", f'attachment; filename="AloPremiumShop_{safe_name}.mobileconfig"')
+                self.send_header("Content-Length", str(len(profile_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self._send_cors_headers()
+                self.end_headers()
+                self.wfile.write(profile_bytes)
+                return
+            if tok_q:
+                self.send_response(302)
+                self.send_header("Location", api.build_dns_v2_url(tok_q))
+                self._send_cors_headers()
+                self.end_headers()
+                return
+            self._send_json(404, {"ok": False, "error": "Không tải được profile V2 từ máy chủ CTV"})
             return
 
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
@@ -3208,14 +3347,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         service="spotify",
                         note=note or f"Admin manual combo Spotify for {sp_target}"
                     )
+                    lk_tok, lk_v2_url = api.extract_dns_v2_from_response(res_lk)
+                    sp_tok, sp_v2_url = api.extract_dns_v2_from_response(res_sp)
+                    v2_tok = lk_tok or sp_tok
+                    v2_url = lk_v2_url or sp_v2_url
                     self._audit_admin(
                         "manual_activate", "api_ops",
                         f"{lk_target}|{sp_target}",
-                        {"service": "combo", "packages": [lk_pkg, sp_pkg]},
+                        {"service": "combo", "packages": [lk_pkg, sp_pkg], "dns_v2_token": v2_tok},
                     )
                     self._send_json(200, {
                         "ok": True,
                         "data": {"locket": res_lk, "spotify": res_sp},
+                        "dns_v2_token": v2_tok,
+                        "dns_v2_profile_url": v2_url,
                         "message": f"Kích hoạt Combo ({lk_pkg} + {sp_pkg}) thành công cho Locket: {lk_target} & Spotify: {sp_target}!"
                     })
                 else:
@@ -3229,13 +3374,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         service=service,
                         note=note or f"Admin manual activation for {clean_target}"
                     )
+                    v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     self._audit_admin(
                         "manual_activate", "api_ops", clean_target,
-                        {"service": service, "package_code": package_code},
+                        {"service": service, "package_code": package_code, "dns_v2_token": v2_tok},
                     )
                     self._send_json(200, {
                         "ok": True,
                         "data": res,
+                        "dns_v2_token": v2_tok,
+                        "dns_v2_profile_url": v2_url,
                         "message": f"Kích hoạt thành công {clean_target} lên gói {package_code} ({service}) trên máy chủ!"
                     })
             except Exception as e:
@@ -3262,16 +3410,62 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     resolved = api.resolve_uid(target_raw, service, force_refresh=True)
                     dt = resolved.get("data", {}) if isinstance(resolved, dict) else {}
                     uid_final = dt.get("uid") or utils.clean_input(target_raw)
-                    res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial")
+                    res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
+                    v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     api.invalidate_uid_cache(uid_final, service)
-                    self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code})
-                    self._send_json(200, {"ok": True, "data": res, "message": f"Đã cấp Slot {service.upper()} ({pkg_code}) cho {uid_final}!"})
+                    self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code, "dns_v2_token": v2_tok})
+                    self._send_json(200, {
+                        "ok": True,
+                        "data": res,
+                        "dns_v2_token": v2_tok,
+                        "dns_v2_profile_url": v2_url,
+                        "message": f"Đã cấp Slot {service.upper()} ({pkg_code}) cho {uid_final}!",
+                    })
                 except Exception as e_tr:
                     self._send_json(400, {"ok": False, "error": str(e_tr)})
                 return
+            if act == "reactivate":
+                uid_str = str(body.get("uid_string") or body.get("uid") or target_raw).strip()
+                try:
+                    res = api.reactivate_uid(uid_str)
+                    self._audit_admin("uid_reactivate", "api_ops", uid_str, {"service": service})
+                    msg = (res.get("message") if isinstance(res, dict) else "") or f"Đã kích hoạt lại miễn phí UID {uid_str}!"
+                    self._send_json(200, {"ok": True, "data": res, "message": msg})
+                except Exception as e_ra:
+                    self._send_json(400, {"ok": False, "error": str(e_ra)})
+                return
+            if act == "delete_remote":
+                uid_str = str(body.get("uid_string") or "").strip()
+                uname_arg = str(body.get("username") or ("" if uid_str else target_raw)).strip().lstrip("@")
+                try:
+                    res = api.delete_uid(uid_string=uid_str, username=uname_arg, service=service)
+                    clean_t = (uname_arg or uid_str).lower().lstrip("@")
+                    removed = 0
+                    with db._db_lock:
+                        cur_orders = db.get_orders()
+                        to_del = [
+                            oid for oid, od in cur_orders.items()
+                            if str(oid).startswith("CTV_") and (
+                                clean_t in (
+                                    str(od.get("uid") or "").lower().lstrip("@"),
+                                    str(od.get("username") or "").lower().lstrip("@"),
+                                )
+                                or (uid_str and uid_str.lower() == str(od.get("uid") or "").lower())
+                            )
+                        ]
+                        for oid in to_del:
+                            cur_orders.pop(oid, None)
+                            removed += 1
+                        if removed:
+                            db.save_orders(cur_orders)
+                    self._audit_admin("uid_delete_remote", "api_ops", uid_str or uname_arg, {"service": service, "removed_local": removed})
+                    msg = (res.get("message") if isinstance(res, dict) else "") or f"Đã xóa UID {uid_str or uname_arg} trên máy chủ CTV (hoàn 100% Coin nếu trong vòng 60 phút từ lúc tạo)!"
+                    self._send_json(200, {"ok": True, "data": res, "removed_local": removed, "message": msg})
+                except Exception as e_del:
+                    self._send_json(400, {"ok": False, "error": str(e_del)})
+                return
             if act == "remove_local":
                 api.invalidate_uid_cache(target_raw, service)
-                orders_map = db.get_orders()
                 removed = 0
                 clean_t = target_raw.lower().lstrip("@")
                 with db._db_lock:
@@ -3292,7 +3486,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {
                     "ok": True,
                     "removed_local": removed,
-                    "message": "Đã làm mới cache & xóa bản ghi đồng bộ nội bộ. Lưu ý: API CTV web chủ không hỗ trợ xóa UID từ xa qua API.",
+                    "message": "Đã làm mới cache & xóa bản ghi đồng bộ nội bộ.",
                 })
                 return
             self._send_json(400, {"ok": False, "error": "Hành động không hợp lệ"})

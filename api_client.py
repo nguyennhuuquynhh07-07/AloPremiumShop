@@ -1,12 +1,14 @@
 """
-api_client.py – Gọi API locket.2707226.xyz
+api_client.py – Gọi API locket.2707226.xyz & DNS V2 (doh.2707226.xyz)
 Tích hợp bảng tra cứu và phân loại mã lỗi HTTP chuẩn:
   400, 401, 402, 403, 404, 409, 429
 """
 
+import re
 import threading
 import time
 import httpx
+import config
 from config import API_KEY, API_BASE_URL
 
 _raw_client = httpx.Client(
@@ -115,7 +117,7 @@ API_ERROR_CODES = {
     400: "Dữ liệu gửi lên không hợp lệ, UID/Username không tồn tại hoặc thiếu trường bắt buộc.",
     401: "Secret Key sai, đã bị đổi mới hoặc thiếu header Authorization: Bearer sk_...",
     402: "Số dư Coin CTV không đủ để thanh toán gói này. Cần nạp thêm Coin trên Dashboard.",
-    403: "Tài khoản CTV mới tạo chưa nạp đủ 150.000đ kích hoạt ban đầu.",
+    403: "Tài khoản CTV chưa kích hoạt 150K, không đủ Coin hoặc UID đang thuộc CTV khác.",
     404: "Gói cước hoặc UID không tồn tại trên hệ thống (hoặc gói đã bị ẩn).",
     409: "UID này đã được mua bởi CTV khác và vẫn đang còn hạn dùng.",
     413: "Dung lượng file tải lên vượt quá giới hạn cho phép (tối đa 20MB).",
@@ -162,16 +164,79 @@ def _raise_api_error(resp: httpx.Response) -> None:
 
 
 def _headers() -> dict:
-    return {
+    h = {
         "Authorization": f"Bearer {API_KEY}",
         "Content-Type": "application/json",
     }
+    pk = str(getattr(config, "PUBLIC_KEY", "") or "").strip()
+    if pk:
+        h["x-public-key"] = pk
+        h["x-secret-key"] = API_KEY
+    return h
 
 
 def _auth_only_headers() -> dict:
-    return {
+    h = {
         "Authorization": f"Bearer {API_KEY}",
     }
+    pk = str(getattr(config, "PUBLIC_KEY", "") or "").strip()
+    if pk:
+        h["x-public-key"] = pk
+        h["x-secret-key"] = API_KEY
+    return h
+
+
+def _dns_host_base() -> str:
+    """Lấy origin host DNS V2 (mặc định https://doh.2707226.xyz)."""
+    raw = str(getattr(config, "DNS_BASE_URL", "https://doh.2707226.xyz") or "https://doh.2707226.xyz").strip().rstrip("/")
+    m = re.match(r"^(https?://[^/]+)", raw, re.I)
+    return m.group(1) if m else "https://doh.2707226.xyz"
+
+
+def build_dns_v2_url(
+    dns_v2_token: str = "",
+    dns_v2_profile_url: str = "",
+    fallback_url: str = "",
+) -> str:
+    """Tạo link cấu hình DNS V2 theo chuẩn https://doh.2707226.xyz/combo-profile/<dnsV2Token> (hoặc fallback slug cũ)."""
+    url_raw = str(dns_v2_profile_url or "").strip()
+    if url_raw.startswith("https://") or url_raw.startswith("http://"):
+        return url_raw
+    tok = str(dns_v2_token or "").strip()
+    if tok:
+        return f"{_dns_host_base()}/combo-profile/{tok}"
+    if fallback_url:
+        return str(fallback_url).strip()
+    slug = str(getattr(config, "DNS_SLUG", "") or "").strip()
+    combo = str(getattr(config, "DNS_COMBO_URL", "") or "").strip()
+    if combo:
+        return combo
+    if slug:
+        return f"{_dns_host_base()}/{slug}"
+    return f"{_dns_host_base()}/alopremiumshop"
+
+
+def extract_dns_v2_from_response(res: dict | None) -> tuple[str, str]:
+    """Tách (dnsV2Token, dnsV2ProfileUrl) từ response /api/uid/create hoặc item /api/uid/list."""
+    if not isinstance(res, dict):
+        return "", ""
+    data = res.get("data") if isinstance(res.get("data"), dict) else res
+    uid_obj = data.get("uid") if isinstance(data.get("uid"), dict) else {}
+    tok = ""
+    prof_url = ""
+    for src in (data, uid_obj, res):
+        if not isinstance(src, dict):
+            continue
+        if not tok:
+            tok = str(src.get("dnsV2Token") or src.get("dns_v2_token") or "").strip()
+        if not prof_url:
+            prof_url = str(src.get("dnsV2ProfileUrl") or src.get("dns_v2_profile_url") or "").strip()
+    if not tok and prof_url:
+        m = re.search(r"/combo-profile/([A-Za-z0-9_-]+)", prof_url)
+        if m:
+            tok = m.group(1).strip()
+    resolved_url = build_dns_v2_url(tok, prof_url, fallback_url="") if (tok or prof_url) else ""
+    return tok, resolved_url
 
 
 # ─── CACHE 30S CHỐNG HTTP 429 & PARSE RESPONSE CHUẨN ─────────────────────────
@@ -181,6 +246,7 @@ _lookup_cache: dict[tuple[str, str, str], tuple[float, dict]] = {}
 _LOOKUP_CACHE_TTL = 30.0
 _ACCOUNT_CACHE_TTL = 30.0
 _account_info_cache: tuple[float, dict | None] = (0.0, None)
+_packages_map_cache: tuple[float, dict[str, dict]] = (0.0, {})
 
 
 def _get_cached_lookup(op: str, key: str, service: str = "", ttl: float = _LOOKUP_CACHE_TTL) -> dict | None:
@@ -229,8 +295,8 @@ def invalidate_uid_cache(identifier: str = "", service: str = "") -> None:
 
 
 def clear_all_caches() -> dict:
-    """Xóa toàn bộ bộ nhớ đệm API CTV (lookup 30s, account info, activated UIDs, frames, filters, symbols)."""
-    global _account_info_cache, _uids_cache, _uids_cache_time
+    """Xóa toàn bộ bộ nhớ đệm API CTV (lookup 30s, account info, packages, activated UIDs, frames, filters, symbols)."""
+    global _account_info_cache, _packages_map_cache, _uids_cache, _uids_cache_time
     global _frames_cache, _frames_cache_time
     global _filters_cache, _filters_cache_time
     global _symbols_all_cache, _symbols_cache_time
@@ -239,6 +305,7 @@ def clear_all_caches() -> dict:
         cleared_lookups = len(_lookup_cache)
         _lookup_cache.clear()
     _account_info_cache = (0.0, None)
+    _packages_map_cache = (0.0, {})
     _uids_cache = []
     _uids_cache_time = 0.0
     _frames_cache = None
@@ -303,7 +370,7 @@ def parse_uid_check_data(res: dict) -> dict:
 def get_account_info(force_refresh: bool = False) -> dict:
     """
     GET /api/keys/me (300 lần/giờ)
-    Tra cứu thông tin tài khoản CTV: username, email, balanceCoin, isActivated, role...
+    Tra cứu thông tin tài khoản CTV: username, email, coinBalance/balanceCoin, dnsSlug, dnsName, dnsDesc, isActivated, role...
     """
     global _account_info_cache
     now = time.time()
@@ -316,14 +383,26 @@ def get_account_info(force_refresh: bool = False) -> dict:
     if resp.is_error:
         _raise_api_error(resp)
     res = resp.json()
+    if isinstance(res, dict):
+        data = res.get("data") if isinstance(res.get("data"), dict) else res
+        if isinstance(data, dict):
+            coin_val = data.get("coinBalance")
+            if coin_val is None:
+                coin_val = data.get("balanceCoin", 0)
+            data["coinBalance"] = coin_val
+            data["balanceCoin"] = coin_val
+            slug_val = str(data.get("dnsSlug") or "").strip().strip("/")
+            if slug_val and re.fullmatch(r"[A-Za-z0-9._-]+", slug_val):
+                config.DNS_SLUG = slug_val
+                config.DNS_COMBO_URL = f"{_dns_host_base()}/{slug_val}"
     _account_info_cache = (time.time(), res)
     return res
 
 
 def get_packages(service: str = "all", include_filter: bool = True) -> dict:
     """
-    GET /api/packages?service=all|spotify|locket&includeFilter=true (Cache 5s ở upstream)
-    Lấy danh sách các gói cước và giá coin từ máy chủ (hỗ trợ cả gói nạp lượt Filter AI).
+    GET /api/packages?service=all|spotify|locket|filter&includeFilter=true (Cache 5s ở upstream)
+    Lấy danh sách các gói cước (id, code, name, priceCoin, durationDays) từ máy chủ.
     """
     url = f"{API_BASE_URL}/api/packages"
     params: dict = {"service": service}
@@ -333,6 +412,33 @@ def get_packages(service: str = "all", include_filter: bool = True) -> dict:
     if resp.is_error:
         _raise_api_error(resp)
     return resp.json()
+
+
+def get_package_map(force_refresh: bool = False) -> dict[str, dict]:
+    """Cache 60s ánh xạ mã gói (code.upper() & id) -> metadata gói cước (bao gồm packageId cho DNS V2)."""
+    global _packages_map_cache
+    now = time.time()
+    cached_ts, cached_map = _packages_map_cache
+    if not force_refresh and cached_map and (now - cached_ts < 60.0):
+        return cached_map
+    try:
+        res = get_packages("all", include_filter=True)
+        items = res.get("data") if isinstance(res, dict) else []
+        mapping: dict[str, dict] = {}
+        for p in (items or []):
+            if not isinstance(p, dict):
+                continue
+            code = str(p.get("code") or "").strip().upper()
+            pid = str(p.get("id") or "").strip()
+            if code:
+                mapping[code] = p
+            if pid:
+                mapping[pid] = p
+        if mapping:
+            _packages_map_cache = (now, mapping)
+        return mapping or cached_map
+    except Exception:
+        return cached_map
 
 
 def check_uid_details(username: str, service: str = "locket", force_refresh: bool = False) -> dict:
@@ -429,28 +535,232 @@ def locket_resolve(identifier: str, force_refresh: bool = False) -> dict:
 
 # ─── MUA GÓI / GIA HẠN (Trừ Coin CTV) ────────────────────────────────────────
 
-def create_subscription(uid: str, package_code: str, service: str, note: str = "Order from Telegram Bot") -> dict:
+def create_subscription(
+    uid: str,
+    package_code: str,
+    service: str,
+    note: str = "Order from Telegram Bot",
+    package_id: str = "",
+    uid_string: str = "",
+) -> dict:
     """
     POST /api/uid/create (300 lần/giờ)
-    Mua gói mới / Gia hạn (Trừ Coin CTV)
-    Body: { "username": "<uid>", "packageCode": "<code>", "service": "<service>", "note": "..." }
+    Mua gói mới / Gia hạn (Trừ Coin CTV) theo chuẩn Locket Gold CTV & DNS V2:
+    Hỗ trợ đồng thời uidString + packageId (V2) và username + packageCode + service (legacy).
+    Trả về data.dnsV2Token và data.dnsV2ProfileUrl nếu máy chủ cấp DNS V2.
     """
+    svc_clean = str(service or "locket").strip().lower()
+    pkg_code_clean = str(package_code or "").strip()
+    pkg_id_clean = str(package_id or "").strip()
+    if not pkg_id_clean and pkg_code_clean:
+        pkg_meta = get_package_map().get(pkg_code_clean.upper()) or {}
+        pkg_id_clean = str(pkg_meta.get("id") or "").strip()
+
+    uid_str_clean = str(uid_string or "").strip()
+    if not uid_str_clean and svc_clean == "locket" and uid:
+        try:
+            r_res = resolve_uid(uid, service="locket")
+            r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
+            if isinstance(r_dt, dict) and r_dt.get("uid"):
+                uid_str_clean = str(r_dt["uid"]).strip()
+        except Exception:
+            pass
+    if not uid_str_clean:
+        uid_str_clean = str(uid or "").strip()
+
+    payload = {
+        "username": uid,
+        "packageCode": pkg_code_clean,
+        "service": svc_clean,
+        "note": note,
+        "uidString": uid_str_clean,
+    }
+    if pkg_id_clean:
+        payload["packageId"] = pkg_id_clean
+
     url = f"{API_BASE_URL}/api/uid/create"
     resp = _client.post(
         url,
-        json={
-            "username": uid,
-            "packageCode": package_code,
-            "service": service,
-            "note": note,
-        },
+        json=payload,
         headers=_headers(),
         timeout=20,
     )
     if resp.is_error:
         _raise_api_error(resp)
     res = resp.json()
-    invalidate_uid_cache(uid, service)
+    tok, v2_url = extract_dns_v2_from_response(res)
+    if isinstance(res, dict):
+        data_box = res.get("data") if isinstance(res.get("data"), dict) else res
+        if isinstance(data_box, dict):
+            if tok and not data_box.get("dnsV2Token"):
+                data_box["dnsV2Token"] = tok
+            if v2_url and not data_box.get("dnsV2ProfileUrl"):
+                data_box["dnsV2ProfileUrl"] = v2_url
+    invalidate_uid_cache(uid, svc_clean)
+    if uid_str_clean and uid_str_clean != uid:
+        invalidate_uid_cache(uid_str_clean, svc_clean)
+    return res
+
+
+def search_uid_list(
+    query: str = "",
+    service: str = "locket",
+    page: int = 1,
+    page_size: int = 20,
+    force_refresh: bool = False,
+) -> list[dict]:
+    """
+    GET /api/uid/list?q=<username>&page=1&pageSize=20&service=locket|spotify
+    Tìm kiếm các UID thuộc quyền quản lý của CTV (bao gồm dnsV2Token để cấp lại link cài DNS V2).
+    """
+    q_clean = str(query or "").strip()
+    svc_clean = str(service or "locket").strip().lower()
+    if not force_refresh and q_clean and page == 1:
+        cached = _get_cached_lookup("uid_list_q", q_clean, svc_clean)
+        if cached is not None:
+            return cached.get("items", [])
+
+    url = f"{API_BASE_URL}/api/uid/list"
+    resp = _client.get(
+        url,
+        params={"q": q_clean, "page": page, "pageSize": page_size, "service": svc_clean},
+        headers=_headers(),
+        timeout=15,
+    )
+    if resp.is_error:
+        _raise_api_error(resp)
+    payload = resp.json() if hasattr(resp, "json") else {}
+    raw_items = payload.get("data", []) if isinstance(payload, dict) else []
+    items = [dict(it) for it in (raw_items or []) if isinstance(it, dict)]
+    if q_clean and page == 1:
+        _set_cached_lookup("uid_list_q", q_clean, {"items": items}, svc_clean)
+    return items
+
+
+def lookup_dns_v2_for_customer(
+    identifier: str,
+    service: str = "locket",
+    force_refresh: bool = False,
+) -> dict | None:
+    """
+    Tra cứu dnsV2Token & dnsV2ProfileUrl của khách qua GET /api/uid/list?q=<username>&service=<svc>.
+    Nếu tìm kiếm ban đầu không khớp, thử giải mã username -> UID rồi tra cứu lại.
+    """
+    raw_clean = str(identifier or "").strip().lstrip("@")
+    if len(raw_clean) < 2:
+        return None
+    svc_clean = str(service or "locket").strip().lower()
+    if svc_clean in ("combo", "locket_spotify"):
+        svc_clean = "locket"
+
+    queries = [raw_clean]
+    if svc_clean == "locket":
+        try:
+            r_res = resolve_uid(raw_clean, "locket")
+            r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
+            if isinstance(r_dt, dict):
+                resolved_u = str(r_dt.get("uid") or "").strip()
+                resolved_un = str(r_dt.get("username") or "").strip().lstrip("@")
+                if resolved_u and resolved_u not in queries:
+                    queries.append(resolved_u)
+                if resolved_un and resolved_un not in queries:
+                    queries.append(resolved_un)
+        except Exception:
+            pass
+
+    q_lowers = {q.lower() for q in queries}
+    for q in queries:
+        try:
+            items = search_uid_list(q, service=svc_clean, page=1, page_size=20, force_refresh=force_refresh)
+        except Exception:
+            continue
+        for it in items:
+            it_u = str(it.get("username") or "").strip().lstrip("@").lower()
+            it_uid = str(it.get("uidString") or it.get("uid") or "").strip().lower()
+            if it_u in q_lowers or it_uid in q_lowers or (len(items) == 1 and it_uid):
+                tok, v2_url = extract_dns_v2_from_response(it)
+                return {
+                    "uid": str(it.get("uidString") or it.get("uid") or "").strip(),
+                    "username": str(it.get("username") or raw_clean).strip(),
+                    "status": str(it.get("status") or "").strip(),
+                    "expires_at": it.get("expiresAt"),
+                    "package": it.get("package") or {},
+                    "dns_v2_token": tok,
+                    "dns_v2_profile_url": v2_url,
+                }
+    return None
+
+
+def download_profile_v2(uid: str = "", token: str = "") -> bytes | None:
+    """
+    Tải trực tiếp file Apple .mobileconfig (CTV-branded) theo tài liệu DNS V2:
+      1. GET /api/profile/v2?uid=<uid> (Auth CTV)
+      2. GET /api/profile/v2?token=<dnsV2Token> (Auth CTV)
+      3. GET https://doh.2707226.xyz/combo-profile/<dnsV2Token> (Public link)
+      4. POST /api/profile/custom {"uid": "<uid>"} (Legacy fallback)
+    """
+    uid_clean = str(uid or "").strip()
+    tok_clean = str(token or "").strip()
+
+    candidates: list[tuple[str, str, dict | None, dict | None, dict | None]] = []
+    if uid_clean:
+        candidates.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"uid": uid_clean}, None, _auth_only_headers()))
+    if tok_clean:
+        candidates.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"token": tok_clean}, None, _auth_only_headers()))
+        candidates.append(("GET", build_dns_v2_url(tok_clean), None, None, None))
+    if uid_clean:
+        candidates.append(("POST", f"{API_BASE_URL}/api/profile/custom", None, {"uid": uid_clean}, _headers()))
+
+    for method, url, req_params, req_json, req_headers in candidates:
+        try:
+            resp = _client.get(url, params=req_params, headers=req_headers or {}, timeout=12) if method == "GET" else _client.post(url, json=req_json, headers=req_headers or {}, timeout=12)
+            if resp.is_success and b"PayloadContent" in resp.content:
+                return resp.content
+        except Exception:
+            continue
+    return None
+
+
+def delete_uid(uid_string: str = "", username: str = "", service: str = "locket") -> dict:
+    """
+    POST /api/uid/delete
+    Xóa / Hủy gói UID thuộc CTV (Chính sách: hoàn 100% Coin nếu xóa trong vòng 60 phút kể từ lúc tạo).
+    """
+    global _account_info_cache
+    uid_clean = str(uid_string or "").strip()
+    uname_clean = str(username or "").strip().lstrip("@")
+    svc_clean = str(service or "locket").strip().lower()
+    if uid_clean:
+        payload = {"uidString": uid_clean}
+    elif uname_clean:
+        payload = {"username": uname_clean, "service": svc_clean}
+    else:
+        raise ValueError("Thiếu uidString hoặc username để xóa UID.")
+
+    url = f"{API_BASE_URL}/api/uid/delete"
+    resp = _client.post(url, json=payload, headers=_headers(), timeout=15)
+    if resp.is_error:
+        _raise_api_error(resp)
+    res = resp.json()
+    invalidate_uid_cache(uid_clean or uname_clean, svc_clean)
+    _account_info_cache = (0.0, None)
+    return res
+
+
+def reactivate_uid(uid_string: str) -> dict:
+    """
+    POST /api/uid/reactivate
+    Kích hoạt lại miễn phí UID đang ở trạng thái SLEEPING và còn hạn sử dụng (expiresAt > now).
+    """
+    uid_clean = str(uid_string or "").strip()
+    if not uid_clean:
+        raise ValueError("Thiếu uidString để kích hoạt lại.")
+    url = f"{API_BASE_URL}/api/uid/reactivate"
+    resp = _client.post(url, json={"uidString": uid_clean}, headers=_headers(), timeout=15)
+    if resp.is_error:
+        _raise_api_error(resp)
+    res = resp.json()
+    invalidate_uid_cache(uid_clean)
     return res
 
 

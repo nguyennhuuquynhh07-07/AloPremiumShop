@@ -37,13 +37,23 @@ _bank_fetch_lock = threading.Lock()
 _bank_scan_lock = threading.Lock()
 
 
-def _resolve_dns_url() -> str:
-    """Lấy URL DNS hồ sơ chính chủ từ cấu hình động."""
-    cur_base = str(getattr(config, "DNS_BASE_URL", DNS_BASE_URL) or "").strip()
-    cur_slug = str(getattr(config, "DNS_SLUG", DNS_SLUG) or "").strip()
-    if cur_base and cur_slug:
-        return f"{cur_base}/{cur_slug}"
-    return str(getattr(config, "DNS_COMBO_URL", "https://doh.2707226.xyz/alopremiumshop") or "https://doh.2707226.xyz/alopremiumshop").strip()
+def _resolve_dns_url(dns_v2_token: str = "", dns_v2_profile_url: str = "") -> str:
+    """Lấy URL DNS V2 cá nhân hóa (nếu có token/URL) hoặc URL DNS hồ sơ CTV mặc định."""
+    return api.build_dns_v2_url(dns_v2_token=dns_v2_token, dns_v2_profile_url=dns_v2_profile_url)
+
+
+def _resolve_and_attach_dns_v2(sub_res: dict | None, account: str, service: str) -> tuple[str, str]:
+    """Lấy (dnsV2Token, dnsV2ProfileUrl) từ kết quả kích hoạt hoặc tra cứu /api/uid/list."""
+    tok, v2_url = api.extract_dns_v2_from_response(sub_res)
+    if (not tok or not v2_url) and account:
+        try:
+            looked = api.lookup_dns_v2_for_customer(account, service, force_refresh=True)
+            if looked:
+                tok = tok or str(looked.get("dns_v2_token") or "").strip()
+                v2_url = v2_url or str(looked.get("dns_v2_profile_url") or "").strip()
+        except Exception:
+            pass
+    return tok, v2_url
 
 
 def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
@@ -358,6 +368,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             locket_ok = False
             last_lk_err = None
             lk_res = None
+            prefetched_lk_uid = str(order.get("locket_uid") or "").strip()
             for acc in candidate_accounts:
                 try:
                     lk_res = await asyncio.to_thread(
@@ -365,7 +376,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         uid=acc,
                         package_code=pkg_map["locket"],
                         service="locket",
-                        note=f"Combo {order_id} Locket"
+                        note=f"Combo {order_id} Locket",
+                        uid_string=prefetched_lk_uid,
                     )
                     locket_ok = True
                     target_account = acc
@@ -393,6 +405,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             spotify_ok = False
             last_sp_err = None
             sp_res = None
+            sp_target_ok = ""
             for sp_acc in sp_candidates:
                 try:
                     sp_res = await asyncio.to_thread(
@@ -400,9 +413,11 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         uid=sp_acc,
                         package_code=pkg_map["spotify"],
                         service="spotify",
-                        note=f"Combo {order_id} Spotify"
+                        note=f"Combo {order_id} Spotify",
+                        uid_string=sp_acc,
                     )
                     spotify_ok = True
+                    sp_target_ok = sp_acc
                     break
                 except Exception as e_sp:
                     last_sp_err = e_sp
@@ -413,13 +428,31 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 if not spotify_ok:
                     return False, str(last_lk_err or "Kích hoạt Combo thất bại")
 
+            lk_tok, lk_url = (
+                await asyncio.to_thread(_resolve_and_attach_dns_v2, lk_res, target_account, "locket")
+                if locket_ok else ("", "")
+            )
+            sp_tok, sp_url = (
+                await asyncio.to_thread(_resolve_and_attach_dns_v2, sp_res, sp_target_ok, "spotify")
+                if (spotify_ok and (not lk_url or not lk_tok)) else api.extract_dns_v2_from_response(sp_res)
+            )
+            final_lk_url = lk_url or sp_url or dns_base
+            final_sp_url = sp_url or lk_url or dns_base
+            final_v2_tok = lk_tok or sp_tok
+
             combo_update = {
                 "status": "done",
                 "done_at": datetime.now().isoformat(),
-                "dns_link": dns_base,
-                "dns_link_locket": dns_base,
-                "dns_link_spotify": dns_base,
+                "dns_link": final_lk_url,
+                "dns_link_locket": final_lk_url,
+                "dns_link_spotify": final_sp_url,
             }
+            if final_v2_tok:
+                combo_update["dns_v2_token"] = final_v2_tok
+            if lk_tok:
+                combo_update["dns_v2_token_locket"] = lk_tok
+            if sp_tok:
+                combo_update["dns_v2_token_spotify"] = sp_tok
             total_coin = 0
             for sub_res, sub_key in ((lk_res, "locket"), (sp_res, "spotify")):
                 if not isinstance(sub_res, dict):
@@ -457,6 +490,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             act_success = False
             last_err = None
             result = None
+            prefetched_single_uid = str(order.get("locket_uid") or "").strip() if pv.get("service") == "locket" else ""
             for acc in candidate_accounts:
                 try:
                     result = await asyncio.to_thread(
@@ -464,7 +498,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         uid=acc,
                         package_code=plnv["packageCode"],
                         service=pv["service"],
-                        note=f"Order {order_id} via {order.get('source', 'Bot/Web')}"
+                        note=f"Order {order_id} via {order.get('source', 'Bot/Web')}",
+                        uid_string=prefetched_single_uid,
                     )
                     act_success = True
                     target_account = acc
@@ -481,11 +516,15 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             if not act_success:
                 return False, str(last_err or "Kích hoạt thất bại")
 
+            v2_tok, v2_url = await asyncio.to_thread(_resolve_and_attach_dns_v2, result, target_account, pv["service"])
+            dns_link = v2_url or _resolve_dns_url()
             single_update = {
                 "status": "done",
                 "done_at": datetime.now().isoformat(),
                 "dns_link": dns_link,
             }
+            if v2_tok:
+                single_update["dns_v2_token"] = v2_tok
             if isinstance(result, dict):
                 res_data = result.get("data") if isinstance(result.get("data"), dict) else result
                 u_obj = res_data.get("uid") if isinstance(res_data.get("uid"), dict) else {}
@@ -503,6 +542,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             db.update_order(order_id, **single_update)
 
         order = db.get_order(order_id) or order
+        dns_link = order.get("dns_link") or dns_link
         db.record_sale(product_key, plan_key, order["price"])
 
         # Trừ lượt mã giảm giá chỉ khi thanh toán & kích hoạt thành công (chống spam đốt mã)
@@ -616,9 +656,10 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     logger.error(f"Error sending Filter Topup delivery: {e_ft_send}")
 
             elif product_key in ("combo", "locket_spotify"):
-                dns_base = _resolve_dns_url()
+                dns_lk = order.get("dns_link_locket") or dns_link or _resolve_dns_url()
+                dns_sp = order.get("dns_link_spotify") or dns_lk
                 try:
-                    qr_combo = utils.generate_qr_code(dns_base)
+                    qr_combo = utils.generate_qr_code(dns_lk)
                     await bot.send_photo(
                         chat_id=order["user_id"],
                         photo=qr_combo,
@@ -641,7 +682,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         chat_id=order["user_id"],
                         text=success_text,
                         parse_mode=ParseMode.HTML,
-                        reply_markup=combo_success_kb(dns_base, dns_base)
+                        reply_markup=combo_success_kb(dns_lk, dns_sp)
                     )
                 except Exception as e:
                     logger.error(f"Error sending Combo Duo delivery: {e}")
@@ -1759,7 +1800,9 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
                     matched_oid = oid
                     break
 
-            dns_link = f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
+            dns_v2_tok, dns_v2_url = api_client.extract_dns_v2_from_response(item)
+            dns_link = dns_v2_url or f"{config.DNS_BASE_URL}/{config.DNS_SLUG}"
+            up_status = str(item.get("status") or "").strip()
             created_at = item.get("createdAt") or datetime.now().isoformat()
             expires_at = item.get("expiresAt")
             avatar_url = item.get("avatarUrl")
@@ -1772,8 +1815,13 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
             if matched_oid:
                 cur_od = orders[matched_oid]
                 cur_od["status"] = "done"
-                if not cur_od.get("dns_link"):
+                if dns_v2_tok:
+                    cur_od["dns_v2_token"] = dns_v2_tok
                     cur_od["dns_link"] = dns_link
+                elif not cur_od.get("dns_link"):
+                    cur_od["dns_link"] = dns_link
+                if up_status:
+                    cur_od["upstream_status"] = up_status
                 if expires_at:
                     cur_od["expires_at"] = expires_at
                 if avatar_url and not cur_od.get("avatar"):
@@ -1809,11 +1857,13 @@ def sync_upstream_orders(sync_specs: bool = True) -> int:
                     "price_estimated": True,
                     "ctv_cost_coin": est_coin,
                     "status": "done",
+                    "upstream_status": up_status or "ACTIVE",
                     "avatar": avatar_url,
                     "created_at": created_at,
                     "done_at": effective_done_at,
                     "expires_at": expires_at,
                     "dns_link": dns_link,
+                    "dns_v2_token": dns_v2_tok,
                     "source": "web_chu"
                 }
                 changes[new_oid] = orders[new_oid]

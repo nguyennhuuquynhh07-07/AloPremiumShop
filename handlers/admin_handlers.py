@@ -45,7 +45,7 @@ def build_admin_menu_text() -> tuple[str, int]:
     header = "⚙️ <b>BẢNG ĐIỀU KHIỂN QUẢN TRỊ VIÊN</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
     try:
         acc = api.get_account_info().get("data", {})
-        coin = acc.get("balanceCoin", 0)
+        coin = acc.get("coinBalance", acc.get("balanceCoin", 0))
         user = acc.get("username", "quynh28")
         is_act = acc.get("isActivated", True)
         act_note = "" if is_act else " | 🚨 <b>CHƯA KÍCH HOẠT CTV (403)</b>"
@@ -146,7 +146,7 @@ async def stats_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     coin_text = "N/A"
     try:
         acc = api.get_account_info().get("data", {})
-        coin_val = acc.get("balanceCoin", 0)
+        coin_val = acc.get("coinBalance", acc.get("balanceCoin", 0))
         coin_text = f"{coin_val:,.0f} Coin ({utils.fmt_price(coin_val * 1000)})"
     except Exception:
         pass
@@ -315,8 +315,10 @@ async def tokens_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         data = res.get("data", {})
         username = data.get("username", "quynh28")
         email = data.get("email", "")
-        coin = data.get("balanceCoin", 0)
+        coin = data.get("coinBalance", data.get("balanceCoin", 0))
         role = data.get("role", "CTV")
+        dns_slug = str(data.get("dnsSlug") or getattr(config, "DNS_SLUG", "") or "").strip()
+        dns_name = str(data.get("dnsName") or "").strip()
         is_act_bool = bool(data.get("isActivated"))
         is_act = "Đang kích hoạt ✅" if is_act_bool else "Chưa kích hoạt (HTTP 403 — cần nạp tối thiểu 150.000đ) ⚠️"
         vnd_equiv = coin * 1000
@@ -1413,8 +1415,11 @@ async def coin_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         res = api.get_account_info()
         data = res.get("data", res)
         username = data.get("username", "CTV")
-        balance = data.get("balanceCoin", 0)
+        balance = data.get("coinBalance", data.get("balanceCoin", 0))
         is_activated = data.get("isActivated", False)
+        dns_slug = str(data.get("dnsSlug") or getattr(config, "DNS_SLUG", "") or "").strip()
+        dns_name = str(data.get("dnsName") or "").strip()
+        dns_desc = str(data.get("dnsDesc") or "").strip()
         status_text = "🟢 Đã kích hoạt" if is_activated else "🔴 Chưa kích hoạt (HTTP 403)"
         warn_text = ""
         if not is_activated:
@@ -1422,12 +1427,18 @@ async def coin_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if float(balance or 0) < 15:
             warn_text += "\n⚠️ <b>Cảnh báo:</b> Số dư dưới 15 Coin, hãy nạp thêm Coin để tránh đơn hàng báo lỗi 402!"
 
+        dns_brand_line = ""
+        if dns_name or dns_slug:
+            dns_brand_line = f"\n🪪 <b>DNS Brand:</b> <code>{dns_name or 'CTV'}</code> (slug: <code>{dns_slug or '---'}</code>)"
+        if dns_desc:
+            dns_brand_line += f"\n📝 <b>Mô tả DNS:</b> <i>{dns_desc}</i>"
+
         text = (
             f"🪙 <b>THÔNG TIN TÀI KHOẢN CTV (locket.2707226.xyz)</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"👤 <b>Tên CTV:</b> <code>{username}</code>\n"
             f"💰 <b>Số dư Coin:</b> <b>{balance} Coin</b> ({utils.fmt_price(float(balance or 0) * 1000)})\n"
-            f"🛡️ <b>Trạng thái:</b> {status_text}\n"
+            f"🛡️ <b>Trạng thái:</b> {status_text}{dns_brand_line}\n"
             f"🌐 <b>API URL:</b> <code>{config.API_BASE_URL}</code>"
             f"{warn_text}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"

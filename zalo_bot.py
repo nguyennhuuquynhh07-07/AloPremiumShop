@@ -326,10 +326,20 @@ def _build_dns_lookup_reply(target_raw: str) -> tuple[str, str | None, str]:
         )
         return txt, _qr_image_url(dl_url), f"📷 Quét bằng Camera iPhone để cài DNS cho đơn {utils.format_bank_memo(od['order_id'])}"
 
-    # Fallback kiểm tra trực tiếp trên server CTV (isMine=True)
+    # Fallback kiểm tra trực tiếp trên server CTV (/api/uid/list -> /api/uid/check)
     for svc in ("locket", "spotify"):
         try:
             target = utils.extract_spotify_uid(target_raw) if svc == "spotify" else clean
+            looked = api_client.lookup_dns_v2_for_customer(target, svc)
+            if looked and looked.get("uid"):
+                dns_url = f"{_web_base()}/api/download_profile?username={urllib.parse.quote(clean)}"
+                txt = (
+                    f"📲 LINK CÀI ĐẶT DNS V2 CHO @{looked.get('username') or clean}\n"
+                    "━━━━━━━━━━━━━━━━━━━━\n"
+                    f"• Link Safari: {dns_url}\n"
+                    "📌 Mở link bằng trình duyệt Safari (hoặc quét QR bằng Camera iPhone), rồi vào Cài đặt cài hồ sơ & bật Tin cậy LocketGold."
+                )
+                return txt, _qr_image_url(dns_url), f"📷 Quét bằng Camera iPhone để cài DNS V2 cho @{clean}"
             res = api_client.check_uid_details(target, svc)
             dt = res.get("data", {}) if isinstance(res, dict) else {}
             if (dt.get("active") is True or dt.get("status") == "ACTIVE") and dt.get("isMine") is True:

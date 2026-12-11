@@ -264,34 +264,38 @@ def build_api_docs_text() -> str:
         "📖 <b>TÀI LIỆU TÍCH HỢP HỆ THỐNG API (CTV / DEV)</b>\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "🌐 <b>Base URL:</b> <code>https://locket.2707226.xyz</code>\n"
-        "🔑 <b>Authentication:</b> <code>Bearer &lt;YOUR_API_KEY&gt;</code>\n"
+        "🔗 <b>DNS V2 Host:</b> <code>https://doh.2707226.xyz</code>\n"
+        "🔑 <b>Authentication:</b> <code>Authorization: Bearer sk_...</code> (hoặc <code>x-public-key</code> + <code>x-secret-key</code>)\n"
         "Header: <code>Content-Type: application/json</code>\n\n"
-        "📌 <b>CÁC ENDPOINTS CHÍNH (16 ENDPOINTS):</b>\n\n"
-        "1️⃣ <b>Tài khoản CTV & Số dư Coin (300/giờ):</b>\n"
-        "• <code>GET /api/keys/me</code>\n\n"
-        "2️⃣ <b>Bảng giá gói cước (Cache 5s, Public):</b>\n"
-        "• <code>GET /api/packages?service=all|spotify|locket</code>\n\n"
-        "3️⃣ <b>Resolve Link/Username ra UID & Avatar (300/giờ):</b>\n"
-        "• <code>POST /api/uid/resolve</code>\n"
+        "📌 <b>CÁC ENDPOINTS CHÍNH (Locket Gold CTV &amp; DNS V2):</b>\n\n"
+        "1️⃣ <b>Tài khoản CTV, Coin &amp; DNS Brand (300/giờ):</b>\n"
+        "• <code>GET /api/keys/me</code> <i>(coinBalance/balanceCoin, dnsSlug, dnsName, dnsDesc)</i>\n\n"
+        "2️⃣ <b>Bảng giá gói cước &amp; Package ID (Cache 5s):</b>\n"
+        "• <code>GET /api/packages?service=locket|filter|all</code>\n\n"
+        "3️⃣ <b>Resolve Link/Username ra UID &amp; Avatar (300/giờ):</b>\n"
+        "• <code>POST /api/uid/resolve</code> (hoặc <code>GET /api/uid/resolve?identifier=...</code>)\n"
         "• Body: <code>{\"identifier\": \"...\", \"service\": \"locket|spotify\"}</code>\n\n"
-        "4️⃣ <b>Kiểm tra chi tiết gói & trạng thái UID (1200/giờ):</b>\n"
+        "4️⃣ <b>Kiểm tra chi tiết gói &amp; trạng thái UID (1200/giờ):</b>\n"
         "• <code>GET /api/uid/check?username=...&amp;service=locket|spotify</code>\n"
         "  ↳ <i>Trả về active, status, expiresAt, isMine, package</i>\n\n"
-        "5️⃣ <b>Kiểm tra Profile & Phiên IP Spotify (600/giờ):</b>\n"
-        "• <code>GET /api/spotify/check?uid=...</code>\n"
-        "  ↳ <i>Phiên nằm trong <code>data.spotify</code> (isBound, clientIp, deviceSig, lastSeenAt)</i>\n\n"
-        "6️⃣ <b>Mua gói / Gia hạn tự động (300/giờ):</b>\n"
+        "5️⃣ <b>Kiểm tra Profile &amp; Phiên IP Spotify (600/giờ):</b>\n"
+        "• <code>GET /api/spotify/check?uid=...</code>\n\n"
+        "6️⃣ <b>Mua gói / Gia hạn &amp; nhận DNS V2 Token (300/giờ):</b>\n"
         "• <code>POST /api/uid/create</code>\n"
-        "• Body: <code>{\"username\": \"UID\", \"packageCode\": \"LKG1Y\", \"service\": \"locket|spotify\"}</code>\n\n"
-        "7️⃣ <b>Giải phóng phiên IP Spotify tức thì (60/giờ):</b>\n"
-        "• <code>POST /api/spotify/reset</code>\n"
-        "• Body: <code>{\"uid\": \"spotify_uid\"}</code> <i>(Mặc định tự chuyển sau 20–25s)</i>\n\n"
-        "8️⃣ <b>Link tải cấu hình DNS riêng của CTV (Public):</b>\n"
-        "• <code>GET /:slug_ctv</code> <i>(doh.2707226.xyz/&lt;slug&gt;)</i>\n\n"
-        "9️⃣ <b>Locket Custom Studio (Frames, Captions, LUT Filters):</b>\n"
-        "• <code>GET|POST|DELETE /api/v1/ctv/frames</code> &amp; <code>/captions</code>\n"
-        "• <code>POST /api/v1/ctv/filters/toggle</code> (300/giờ)\n"
-        "• <code>POST /api/v1/ctv/filters/upload</code> (.cube tối đa 20MB, 60/giờ)\n"
+        "• Body: <code>{\"uidString\": \"&lt;uid&gt;\", \"packageId\": \"&lt;pkgId&gt;\"}</code>\n"
+        "  ↳ <i>Trả về <code>data.dnsV2Token</code> &amp; <code>data.dnsV2ProfileUrl</code></i>\n\n"
+        "7️⃣ <b>Tra cứu danh sách &amp; lấy lại Token DNS V2 từ Username:</b>\n"
+        "• <code>GET /api/uid/list?q=&lt;username&gt;&amp;service=locket</code>\n\n"
+        "8️⃣ <b>Tải cấu hình DNS V2 cá nhân (.mobileconfig):</b>\n"
+        "• <code>GET https://doh.2707226.xyz/combo-profile/&lt;dnsV2Token&gt;</code>\n"
+        "• Hoặc Auth: <code>GET /api/profile/v2?uid=&lt;uid&gt;</code> (Legacy: <code>/:slug_ctv</code>)\n\n"
+        "9️⃣ <b>Xóa / Hoàn Coin 60p &amp; Kích hoạt lại UID SLEEPING:</b>\n"
+        "• <code>POST /api/uid/delete</code> <i>(hoàn 100% Coin trong 60 phút đầu)</i>\n"
+        "• <code>POST /api/uid/reactivate</code> <i>(kích hoạt lại miễn phí nếu SLEEPING &amp; còn hạn)</i>\n"
+        "• <code>POST /api/spotify/reset</code> <i>(giải phóng IP Spotify tức thì)</i>\n\n"
+        "🔟 <b>Locket Custom Studio (Frames, Captions, SF Symbols, LUT):</b>\n"
+        "• <code>GET|POST|DELETE /api/v1/ctv/frames</code> &amp; <code>/captions</code> &amp; <code>/captions/symbols</code>\n"
+        "• <code>GET /api/v1/ctv/filters</code> · <code>/filters/toggle</code> · <code>/filters/upload</code>\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "💡 <i>Bấm nút bên dưới để xem <b>Bảng Tra Cứu Mã Lỗi HTTP</b> hoặc liên hệ hỗ trợ.</i>"
     )
@@ -483,15 +487,45 @@ async def cb_get_mobileconfig(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         dns_link = latest.get("vip_download_url") or latest.get("dns_link") or getattr(config, "VIP_DOWNLOAD_URL", "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1")
     else:
         dns_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+
     profile_bytes = None
-    try:
-        import httpx
-        async with httpx.AsyncClient(timeout=5) as client:
-            r_ctv = await client.get(dns_link)
-            if r_ctv.is_success and b"PayloadContent" in r_ctv.content:
-                profile_bytes = r_ctv.content
-    except Exception:
-        pass
+    dns_v2_tok = str(latest.get("dns_v2_token") or "").strip()
+    if prod_key != "locket_ai":
+        svc_lk = "spotify" if prod_key == "spotify" else "locket"
+        uid_for_v2 = str(
+            latest.get("spotify_uid") if prod_key == "spotify"
+            else (latest.get("locket_uid") or latest.get("upstream_uid") or latest.get("uid") or latest.get("locket_username") or latest.get("account_target") or "")
+        ).strip().lstrip("@")
+        if " | " in uid_for_v2:
+            uid_for_v2 = str(latest.get("locket_uid") or latest.get("locket_username") or latest.get("account_target") or "").strip().lstrip("@")
+        if not dns_v2_tok and uid_for_v2:
+            try:
+                looked = await asyncio.to_thread(api.lookup_dns_v2_for_customer, uid_for_v2, svc_lk)
+                if looked:
+                    if looked.get("uid"):
+                        uid_for_v2 = str(looked["uid"]).strip()
+                    if looked.get("dns_v2_token"):
+                        dns_v2_tok = str(looked["dns_v2_token"]).strip()
+                    if looked.get("dns_v2_profile_url"):
+                        dns_link = str(looked["dns_v2_profile_url"]).strip()
+                    if latest.get("order_id") and (dns_v2_tok or "/combo-profile/" in dns_link):
+                        db.update_order(latest["order_id"], dns_v2_token=dns_v2_tok, dns_link=dns_link)
+            except Exception:
+                pass
+        try:
+            profile_bytes = await asyncio.to_thread(api.download_profile_v2, uid_for_v2, dns_v2_tok)
+        except Exception:
+            profile_bytes = None
+
+    if not profile_bytes:
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=5) as client:
+                r_ctv = await client.get(dns_link)
+                if r_ctv.is_success and b"PayloadContent" in r_ctv.content:
+                    profile_bytes = r_ctv.content
+        except Exception:
+            pass
 
     if profile_bytes:
         import io

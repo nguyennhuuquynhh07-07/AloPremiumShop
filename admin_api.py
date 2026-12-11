@@ -138,13 +138,14 @@ def _probe_external_api(service: str) -> dict:
             acc = api.get_account_info(force_refresh=True)
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
             data = acc.get("data", {}) if isinstance(acc, dict) else {}
+            coin_amt = data.get("coinBalance") if data.get("coinBalance") is not None else data.get("balanceCoin", 0)
             return {
                 "service": "locket_api",
                 "name": "API CTV Locket / Spotify",
                 "ok": True,
                 "status_code": 200,
                 "latency_ms": ms,
-                "detail": f"CTV @{data.get('username', '---')} · Số dư {data.get('balanceCoin', 0)} Coin",
+                "detail": f"CTV @{data.get('username', '---')} · Số dư {coin_amt} Coin",
             }
         except Exception as e:
             ms = round((time.perf_counter() - t0) * 1000.0, 1)

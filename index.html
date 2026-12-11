@@ -6625,10 +6625,12 @@
 
                 const rawPaidSafari = (currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url || currentOrderData.dns_link)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`;
                 safariDnsUrl = rawPaidSafari.startsWith('/') ? (window.location.origin + rawPaidSafari) : rawPaidSafari;
+                const rawPaidFile = (currentOrderData && currentOrderData.download_url) || rawPaidSafari;
+                const fileDnsUrl = rawPaidFile.startsWith('/') ? (window.location.origin + rawPaidFile) : rawPaidFile;
                 const btnSafari = document.getElementById('comboSafariBtn');
                 const btnFile = document.getElementById('comboDownloadBtn_file');
                 if (btnSafari) btnSafari.href = safariDnsUrl;
-                if (btnFile) btnFile.href = safariDnsUrl;
+                if (btnFile) btnFile.href = fileDnsUrl;
 
                 if (guideTitle) guideTitle.innerHTML = '<span>👑</span> Hướng Dẫn Kích Hoạt Combo Duo VIP (Locket & Spotify):';
                 if (guideList) {
@@ -6654,8 +6656,10 @@
 
                 const rawPaidSingle = (currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url || currentOrderData.dns_link)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`;
                 safariDnsUrl = rawPaidSingle.startsWith('/') ? (window.location.origin + rawPaidSingle) : rawPaidSingle;
+                const rawPaidSingleFile = (currentOrderData && currentOrderData.download_url) || rawPaidSingle;
+                const fileSingleUrl = rawPaidSingleFile.startsWith('/') ? (window.location.origin + rawPaidSingleFile) : rawPaidSingleFile;
                 const btnDl = document.getElementById('modalDownloadBtn');
-                if (btnDl) btnDl.href = safariDnsUrl;
+                if (btnDl) btnDl.href = fileSingleUrl;
                 if (safariBtn) safariBtn.href = safariDnsUrl;
 
                 if (isSpotify) {
