@@ -2368,7 +2368,41 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return
 
         # API Admin: Lấy thông tin đồng bộ API CTV & Gói cước
-        if path == "/api/admin/api_info":
+        if path in ("/api/admin/api_info", "/api/admin/uid/search"):
+            def _normalize_uid_items(raw_items: list) -> list[dict]:
+                out = []
+                for it in (raw_items or []):
+                    if not isinstance(it, dict):
+                        continue
+                    itc = dict(it)
+                    av_raw = str(itc.get("avatarUrl") or itc.get("avatar") or "").strip()
+                    if av_raw:
+                        av_resolved = api._resolve_upstream_asset_url(av_raw)
+                        itc["avatarUrl"] = _proxy_media_url(av_resolved) or av_resolved
+                    v2_tok, v2_url = api.extract_dns_v2_from_response(itc)
+                    if v2_tok and not itc.get("dnsV2Token"):
+                        itc["dnsV2Token"] = v2_tok
+                    if v2_url and not itc.get("dnsV2ProfileUrl"):
+                        itc["dnsV2ProfileUrl"] = v2_url
+                    elif not itc.get("dnsV2ProfileUrl"):
+                        itc["dnsV2ProfileUrl"] = api.build_dns_v2_url(v2_tok, "")
+                    out.append(itc)
+                return out
+
+            if path == "/api/admin/uid/search":
+                if not self._require_permission("api_ops", params=params):
+                    return
+                q_val = params.get("q", [""])[0].strip()
+                svc_val = params.get("service", ["locket"])[0].strip().lower()
+                if svc_val not in ("locket", "spotify"):
+                    svc_val = "locket"
+                try:
+                    items = _normalize_uid_items(api.search_uid_list(q_val, service=svc_val, page=1, page_size=50, force_refresh=True))
+                    self._send_json(200, {"ok": True, "items": items, "total": len(items), "service": svc_val})
+                except Exception as e_s:
+                    self._send_json(400, {"ok": False, "error": str(e_s)})
+                return
+
             if not self._require_permission("api_ops", params=params):
                 return
             svc_filter = params.get("service", ["all"])[0].strip().lower()
@@ -2386,7 +2420,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             codes = list(db.get_codes().values())
             try:
-                activated_uids = api.get_activated_uids()
+                activated_uids = _normalize_uid_items(api.get_activated_uids())
             except Exception:
                 activated_uids = []
 
@@ -2400,21 +2434,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "api_base_url": config.API_BASE_URL,
                 "dns_combo_url": getattr(config, "DNS_COMBO_URL", ""),
             })
-            return
-
-        # API Admin: Tìm kiếm UID & dnsV2Token trực tiếp trên máy chủ CTV (GET /api/uid/list?q=...)
-        if path == "/api/admin/uid/search":
-            if not self._require_permission("api_ops", params=params):
-                return
-            q_val = params.get("q", [""])[0].strip()
-            svc_val = params.get("service", ["locket"])[0].strip().lower()
-            if svc_val not in ("locket", "spotify"):
-                svc_val = "locket"
-            try:
-                items = api.search_uid_list(q_val, service=svc_val, page=1, page_size=50, force_refresh=True)
-                self._send_json(200, {"ok": True, "items": items, "total": len(items), "service": svc_val})
-            except Exception as e_s:
-                self._send_json(400, {"ok": False, "error": str(e_s)})
             return
 
         # API Admin: Tải file .mobileconfig V2 trực tiếp theo UID hoặc dnsV2Token (GET /api/profile/v2)

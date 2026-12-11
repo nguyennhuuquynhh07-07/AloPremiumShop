@@ -1898,17 +1898,18 @@
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="bg-slate-950/90 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                                <th class="py-3 px-4">Tài Khoản / UID</th>
-                                <th class="py-3 px-4">Dịch Vụ</th>
-                                <th class="py-3 px-4">Gói</th>
+                                <th class="py-3 px-4">Khách</th>
+                                <th class="py-3 px-4">UID / V2 Token</th>
+                                <th class="py-3 px-4">Dịch Vụ &amp; Gói</th>
                                 <th class="py-3 px-4">Trạng Thái</th>
                                 <th class="py-3 px-4">Hết Hạn</th>
-                                <th class="py-3 px-4 text-right">Thao Tác</th>
+                                <th class="py-3 px-4">Ngày Tạo</th>
+                                <th class="py-3 px-4 text-right">Hành Động</th>
                             </tr>
                         </thead>
                         <tbody id="activatedUidsTableBody" class="divide-y divide-slate-800/60 font-medium">
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-500">Đang đồng bộ danh sách UID từ máy chủ API...</td>
+                                <td colspan="7" class="py-8 text-center text-slate-500">Đang đồng bộ danh sách UID từ máy chủ API...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -5091,50 +5092,76 @@
             }
             if (badge) badge.textContent = `${list.length} tài khoản`;
             if (!list.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Không có tài khoản UID nào phù hợp.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">Không có tài khoản UID nào phù hợp.</td></tr>';
                 return;
             }
+            const fmtIsoShort = (val) => {
+                if (!val) return '---';
+                const d = new Date(val);
+                if (!Number.isNaN(d.getTime())) {
+                    if (d.getFullYear() >= 2090) return 'Vĩnh viễn';
+                    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+                }
+                return String(val).substring(0, 16).replace('T', ' ');
+            };
             tbody.innerHTML = list.slice(0, 150).map(item => {
                 const rawUid = String(item.uidString || item.uid || '---');
                 const rawUname = String(item.username || rawUid);
                 const rawSvc = String(item.service || (String(item.packageCode || '').startsWith('SP') ? 'spotify' : 'locket')).toLowerCase();
                 const pkgCode = String(item.packageCode || (item.package && item.package.code) || '---');
+                const pkgName = String((item.package && item.package.name) || '');
                 const rawSt = String(item.status || '').toUpperCase();
                 const isAct = rawSt === 'ACTIVE' || item.active === true;
                 const isSleeping = rawSt === 'SLEEPING';
-                const expTxt = item.expiresAt ? String(item.expiresAt).substring(0, 16).replace('T', ' ') : 'Vĩnh viễn';
+                const expTxt = item.expiresAt ? fmtIsoShort(item.expiresAt) : 'Vĩnh viễn';
+                const createdTxt = fmtIsoShort(item.createdAt);
+                const avatarSrc = safeAdminUrl(item.avatarUrl || item.avatar || '', 'logo.png');
                 const v2Tok = String(item.dnsV2Token || '').trim();
-                const v2Url = v2Tok ? `https://doh.2707226.xyz/combo-profile/${encodeURIComponent(v2Tok)}` : '';
+                const v2Url = safeAdminUrl(item.dnsV2ProfileUrl || (v2Tok ? `https://doh.2707226.xyz/combo-profile/${encodeURIComponent(v2Tok)}` : ''), '');
                 const jsTarget = escapeAdminJsAttr(rawUname !== '---' ? rawUname : rawUid);
                 const jsUid = escapeAdminJsAttr(rawUid);
                 const jsTok = escapeAdminJsAttr(v2Tok);
+                const jsV2Url = escapeAdminJsAttr(v2Url);
                 const jsSvc = escapeAdminJsAttr(rawSvc === 'spotify' ? 'spotify' : 'locket');
                 return `
                     <tr class="hover:bg-slate-800/40 transition-colors">
                         <td class="py-2.5 px-4">
-                            <div class="font-bold text-white">@${escapeAdminHtml(rawUname)}</div>
-                            <div class="text-[10px] text-slate-400 font-mono truncate max-w-[170px]">${escapeAdminHtml(rawUid)}</div>
-                            ${v2Tok ? `<div class="text-[10px] text-cyan-400 font-mono truncate max-w-[170px]" title="${escapeAdminHtml(v2Url)}">V2: ${escapeAdminHtml(v2Tok)}</div>` : ''}
+                            <div class="flex items-center gap-2.5">
+                                <img src="${escapeAdminHtml(avatarSrc)}" alt="" class="w-8 h-8 rounded-full object-cover border border-slate-700 bg-slate-900 shrink-0" onerror="this.src='logo.png'">
+                                <span class="font-bold text-white">@${escapeAdminHtml(rawUname)}</span>
+                            </div>
                         </td>
-                        <td class="py-2.5 px-4 font-bold">${rawSvc === 'spotify' ? '🎵 Spotify' : '💛 Locket'}</td>
-                        <td class="py-2.5 px-4 font-mono text-amber-400 font-bold">${escapeAdminHtml(pkgCode)}</td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] text-slate-300 font-mono truncate max-w-[140px]" title="${escapeAdminHtml(rawUid)}">${escapeAdminHtml(rawUid)}</span>
+                                ${rawUid !== '---' ? `<button type="button" onclick="copyTextAdmin('${jsUid}', 'Đã copy UID!')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer shrink-0">Copy</button>` : ''}
+                            </div>
+                            ${v2Tok ? `<div class="text-[10px] text-cyan-400 font-mono truncate max-w-[170px] mt-0.5" title="${escapeAdminHtml(v2Url)}">V2: ${escapeAdminHtml(v2Tok)}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="font-bold text-white">${rawSvc === 'spotify' ? '🎵 Spotify' : '💛 Locket'}</div>
+                            <div class="text-[10px] font-mono text-amber-400 font-bold">${escapeAdminHtml(pkgCode)}${pkgName ? ' · ' + escapeAdminHtml(pkgName) : ''}</div>
+                        </td>
                         <td class="py-2.5 px-4">
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isAct ? 'bg-emerald-500/20 text-emerald-400' : (isSleeping ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400')}">
                                 ${escapeAdminHtml(item.status || (isAct ? 'ACTIVE' : 'INACTIVE'))}
                             </span>
                         </td>
-                        <td class="py-2.5 px-4 font-mono text-[11px] text-slate-300">${escapeAdminHtml(expTxt)}</td>
+                        <td class="py-2.5 px-4 font-mono text-[11px] text-slate-300 whitespace-nowrap">${escapeAdminHtml(expTxt)}</td>
+                        <td class="py-2.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">${escapeAdminHtml(createdTxt)}</td>
                         <td class="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">
-                            <button type="button" onclick="quickCheckFromUidTable('${jsTarget}', '${jsSvc}')"
-                                class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer">🔍 Kiểm</button>
                             <button type="button" onclick="downloadAdminV2Profile('${jsUid}', '${jsTok}', '${jsTarget}')"
-                                class="px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-[10px] font-bold cursor-pointer" title="Tải DNS V2 .mobileconfig">📥 V2</button>
+                                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-[10px] font-bold cursor-pointer" title="Tải DNS V2 .mobileconfig">📥 Tải DNS</button>
+                            ${v2Url ? `<button type="button" onclick="copyTextAdmin('${jsV2Url}', 'Đã copy Link DNS V2!')"
+                                class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 text-[10px] font-bold cursor-pointer" title="Copy Link cài DNS V2">🔗 Link DNS</button>` : ''}
                             ${isSleeping ? `<button type="button" onclick="reactivateUpstreamUid('${jsUid}', '${jsTarget}', '${jsSvc}')"
-                                class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold cursor-pointer" title="Kích hoạt lại miễn phí nếu SLEEPING còn hạn">⚡ Đánh thức</button>` : ''}
+                                class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold cursor-pointer" title="Kích hoạt lại miễn phí nếu SLEEPING còn hạn">⚡ Đánh thức</button>` : ''}
                             ${rawSvc === 'spotify' ? `<button type="button" onclick="adminResetSpotify('${jsUid}')"
-                                class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold cursor-pointer">🔄 Reset</button>` : ''}
+                                class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold cursor-pointer">🔄 Reset</button>` : ''}
+                            <button type="button" onclick="quickCheckFromUidTable('${jsTarget}', '${jsSvc}')"
+                                class="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-[10px] font-bold cursor-pointer">🔍 Kiểm</button>
                             <button type="button" onclick="deleteRemoteUidEntry('${jsUid}', '${jsTarget}', '${jsSvc}')"
-                                class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer" title="Xóa khỏi CTV & hoàn 100% Coin nếu trong 60 phút đầu (POST /api/uid/delete)">💸 Xóa API</button>
+                                class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer" title="Xóa khỏi CTV & hoàn 100% Coin nếu trong 60 phút đầu (POST /api/uid/delete)">🗑 Xóa</button>
                         </td>
                     </tr>
                 `;
