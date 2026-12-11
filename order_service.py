@@ -56,6 +56,83 @@ def _resolve_and_attach_dns_v2(sub_res: dict | None, account: str, service: str)
     return tok, v2_url
 
 
+def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str = "", exclude_order_id: str = "") -> tuple[bool, bool]:
+    """Kiểm tra khách đã từng mua gói App VIP (+20k) hoặc Spotify ở đơn trước chưa."""
+    needles = {
+        str(c or "").strip().lower().lstrip("@")
+        for c in (*(candidate_accounts or []), uid_str)
+        if str(c or "").strip()
+    }
+    if not needles:
+        return False, False
+    had_apps_addon = False
+    had_spotify = False
+    for od in (db.get_orders() or {}).values():
+        if not od or od.get("order_id") == exclude_order_id or od.get("status") != "done":
+            continue
+        od_keys = {
+            str(od.get(k) or "").strip().lower().lstrip("@")
+            for k in ("uid", "account_target", "display_name", "locket_uid", "upstream_uid")
+            if od.get(k)
+        }
+        if not (needles & od_keys):
+            continue
+        if od.get("has_apps_addon"):
+            had_apps_addon = True
+        if od.get("product") in ("spotify", "combo", "locket_spotify"):
+            had_spotify = True
+    return had_apps_addon, had_spotify
+
+
+async def _sync_uid_apps_for_order(
+    order_id: str,
+    order: dict,
+    product_key: str,
+    uid_str: str,
+    v2_tok: str,
+    candidate_accounts: list[str],
+) -> dict:
+    """Tự động đồng bộ trạng thái Bật/Tắt các App VIP (Wink, Duolingo, Spotify) lên DNS V2 sau kích hoạt."""
+    if product_key not in ("locket", "combo", "locket_spotify"):
+        return {}
+    target_uid = str(uid_str or order.get("locket_uid") or order.get("upstream_uid") or "").strip()
+    if not target_uid and not v2_tok and candidate_accounts:
+        try:
+            r_res = await asyncio.to_thread(api.locket_resolve, candidate_accounts[0])
+            r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else (r_res if isinstance(r_res, dict) else {})
+            if isinstance(r_dt, dict) and r_dt.get("uid"):
+                target_uid = str(r_dt["uid"]).strip()
+        except Exception:
+            pass
+    if not target_uid and not v2_tok:
+        return {"apps_addon_synced": False, "apps_sync_error": "Thiếu uidString hoặc token DNS V2"}
+
+    has_addon = bool(order.get("has_apps_addon"))
+    had_addon, had_spotify = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)
+    if has_addon:
+        desired_apps = {"locket": True, "wink": True, "duolingo": True, "spotify": True}
+    elif product_key in ("combo", "locket_spotify"):
+        desired_apps = {"locket": True, "spotify": True, "wink": had_addon, "duolingo": had_addon}
+    else:
+        desired_apps = {
+            "locket": True,
+            "wink": had_addon,
+            "duolingo": had_addon,
+            "spotify": bool(had_addon or had_spotify),
+        }
+
+    try:
+        await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
+        return {
+            "apps_addon_synced": True,
+            "apps_enabled": [k for k, v in desired_apps.items() if v],
+            "apps_sync_error": "",
+        }
+    except Exception as e_app:
+        logger.warning("Auto set_uid_apps failed for %s (%s): %s", order_id, target_uid or v2_tok, e_app)
+        return {"apps_addon_synced": False, "apps_sync_error": str(e_app)[:180]}
+
+
 def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
     """Lấy metadata (name, emoji, label, price) an toàn cho mọi loại đơn (bao gồm studio_caption, filter_topup)."""
     product_key = order.get("product", "")
@@ -475,6 +552,11 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 combo_update["ctv_cost_coin"] = total_coin
 
             db.update_order(order_id, **combo_update)
+            apps_sync_res = await _sync_uid_apps_for_order(
+                order_id, order, product_key, combo_update.get("locket_uid", ""), final_v2_tok, candidate_accounts
+            )
+            if apps_sync_res:
+                db.update_order(order_id, **apps_sync_res)
         else:
             pkg_code = str(plnv.get("packageCode") or "").strip().upper()
             is_test_3d = (plan_key == "test" or pkg_code in ("LKGT3D", "SPT"))
@@ -540,6 +622,12 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     single_update["ctv_cost_coin"] = o_obj.get("priceCoin")
 
             db.update_order(order_id, **single_update)
+            if pv.get("service") == "locket":
+                apps_sync_res = await _sync_uid_apps_for_order(
+                    order_id, order, product_key, single_update.get("locket_uid") or single_update.get("upstream_uid") or "", v2_tok, candidate_accounts
+                )
+                if apps_sync_res:
+                    db.update_order(order_id, **apps_sync_res)
 
         order = db.get_order(order_id) or order
         dns_link = order.get("dns_link") or dns_link
@@ -778,6 +866,10 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             coin_line = f"\n• Phí API: <b>{order.get('ctv_cost_coin')} Coin</b>" if order.get("ctv_cost_coin") is not None else ""
             exp_line = f"\n• Hết hạn: <code>{utils.fmt_datetime(order.get('expires_at'))}</code>" if order.get("expires_at") and not str(order.get("expires_at")).startswith("2099") else ""
             from html import escape as _html_esc
+            apps_line = ""
+            if order.get("has_apps_addon"):
+                apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
+                apps_line = f"\n• Combo App (+20k): <b>✨ Wink VIP + Duolingo + Spotify</b> ({apps_state})"
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(
@@ -788,7 +880,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                             f"• Gói: <b>{_html_esc(str(pv['name']))} ({_html_esc(str(plnv['label']))})</b>\n"
                             f"• Khách: {_html_esc(str(order.get('display_name') or ''))} (<code>@{_html_esc(str(order.get('uid') or ''))}</code>)\n"
                             f"• Nguồn: <b>{_html_esc(str(order.get('source', 'Telegram')).upper())}</b>\n"
-                            f"• Số tiền: <b>{utils.fmt_price(order['price'])}</b>{coin_line}{exp_line}"
+                            f"• Số tiền: <b>{utils.fmt_price(order['price'])}</b>{apps_line}{coin_line}{exp_line}"
                         ),
                         parse_mode=ParseMode.HTML
                     )

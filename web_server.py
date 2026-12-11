@@ -748,7 +748,7 @@ def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 6
 
 _RECENT_DISPATCHED_ALERTS = {}  # order_id -> (timestamp, price)
 
-def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name: str, identifier: str, price: int, orig_price: int, applied_code: str = "", discount_amount: int = 0):
+def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name: str, identifier: str, price: int, orig_price: int, applied_code: str = "", discount_amount: int = 0, has_apps_addon: bool = False):
     """Gửi thông báo đơn hàng mới từ Web sang Bot Telegram siêu tốc (< 0.2s, đa kênh dự phòng, chống spam tin nhắn trùng mã đơn)"""
     import time
     now = time.time()
@@ -773,11 +773,12 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
         else:
             price_line = f"• Số tiền: <b>{utils.fmt_price(price)}</b>"
 
+        addon_line = "\n• Kèm App VIP: <b>✨ Wink + Duolingo + Spotify (+20k)</b>" if has_apps_addon else ""
         msg_admin = (
             f"🛒 <b>[ĐƠN HÀNG WEB MỚI]</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-            f"• Dịch vụ: <b>{_html_esc(str(pv.get('name', 'Gói VIP')))} - {_html_esc(str(plnv.get('label', '')))}</b>\n"
+            f"• Dịch vụ: <b>{_html_esc(str(pv.get('name', 'Gói VIP')))} - {_html_esc(str(plnv.get('label', '')))}</b>{addon_line}\n"
             f"• Khách: {_html_esc(str(display_name or ''))} (<code>@{_html_esc(str(identifier or ''))}</code>)\n"
             f"{price_line}\n"
             f"• Đang chờ chuyển khoản VietQR..."
@@ -1729,6 +1730,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "products": visible_products,
                 "filter_topup_packs": getattr(config, "FILTER_TOPUP_PACKS", {}),
                 "caption_topup_packs": getattr(config, "CAPTION_TOPUP_PACKS", {}),
+                "apps_addon_price": int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000),
+                "apps_addon_label": getattr(config, "APPS_ADDON_LABEL", "Wink VIP + Duolingo + Spotify"),
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),
                 "free_enabled": db.is_free_tier_enabled(),
                 "banner": db.get_banner_config(),
@@ -2057,6 +2060,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "is_caption_pack": is_caption_pack,
                 "contact_admin": is_locket_ai or is_filter_topup,
                 "has_studio": has_studio,
+                "has_apps_addon": bool(order.get("has_apps_addon", False)),
+                "apps_addon_activated": bool(order.get("apps_addon_synced", False)) if order.get("has_apps_addon") else False,
+                "apps_enabled": order.get("apps_enabled", []) if is_done else [],
                 "studio_url": studio_url if is_done else None,
                 "vip_download_url": None,
                 "gift_coupon": order.get("gift_coupon") if is_done else None,
@@ -4971,7 +4977,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 pass
             pv = config.PRODUCTS.get(product, {})
             plnv = pv.get("plans", {}).get(plan, {})
-            orig_price = plnv.get("price", 160000)
+            has_apps_addon = bool(product == "locket" and body.get("has_apps_addon", False))
+            addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if has_apps_addon else 0
+            orig_price = plnv.get("price", 160000) + addon_price
 
             chk = utils.check_and_apply_coupon(code, orig_price, product=product, user_key=user_key)
             if chk.get("ok"):
@@ -5037,7 +5045,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     return
 
                 plnv = pv["plans"][plan]
-                price = plnv["price"]
+                has_apps_addon = bool(product == "locket" and body.get("has_apps_addon", False))
+                apps_addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if has_apps_addon else 0
+                price = plnv["price"] + apps_addon_price
                 orig_price = price
 
                 locket_uid_param = str(body.get("locket_uid") or "").strip()
@@ -5111,6 +5121,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 and od.get("source") == "web"
                                 and (od.get("spotify_uid") or "") == spotify_uid
                                 and (od.get("discount_code") or "") == applied_code
+                                and bool(od.get("has_apps_addon", False)) == has_apps_addon
                             ):
                                 pending_same_order = od
 
@@ -5138,6 +5149,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "plan": plan,
                         "product_name": pv["name"],
                         "plan_label": plnv["label"],
+                        "has_apps_addon": bool(pending_same_order.get("has_apps_addon", False)),
+                        "apps_addon_price": int(pending_same_order.get("apps_addon_price") or 0),
                         "is_reused": True,
                         "expires_at_ms": int(payment_deadline(pending_same_order) * 1000)
                     })
@@ -5159,6 +5172,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "discount_amount": discount_amount,
                     "original_price": orig_price,
                     "has_studio": has_studio,
+                    "has_apps_addon": has_apps_addon,
+                    "apps_addon_price": apps_addon_price,
+                    "apps_addon_apps": list(getattr(config, "APPS_ADDON_IDS", ("wink", "duolingo", "spotify"))) if has_apps_addon else [],
                 }
 
                 order = db.create_order(
@@ -5178,7 +5194,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 qr_url = _get_masked_vietqr_url(amount=price, add_info=order_memo)
 
                 # Gửi thông báo đến Admin qua Telegram Bot (siêu tốc <0.2s, đa kênh)
-                dispatch_admin_order_alert(order_id, pv, plnv, display_name, identifier, price, orig_price, applied_code, discount_amount)
+                dispatch_admin_order_alert(order_id, pv, plnv, display_name, identifier, price, orig_price, applied_code, discount_amount, has_apps_addon=has_apps_addon)
 
                 self._send_json(200, {
                     "ok": True,
@@ -5191,6 +5207,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "plan": plan,
                     "product_name": pv["name"],
                     "plan_label": plnv["label"],
+                    "has_apps_addon": has_apps_addon,
+                    "apps_addon_price": apps_addon_price,
                     "expires_at_ms": int(payment_deadline(order) * 1000),
                 })
                 return

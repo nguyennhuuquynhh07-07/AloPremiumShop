@@ -99,15 +99,17 @@ except (ImportError, AttributeError):
             reply_markup=kb
         )
 try:
-    from handlers.user_handlers import cb_ai_studio_opt, cb_buy_studio
+    from handlers.user_handlers import cb_ai_studio_opt, cb_buy_studio, cb_toggle_apps_addon
 except (ImportError, AttributeError):
     try:
         import user_handlers
         cb_ai_studio_opt = getattr(user_handlers, "cb_ai_studio_opt", None)
         cb_buy_studio = getattr(user_handlers, "cb_buy_studio", None)
+        cb_toggle_apps_addon = getattr(user_handlers, "cb_toggle_apps_addon", None)
     except Exception:
         cb_ai_studio_opt = None
         cb_buy_studio = None
+        cb_toggle_apps_addon = None
 
 if cb_ai_studio_opt is None:
     async def cb_ai_studio_opt(update, ctx):
@@ -118,6 +120,11 @@ if cb_buy_studio is None:
     async def cb_buy_studio(update, ctx):
         query = update.callback_query
         await query.answer("Hệ thống đang đồng bộ tính năng Studio, vui lòng thử lại sau giây lát!", show_alert=True)
+
+if cb_toggle_apps_addon is None:
+    async def cb_toggle_apps_addon(update, ctx):
+        query = update.callback_query
+        await query.answer("Hệ thống đang đồng bộ tùy chọn App VIP, vui lòng thử lại sau giây lát!", show_alert=True)
 
 from handlers.admin_handlers import (
     admin_cmd, cb_admin,
@@ -430,8 +437,9 @@ def main():
     app.add_handler(CallbackQueryHandler(cb_coupon,        pattern=r"^coupon:"))
     app.add_handler(CallbackQueryHandler(cb_coupon_info,   pattern=r"^coupon_info:"))
     app.add_handler(CallbackQueryHandler(cb_product,       pattern=r"^product:"))
-    app.add_handler(CallbackQueryHandler(cb_ai_studio_opt, pattern=r"^ai_studio_opt:"))
-    app.add_handler(CallbackQueryHandler(cb_buy_studio,    pattern=r"^buy_studio:"))
+    app.add_handler(CallbackQueryHandler(cb_ai_studio_opt,     pattern=r"^ai_studio_opt:"))
+    app.add_handler(CallbackQueryHandler(cb_buy_studio,        pattern=r"^buy_studio:"))
+    app.add_handler(CallbackQueryHandler(cb_toggle_apps_addon, pattern=r"^toggle_apps_addon:"))
     app.add_handler(CallbackQueryHandler(cb_paid,          pattern=r"^paid:"))
     app.add_handler(CallbackQueryHandler(cb_buy,           pattern=r"^buy:"))
     app.add_handler(CallbackQueryHandler(cb_cancel,        pattern=r"^cancel:"))

@@ -137,6 +137,9 @@ PRODUCTS = {
 VIP_DOWNLOAD_URL = "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1"
 STUDIO_CAPTION_BASE_URL = "https://locket.jayteam.click/caption.html?u="
 STUDIO_CAPTION_PRICE = 10000
+APPS_ADDON_PRICE = int(os.getenv("APPS_ADDON_PRICE", "20000") or 20000)
+APPS_ADDON_IDS = ("wink", "duolingo", "spotify")
+APPS_ADDON_LABEL = "Wink VIP + Duolingo + Spotify"
 FILTER_TOPUP_PACKS = {
     "20":  {"label": "Gói 20 Lượt Filter AI",  "turns": 20,  "price": 7000},
     "50":  {"label": "Gói 50 Lượt Filter AI",  "turns": 50,  "price": 17000},

@@ -1126,6 +1126,10 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         else:
             price_line = f"💵 <b>Số tiền:</b> <b>{utils.fmt_price(final_price)}</b>\n"
 
+        apps_addon_hint = (
+            f"💡 <i>Gợi ý: Bấm nút <b>\"✨ Thêm Wink + Duolingo + Spotify (+{utils.fmt_price(int(getattr(config, 'APPS_ADDON_PRICE', 20000) or 20000))})\"</b> bên dưới để tự động bật cả 3 app!</i>\n"
+            if product_key == "locket" else ""
+        )
         caption = (
             f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1143,22 +1147,29 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"⚠️ <b>LƯU Ý:</b>\n"
             f"• Thời gian chuyển khoản là <b>20 phút</b> (đơn sẽ tự động từ chối nếu quá hạn).\n"
             f"• Quét mã QR để chuyển khoản chính xác số tiền & nội dung.\n"
+            f"{apps_addon_hint}"
             f"• Hệ thống tự động kích hoạt ngay khi nhận tiền hoặc bấm nút <b>\"✅ Tôi đã chuyển khoản\"</b> bên dưới!"
         )
 
+        inv_kb = payment_kb(
+            order_id,
+            applied_coupon=applied_coupon_code,
+            show_apps_addon=(product_key == "locket"),
+            has_apps_addon=False,
+        )
         try:
             await update.message.reply_photo(
                 photo=qr_url,
                 caption=caption,
                 parse_mode=ParseMode.HTML,
-                reply_markup=payment_kb(order_id, applied_coupon=applied_coupon_code)
+                reply_markup=inv_kb
             )
         except Exception as e:
             logger.error(f"Error sending QR photo: {e}")
             await update.message.reply_text(
                 caption,
                 parse_mode=ParseMode.HTML,
-                reply_markup=payment_kb(order_id, applied_coupon=applied_coupon_code)
+                reply_markup=inv_kb
             )
 
         return ConversationHandler.END
@@ -1457,10 +1468,15 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
             f"{duration_note}"
         )
 
+    apps_addon_line = (
+        f"✨ <b>App VIP tự động bật:</b> <b>Wink VIP + Duolingo + Spotify</b>\n"
+        if order.get("has_apps_addon") else ""
+    )
     return (
         f"🎉 <b>ĐƠN HÀNG ĐÃ ĐƯỢC KÍCH HOẠT THÀNH CÔNG!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         f"📦 <b>Gói:</b> {pv['emoji']} {escape(str(pv['name']))} — {escape(str(plnv['label']))}\n"
+        f"{apps_addon_line}"
         f"👤 <b>Tài khoản:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
         f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
         f"💰 <b>Đã thanh toán:</b> <b>{utils.fmt_price(order['price'])}</b>\n"
@@ -1586,7 +1602,12 @@ async def show_order_details(message, order: dict):
             f"\nChủ tài khoản: {escape(str(config.ACCOUNT_NAME))}"
             f"\nNội dung: <code>{escape(memo)}</code>"
         )
-        markup = payment_kb(order_id, applied_coupon=order.get("discount_code"))
+        markup = payment_kb(
+            order_id,
+            applied_coupon=order.get("discount_code"),
+            show_apps_addon=(order.get("product") == "locket"),
+            has_apps_addon=bool(order.get("has_apps_addon")),
+        )
         try:
             await message.reply_photo(
                 utils.generate_vietqr_png(order["price"], memo), caption=text,
@@ -2367,19 +2388,128 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
     )
 
     try:
+        inv_kb = payment_kb(
+            order_id,
+            applied_coupon=applied_code,
+            show_apps_addon=(order.get("product") == "locket"),
+            has_apps_addon=bool(order.get("has_apps_addon")),
+        )
         await update.message.reply_photo(
             photo=qr_url,
             caption=caption,
             parse_mode=ParseMode.HTML,
-            reply_markup=payment_kb(order_id, applied_coupon=applied_code)
+            reply_markup=inv_kb
         )
     except Exception as e:
         logger.error(f"Error sending updated QR: {e}")
         await update.message.reply_text(
             caption,
             parse_mode=ParseMode.HTML,
-            reply_markup=payment_kb(order_id, applied_coupon=applied_code)
+            reply_markup=inv_kb
         )
+
+
+async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Bật/Tắt gói thêm Wink VIP + Duolingo + Spotify (+20.000đ) ngay trên hóa đơn Telegram."""
+    query = update.callback_query
+    order_id = query.data.split(":", 1)[1]
+    order = db.get_order(order_id)
+    if not order or order.get("user_id") != query.from_user.id:
+        await query.answer("❌ Không tìm thấy đơn hàng của bạn.", show_alert=True)
+        return
+    if order.get("status") not in ("waiting_payment", "pending"):
+        await query.answer("Đơn hàng này không còn ở trạng thái chờ thanh toán.", show_alert=True)
+        return
+    if order.get("product") != "locket":
+        await query.answer("Tùy chọn này áp dụng cho gói Locket Gold VIP.", show_alert=True)
+        return
+
+    new_addon = not bool(order.get("has_apps_addon", False))
+    addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if new_addon else 0
+    pv = PRODUCTS.get(order["product"], {"name": "Locket Gold VIP", "emoji": "💛", "plans": {}})
+    plnv = pv.get("plans", {}).get(order["plan"], {"label": order.get("plan_label") or order.get("plan", "")})
+
+    prev_addon_price = int(order.get("apps_addon_price") or 0) if order.get("has_apps_addon") else 0
+    base_pkg_price = int(plnv.get("price") or max(0, int(order.get("original_price") or order.get("price") or 0) - prev_addon_price))
+    orig_price = base_pkg_price + addon_price
+    final_price = orig_price
+    discount_amount = 0
+    applied_code = str(order.get("discount_code") or "").strip().upper()
+    if applied_code:
+        chk = utils.check_and_apply_coupon(applied_code, orig_price, product=order["product"], user_key=str(order.get("uid") or ""))
+        if chk.get("ok"):
+            final_price = int(chk["final_price"])
+            discount_amount = int(chk["discount_amount"])
+        else:
+            applied_code = ""
+
+    db.update_order(
+        order_id,
+        has_apps_addon=new_addon,
+        apps_addon_price=addon_price,
+        apps_addon_apps=list(getattr(config, "APPS_ADDON_IDS", ("wink", "duolingo", "spotify"))) if new_addon else [],
+        original_price=orig_price,
+        price=final_price,
+        discount_amount=discount_amount,
+        discount_code=applied_code,
+    )
+
+    await query.answer(
+        f"✅ Đã thêm Wink + Duolingo + Spotify (+{utils.fmt_price(addon_price)})!" if new_addon else "Đã bỏ gói thêm App VIP."
+    )
+
+    transfer_memo = utils.format_bank_memo(order_id)
+    qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
+    bank_id = getattr(config, "BANK_ID", "ACB") or "ACB"
+    account_no = getattr(config, "ACCOUNT_NO", "")
+    account_name = getattr(config, "ACCOUNT_NAME", "")
+    display = escape(str(order.get("display_name") or order.get("uid") or ""))
+    addon_line = (
+        f"✨ <b>Kèm thêm:</b> <b>Wink VIP + Duolingo + Spotify (+{utils.fmt_price(addon_price)})</b>\n"
+        if new_addon else ""
+    )
+    coupon_line = (
+        f"🎟 <b>Mã giảm giá:</b> <code>{escape(applied_code)}</code> (-{utils.fmt_price(discount_amount)})\n"
+        if applied_code and discount_amount > 0 else ""
+    )
+
+    caption = (
+        f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📦 <b>Dịch vụ:</b> {pv.get('emoji', '💛')} {escape(str(pv.get('name', 'Locket Gold VIP')))} — {escape(str(plnv.get('label', '')))}\n"
+        f"{addon_line}"
+        f"👤 <b>Tài khoản:</b> <b>{display}</b>\n"
+        f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
+        f"{coupon_line}"
+        f"💵 <b>Cần thanh toán:</b> <b>{utils.fmt_price(final_price)}</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🏦 <b>Ngân hàng:</b> <b>{escape(str(bank_id))}</b>\n"
+        f"🔢 <b>Số tài khoản:</b> <code>{escape(str(account_no))}</code>\n"
+        f"👤 <b>Chủ tài khoản:</b> <b>{escape(str(account_name))}</b>\n"
+        f"📝 <b>Nội dung CK:</b> <code>{escape(transfer_memo)}</code>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👇 <i>Mã VietQR đã cập nhật đúng số tiền mới. Vui lòng quét mã để thanh toán:</i>"
+    )
+    inv_kb = payment_kb(
+        order_id,
+        applied_coupon=applied_code or None,
+        show_apps_addon=True,
+        has_apps_addon=new_addon,
+    )
+    try:
+        await query.message.reply_photo(
+            photo=qr_url,
+            caption=caption,
+            parse_mode=ParseMode.HTML,
+            reply_markup=inv_kb,
+        )
+        try:
+            await query.message.delete()
+        except Exception:
+            pass
+    except Exception as e_tog:
+        logger.error("Error updating QR in cb_toggle_apps_addon: %s", e_tog)
+        await query.message.reply_text(caption, parse_mode=ParseMode.HTML, reply_markup=inv_kb)
 
 
 async def cb_coupon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

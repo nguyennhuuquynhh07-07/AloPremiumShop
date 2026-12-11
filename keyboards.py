@@ -98,11 +98,24 @@ def back_to_plan_kb(product_key: str) -> InlineKeyboardMarkup:
 
 # ── XÁC NHẬN THANH TOÁN (Khách) ──────────────────────────────────────────────
 
-def payment_kb(order_id: str, applied_coupon: str = None) -> InlineKeyboardMarkup:
+def payment_kb(
+    order_id: str,
+    applied_coupon: str = None,
+    show_apps_addon: bool = False,
+    has_apps_addon: bool = False,
+) -> InlineKeyboardMarkup:
     import database as db
+    addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000)
     rows = [
         [InlineKeyboardButton("✅ Tôi đã chuyển khoản", callback_data=f"paid:{order_id}")],
     ]
+    if show_apps_addon:
+        addon_btn_txt = (
+            f"✅ Đã kèm Wink + Duolingo + Spotify (+{addon_price:,}đ) · Bấm bỏ"
+            if has_apps_addon
+            else f"✨ Thêm Wink + Duolingo + Spotify (+{addon_price:,}đ)"
+        ).replace(",", ".")
+        rows.append([InlineKeyboardButton(addon_btn_txt, callback_data=f"toggle_apps_addon:{order_id}")])
     if applied_coupon:
         rows.append([InlineKeyboardButton(f"🎟 Đã áp mã: {applied_coupon} ✓", callback_data=f"coupon_info:{order_id}")])
     elif db.is_feature_enabled("coupon"):

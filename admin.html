@@ -3716,6 +3716,7 @@
                                 <span>${svcIcon}</span> <span>${svcName}</span>
                             </div>
                             <div class="text-[11px] text-slate-400 uppercase font-mono">${planName}</div>
+                            ${o.has_apps_addon ? '<div class="text-[10px] font-bold text-indigo-300 mt-0.5">✨ +Wink · Duolingo · Spotify (+20k)</div>' : ''}
                         </td>
                         <td class="py-3 px-4 font-mono font-black text-amber-400">${formatVND(o.price)}</td>
                         <td class="py-3 px-4">${statusBadge}</td>
@@ -3811,6 +3812,7 @@
                     <div>
                         <span class="text-slate-400">Dịch vụ &amp; Gói:</span>
                         <div class="font-bold text-slate-200">${safeProdPlan}</div>
+                        ${order.has_apps_addon ? `<div class="text-[11px] font-bold text-indigo-300 mt-0.5">✨ +Wink · Duolingo · Spotify (+${formatVND(order.apps_addon_price || 20000)}) · ${order.apps_addon_synced ? '✅ Đã tự BẬT' : '⏳ Chờ đồng bộ'}</div>` : ''}
                     </div>
                     <div>
                         <span class="text-slate-400">Giá thanh toán:</span>
