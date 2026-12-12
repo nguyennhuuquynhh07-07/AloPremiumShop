@@ -137,9 +137,84 @@ PRODUCTS = {
 VIP_DOWNLOAD_URL = "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1"
 STUDIO_CAPTION_BASE_URL = "https://locket.jayteam.click/caption.html?u="
 STUDIO_CAPTION_PRICE = 10000
+APPS_ADDON_CATALOG = (
+    {
+        "id": "youtube",
+        "label": "YouTube Premium",
+        "short": "YouTube",
+        "icon": "🎬",
+        "price": int(os.getenv("ADDON_PRICE_YOUTUBE", "10000") or 10000),
+    },
+    {
+        "id": "wink",
+        "label": "Wink VIP",
+        "short": "Wink VIP",
+        "icon": "✨",
+        "price": int(os.getenv("ADDON_PRICE_WINK", "10000") or 10000),
+    },
+    {
+        "id": "meitu",
+        "label": "Meitu VIP",
+        "short": "Meitu VIP",
+        "icon": "🪄",
+        "price": int(os.getenv("ADDON_PRICE_MEITU", "20000") or 20000),
+    },
+    {
+        "id": "spotify",
+        "label": "Spotify Premium",
+        "short": "Spotify",
+        "icon": "🎵",
+        "price": int(os.getenv("ADDON_PRICE_SPOTIFY", "10000") or 10000),
+    },
+    {
+        "id": "duolingo",
+        "label": "Duolingo Super",
+        "short": "Duolingo",
+        "icon": "🦉",
+        "price": int(os.getenv("ADDON_PRICE_DUOLINGO", "10000") or 10000),
+    },
+)
+APPS_ADDON_MAP = {item["id"]: item for item in APPS_ADDON_CATALOG}
 APPS_ADDON_PRICE = int(os.getenv("APPS_ADDON_PRICE", "20000") or 20000)
 APPS_ADDON_IDS = ("wink", "duolingo", "spotify")
 APPS_ADDON_LABEL = "Wink VIP + Duolingo + Spotify"
+
+
+def normalize_addon_apps(raw_apps=None, product: str = "locket", legacy_has_addon: bool = False) -> list[str]:
+    """Chuẩn hóa danh sách appId đi kèm hợp lệ theo đúng thứ tự catalog và sản phẩm."""
+    prod = str(product or "").strip().lower()
+    if prod not in ("locket", "combo", "locket_spotify"):
+        return []
+    excluded = {"spotify"} if prod in ("combo", "locket_spotify") else set()
+    chosen: set[str] = set()
+    if isinstance(raw_apps, (list, tuple, set)):
+        for x in raw_apps:
+            aid = str(x or "").strip().lower()
+            if aid in APPS_ADDON_MAP and aid not in excluded:
+                chosen.add(aid)
+    elif isinstance(raw_apps, str) and raw_apps.strip():
+        for x in raw_apps.split(","):
+            aid = str(x or "").strip().lower()
+            if aid in APPS_ADDON_MAP and aid not in excluded:
+                chosen.add(aid)
+    elif legacy_has_addon and prod == "locket":
+        for aid in APPS_ADDON_IDS:
+            if aid in APPS_ADDON_MAP and aid not in excluded:
+                chosen.add(aid)
+    return [item["id"] for item in APPS_ADDON_CATALOG if item["id"] in chosen]
+
+
+def calc_addon_apps_price(addon_ids: list[str] | tuple[str, ...], product: str = "locket") -> int:
+    """Tính tổng tiền cộng thêm (VNĐ) cho danh sách app đi kèm đã chọn."""
+    norm = normalize_addon_apps(addon_ids, product=product)
+    return sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
+
+
+def format_addon_apps_label(addon_ids: list[str] | tuple[str, ...], use_short: bool = False) -> str:
+    """Trả về chuỗi tên các app đi kèm đẹp để hiển thị trên hóa đơn/thông báo."""
+    key = "short" if use_short else "label"
+    names = [APPS_ADDON_MAP[aid][key] for aid in addon_ids if aid in APPS_ADDON_MAP]
+    return ", ".join(names)
 FILTER_TOPUP_PACKS = {
     "20":  {"label": "Gói 20 Lượt Filter AI",  "turns": 20,  "price": 7000},
     "50":  {"label": "Gói 50 Lượt Filter AI",  "turns": 50,  "price": 17000},

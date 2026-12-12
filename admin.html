@@ -3716,7 +3716,7 @@
                                 <span>${svcIcon}</span> <span>${svcName}</span>
                             </div>
                             <div class="text-[11px] text-slate-400 uppercase font-mono">${planName}</div>
-                            ${o.has_apps_addon ? '<div class="text-[10px] font-bold text-indigo-300 mt-0.5">✨ +Wink · Duolingo · Spotify (+20k)</div>' : ''}
+                            ${(o.has_apps_addon || (Array.isArray(o.apps_addon_apps) && o.apps_addon_apps.length)) ? `<div class="text-[10px] font-bold text-indigo-300 mt-0.5">${escapeAdminHtml(formatOrderAddonText(o))}</div>` : ''}
                         </td>
                         <td class="py-3 px-4 font-mono font-black text-amber-400">${formatVND(o.price)}</td>
                         <td class="py-3 px-4">${statusBadge}</td>
@@ -3812,7 +3812,7 @@
                     <div>
                         <span class="text-slate-400">Dịch vụ &amp; Gói:</span>
                         <div class="font-bold text-slate-200">${safeProdPlan}</div>
-                        ${order.has_apps_addon ? `<div class="text-[11px] font-bold text-indigo-300 mt-0.5">✨ +Wink · Duolingo · Spotify (+${formatVND(order.apps_addon_price || 20000)}) · ${order.apps_addon_synced ? '✅ Đã tự BẬT' : '⏳ Chờ đồng bộ'}</div>` : ''}
+                        ${(order.has_apps_addon || (Array.isArray(order.apps_addon_apps) && order.apps_addon_apps.length)) ? `<div class="text-[11px] font-bold text-indigo-300 mt-0.5">${escapeAdminHtml(formatOrderAddonText(order))} · ${order.apps_addon_synced ? '✅ Đã tự BẬT' : '⏳ Chờ đồng bộ'}</div>` : ''}
                     </div>
                     <div>
                         <span class="text-slate-400">Giá thanh toán:</span>
@@ -5342,12 +5342,23 @@
         };
 
         const UID_APP_META = {
-            'duolingo': { label: 'Duolingo', icon: '🦉' },
             'locket': { label: 'Locket Gold', icon: '💛' },
-            'rc-unlock': { label: 'RC Unlock', icon: '🔓' },
-            'spotify': { label: 'Spotify', icon: '🎵' },
+            'youtube': { label: 'YouTube Premium', icon: '🎬' },
             'wink': { label: 'Wink VIP', icon: '✨' },
+            'meitu': { label: 'Meitu VIP', icon: '🪄' },
+            'spotify': { label: 'Spotify Premium', icon: '🎵' },
+            'duolingo': { label: 'Duolingo Super', icon: '🦉' },
+            'rc-unlock': { label: 'RC Unlock', icon: '🔓' },
         };
+
+        function formatOrderAddonText(orderObj) {
+            const ids = Array.isArray(orderObj?.apps_addon_apps) ? orderObj.apps_addon_apps : [];
+            const names = ids.map(id => (UID_APP_META[String(id || '').toLowerCase()] || {}).label || id).filter(Boolean);
+            const fee = Number(orderObj?.apps_addon_price || 0);
+            const feeStr = fee > 0 ? ` (+${formatVND(fee)})` : '';
+            if (names.length) return `✨ +${names.join(', ')}${feeStr}`;
+            return `✨ +Wink · Duolingo · Spotify (${fee > 0 ? '+' + formatVND(fee) : '+20k'})`;
+        }
 
         function closeUidAppsModal() {
             const modal = document.getElementById('uidAppsModal');
@@ -5416,7 +5427,7 @@
             });
 
             if (uidAppsModalState.loading) {
-                box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">⏳ Đang tải trạng thái 5 App từ máy chủ DNS V2...</div>';
+                box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">⏳ Đang tải trạng thái App từ máy chủ DNS V2...</div>';
                 return;
             }
             if (uidAppsModalState.error) {

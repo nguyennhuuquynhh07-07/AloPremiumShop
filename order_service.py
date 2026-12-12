@@ -56,17 +56,17 @@ def _resolve_and_attach_dns_v2(sub_res: dict | None, account: str, service: str)
     return tok, v2_url
 
 
-def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str = "", exclude_order_id: str = "") -> tuple[bool, bool]:
-    """Kiểm tra khách đã từng mua gói App VIP (+20k) hoặc Spotify ở đơn trước chưa."""
+def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str = "", exclude_order_id: str = "") -> set[str]:
+    """Lấy tập appId khách đã mua hợp lệ ở các đơn hoàn tất trước đó để không tắt nhầm khi gia hạn."""
     needles = {
         str(c or "").strip().lower().lstrip("@")
         for c in (*(candidate_accounts or []), uid_str)
         if str(c or "").strip()
     }
     if not needles:
-        return False, False
-    had_apps_addon = False
-    had_spotify = False
+        return set()
+    entitled: set[str] = set()
+    valid_ids = set(getattr(config, "APPS_ADDON_MAP", {}).keys()) | {"locket", "spotify"}
     for od in (db.get_orders() or {}).values():
         if not od or od.get("order_id") == exclude_order_id or od.get("status") != "done":
             continue
@@ -77,11 +77,22 @@ def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str =
         }
         if not (needles & od_keys):
             continue
-        if od.get("has_apps_addon"):
-            had_apps_addon = True
-        if od.get("product") in ("spotify", "combo", "locket_spotify"):
-            had_spotify = True
-    return had_apps_addon, had_spotify
+        prod = str(od.get("product") or "").strip().lower()
+        if prod in ("locket", "combo", "locket_spotify"):
+            entitled.add("locket")
+        if prod in ("spotify", "combo", "locket_spotify"):
+            entitled.add("spotify")
+        if prod == "locket_ai":
+            entitled.update(valid_ids)
+        od_apps = od.get("apps_addon_apps")
+        if isinstance(od_apps, (list, tuple, set)):
+            for raw_aid in od_apps:
+                aid = str(raw_aid or "").strip().lower()
+                if aid in valid_ids:
+                    entitled.add(aid)
+        elif od.get("has_apps_addon"):
+            entitled.update(("wink", "duolingo", "spotify"))
+    return entitled
 
 
 async def _sync_uid_apps_for_order(
@@ -92,7 +103,7 @@ async def _sync_uid_apps_for_order(
     v2_tok: str,
     candidate_accounts: list[str],
 ) -> dict:
-    """Tự động đồng bộ trạng thái Bật/Tắt các App VIP (Wink, Duolingo, Spotify) lên DNS V2 sau kích hoạt."""
+    """Tự động bật đúng các App đi kèm khách đã chọn (và khóa các app chưa mua) lên DNS V2 sau thanh toán."""
     if product_key not in ("locket", "combo", "locket_spotify"):
         return {}
     target_uid = str(uid_str or order.get("locket_uid") or order.get("upstream_uid") or "").strip()
@@ -107,30 +118,56 @@ async def _sync_uid_apps_for_order(
     if not target_uid and not v2_tok:
         return {"apps_addon_synced": False, "apps_sync_error": "Thiếu uidString hoặc token DNS V2"}
 
-    has_addon = bool(order.get("has_apps_addon"))
-    had_addon, had_spotify = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)
-    if has_addon:
-        desired_apps = {"locket": True, "wink": True, "duolingo": True, "spotify": True}
-    elif product_key in ("combo", "locket_spotify"):
-        desired_apps = {"locket": True, "spotify": True, "wink": had_addon, "duolingo": had_addon}
-    else:
-        desired_apps = {
-            "locket": True,
-            "wink": had_addon,
-            "duolingo": had_addon,
-            "spotify": bool(had_addon or had_spotify),
-        }
+    raw_selected = order.get("apps_addon_apps")
+    has_addon_flag = bool(order.get("has_apps_addon"))
+    selected_addons = config.normalize_addon_apps(
+        raw_selected,
+        product=product_key,
+        legacy_has_addon=(has_addon_flag and not raw_selected),
+    )
+
+    prior_apps = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)
+    entitled_apps: set[str] = {"locket"} | set(selected_addons) | set(prior_apps)
+    if product_key in ("combo", "locket_spotify"):
+        entitled_apps.add("spotify")
+
+    controllable_ids = ("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))
+    desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
 
     try:
-        await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
+        res = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
+        enabled_from_api = [
+            str(a.get("appId") or "").strip().lower()
+            for a in (res.get("apps") or [])
+            if isinstance(a, dict) and a.get("enabled")
+        ]
         return {
             "apps_addon_synced": True,
-            "apps_enabled": [k for k, v in desired_apps.items() if v],
+            "apps_enabled": enabled_from_api or [k for k, v in desired_apps.items() if v],
             "apps_sync_error": "",
         }
     except Exception as e_app:
-        logger.warning("Auto set_uid_apps failed for %s (%s): %s", order_id, target_uid or v2_tok, e_app)
-        return {"apps_addon_synced": False, "apps_sync_error": str(e_app)[:180]}
+        # Fallback: bật riêng từng app khách đã mua để không làm mất quyền lợi khách hàng
+        fallback_ok = []
+        last_err = e_app
+        for aid in [k for k, v in desired_apps.items() if v]:
+            try:
+                await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok)
+                fallback_ok.append(aid)
+            except Exception as e_single:
+                last_err = e_single
+        if fallback_ok and all(aid in fallback_ok for aid in selected_addons):
+            return {
+                "apps_addon_synced": True,
+                "apps_enabled": fallback_ok,
+                "apps_sync_error": "",
+            }
+        logger.warning("Auto set_uid_apps failed for %s (%s): %s", order_id, target_uid or v2_tok, last_err)
+        return {
+            "apps_addon_synced": False,
+            "apps_enabled": fallback_ok,
+            "apps_sync_error": str(last_err)[:180],
+        }
 
 
 def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
@@ -867,9 +904,16 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             exp_line = f"\n• Hết hạn: <code>{utils.fmt_datetime(order.get('expires_at'))}</code>" if order.get("expires_at") and not str(order.get("expires_at")).startswith("2099") else ""
             from html import escape as _html_esc
             apps_line = ""
-            if order.get("has_apps_addon"):
+            order_addons = config.normalize_addon_apps(
+                order.get("apps_addon_apps"),
+                product=product_key,
+                legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+            )
+            if order_addons:
+                addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
+                addon_p_str = utils.fmt_price(int(order.get("apps_addon_price") or 0))
                 apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
-                apps_line = f"\n• Combo App (+20k): <b>✨ Wink VIP + Duolingo + Spotify</b> ({apps_state})"
+                apps_line = f"\n• App đi kèm (+{addon_p_str}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(

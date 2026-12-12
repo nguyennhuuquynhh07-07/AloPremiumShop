@@ -1127,8 +1127,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             price_line = f"💵 <b>Số tiền:</b> <b>{utils.fmt_price(final_price)}</b>\n"
 
         apps_addon_hint = (
-            f"💡 <i>Gợi ý: Bấm nút <b>\"✨ Thêm Wink + Duolingo + Spotify (+{utils.fmt_price(int(getattr(config, 'APPS_ADDON_PRICE', 20000) or 20000))})\"</b> bên dưới để tự động bật cả 3 app!</i>\n"
-            if product_key == "locket" else ""
+            "💡 <i>Tuỳ chọn: Bấm nút từng app bên dưới (YouTube, Wink VIP, Meitu VIP, Spotify, Duolingo) để tự động bật kèm ngay sau khi thanh toán!</i>\n"
+            if product_key in ("locket", "combo", "locket_spotify") else ""
         )
         caption = (
             f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
@@ -1154,8 +1154,10 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         inv_kb = payment_kb(
             order_id,
             applied_coupon=applied_coupon_code,
-            show_apps_addon=(product_key == "locket"),
+            show_apps_addon=(product_key in ("locket", "combo", "locket_spotify")),
             has_apps_addon=False,
+            addon_apps=[],
+            product_key=product_key,
         )
         try:
             await update.message.reply_photo(
@@ -1468,9 +1470,14 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
             f"{duration_note}"
         )
 
+    order_addons = config.normalize_addon_apps(
+        order.get("apps_addon_apps"),
+        product=order.get("product") or "locket",
+        legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+    )
     apps_addon_line = (
-        f"✨ <b>App VIP tự động bật:</b> <b>Wink VIP + Duolingo + Spotify</b>\n"
-        if order.get("has_apps_addon") else ""
+        f"✨ <b>App VIP tự động bật:</b> <b>{escape(config.format_addon_apps_label(order_addons) or 'App VIP')}</b>\n"
+        if order_addons else ""
     )
     return (
         f"🎉 <b>ĐƠN HÀNG ĐÃ ĐƯỢC KÍCH HOẠT THÀNH CÔNG!</b>\n"
@@ -1605,8 +1612,10 @@ async def show_order_details(message, order: dict):
         markup = payment_kb(
             order_id,
             applied_coupon=order.get("discount_code"),
-            show_apps_addon=(order.get("product") == "locket"),
+            show_apps_addon=(order.get("product") in ("locket", "combo", "locket_spotify")),
             has_apps_addon=bool(order.get("has_apps_addon")),
+            addon_apps=order.get("apps_addon_apps"),
+            product_key=order.get("product") or "locket",
         )
         try:
             await message.reply_photo(
@@ -2391,8 +2400,10 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
         inv_kb = payment_kb(
             order_id,
             applied_coupon=applied_code,
-            show_apps_addon=(order.get("product") == "locket"),
+            show_apps_addon=(order.get("product") in ("locket", "combo", "locket_spotify")),
             has_apps_addon=bool(order.get("has_apps_addon")),
+            addon_apps=order.get("apps_addon_apps"),
+            product_key=order.get("product") or "locket",
         )
         await update.message.reply_photo(
             photo=qr_url,
@@ -2410,9 +2421,12 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
 
 
 async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Bật/Tắt gói thêm Wink VIP + Duolingo + Spotify (+20.000đ) ngay trên hóa đơn Telegram."""
+    """Bật/Tắt từng App đi kèm (YouTube, Wink, Meitu, Spotify, Duolingo) ngay trên hóa đơn Telegram."""
     query = update.callback_query
-    order_id = query.data.split(":", 1)[1]
+    parts = query.data.split(":")
+    order_id = parts[1] if len(parts) > 1 else ""
+    target_app = parts[2].strip().lower() if len(parts) > 2 else ""
+
     order = db.get_order(order_id)
     if not order or order.get("user_id") != query.from_user.id:
         await query.answer("❌ Không tìm thấy đơn hàng của bạn.", show_alert=True)
@@ -2420,23 +2434,43 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if order.get("status") not in ("waiting_payment", "pending"):
         await query.answer("Đơn hàng này không còn ở trạng thái chờ thanh toán.", show_alert=True)
         return
-    if order.get("product") != "locket":
-        await query.answer("Tùy chọn này áp dụng cho gói Locket Gold VIP.", show_alert=True)
+    prod_key = order.get("product") or "locket"
+    if prod_key not in ("locket", "combo", "locket_spotify"):
+        await query.answer("Tùy chọn app đi kèm áp dụng cho gói Locket / Combo.", show_alert=True)
         return
 
-    new_addon = not bool(order.get("has_apps_addon", False))
-    addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if new_addon else 0
-    pv = PRODUCTS.get(order["product"], {"name": "Locket Gold VIP", "emoji": "💛", "plans": {}})
+    current_addons = config.normalize_addon_apps(
+        order.get("apps_addon_apps"),
+        product=prod_key,
+        legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+    )
+    if target_app:
+        if target_app in current_addons:
+            next_addons = [aid for aid in current_addons if aid != target_app]
+            toggled_on = False
+        else:
+            next_addons = config.normalize_addon_apps([*current_addons, target_app], product=prod_key)
+            toggled_on = True
+        addon_price = config.calc_addon_apps_price(next_addons, product=prod_key)
+        new_addon = bool(next_addons)
+    else:
+        # Tương thích callback cũ không có appId
+        new_addon = not bool(order.get("has_apps_addon", False))
+        next_addons = config.normalize_addon_apps(None, product=prod_key, legacy_has_addon=new_addon)
+        addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if new_addon else 0
+        toggled_on = new_addon
+
+    pv = PRODUCTS.get(prod_key, {"name": "Locket Gold VIP", "emoji": "💛", "plans": {}})
     plnv = pv.get("plans", {}).get(order["plan"], {"label": order.get("plan_label") or order.get("plan", "")})
 
-    prev_addon_price = int(order.get("apps_addon_price") or 0) if order.get("has_apps_addon") else 0
+    prev_addon_price = int(order.get("apps_addon_price") or 0) if (order.get("has_apps_addon") or order.get("apps_addon_apps")) else 0
     base_pkg_price = int(plnv.get("price") or max(0, int(order.get("original_price") or order.get("price") or 0) - prev_addon_price))
     orig_price = base_pkg_price + addon_price
     final_price = orig_price
     discount_amount = 0
     applied_code = str(order.get("discount_code") or "").strip().upper()
     if applied_code:
-        chk = utils.check_and_apply_coupon(applied_code, orig_price, product=order["product"], user_key=str(order.get("uid") or ""))
+        chk = utils.check_and_apply_coupon(applied_code, orig_price, product=prod_key, user_key=str(order.get("uid") or ""))
         if chk.get("ok"):
             final_price = int(chk["final_price"])
             discount_amount = int(chk["discount_amount"])
@@ -2447,16 +2481,23 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         order_id,
         has_apps_addon=new_addon,
         apps_addon_price=addon_price,
-        apps_addon_apps=list(getattr(config, "APPS_ADDON_IDS", ("wink", "duolingo", "spotify"))) if new_addon else [],
+        apps_addon_apps=next_addons,
         original_price=orig_price,
         price=final_price,
         discount_amount=discount_amount,
         discount_code=applied_code,
     )
 
-    await query.answer(
-        f"✅ Đã thêm Wink + Duolingo + Spotify (+{utils.fmt_price(addon_price)})!" if new_addon else "Đã bỏ gói thêm App VIP."
-    )
+    if target_app and target_app in getattr(config, "APPS_ADDON_MAP", {}):
+        app_info = config.APPS_ADDON_MAP[target_app]
+        toast = (
+            f"✅ Đã thêm {app_info['label']} (+{utils.fmt_price(app_info['price'])})!"
+            if toggled_on
+            else f"Đã bỏ {app_info['label']}."
+        )
+    else:
+        toast = "Đã cập nhật danh sách app đi kèm!"
+    await query.answer(toast)
 
     transfer_memo = utils.format_bank_memo(order_id)
     qr_url = utils.generate_vietqr_png(final_price, transfer_memo)
@@ -2464,9 +2505,10 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     account_no = getattr(config, "ACCOUNT_NO", "")
     account_name = getattr(config, "ACCOUNT_NAME", "")
     display = escape(str(order.get("display_name") or order.get("uid") or ""))
+    addons_label = config.format_addon_apps_label(next_addons)
     addon_line = (
-        f"✨ <b>Kèm thêm:</b> <b>Wink VIP + Duolingo + Spotify (+{utils.fmt_price(addon_price)})</b>\n"
-        if new_addon else ""
+        f"✨ <b>App đi kèm:</b> <b>{escape(addons_label)} (+{utils.fmt_price(addon_price)})</b>\n"
+        if next_addons else ""
     )
     coupon_line = (
         f"🎟 <b>Mã giảm giá:</b> <code>{escape(applied_code)}</code> (-{utils.fmt_price(discount_amount)})\n"
@@ -2495,6 +2537,8 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         applied_coupon=applied_code or None,
         show_apps_addon=True,
         has_apps_addon=new_addon,
+        addon_apps=next_addons,
+        product_key=prod_key,
     )
     try:
         await query.message.reply_photo(

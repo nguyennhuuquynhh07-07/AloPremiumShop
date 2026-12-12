@@ -992,31 +992,29 @@
                     <div id="planPills" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 pb-1"></div>
                 </div>
 
-                <!-- GỢI Ý NÂNG CẤP THÊM WINK + DUOLINGO + SPOTIFY (+20.000đ) -->
-                <div id="appsAddonUpsellCard" onclick="toggleAppsAddon()" role="button" tabindex="0"
-                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAppsAddon();}"
-                     class="mb-5 p-3.5 sm:p-4 rounded-2xl border-2 border-[#E8D8B0] bg-gradient-to-br from-[#FFFDF7] to-[#FFF6DC] hover:border-[#FFB800] transition-all cursor-pointer select-none shadow-2xs">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1.5">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[10px] font-fredoka font-black uppercase tracking-wide">✨ Gợi ý thêm</span>
-                                <span class="font-fredoka font-black text-xs sm:text-sm text-[#1E1B18]">Combo Wink + Duolingo + Spotify</span>
-                                <span id="appsAddonPriceBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-[#B45309] text-[11px] font-fredoka font-black">+20.000đ</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-lg bg-white border border-purple-200 text-[10px] font-bold text-purple-800">✨ Wink VIP</span>
-                                <span class="px-2 py-0.5 rounded-lg bg-white border border-emerald-200 text-[10px] font-bold text-emerald-800">🦉 Duolingo</span>
-                                <span class="px-2 py-0.5 rounded-lg bg-white border border-green-200 text-[10px] font-bold text-green-800">🎵 Spotify</span>
-                            </div>
-                            <p class="text-[11px] text-[#6E6659] leading-snug">
-                                Tự động bật thêm cả 3 app dùng chung ngay trên hồ sơ DNS V2 sau khi thanh toán.
-                            </p>
+                <!-- THÊM APP ĐI KÈM (CHỌN TỪNG APP RIÊNG, TỰ ĐỘNG BẬT TRONG DNS RIÊNG SAU THANH TOÁN) -->
+                <div id="appsAddonUpsellCard"
+                     class="mb-5 p-3.5 sm:p-4 rounded-2xl border-2 border-[#E8D8B0] bg-[#FFFDF7] shadow-2xs">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18]">Thêm app đi kèm</span>
+                            <span class="px-2 py-0.5 rounded-full bg-[#FFF3D6] border border-[#E8D8B0] text-[#92400E] text-[10px] font-fredoka font-bold">Tuỳ chọn</span>
                         </div>
-                        <div class="shrink-0 flex items-center justify-end">
-                            <span id="appsAddonTogglePill" class="px-3.5 py-2 rounded-xl bg-white border-2 border-[#E8D8B0] text-[#1E1B18] font-fredoka font-black text-xs shadow-2xs transition-all">
-                                ＋ Thêm (+20.000đ)
-                            </span>
+                        <button type="button" id="btnClearAddonApps" onclick="clearAllAddonApps()"
+                                class="hidden text-[11px] font-fredoka font-bold text-[#92400E] hover:text-[#1E1B18] underline cursor-pointer">
+                            Bỏ chọn
+                        </button>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-[#6E6659] leading-relaxed mb-3">
+                        Bật trong DNS riêng của tài khoản Locket, dùng chung thời hạn gói. Không cấp tài khoản app riêng.
+                    </p>
+                    <div id="appsAddonList" class="space-y-2"></div>
+                    <div class="mt-3 pt-3 border-t border-dashed border-[#DFCFA5] flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs sm:text-sm font-fredoka font-bold text-[#1E1B18]">Tổng dự kiến</div>
+                            <div id="appsAddonEstimatedSub" class="text-[10px] text-[#6E6659] hidden"></div>
                         </div>
+                        <div id="appsAddonEstimatedTotal" class="font-fredoka font-black text-base sm:text-lg text-[#1E1B18]">60.000đ</div>
                     </div>
                 </div>
 
@@ -1093,14 +1091,13 @@
                                 </div>
                             </div>
                             <div class="w-full sm:w-auto space-y-2">
-                                <div id="profileAppsAddonQuickBar" onclick="toggleAppsAddon()" role="button" tabindex="0"
-                                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAppsAddon();}"
-                                     class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/90 hover:bg-white border-2 border-[#E8D8B0] text-[11px] font-fredoka font-bold text-[#1E1B18] cursor-pointer select-none transition-all">
-                                    <span class="flex items-center gap-1.5">
-                                        <span id="profileAppsAddonCheckIcon">⬜</span>
-                                        <span>+ Wink · Duolingo · Spotify</span>
-                                    </span>
-                                    <span id="profileAppsAddonPriceTag" class="text-[#D97706] font-black">+20.000đ</span>
+                                <div id="profileAppsAddonQuickBar"
+                                     class="px-3 py-2 rounded-xl bg-white/90 border border-[#E8D8B0] text-[11px] text-[#1E1B18] space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2 font-fredoka font-bold">
+                                        <span id="profileAppsAddonSummary">Thêm app đi kèm (tuỳ chọn):</span>
+                                        <span id="profileAppsAddonPriceTag" class="text-[#D97706] font-black">+0đ</span>
+                                    </div>
+                                    <div id="profileAppsAddonQuickPills" class="flex flex-wrap gap-1"></div>
                                 </div>
                                 <button type="button" onclick="openPaymentModal()" id="btnOpenPayment"
                                         class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-fredoka font-black text-sm shadow-lg locket-btn-interactive cursor-pointer pulse-gold">
@@ -3007,13 +3004,13 @@
                 <h3 class="font-fredoka text-2xl font-black text-[#1E1B18]" id="successModalTitle">Thanh Toán Thành Công!</h3>
                 <p class="text-xs text-[#6E6659] mt-1 mb-5" id="successModalSubtitle">Gói dịch vụ đã sẵn sàng cài đặt trên iPhone của bạn.</p>
 
-                <!-- THÔNG BÁO ĐÃ TỰ BẬT COMBO 3 APP (+20K) -->
+                <!-- THÔNG BÁO ĐÃ TỰ BẬT APP ĐI KÈM ĐÃ CHỌN -->
                 <div id="appsAddonSuccessBanner" class="hidden mb-4 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-left text-xs text-emerald-900 space-y-1 shadow-xs">
                     <div class="font-fredoka font-black text-emerald-800 flex items-center gap-1.5">
-                        <span>🎛</span> <span id="appsAddonSuccessTitle">Đã tự động BẬT Combo App VIP (+20.000đ)!</span>
+                        <span>🎛</span> <span id="appsAddonSuccessTitle">Đã tự động BẬT app đi kèm!</span>
                     </div>
                     <p id="appsAddonSuccessDesc" class="text-[11px] text-emerald-800 leading-relaxed">
-                        Hệ thống đã kích hoạt sẵn <b>Wink VIP + Duolingo + Spotify</b> trên cùng hồ sơ DNS V2 của bạn.
+                        Hệ thống đã kích hoạt sẵn các app đi kèm trên cùng hồ sơ DNS riêng của tài khoản Locket.
                     </p>
                 </div>
 
@@ -5384,10 +5381,13 @@
                         if (elBankAcc) elBankAcc.textContent = data.bank_account;
                         if (elHolder && data.account_holder) elHolder.textContent = data.account_holder;
                     }
+                    if (Array.isArray(data.apps_addon_catalog) && data.apps_addon_catalog.length) {
+                        window.appsAddonCatalog = data.apps_addon_catalog;
+                    }
                     if (Number(data.apps_addon_price) > 0) {
                         window.appsAddonPrice = Number(data.apps_addon_price);
-                        if (typeof renderAppsAddonUI === 'function') renderAppsAddonUI();
                     }
+                    if (typeof renderAppsAddonUI === 'function') renderAppsAddonUI();
                 }
             } catch (e) {
                 console.warn('Failed to load packages:', e);
@@ -5815,7 +5815,11 @@
                     btn.onclick = () => {
                         selectedPlan = pk;
                         selectProduct(prodKey, true);
-                        updatePayAmount();
+                        if (appliedCouponData && appliedCouponData.code) {
+                            recheckCouponSilently();
+                        } else {
+                            updatePayAmount();
+                        }
                     };
                     pillsBox.appendChild(btn);
                 });
@@ -5825,8 +5829,10 @@
             }
 
             // Reset verification card
-            if (isSwitchingProduct && prodKey !== 'locket') {
-                selectedAppsAddon = false;
+            if (isSwitchingProduct && !['locket', 'combo', 'locket_spotify'].includes(prodKey)) {
+                selectedAddonApps = [];
+            } else if (isSwitchingProduct && ['combo', 'locket_spotify'].includes(prodKey)) {
+                selectedAddonApps = selectedAddonApps.filter(aid => aid !== 'spotify');
             }
             invalidateAccountCheck();
             document.getElementById('accountErrorMsg')?.classList.add('hidden');
@@ -5888,49 +5894,130 @@
             }, 80);
         }
 
-        let selectedAppsAddon = false;
+        window.appsAddonCatalog = [
+            { id: 'youtube',  label: 'YouTube Premium', short: 'YouTube',  icon: '🎬', price: 10000 },
+            { id: 'wink',     label: 'Wink VIP',        short: 'Wink VIP', icon: '✨', price: 10000 },
+            { id: 'meitu',    label: 'Meitu VIP',       short: 'Meitu VIP',icon: '🪄', price: 20000 },
+            { id: 'spotify',  label: 'Spotify Premium', short: 'Spotify',  icon: '🎵', price: 10000 },
+            { id: 'duolingo', label: 'Duolingo Super',  short: 'Duolingo', icon: '🦉', price: 10000 },
+        ];
+        let selectedAddonApps = [];
         window.appsAddonPrice = 20000;
 
+        function isAddonEligibleProduct(prodKey) {
+            return ['locket', 'combo', 'locket_spotify'].includes(String(prodKey || selectedProduct || ''));
+        }
+
+        function getSelectedAddonAppsPayload() {
+            if (!isAddonEligibleProduct(selectedProduct)) return [];
+            const isCombo = ['combo', 'locket_spotify'].includes(selectedProduct);
+            const catalogIds = (window.appsAddonCatalog || []).map(x => x.id);
+            return catalogIds.filter(id => selectedAddonApps.includes(id) && !(isCombo && id === 'spotify'));
+        }
+
+        function getSelectedAddonAppsTotal() {
+            const picked = getSelectedAddonAppsPayload();
+            const catalog = window.appsAddonCatalog || [];
+            return picked.reduce((sum, id) => {
+                const found = catalog.find(x => x.id === id);
+                return sum + (found ? Number(found.price || 0) : 0);
+            }, 0);
+        }
+
+        function formatSelectedAddonNames(ids, useShort = false) {
+            const catalog = window.appsAddonCatalog || [];
+            return (ids || []).map(id => {
+                const found = catalog.find(x => x.id === id);
+                return found ? (useShort ? (found.short || found.label) : found.label) : id;
+            }).filter(Boolean);
+        }
+
         function renderAppsAddonUI() {
-            const addonVal = Number(window.appsAddonPrice || 20000);
-            const priceLabel = `+${addonVal.toLocaleString('vi-VN')}đ`;
-            const eligible = selectedProduct === 'locket';
-            if (!eligible) selectedAppsAddon = false;
+            const eligible = isAddonEligibleProduct(selectedProduct);
+            const isCombo = ['combo', 'locket_spotify'].includes(selectedProduct);
+            if (!eligible) selectedAddonApps = [];
+            else if (isCombo) selectedAddonApps = selectedAddonApps.filter(id => id !== 'spotify');
 
             const card = document.getElementById('appsAddonUpsellCard');
             const quickBar = document.getElementById('profileAppsAddonQuickBar');
-            if (card) {
-                card.classList.toggle('hidden', !eligible);
-                card.classList.toggle('border-emerald-500', eligible && selectedAppsAddon);
-                card.classList.toggle('from-emerald-50', eligible && selectedAppsAddon);
-                card.classList.toggle('to-[#FFF8E5]', eligible && selectedAppsAddon);
-                card.classList.toggle('shadow-sm', eligible && selectedAppsAddon);
-                card.classList.toggle('border-[#E8D8B0]', !(eligible && selectedAppsAddon));
+            const listEl = document.getElementById('appsAddonList');
+            const clearBtn = document.getElementById('btnClearAddonApps');
+            const quickPills = document.getElementById('profileAppsAddonQuickPills');
+
+            if (card) card.classList.toggle('hidden', !eligible);
+            if (quickBar) quickBar.classList.toggle('hidden', !eligible);
+            if (!eligible) return;
+
+            const picked = getSelectedAddonAppsPayload();
+            const addonTotal = getSelectedAddonAppsTotal();
+            if (clearBtn) clearBtn.classList.toggle('hidden', picked.length === 0);
+
+            if (listEl) {
+                listEl.innerHTML = (window.appsAddonCatalog || []).map(item => {
+                    const includedInCombo = isCombo && item.id === 'spotify';
+                    const isChecked = includedInCombo || picked.includes(item.id);
+                    const safeId = escapeFeatureHtml(item.id);
+                    const rowCls = includedInCombo
+                        ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 opacity-90 cursor-default'
+                        : (isChecked
+                            ? 'border-[#A16207] bg-[#FFF6DC] text-[#1E1B18] shadow-2xs ring-1 ring-[#A16207]/25 cursor-pointer'
+                            : 'border-[#E8D8B0] bg-white/90 hover:border-[#D97706] hover:bg-[#FFFDF5] text-[#1E1B18] cursor-pointer');
+                    const boxCls = includedInCombo
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : (isChecked
+                            ? 'bg-[#B45309] border-[#B45309] text-white'
+                            : 'bg-white border-[#C8B894] text-transparent');
+                    const rightTxt = includedInCombo
+                        ? '<span class="text-xs font-fredoka font-bold text-emerald-700">Đã gồm trong Combo</span>'
+                        : `<span class="text-xs sm:text-sm font-fredoka font-black ${isChecked ? 'text-[#92400E]' : 'text-[#1E1B18]'}">+${Number(item.price || 0).toLocaleString('vi-VN')}đ</span>`;
+                    const clickAttr = includedInCombo ? 'disabled' : `onclick="toggleAddonApp('${safeId}')"`;
+                    return `
+                        <button type="button" ${clickAttr} aria-pressed="${isChecked ? 'true' : 'false'}"
+                            class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border-2 text-left transition-all select-none ${rowCls}">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs font-black shrink-0 transition-colors ${boxCls}">✓</span>
+                                <span class="font-fredoka font-bold text-xs sm:text-sm truncate">${escapeFeatureHtml(item.label)}</span>
+                            </span>
+                            ${rightTxt}
+                        </button>
+                    `;
+                }).join('');
             }
-            if (quickBar) {
-                quickBar.classList.toggle('hidden', !eligible);
-                quickBar.classList.toggle('border-emerald-500', eligible && selectedAppsAddon);
-                quickBar.classList.toggle('bg-emerald-50', eligible && selectedAppsAddon);
-                quickBar.classList.toggle('border-[#E8D8B0]', !(eligible && selectedAppsAddon));
+
+            if (quickPills) {
+                quickPills.innerHTML = (window.appsAddonCatalog || []).map(item => {
+                    const includedInCombo = isCombo && item.id === 'spotify';
+                    if (includedInCombo) return '';
+                    const isChecked = picked.includes(item.id);
+                    const safeId = escapeFeatureHtml(item.id);
+                    const cls = isChecked
+                        ? 'bg-[#B45309] text-white border-[#B45309]'
+                        : 'bg-[#FFFDF7] text-[#6E6659] border-[#E8D8B0] hover:border-[#D97706] hover:text-[#1E1B18]';
+                    return `<button type="button" onclick="toggleAddonApp('${safeId}')" class="px-2 py-1 rounded-lg border text-[10px] font-fredoka font-bold cursor-pointer transition-all ${cls}">${isChecked ? '✓ ' : '+ '}${escapeFeatureHtml(item.short || item.label)}</button>`;
+                }).join('');
             }
-            const priceBadge = document.getElementById('appsAddonPriceBadge');
-            if (priceBadge) priceBadge.textContent = priceLabel;
-            const quickPrice = document.getElementById('profileAppsAddonPriceTag');
-            if (quickPrice) quickPrice.textContent = priceLabel;
-            const icon = document.getElementById('profileAppsAddonCheckIcon');
-            if (icon) icon.textContent = selectedAppsAddon ? '✅' : '⬜';
-            const pill = document.getElementById('appsAddonTogglePill');
-            if (pill) {
-                pill.textContent = selectedAppsAddon ? `✓ Đã chọn (${priceLabel})` : `＋ Thêm (${priceLabel})`;
-                pill.className = selectedAppsAddon
-                    ? 'px-3.5 py-2 rounded-xl bg-emerald-600 text-white border-2 border-emerald-600 font-fredoka font-black text-xs shadow-sm transition-all'
-                    : 'px-3.5 py-2 rounded-xl bg-white border-2 border-[#E8D8B0] text-[#1E1B18] font-fredoka font-black text-xs shadow-2xs transition-all';
+
+            const sumEl = document.getElementById('profileAppsAddonSummary');
+            const pTag = document.getElementById('profileAppsAddonPriceTag');
+            if (sumEl) {
+                sumEl.textContent = picked.length
+                    ? `App đi kèm (${picked.length}): ${formatSelectedAddonNames(picked, true).join(', ')}`
+                    : 'Thêm app đi kèm (tuỳ chọn):';
+            }
+            if (pTag) {
+                pTag.textContent = addonTotal > 0 ? `+${addonTotal.toLocaleString('vi-VN')}đ` : '+0đ';
+                pTag.className = addonTotal > 0 ? 'text-emerald-700 font-black' : 'text-[#6E6659] font-bold';
             }
         }
 
-        function toggleAppsAddon() {
-            if (selectedProduct !== 'locket') return;
-            selectedAppsAddon = !selectedAppsAddon;
+        function toggleAddonApp(appId) {
+            if (!isAddonEligibleProduct(selectedProduct)) return;
+            const idClean = String(appId || '').trim().toLowerCase();
+            const isCombo = ['combo', 'locket_spotify'].includes(selectedProduct);
+            if (!idClean || (isCombo && idClean === 'spotify')) return;
+            const exists = selectedAddonApps.includes(idClean);
+            if (exists) selectedAddonApps = selectedAddonApps.filter(x => x !== idClean);
+            else selectedAddonApps = [...selectedAddonApps, idClean];
             renderAppsAddonUI();
             if (appliedCouponData && appliedCouponData.code) {
                 recheckCouponSilently();
@@ -5939,10 +6026,27 @@
             }
         }
 
+        function clearAllAddonApps() {
+            selectedAddonApps = [];
+            renderAppsAddonUI();
+            if (appliedCouponData && appliedCouponData.code) {
+                recheckCouponSilently();
+            } else {
+                updatePayAmount();
+            }
+        }
+
+        function toggleAppsAddon() {
+            const picked = getSelectedAddonAppsPayload();
+            if (picked.length > 0) clearAllAddonApps();
+            else toggleAddonApp('youtube');
+        }
+
         async function recheckCouponSilently() {
             const code = String(appliedCouponData?.code || document.getElementById('couponInput')?.value || '').trim().toUpperCase();
             if (!code) { updatePayAmount(); return; }
             try {
+                const addonList = getSelectedAddonAppsPayload();
                 const res = await fetch('/api/check_coupon', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -5951,7 +6055,8 @@
                         product: selectedProduct,
                         plan: selectedPlan,
                         identifier: (document.getElementById('accountInput')?.value || '').trim(),
-                        has_apps_addon: (selectedProduct === 'locket' && selectedAppsAddon),
+                        addon_apps: addonList,
+                        has_apps_addon: addonList.length > 0,
                     }),
                 });
                 const data = await res.json();
@@ -5970,15 +6075,31 @@
         function updatePayAmount() {
             const pv = systemProducts[selectedProduct];
             const basePrice = pv?.plans?.[selectedPlan]?.price || 0;
-            const addonPrice = (selectedProduct === 'locket' && selectedAppsAddon) ? Number(window.appsAddonPrice || 20000) : 0;
+            const addonPrice = getSelectedAddonAppsTotal();
             let price = basePrice + addonPrice;
+            const rawPrice = price;
 
             const btnPayAmount = document.getElementById('btnPayAmount');
-            if (appliedCouponData && appliedCouponData.original_price === price) {
+            if (appliedCouponData && appliedCouponData.original_price === rawPrice) {
                 price = appliedCouponData.final_price;
                 if (btnPayAmount) btnPayAmount.innerHTML = `<span class="line-through text-zinc-400 font-normal text-xs mr-1">${appliedCouponData.original_price.toLocaleString()}đ</span>${price.toLocaleString()}đ`;
             } else if (btnPayAmount) {
                 btnPayAmount.textContent = price.toLocaleString() + 'đ';
+            }
+
+            const estTotalEl = document.getElementById('appsAddonEstimatedTotal');
+            const estSubEl = document.getElementById('appsAddonEstimatedSub');
+            if (estTotalEl) {
+                estTotalEl.textContent = price.toLocaleString('vi-VN') + 'đ';
+            }
+            if (estSubEl) {
+                const picked = getSelectedAddonAppsPayload();
+                if (picked.length > 0) {
+                    estSubEl.textContent = `Gói ${basePrice.toLocaleString('vi-VN')}đ + ${picked.length} app (${addonPrice.toLocaleString('vi-VN')}đ)`;
+                    estSubEl.classList.remove('hidden');
+                } else {
+                    estSubEl.classList.add('hidden');
+                }
             }
         }
 
@@ -5998,6 +6119,7 @@
             msg.classList.remove('hidden');
 
             try {
+                const addonList = getSelectedAddonAppsPayload();
                 const res = await fetch('/api/check_coupon', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -6006,7 +6128,8 @@
                         product: selectedProduct,
                         plan: selectedPlan,
                         identifier: (document.getElementById('accountInput')?.value || '').trim(),
-                        has_apps_addon: (selectedProduct === 'locket' && selectedAppsAddon)
+                        addon_apps: addonList,
+                        has_apps_addon: addonList.length > 0
                     })
                 });
                 const data = await res.json();
@@ -6422,7 +6545,8 @@
                         avatar: account.avatar,
                         token: account.token || '',
                         has_studio: hasStudio,
-                        has_apps_addon: (selectedProduct === 'locket' && selectedAppsAddon),
+                        addon_apps: getSelectedAddonAppsPayload(),
+                        has_apps_addon: getSelectedAddonAppsPayload().length > 0,
                         discount_code: appliedCouponData ? appliedCouponData.code : ''
                     })
                 });
@@ -6514,10 +6638,12 @@
             saveCheckout(order);
             const modal = document.getElementById('paymentModal');
             if (modal.classList.contains('hidden')) paymentFocusReturn = document.activeElement;
+            const orderAddons = Array.isArray(order.apps_addon_apps) ? order.apps_addon_apps : [];
+            const orderAddonLabel = order.apps_addon_label || formatSelectedAddonNames(orderAddons, true).join(' · ') || (order.has_apps_addon ? 'Wink · Duolingo · Spotify' : '');
             document.getElementById('modalProductName').textContent = [
                 order.product_name,
                 order.plan_label,
-                order.has_apps_addon ? '✨ + Wink · Duolingo · Spotify' : ''
+                orderAddonLabel ? `✨ + ${orderAddonLabel}` : ''
             ].filter(Boolean).join(' · ');
             const accounts = [order.display_name, order.spotify_display].filter(Boolean);
             document.getElementById('paymentAccount').textContent = accounts.length ? 'Tài khoản nhận gói: ' + accounts.join(' · ') : '';
@@ -6584,22 +6710,7 @@
                 ? [Math.floor(remain / 60), remain % 60].map(n => String(n).padStart(2, '0')).join(':')
                 : '—';
             if (remain === 0 && ['pending', 'waiting_payment'].includes(currentOrderData.status)) {
-                const appsBanner = document.getElementById('appsAddonSuccessBanner');
-            if (appsBanner) {
-                const hasAddon = Boolean(currentOrderData && currentOrderData.has_apps_addon);
-                appsBanner.classList.toggle('hidden', !hasAddon);
-                if (hasAddon) {
-                    const isSynced = currentOrderData.apps_addon_activated !== false;
-                    const tEl = document.getElementById('appsAddonSuccessTitle');
-                    const dEl = document.getElementById('appsAddonSuccessDesc');
-                    if (tEl) tEl.textContent = isSynced ? 'Đã tự động BẬT Combo App VIP (+20.000đ)!' : 'Đã ghi nhận gói Combo App VIP (+20.000đ)!';
-                    if (dEl) dEl.innerHTML = isSynced
-                        ? 'Hệ thống đã kích hoạt sẵn <b>Wink VIP + Duolingo + Spotify</b> trên cùng hồ sơ DNS V2 của bạn.'
-                        : 'Đơn đã thanh toán gói <b>Wink VIP + Duolingo + Spotify</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.';
-                }
-            }
-
-            document.getElementById('modalWaitingPayment').classList.add('hidden');
+                document.getElementById('modalWaitingPayment').classList.add('hidden');
                 document.getElementById('paymentSupportLink').classList.remove('hidden');
                 document.getElementById('paymentStatusText').textContent = 'Đang kiểm tra trạng thái giao dịch…';
             }
@@ -6868,16 +6979,20 @@
 
             const appsBanner = document.getElementById('appsAddonSuccessBanner');
             if (appsBanner) {
-                const hasAddon = Boolean(currentOrderData && currentOrderData.has_apps_addon);
+                const orderAddons = Array.isArray(currentOrderData?.apps_addon_apps) ? currentOrderData.apps_addon_apps : [];
+                const hasAddon = Boolean(currentOrderData && (currentOrderData.has_apps_addon || orderAddons.length > 0));
                 appsBanner.classList.toggle('hidden', !hasAddon);
                 if (hasAddon) {
                     const isSynced = currentOrderData.apps_addon_activated !== false;
+                    const namesText = currentOrderData.apps_addon_label || formatSelectedAddonNames(orderAddons).join(', ') || 'Wink VIP, Duolingo Super, Spotify Premium';
+                    const addonFee = Number(currentOrderData.apps_addon_price || 0);
+                    const feeSuffix = addonFee > 0 ? ` (+${addonFee.toLocaleString('vi-VN')}đ)` : '';
                     const tEl = document.getElementById('appsAddonSuccessTitle');
                     const dEl = document.getElementById('appsAddonSuccessDesc');
-                    if (tEl) tEl.textContent = isSynced ? 'Đã tự động BẬT Combo App VIP (+20.000đ)!' : 'Đã ghi nhận gói Combo App VIP (+20.000đ)!';
+                    if (tEl) tEl.textContent = isSynced ? `Đã tự động BẬT app đi kèm${feeSuffix}!` : `Đã ghi nhận app đi kèm${feeSuffix}!`;
                     if (dEl) dEl.innerHTML = isSynced
-                        ? 'Hệ thống đã kích hoạt sẵn <b>Wink VIP + Duolingo + Spotify</b> trên cùng hồ sơ DNS V2 của bạn.'
-                        : 'Đơn đã thanh toán gói <b>Wink VIP + Duolingo + Spotify</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.';
+                        ? `Hệ thống đã kích hoạt sẵn <b>${escapeFeatureHtml(namesText)}</b> trên cùng hồ sơ DNS riêng của tài khoản Locket.`
+                        : `Đơn đã thanh toán thêm <b>${escapeFeatureHtml(namesText)}</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.`;
                 }
             }
 

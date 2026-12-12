@@ -765,18 +765,20 @@ def reactivate_uid(uid_string: str) -> dict:
 
 
 UID_APP_DEFS: tuple[tuple[str, str], ...] = (
-    ("duolingo", "Duolingo"),
     ("locket", "Locket Gold"),
-    ("rc-unlock", "RC Unlock"),
-    ("spotify", "Spotify"),
+    ("youtube", "YouTube Premium"),
     ("wink", "Wink VIP"),
+    ("meitu", "Meitu VIP"),
+    ("spotify", "Spotify Premium"),
+    ("duolingo", "Duolingo Super"),
+    ("rc-unlock", "RC Unlock"),
 )
 _UID_APP_LABEL_MAP = dict(UID_APP_DEFS)
 _UID_APP_ORDER = {app_id: idx for idx, (app_id, _) in enumerate(UID_APP_DEFS)}
 
 
 def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dict:
-    """Chuẩn hóa danh sách app bật/tắt (duolingo, locket, rc-unlock, spotify, wink) từ /api/uid/apps."""
+    """Chuẩn hóa danh sách app bật/tắt (locket, youtube, wink, meitu, spotify, duolingo, rc-unlock) từ /api/uid/apps."""
     data = res.get("data") if isinstance(res, dict) and isinstance(res.get("data"), dict) else (res if isinstance(res, dict) else {})
     uid_str = str(data.get("uidString") or data.get("uid") or fallback_uid or "").strip()
     raw_apps = data.get("apps")
@@ -794,6 +796,8 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
             parsed_by_id[aid] = {
                 "appId": aid,
                 "name": str(item.get("name") or _UID_APP_LABEL_MAP.get(aid) or aid).strip(),
+                "adminOn": bool(item.get("adminOn", True)),
+                "healthOk": bool(item.get("healthOk", True)),
                 "enabled": enabled,
                 "effective": effective,
             }
@@ -807,6 +811,8 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
             parsed_by_id[aid] = {
                 "appId": aid,
                 "name": _UID_APP_LABEL_MAP.get(aid) or aid,
+                "adminOn": bool(v.get("adminOn", True)) if isinstance(v, dict) else True,
+                "healthOk": bool(v.get("healthOk", True)) if isinstance(v, dict) else True,
                 "enabled": enabled,
                 "effective": effective,
             }

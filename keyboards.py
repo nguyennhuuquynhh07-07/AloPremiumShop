@@ -103,19 +103,37 @@ def payment_kb(
     applied_coupon: str = None,
     show_apps_addon: bool = False,
     has_apps_addon: bool = False,
+    addon_apps: list | tuple | None = None,
+    product_key: str = "locket",
 ) -> InlineKeyboardMarkup:
     import database as db
-    addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000)
     rows = [
         [InlineKeyboardButton("✅ Tôi đã chuyển khoản", callback_data=f"paid:{order_id}")],
     ]
     if show_apps_addon:
-        addon_btn_txt = (
-            f"✅ Đã kèm Wink + Duolingo + Spotify (+{addon_price:,}đ) · Bấm bỏ"
-            if has_apps_addon
-            else f"✨ Thêm Wink + Duolingo + Spotify (+{addon_price:,}đ)"
-        ).replace(",", ".")
-        rows.append([InlineKeyboardButton(addon_btn_txt, callback_data=f"toggle_apps_addon:{order_id}")])
+        selected = set(
+            config.normalize_addon_apps(
+                addon_apps,
+                product=product_key,
+                legacy_has_addon=bool(has_apps_addon and not addon_apps),
+            )
+        )
+        excluded = {"spotify"} if product_key in ("combo", "locket_spotify") else set()
+        app_btns = []
+        for item in getattr(config, "APPS_ADDON_CATALOG", ()):
+            aid = item["id"]
+            if aid in excluded:
+                continue
+            price_k = f"{int(item['price']) // 1000}k" if int(item["price"]) % 1000 == 0 else f"{int(item['price']):,}đ".replace(",", ".")
+            prefix = "✅" if aid in selected else item.get("icon", "➕")
+            app_btns.append(
+                InlineKeyboardButton(
+                    f"{prefix} {item.get('short') or item['label']} (+{price_k})",
+                    callback_data=f"toggle_apps_addon:{order_id}:{aid}",
+                )
+            )
+        for i in range(0, len(app_btns), 2):
+            rows.append(app_btns[i:i + 2])
     if applied_coupon:
         rows.append([InlineKeyboardButton(f"🎟 Đã áp mã: {applied_coupon} ✓", callback_data=f"coupon_info:{order_id}")])
     elif db.is_feature_enabled("coupon"):
