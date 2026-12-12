@@ -752,10 +752,17 @@ def _extract_addon_selection(body: dict, product: str) -> tuple[list[str], int, 
     """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (hỗ trợ cả legacy boolean)."""
     if not isinstance(body, dict):
         return [], 0, False
+    try:
+        db.apply_custom_prices()
+    except Exception:
+        pass
     has_explicit_list = "addon_apps" in body or "apps_addon_apps" in body
     if has_explicit_list:
         raw_list = body.get("addon_apps") if "addon_apps" in body else body.get("apps_addon_apps")
-        norm = config.normalize_addon_apps(raw_list, product=product)
+        norm = [
+            aid for aid in config.normalize_addon_apps(raw_list, product=product)
+            if db.is_plan_enabled("apps_addon", aid)
+        ]
         return norm, config.calc_addon_apps_price(norm, product=product), bool(norm)
     legacy_flag = bool(product == "locket" and body.get("has_apps_addon", False))
     if legacy_flag:
@@ -1753,7 +1760,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "products": visible_products,
                 "filter_topup_packs": getattr(config, "FILTER_TOPUP_PACKS", {}),
                 "caption_topup_packs": getattr(config, "CAPTION_TOPUP_PACKS", {}),
-                "apps_addon_catalog": list(getattr(config, "APPS_ADDON_CATALOG", ())),
+                "apps_addon_catalog": (
+                    []
+                    if "apps_addon" in disabled_prods
+                    else [
+                        dict(item) for item in getattr(config, "APPS_ADDON_CATALOG", ())
+                        if f"apps_addon:{item['id']}" not in disabled_plans
+                    ]
+                ),
                 "apps_addon_price": int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000),
                 "apps_addon_label": getattr(config, "APPS_ADDON_LABEL", "Wink VIP + Duolingo + Spotify"),
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),

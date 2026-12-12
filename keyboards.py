@@ -107,6 +107,10 @@ def payment_kb(
     product_key: str = "locket",
 ) -> InlineKeyboardMarkup:
     import database as db
+    try:
+        db.apply_custom_prices()
+    except Exception:
+        pass
     rows = [
         [InlineKeyboardButton("✅ Tôi đã chuyển khoản", callback_data=f"paid:{order_id}")],
     ]
@@ -124,7 +128,10 @@ def payment_kb(
             aid = item["id"]
             if aid in excluded:
                 continue
-            price_k = f"{int(item['price']) // 1000}k" if int(item["price"]) % 1000 == 0 else f"{int(item['price']):,}đ".replace(",", ".")
+            if aid not in selected and not db.is_plan_enabled("apps_addon", aid):
+                continue
+            p_val = int(item["price"])
+            price_k = "0đ" if p_val == 0 else (f"{p_val // 1000}k" if p_val % 1000 == 0 else f"{p_val:,}đ".replace(",", "."))
             prefix = "✅" if aid in selected else item.get("icon", "➕")
             app_btns.append(
                 InlineKeyboardButton(

@@ -5381,7 +5381,7 @@
                         if (elBankAcc) elBankAcc.textContent = data.bank_account;
                         if (elHolder && data.account_holder) elHolder.textContent = data.account_holder;
                     }
-                    if (Array.isArray(data.apps_addon_catalog) && data.apps_addon_catalog.length) {
+                    if (Array.isArray(data.apps_addon_catalog)) {
                         window.appsAddonCatalog = data.apps_addon_catalog;
                     }
                     if (Number(data.apps_addon_price) > 0) {
@@ -5933,7 +5933,8 @@
         }
 
         function renderAppsAddonUI() {
-            const eligible = isAddonEligibleProduct(selectedProduct);
+            const hasCatalog = Array.isArray(window.appsAddonCatalog) && window.appsAddonCatalog.length > 0;
+            const eligible = isAddonEligibleProduct(selectedProduct) && hasCatalog;
             const isCombo = ['combo', 'locket_spotify'].includes(selectedProduct);
             if (!eligible) selectedAddonApps = [];
             else if (isCombo) selectedAddonApps = selectedAddonApps.filter(id => id !== 'spotify');
@@ -5967,9 +5968,12 @@
                         : (isChecked
                             ? 'bg-[#B45309] border-[#B45309] text-white'
                             : 'bg-white border-[#C8B894] text-transparent');
+                    const origHtml = (item.original_price && Number(item.original_price) > Number(item.price || 0))
+                        ? `<span class="text-[11px] text-[#9A8F7D] line-through mr-1.5">+${Number(item.original_price).toLocaleString('vi-VN')}đ</span>`
+                        : '';
                     const rightTxt = includedInCombo
                         ? '<span class="text-xs font-fredoka font-bold text-emerald-700">Đã gồm trong Combo</span>'
-                        : `<span class="text-xs sm:text-sm font-fredoka font-black ${isChecked ? 'text-[#92400E]' : 'text-[#1E1B18]'}">+${Number(item.price || 0).toLocaleString('vi-VN')}đ</span>`;
+                        : `<span class="text-xs sm:text-sm font-fredoka font-black ${isChecked ? 'text-[#92400E]' : 'text-[#1E1B18]'}">${origHtml}+${Number(item.price || 0).toLocaleString('vi-VN')}đ</span>`;
                     const clickAttr = includedInCombo ? 'disabled' : `onclick="toggleAddonApp('${safeId}')"`;
                     return `
                         <button type="button" ${clickAttr} aria-pressed="${isChecked ? 'true' : 'false'}"

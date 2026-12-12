@@ -2422,6 +2422,10 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
 
 async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Bật/Tắt từng App đi kèm (YouTube, Wink, Meitu, Spotify, Duolingo) ngay trên hóa đơn Telegram."""
+    try:
+        db.apply_custom_prices()
+    except Exception:
+        pass
     query = update.callback_query
     parts = query.data.split(":")
     order_id = parts[1] if len(parts) > 1 else ""
@@ -2445,6 +2449,9 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
     )
     if target_app:
+        if target_app not in current_addons and not db.is_plan_enabled("apps_addon", target_app):
+            await query.answer("App này hiện đang tạm đóng bởi Admin.", show_alert=True)
+            return
         if target_app in current_addons:
             next_addons = [aid for aid in current_addons if aid != target_app]
             toggled_on = False

@@ -4380,9 +4380,10 @@
                     return `
                         <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between flex-wrap gap-3 hover:border-slate-700 transition-colors">
                             <div class="min-w-[140px] flex-1">
-                                <div class="font-bold text-white text-xs flex items-center gap-1.5">
-                                    <span>${plan.label || planKey}</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">${pkgCode}</span>
+                                <div class="font-bold text-white text-xs flex items-center gap-1.5 flex-wrap">
+                                    <span>${escapeAdminHtml(plan.label || planKey)}</span>
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">${escapeAdminHtml(pkgCode)}</span>
+                                    ${plan.enabled === false ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-bold">Đang ẩn</span>' : ''}
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-0.5">Mã gói: <code class="text-amber-400/80">${planKey}</code></div>
                                 ${costProfitHtml}
@@ -4435,14 +4436,14 @@
             const rows = [];
             let stt = 1;
             Object.entries(products || {}).forEach(([prodKey, prod]) => {
-                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : prodKey.toUpperCase()));
+                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : (prodKey === 'apps_addon' ? 'APP ĐI KÈM' : prodKey.toUpperCase())));
                 Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
                     const priceVal = Number(plan.price || 0);
                     const origVal = Number(plan.original_price || 0);
                     const pkgCode = plan.packageCode || planKey;
                     const featCount = Array.isArray(plan.features) ? plan.features.length : 0;
                     const isEnabled = plan.enabled !== false;
-                    const durText = planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---'))));
+                    const durText = prodKey === 'apps_addon' ? 'Theo gói Locket' : (planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---')))));
                     const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
                     const jsProd = escapeAdminJsAttr(prodKey);
                     const jsPlan = escapeAdminJsAttr(planKey);
@@ -4563,7 +4564,10 @@
                 const data = await res.json();
                 if (data.ok) {
                     showAdminToast('✅ Đã lưu giá gói [' + prodKey + ' - ' + planKey + '] thành công: ' + formatVND(newPrice));
-                    if (data.products) cachedAdminProducts = data.products;
+                    if (data.products) {
+                        cachedAdminProducts = data.products;
+                        renderAdminPrices(cachedAdminProducts);
+                    }
                 } else {
                     alert('Lỗi: ' + (data.error || 'Không thể lưu giá'));
                 }
@@ -4610,7 +4614,10 @@
                 const data = await res.json();
                 if (data.ok) {
                     showAdminToast('🎉 Đã lưu toàn bộ bảng giá mới thành công! Đồng bộ tức thì với Web và Bot.');
-                    if (data.products) cachedAdminProducts = data.products;
+                    if (data.products) {
+                        cachedAdminProducts = data.products;
+                        renderAdminPrices(cachedAdminProducts);
+                    }
                 } else {
                     alert('Lỗi: ' + (data.error || 'Không thể lưu bảng giá'));
                 }

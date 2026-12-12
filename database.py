@@ -694,7 +694,26 @@ DEFAULT_PRICES = {
     "locket_ai": {"ltm": 250000},
     "filter_topup": {"20": 7000, "50": 17000, "100": 33000},
     "caption_pack": {"10": 5000, "30": 10000},
+    "apps_addon": {"youtube": 30000, "wink": 20000, "meitu": 50000, "spotify": 10000, "duolingo": 10000},
 }
+
+
+def _is_valid_pricing_target(prod_key: str, plan_key: str | None = None) -> bool:
+    """Kiểm tra product/plan hợp lệ trong bảng giá (gói chính, filter_topup, caption_pack, apps_addon)."""
+    import config
+    from config import PRODUCTS
+    if prod_key in PRODUCTS:
+        return plan_key is None or plan_key in PRODUCTS[prod_key].get("plans", {})
+    if prod_key == "filter_topup":
+        packs = getattr(config, "FILTER_TOPUP_PACKS", {})
+        return plan_key is None or plan_key in packs
+    if prod_key == "caption_pack":
+        packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
+        return plan_key is None or plan_key in packs
+    if prod_key == "apps_addon":
+        amap = getattr(config, "APPS_ADDON_MAP", {})
+        return plan_key is None or plan_key in amap
+    return False
 
 
 def get_custom_prices() -> dict:
@@ -754,6 +773,7 @@ def _capture_base_product_defaults() -> dict:
     snap = {"products": copy.deepcopy(config.PRODUCTS)}
     snap["filter_topup"] = copy.deepcopy(getattr(config, "FILTER_TOPUP_PACKS", {}))
     snap["caption_pack"] = copy.deepcopy(getattr(config, "CAPTION_TOPUP_PACKS", {}))
+    snap["apps_addon"] = copy.deepcopy(list(getattr(config, "APPS_ADDON_CATALOG", ())))
     return snap
 
 
@@ -767,6 +787,7 @@ def apply_custom_prices():
     from config import PRODUCTS
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
     caption_packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
+    addon_map = getattr(config, "APPS_ADDON_MAP", {})
 
     for prod_key, plans in prices.items():
         if not isinstance(plans, dict):
@@ -804,6 +825,23 @@ def apply_custom_prices():
                     _apply_addon_pack_price(caption_packs, plan_key, p_int)
                 if plan_key in caption_packs and str(meta.get("label") or "").strip():
                     caption_packs[plan_key]["label"] = str(meta["label"]).strip()[:80]
+            elif prod_key == "apps_addon" and plan_key in addon_map:
+                addon_obj = addon_map[plan_key]
+                if p_int is not None and p_int >= 0:
+                    addon_obj["price"] = p_int
+                if meta.get("original_price") is not None:
+                    try:
+                        op = int(meta["original_price"])
+                        if op > 0:
+                            addon_obj["original_price"] = op
+                        elif "original_price" in addon_obj:
+                            addon_obj.pop("original_price", None)
+                    except (ValueError, TypeError):
+                        pass
+                if str(meta.get("label") or "").strip():
+                    lbl_clean = str(meta["label"]).strip()[:80]
+                    addon_obj["label"] = lbl_clean
+                    addon_obj["short"] = lbl_clean.split(" ")[0] if len(lbl_clean) > 16 else lbl_clean
 
 
 def get_prices() -> dict:
@@ -863,6 +901,24 @@ def get_all_admin_pricing() -> dict:
                 for k, v in caption_packs.items()
             },
         }
+    addon_catalog = getattr(config, "APPS_ADDON_CATALOG", ())
+    if addon_catalog:
+        combined["apps_addon"] = {
+            "name": "App Đi Kèm DNS (YouTube, Wink, Meitu...)",
+            "emoji": "📱",
+            "service": "apps_addon",
+            "description": "Chỉnh giá từng App đi kèm gói Locket / Combo trên Website & Telegram Bot.",
+            "plans": {
+                item["id"]: {
+                    "label": item.get("label", item["id"]),
+                    "packageCode": f"APP_{item['id'].upper()}",
+                    "price": int(item.get("price", 0)),
+                    **({"original_price": int(item["original_price"])} if item.get("original_price") else {}),
+                    "enabled": ("apps_addon" not in disabled_prods) and (f"apps_addon:{item['id']}" not in disabled_plans),
+                }
+                for item in addon_catalog
+            },
+        }
     return combined
 
 
@@ -876,14 +932,7 @@ def update_plan_config(
     enabled: bool | None = None,
 ) -> bool:
     """Cập nhật đầy đủ thông tin một gói cước (giá bán, giá gốc gạch ngang, tên hiển thị, tính năng mô tả, bật/tắt Web)."""
-    import config
-    from config import PRODUCTS
-    valid = (
-        (prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}))
-        or (prod_key == "filter_topup" and plan_key in getattr(config, "FILTER_TOPUP_PACKS", {}))
-        or (prod_key == "caption_pack" and plan_key in getattr(config, "CAPTION_TOPUP_PACKS", {}))
-    )
-    if not valid:
+    if not _is_valid_pricing_target(prod_key, plan_key):
         return False
 
     with _db_lock:
@@ -922,14 +971,7 @@ def update_plan_config(
 
 
 def update_plan_price(prod_key: str, plan_key: str, new_price: int) -> bool:
-    import config
-    from config import PRODUCTS
-    valid = (
-        (prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}))
-        or (prod_key == "filter_topup" and plan_key in getattr(config, "FILTER_TOPUP_PACKS", {}))
-        or (prod_key == "caption_pack" and plan_key in getattr(config, "CAPTION_TOPUP_PACKS", {}))
-    )
-    if not valid:
+    if not _is_valid_pricing_target(prod_key, plan_key):
         return False
     try:
         new_price = int(new_price)
@@ -949,32 +991,25 @@ def update_plan_price(prod_key: str, plan_key: str, new_price: int) -> bool:
 
 
 def update_all_prices(price_map: dict) -> bool:
-    import config
-    from config import PRODUCTS
-    filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
-    caption_packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
     with _db_lock:
         prices = get_custom_prices()
         for prod_key, plans in price_map.items():
-            if not isinstance(plans, dict):
-                continue
-            is_valid_prod = (prod_key in PRODUCTS) or prod_key in ("filter_topup", "caption_pack")
-            if not is_valid_prod:
+            if not isinstance(plans, dict) or not _is_valid_pricing_target(prod_key):
                 continue
             if prod_key not in prices or not isinstance(prices[prod_key], dict):
                 prices[prod_key] = {}
             for plan_key, price_val in plans.items():
-                valid_plan = (
-                    (prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}))
-                    or (prod_key == "filter_topup" and plan_key in filter_packs)
-                    or (prod_key == "caption_pack" and plan_key in caption_packs)
-                )
-                if not valid_plan:
+                if not _is_valid_pricing_target(prod_key, plan_key):
                     continue
                 try:
                     p_int = int(price_val.get("price") if isinstance(price_val, dict) else price_val)
                     if p_int >= 0:
-                        prices[prod_key][plan_key] = p_int
+                        cur_entry = prices[prod_key].get(plan_key)
+                        if isinstance(cur_entry, dict):
+                            cur_entry["price"] = p_int
+                            prices[prod_key][plan_key] = cur_entry
+                        else:
+                            prices[prod_key][plan_key] = p_int
                 except (ValueError, TypeError):
                     pass
         save_custom_prices(prices)
@@ -1000,6 +1035,12 @@ def reset_default_prices() -> bool:
         for pl, val in (_BASE_PRODUCT_SNAPSHOT.get("caption_pack", {}) or {}).items():
             if pl in caption_packs:
                 caption_packs[pl] = copy.deepcopy(val)
+        addon_map = getattr(config, "APPS_ADDON_MAP", {})
+        for item in (_BASE_PRODUCT_SNAPSHOT.get("apps_addon", []) or []):
+            aid = item.get("id")
+            if aid in addon_map:
+                addon_map[aid].clear()
+                addon_map[aid].update(copy.deepcopy(item))
         for pk, plans in DEFAULT_PRICES.items():
             for pl, val in plans.items():
                 if pk in PRODUCTS and pl in PRODUCTS[pk]["plans"]:
@@ -1008,6 +1049,8 @@ def reset_default_prices() -> bool:
                     _apply_addon_pack_price(filter_packs, pl, val)
                 elif pk == "caption_pack":
                     _apply_addon_pack_price(caption_packs, pl, val)
+                elif pk == "apps_addon" and pl in addon_map:
+                    addon_map[pl]["price"] = val
         return True
 
 # ── BANNER / THÔNG BÁO ƯU ĐÃI WEB ───────────────────────────────────────────
