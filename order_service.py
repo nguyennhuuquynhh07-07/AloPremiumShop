@@ -124,6 +124,7 @@ async def _sync_uid_apps_for_order(
         raw_selected,
         product=product_key,
         legacy_has_addon=(has_addon_flag and not raw_selected),
+        plan=str(order.get("plan") or ""),
     )
 
     prior_apps = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)

@@ -180,10 +180,25 @@ APPS_ADDON_IDS = ("wink", "duolingo", "spotify")
 APPS_ADDON_LABEL = "Wink VIP + Duolingo + Spotify"
 
 
-def normalize_addon_apps(raw_apps=None, product: str = "locket", legacy_has_addon: bool = False) -> list[str]:
+def is_test_trial_plan(plan: str = "", package_code: str = "") -> bool:
+    """Kiểm tra gói có phải gói Test 3 Ngày dùng thử hay không."""
+    p_low = str(plan or "").strip().lower()
+    pkg_up = str(package_code or "").strip().upper()
+    return p_low == "test" or pkg_up in ("LKGT3D", "SPT")
+
+
+def normalize_addon_apps(
+    raw_apps=None,
+    product: str = "locket",
+    legacy_has_addon: bool = False,
+    plan: str = "",
+    package_code: str = "",
+) -> list[str]:
     """Chuẩn hóa danh sách appId đi kèm hợp lệ theo đúng thứ tự catalog và sản phẩm."""
     prod = str(product or "").strip().lower()
     if prod not in ("locket", "combo", "locket_spotify"):
+        return []
+    if is_test_trial_plan(plan, package_code):
         return []
     excluded = {"spotify"} if prod in ("combo", "locket_spotify") else set()
     chosen: set[str] = set()
@@ -204,9 +219,14 @@ def normalize_addon_apps(raw_apps=None, product: str = "locket", legacy_has_addo
     return [item["id"] for item in APPS_ADDON_CATALOG if item["id"] in chosen]
 
 
-def calc_addon_apps_price(addon_ids: list[str] | tuple[str, ...], product: str = "locket") -> int:
+def calc_addon_apps_price(
+    addon_ids: list[str] | tuple[str, ...],
+    product: str = "locket",
+    plan: str = "",
+    package_code: str = "",
+) -> int:
     """Tính tổng tiền cộng thêm (VNĐ) cho danh sách app đi kèm đã chọn."""
-    norm = normalize_addon_apps(addon_ids, product=product)
+    norm = normalize_addon_apps(addon_ids, product=product, plan=plan, package_code=package_code)
     return sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
 
 

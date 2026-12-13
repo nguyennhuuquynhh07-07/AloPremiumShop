@@ -748,9 +748,9 @@ def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 6
 
 _RECENT_DISPATCHED_ALERTS = {}  # order_id -> (timestamp, price)
 
-def _extract_addon_selection(body: dict, product: str) -> tuple[list[str], int, bool]:
-    """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (hỗ trợ cả legacy boolean)."""
-    if not isinstance(body, dict):
+def _extract_addon_selection(body: dict, product: str, plan: str = "", package_code: str = "") -> tuple[list[str], int, bool]:
+    """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (không áp dụng cho gói Test 3 Ngày)."""
+    if not isinstance(body, dict) or config.is_test_trial_plan(plan, package_code):
         return [], 0, False
     try:
         db.apply_custom_prices()
@@ -760,13 +760,13 @@ def _extract_addon_selection(body: dict, product: str) -> tuple[list[str], int, 
     if has_explicit_list:
         raw_list = body.get("addon_apps") if "addon_apps" in body else body.get("apps_addon_apps")
         norm = [
-            aid for aid in config.normalize_addon_apps(raw_list, product=product)
+            aid for aid in config.normalize_addon_apps(raw_list, product=product, plan=plan, package_code=package_code)
             if db.is_plan_enabled("apps_addon", aid)
         ]
-        return norm, config.calc_addon_apps_price(norm, product=product), bool(norm)
+        return norm, config.calc_addon_apps_price(norm, product=product, plan=plan, package_code=package_code), bool(norm)
     legacy_flag = bool(product == "locket" and body.get("has_apps_addon", False))
     if legacy_flag:
-        norm = config.normalize_addon_apps(None, product=product, legacy_has_addon=True)
+        norm = config.normalize_addon_apps(None, product=product, legacy_has_addon=True, plan=plan, package_code=package_code)
         return norm, int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000), bool(norm)
     return [], 0, False
 
@@ -5028,7 +5028,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 pass
             pv = config.PRODUCTS.get(product, {})
             plnv = pv.get("plans", {}).get(plan, {})
-            _, addon_price, _ = _extract_addon_selection(body, product)
+            _, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
             orig_price = plnv.get("price", 160000) + addon_price
 
             chk = utils.check_and_apply_coupon(code, orig_price, product=product, user_key=user_key)
@@ -5095,7 +5095,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     return
 
                 plnv = pv["plans"][plan]
-                addon_apps, apps_addon_price, has_apps_addon = _extract_addon_selection(body, product)
+                addon_apps, apps_addon_price, has_apps_addon = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
                 price = plnv["price"] + apps_addon_price
                 orig_price = price
 

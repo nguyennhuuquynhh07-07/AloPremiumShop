@@ -5831,6 +5831,8 @@
             // Reset verification card
             if (isSwitchingProduct && !['locket', 'combo', 'locket_spotify'].includes(prodKey)) {
                 selectedAddonApps = [];
+            } else if (selectedPlan === 'test') {
+                selectedAddonApps = [];
             } else if (isSwitchingProduct && ['combo', 'locket_spotify'].includes(prodKey)) {
                 selectedAddonApps = selectedAddonApps.filter(aid => aid !== 'spotify');
             }
@@ -5904,8 +5906,12 @@
         let selectedAddonApps = [];
         window.appsAddonPrice = 20000;
 
-        function isAddonEligibleProduct(prodKey) {
-            return ['locket', 'combo', 'locket_spotify'].includes(String(prodKey || selectedProduct || ''));
+        function isAddonEligibleProduct(prodKey, planKey) {
+            const pKey = String(prodKey || selectedProduct || '');
+            const plKey = String(planKey || selectedPlan || '');
+            const pkgCode = String(systemProducts?.[pKey]?.plans?.[plKey]?.packageCode || '').toUpperCase();
+            if (plKey === 'test' || pkgCode === 'LKGT3D' || pkgCode === 'SPT') return false;
+            return ['locket', 'combo', 'locket_spotify'].includes(pKey);
         }
 
         function getSelectedAddonAppsPayload() {

@@ -1126,9 +1126,13 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         else:
             price_line = f"💵 <b>Số tiền:</b> <b>{utils.fmt_price(final_price)}</b>\n"
 
+        can_addon = (
+            product_key in ("locket", "combo", "locket_spotify")
+            and not config.is_test_trial_plan(plan_key, str(plnv.get("packageCode") or ""))
+        )
         apps_addon_hint = (
             "💡 <i>Tuỳ chọn: Bấm nút từng app bên dưới (YouTube, Wink VIP, Meitu VIP, Spotify, Duolingo) để tự động bật kèm ngay sau khi thanh toán!</i>\n"
-            if product_key in ("locket", "combo", "locket_spotify") else ""
+            if can_addon else ""
         )
         caption = (
             f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
@@ -1154,7 +1158,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         inv_kb = payment_kb(
             order_id,
             applied_coupon=applied_coupon_code,
-            show_apps_addon=(product_key in ("locket", "combo", "locket_spotify")),
+            show_apps_addon=can_addon,
             has_apps_addon=False,
             addon_apps=[],
             product_key=product_key,
@@ -1609,10 +1613,14 @@ async def show_order_details(message, order: dict):
             f"\nChủ tài khoản: {escape(str(config.ACCOUNT_NAME))}"
             f"\nNội dung: <code>{escape(memo)}</code>"
         )
+        can_addon_od = (
+            order.get("product") in ("locket", "combo", "locket_spotify")
+            and not config.is_test_trial_plan(order.get("plan") or "")
+        )
         markup = payment_kb(
             order_id,
             applied_coupon=order.get("discount_code"),
-            show_apps_addon=(order.get("product") in ("locket", "combo", "locket_spotify")),
+            show_apps_addon=can_addon_od,
             has_apps_addon=bool(order.get("has_apps_addon")),
             addon_apps=order.get("apps_addon_apps"),
             product_key=order.get("product") or "locket",
@@ -2397,10 +2405,14 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
     )
 
     try:
+        can_addon_cp = (
+            order.get("product") in ("locket", "combo", "locket_spotify")
+            and not config.is_test_trial_plan(order.get("plan") or "")
+        )
         inv_kb = payment_kb(
             order_id,
             applied_coupon=applied_code,
-            show_apps_addon=(order.get("product") in ("locket", "combo", "locket_spotify")),
+            show_apps_addon=can_addon_cp,
             has_apps_addon=bool(order.get("has_apps_addon")),
             addon_apps=order.get("apps_addon_apps"),
             product_key=order.get("product") or "locket",
@@ -2441,6 +2453,9 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     prod_key = order.get("product") or "locket"
     if prod_key not in ("locket", "combo", "locket_spotify"):
         await query.answer("Tùy chọn app đi kèm áp dụng cho gói Locket / Combo.", show_alert=True)
+        return
+    if config.is_test_trial_plan(order.get("plan") or ""):
+        await query.answer("Gói Test 3 Ngày không hỗ trợ thêm app đi kèm.", show_alert=True)
         return
 
     current_addons = config.normalize_addon_apps(
