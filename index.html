@@ -682,7 +682,7 @@
                     </h2>
                 </div>
 
-                <!-- Bảng chọn nhanh 4 gói dạng lưới 2x2 trên Mobile (Thấy rõ cả 4 gói cùng lúc, không cần vuốt mò) -->
+                <!-- Bảng chọn nhanh 3 gói trên Mobile (Thấy rõ cả 3 gói cùng lúc, không cần vuốt mò) -->
                 <div class="sm:hidden grid grid-cols-2 gap-2 mb-3.5">
                     <button type="button" onclick="scrollToProductCard('locket', true)" id="quickTab_locket" class="p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-[#FFB800] flex items-center justify-center text-base shrink-0">💛</span>
@@ -698,18 +698,11 @@
                             <div class="text-[10px] font-bold text-emerald-700 truncate">Nhạc Lossless</div>
                         </div>
                     </button>
-                    <button type="button" onclick="scrollToProductCard('locket_spotify', true)" id="quickTab_locket_spotify" class="p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
+                    <button type="button" onclick="scrollToProductCard('locket_spotify', true)" id="quickTab_locket_spotify" class="col-span-2 p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-base shrink-0">👑</span>
                         <div class="min-w-0">
-                            <div class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Combo Duo</div>
-                            <div class="text-[10px] font-bold text-[#D97706] truncate">Locket + Spotify</div>
-                        </div>
-                    </button>
-                    <button type="button" onclick="scrollToProductCard('locket_ai', true)" id="quickTab_locket_ai" class="p-2.5 rounded-2xl text-left border-2 border-zinc-200 bg-zinc-50 text-zinc-500 opacity-70 transition-all cursor-not-allowed flex items-center gap-2">
-                        <span class="w-8 h-8 rounded-xl bg-zinc-200 flex items-center justify-center text-base shrink-0 grayscale">✨</span>
-                        <div class="min-w-0">
-                            <div class="font-fredoka font-black text-xs text-zinc-600 truncate">All-in-One</div>
-                            <div class="text-[10px] font-bold text-rose-600 truncate">🚫 Tạm đóng</div>
+                            <div class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Combo Duo VIP (Locket + Spotify)</div>
+                            <div class="text-[10px] font-bold text-[#D97706] truncate">Tiết kiệm hơn mua lẻ · Kích hoạt tự động</div>
                         </div>
                     </button>
                 </div>
@@ -730,7 +723,7 @@
                     </button>
                 </div>
 
-                <div id="productCardsContainer" onscroll="handleProductCarouselScroll()" class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-4 pt-1 px-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible scroll-smooth">
+                <div id="productCardsContainer" onscroll="handleProductCarouselScroll()" class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-4 pt-1 px-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-5 sm:overflow-visible scroll-smooth">
                     
                     <!-- CARD 1: LOCKET GOLD VIP -->
                     <div onclick="selectProduct('locket')" id="card_locket" 
@@ -885,72 +878,18 @@
                         </div>
                     </div>
 
-                    <!-- CARD 5: VIP ALL-IN-ONE (LOCKET GOLD & AI FILTERS - ĐANG TẠM ĐÓNG) -->
-                    <div onclick="selectProduct('locket_ai')" id="card_locket_ai" 
-                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-zinc-50/90 border-2 border-zinc-200 opacity-75 cursor-not-allowed shadow-sm">
-                        <div>
-                            <div class="absolute -top-3.5 right-6 bg-zinc-400 text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-sm">
-                                🚫 TẠM ĐÓNG
-                            </div>
-                            <div class="flex items-center gap-3.5 mb-4 grayscale opacity-80">
-                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 via-pink-500 to-[#FFB800] flex items-center justify-center text-2xl shadow-md border-2 border-purple-300 shrink-0">✨</div>
-                                <div>
-                                    <h3 class="font-fredoka text-xl sm:text-2xl font-black text-zinc-700">VIP ALL-IN-ONE</h3>
-                                    <p class="text-xs text-zinc-500 font-bold">Locket Gold + AI Filters + Multi VIP</p>
-                                </div>
-                            </div>
-                            <div class="my-4 pb-4 border-b border-zinc-200">
-                                <div class="font-fredoka text-3xl font-black text-zinc-400 line-through" id="price_display_locket_ai">250.000đ</div>
-                                <div class="text-xs text-rose-600 font-bold mt-1">Đang tạm đóng</div>
-                            </div>
-                            <ul class="space-y-2 text-xs text-zinc-500">
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">👑 <strong>Locket Gold VIP:</strong> Full tính năng, 4K, 60s</span>
-                                </li>
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">🎭 <strong>AI Filters Mới:</strong> Mở khóa 8 danh mục AI</span>
-                                </li>
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">✨ <strong>Tạo diện mạo:</strong> Nhập prompt sáng tạo AI</span>
-                                </li>
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">🎵 <strong>Spotify Premium:</strong> Nhạc Lossless, 0 quảng cáo</span>
-                                </li>
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">🟠 <strong>SoundCloud Go+:</strong> Mở khóa nhạc Go+ Plus</span>
-                                </li>
-                                <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-zinc-300 text-zinc-600 flex items-center justify-center font-black text-[10px] shrink-0">✕</span>
-                                    <span class="font-semibold">🎬 <strong>YouTube Premium:</strong> Chặn quảng cáo & PiP</span>
-                                </li>
-                            </ul>
-                        </div>
-                        <div class="mt-5 pt-3 border-t border-zinc-200">
-                            <div id="btnCardSelect_locket_ai" class="w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-zinc-200 text-zinc-600 border border-zinc-300 cursor-not-allowed">
-                                🚫 Gói đang tạm đóng
-                            </div>
-                        </div>
-                    </div>
-
-
                 </div>
 
                 <!-- Chỉ báo vuốt ngang và Dots trên mobile -->
                 <div class="sm:hidden flex items-center justify-between px-2 pt-1 text-xs text-[#A09685]">
                     <div class="flex items-center gap-1.5 font-medium">
                         <span>👉</span>
-                        <span>Vuốt ngang để xem 4 gói</span>
+                        <span>Vuốt ngang để xem 3 gói</span>
                     </div>
                     <div class="flex items-center gap-1.5" id="carouselDots">
                         <button type="button" onclick="scrollToProductCard('locket')" id="dot_locket" class="w-3 h-2 rounded-full bg-[#FFB800] transition-all" aria-label="Gói Locket"></button>
                         <button type="button" onclick="scrollToProductCard('spotify')" id="dot_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Spotify"></button>
                         <button type="button" onclick="scrollToProductCard('locket_spotify')" id="dot_locket_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Combo Duo"></button>
-                        <button type="button" onclick="scrollToProductCard('locket_ai')" id="dot_locket_ai" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói All-in-One"></button>
                     </div>
                 </div>
 
@@ -1122,7 +1061,7 @@
                                 </div>
                                 <button type="button" onclick="openPaymentModal()" id="btnOpenPayment"
                                         class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-fredoka font-black text-sm shadow-lg locket-btn-interactive cursor-pointer pulse-gold">
-                                    💳 Thanh Toán Ngay (<span id="btnPayAmount">250.000đ</span>)
+                                    💳 Thanh Toán Ngay (<span id="btnPayAmount">39.000đ</span>)
                                 </button>
                             </div>
                         </div>
@@ -5289,7 +5228,7 @@
                     }
                     
                     // Tự động cập nhật khoảng giá cho các card gói cước từ dữ liệu động
-                    ['locket', 'spotify', 'locket_spotify', 'locket_ai'].forEach(pk => {
+                    ['locket', 'spotify', 'locket_spotify'].forEach(pk => {
                         const p = systemProducts[pk];
                         if (p && p.plans) {
                             const pValues = Object.values(p.plans).map(x => x.price).filter(v => typeof v === 'number' && v > 0);
@@ -5409,7 +5348,7 @@
                         }
 
                         const disProducts = Array.isArray(wm.disabled_products) ? wm.disabled_products : [];
-                        ['locket', 'spotify', 'locket_spotify', 'locket_ai'].forEach(pk => {
+                        ['locket', 'spotify', 'locket_spotify'].forEach(pk => {
                             const isDis = disProducts.includes(pk);
                             ['card_', 'quickTab_', 'dot_'].forEach(prefix => {
                                 const el = document.getElementById(prefix + pk);
@@ -5709,14 +5648,8 @@
             if (disGuide) disGuide.classList.toggle('hidden', isOn);
         }
 
-        // Chọn sản phẩm (locket / spotify / combo / locket_spotify / locket_ai)
+        // Chọn sản phẩm (locket / spotify / combo / locket_spotify)
         function selectProduct(prodKey, keepPlan = false) {
-            if (prodKey === 'locket_ai') {
-                if (typeof showToast === 'function') {
-                    showToast('🚫 Gói VIP ALL-IN-ONE hiện đang tạm đóng! Bạn vui lòng chọn Locket Gold VIP hoặc Combo Duo VIP nhé.');
-                }
-                return;
-            }
             const disProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
             if (disProds.includes(prodKey) || (Object.keys(systemProducts || {}).length > 0 && !systemProducts[prodKey])) {
                 if (typeof showToast === 'function') {
@@ -5731,32 +5664,11 @@
             const baseCarousel = 'w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between ';
 
             // Highlight card with Locket Cream & Gold theme
-            ['locket', 'spotify', 'locket_spotify', 'locket_ai'].forEach(k => {
+            ['locket', 'spotify', 'locket_spotify'].forEach(k => {
                 const card = document.getElementById('card_' + k);
                 const btnSelect = document.getElementById('btnCardSelect_' + k);
                 const quickTab = document.getElementById('quickTab_' + k);
                 const dot = document.getElementById('dot_' + k);
-
-                if (k === 'locket_ai') {
-                    if (card) {
-                        card.className = baseCarousel + 'relative rounded-[32px] p-6 sm:p-7 bg-zinc-50/90 border-2 border-zinc-200 opacity-75 cursor-not-allowed shadow-sm';
-                    }
-                    if (btnSelect) {
-                        btnSelect.className = 'w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-zinc-200 text-zinc-600 border border-zinc-300 cursor-not-allowed';
-                        btnSelect.innerHTML = '🚫 Gói đang tạm đóng';
-                        btnSelect.onclick = (ev) => {
-                            ev.stopPropagation();
-                            selectProduct('locket_ai');
-                        };
-                    }
-                    if (quickTab) {
-                        quickTab.className = 'p-2.5 rounded-2xl text-left border-2 border-zinc-200 bg-zinc-50 text-zinc-500 opacity-70 transition-all cursor-not-allowed flex items-center gap-2';
-                    }
-                    if (dot) {
-                        dot.className = 'w-2 h-2 rounded-full bg-[#E8D8B0] transition-all';
-                    }
-                    return;
-                }
 
                 if (card) {
                     if (k === prodKey) {
@@ -5790,12 +5702,14 @@
                     };
                 }
 
-                // Cập nhật bảng chọn nhanh 2x2 trên mobile
+                // Cập nhật bảng chọn nhanh 3 gói trên mobile
                 if (quickTab) {
+                    const spanCls = k === 'locket_spotify' ? 'col-span-2 ' : '';
+                    const hiddenCls = quickTab.classList.contains('hidden') ? ' hidden' : '';
                     if (k === prodKey) {
-                        quickTab.className = 'p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2';
+                        quickTab.className = spanCls + 'p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2' + hiddenCls;
                     } else {
-                        quickTab.className = 'p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] transition-all cursor-pointer flex items-center gap-2';
+                        quickTab.className = spanCls + 'p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] transition-all cursor-pointer flex items-center gap-2' + hiddenCls;
                     }
                 }
 
@@ -5827,20 +5741,14 @@
                 locket: 'Locket Gold VIP',
                 spotify: 'Spotify Premium',
                 combo: 'Combo Duo VIP',
-                locket_spotify: 'Combo Duo VIP',
-                locket_ai: 'VIP ALL-IN-ONE'
+                locket_spotify: 'Combo Duo VIP'
             };
             if (badge) badge.textContent = `Đang chọn: ${prodNames[prodKey] || prodKey}`;
             if (typeof renderPublicCouponsBar === 'function') renderPublicCouponsBar();
 
             const comboSpContainer = document.getElementById('comboSpotifyInputContainer');
 
-            if (prodKey === 'locket_ai') {
-                if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
-                if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
-                if (inputEl) inputEl.placeholder = 'VD: conlaigii';
-            } else if (prodKey === 'spotify') {
+            if (prodKey === 'spotify') {
                 if (comboSpContainer) comboSpContainer.classList.add('hidden');
                 if (btnPasteAcc) btnPasteAcc.classList.remove('hidden');
                 if (inputLabel) inputLabel.textContent = 'Dán Link Profile Spotify:';
@@ -5936,10 +5844,6 @@
 
         // Điều khiển cuộn mượt đến thẻ sản phẩm tương ứng trên mobile
         function scrollToProductCard(prodKey, goStep2 = false) {
-            if (prodKey === 'locket_ai') {
-                selectProduct('locket_ai');
-                return;
-            }
             selectProduct(prodKey);
             const card = document.getElementById('card_' + prodKey);
             const container = document.getElementById('productCardsContainer');

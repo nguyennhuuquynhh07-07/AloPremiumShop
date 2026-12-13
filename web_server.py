@@ -1776,7 +1776,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             disabled_plans = set(sys_cfg.get("disabled_plans") or [])
             visible_products = {}
             for pk, pv in config.PRODUCTS.items():
-                if pk in disabled_prods:
+                if pk == "locket_ai" or pk in disabled_prods:
                     continue
                 p_copy = dict(pv)
                 plans_copy = {
