@@ -783,6 +783,23 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
     uid_str = str(data.get("uidString") or data.get("uid") or fallback_uid or "").strip()
     raw_apps = data.get("apps")
 
+    import config as _cfg
+    dynamic_catalog = getattr(_cfg, "APPS_ADDON_CATALOG", ()) or ()
+    merged_defs: list[tuple[str, str]] = [("locket", "Locket Gold")]
+    seen_def_ids = {"locket"}
+    for it in dynamic_catalog:
+        if isinstance(it, dict) and it.get("id"):
+            did = str(it["id"]).strip().lower()
+            if did and did not in seen_def_ids:
+                merged_defs.append((did, str(it.get("label") or did).strip()))
+                seen_def_ids.add(did)
+    for aid_d, lbl_d in UID_APP_DEFS:
+        if aid_d not in seen_def_ids:
+            merged_defs.append((aid_d, lbl_d))
+            seen_def_ids.add(aid_d)
+    label_map = {**dict(UID_APP_DEFS), **{aid_m: lbl_m for aid_m, lbl_m in merged_defs}}
+    order_map = {app_id: idx for idx, (app_id, _) in enumerate(merged_defs)}
+
     parsed_by_id: dict[str, dict] = {}
     if isinstance(raw_apps, list):
         for item in raw_apps:
@@ -795,7 +812,7 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
             effective = bool(item.get("effective", enabled))
             parsed_by_id[aid] = {
                 "appId": aid,
-                "name": str(item.get("name") or _UID_APP_LABEL_MAP.get(aid) or aid).strip(),
+                "name": str(item.get("name") or label_map.get(aid) or aid).strip(),
                 "adminOn": bool(item.get("adminOn", True)),
                 "healthOk": bool(item.get("healthOk", True)),
                 "enabled": enabled,
@@ -810,7 +827,7 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
             effective = bool(v.get("effective", enabled)) if isinstance(v, dict) else enabled
             parsed_by_id[aid] = {
                 "appId": aid,
-                "name": _UID_APP_LABEL_MAP.get(aid) or aid,
+                "name": label_map.get(aid) or aid,
                 "adminOn": bool(v.get("adminOn", True)) if isinstance(v, dict) else True,
                 "healthOk": bool(v.get("healthOk", True)) if isinstance(v, dict) else True,
                 "enabled": enabled,
@@ -819,7 +836,7 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
 
     apps_list: list[dict] = []
     seen_ids: set[str] = set()
-    for aid, label in UID_APP_DEFS:
+    for aid, label in merged_defs:
         if aid in parsed_by_id:
             apps_list.append(parsed_by_id[aid])
             seen_ids.add(aid)
@@ -830,7 +847,7 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
         if aid not in seen_ids:
             apps_list.append(obj)
 
-    apps_list.sort(key=lambda x: (_UID_APP_ORDER.get(x["appId"], 999), x["appId"]))
+    apps_list.sort(key=lambda x: (order_map.get(x["appId"], 999), x["appId"]))
     return {
         "uidString": uid_str,
         "apps": apps_list,

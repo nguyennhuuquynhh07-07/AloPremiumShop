@@ -748,14 +748,25 @@ def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 6
 
 _RECENT_DISPATCHED_ALERTS = {}  # order_id -> (timestamp, price)
 
-def _extract_addon_selection(body: dict, product: str, plan: str = "", package_code: str = "") -> tuple[list[str], int, bool]:
-    """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (không áp dụng cho gói Test 3 Ngày)."""
+def _extract_addon_bundle(body: dict, product: str, plan: str = "", package_code: str = "") -> dict:
+    """Chuẩn hóa app đi kèm & tính giá (gồm ưu đãi Combo nhiều app) từ payload web."""
+    empty = {
+        "apps": [],
+        "raw_price": 0,
+        "discount_amount": 0,
+        "final_price": 0,
+        "combo_applied": False,
+        "discount_percent": 0,
+        "min_apps": 3,
+        "has_apps_addon": False,
+    }
     if not isinstance(body, dict) or config.is_test_trial_plan(plan, package_code):
-        return [], 0, False
+        return empty
     try:
         db.apply_custom_prices()
     except Exception:
         pass
+    combo_cfg = db.get_addon_combo_config()
     has_explicit_list = "addon_apps" in body or "apps_addon_apps" in body
     if has_explicit_list:
         raw_list = body.get("addon_apps") if "addon_apps" in body else body.get("apps_addon_apps")
@@ -763,12 +774,33 @@ def _extract_addon_selection(body: dict, product: str, plan: str = "", package_c
             aid for aid in config.normalize_addon_apps(raw_list, product=product, plan=plan, package_code=package_code)
             if db.is_plan_enabled("apps_addon", aid)
         ]
-        return norm, config.calc_addon_apps_price(norm, product=product, plan=plan, package_code=package_code), bool(norm)
+        res = config.calc_addon_bundle_pricing(
+            norm,
+            product=product,
+            plan=plan,
+            package_code=package_code,
+            combo_cfg=combo_cfg,
+        )
+        res["has_apps_addon"] = bool(res["apps"])
+        return res
     legacy_flag = bool(product == "locket" and body.get("has_apps_addon", False))
     if legacy_flag:
         norm = config.normalize_addon_apps(None, product=product, legacy_has_addon=True, plan=plan, package_code=package_code)
-        return norm, int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000), bool(norm)
-    return [], 0, False
+        p_leg = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000)
+        return {
+            **empty,
+            "apps": norm,
+            "raw_price": p_leg,
+            "final_price": p_leg,
+            "has_apps_addon": bool(norm),
+        }
+    return empty
+
+
+def _extract_addon_selection(body: dict, product: str, plan: str = "", package_code: str = "") -> tuple[list[str], int, bool]:
+    """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (không áp dụng cho gói Test 3 Ngày)."""
+    b = _extract_addon_bundle(body, product, plan=plan, package_code=package_code)
+    return b["apps"], int(b["final_price"]), bool(b["has_apps_addon"])
 
 
 def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name: str, identifier: str, price: int, orig_price: int, applied_code: str = "", discount_amount: int = 0, has_apps_addon: bool = False, addon_apps: list | None = None, addon_price: int = 0):
@@ -1768,6 +1800,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         if f"apps_addon:{item['id']}" not in disabled_plans
                     ]
                 ),
+                "addon_combo_discount": db.get_addon_combo_config(),
                 "apps_addon_price": int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000),
                 "apps_addon_label": getattr(config, "APPS_ADDON_LABEL", "Wink VIP + Duolingo + Spotify"),
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),
@@ -2062,6 +2095,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             is_locket_ai = (prod_key == "locket_ai")
             is_filter_topup = (prod_key == "filter_topup")
             is_caption_pack = (prod_key == "caption_pack")
+            is_apps_upgrade = (prod_key == "apps_upgrade")
             is_combo = prod_key in ("combo", "locket_spotify")
             has_studio = order.get("has_studio", False) or (prod_key == "studio_caption")
             studio_url = "/#section_features" if has_studio else None
@@ -2096,6 +2130,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "created_at": order.get("created_at"),
                 "is_locket_ai": is_locket_ai,
                 "is_caption_pack": is_caption_pack,
+                "is_apps_upgrade": is_apps_upgrade,
                 "contact_admin": is_locket_ai or is_filter_topup,
                 "has_studio": has_studio,
                 "has_apps_addon": bool(order.get("has_apps_addon", False) or order.get("apps_addon_apps")),
@@ -2105,6 +2140,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
                 ),
                 "apps_addon_price": int(order.get("apps_addon_price") or 0),
+                "addon_combo_discount": int(order.get("addon_combo_discount") or 0),
                 "apps_addon_label": config.format_addon_apps_label(
                     config.normalize_addon_apps(
                         order.get("apps_addon_apps"),
@@ -2249,6 +2285,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     is_ai = (prod_k == "locket_ai")
                     is_filter = (prod_k == "filter_topup")
                     is_cap = (prod_k == "caption_pack")
+                    is_upgrade = (prod_k == "apps_upgrade")
                     u_disp = od.get("display_name") or od.get("username") or od.get("identifier") or "Khách VIP"
                     u_clean = utils.clean_input(str(u_disp)).lstrip("@")
                     if is_ai or is_filter or is_cap:
@@ -2274,6 +2311,46 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             except Exception:
                                 pass
 
+                    od_addons = config.normalize_addon_apps(
+                        od.get("apps_addon_apps"),
+                        product=prod_k,
+                        legacy_has_addon=bool(od.get("has_apps_addon") and not od.get("apps_addon_apps")),
+                        plan=str(od.get("plan") or ""),
+                    )
+                    prior_set = set()
+                    if is_done and prod_k in ("locket", "combo", "locket_spotify"):
+                        try:
+                            from order_service import _customer_prior_app_privileges
+                            prior_set = _customer_prior_app_privileges(
+                                [u_clean, str(od.get("uid") or ""), str(od.get("account_target") or "")],
+                                str(od.get("locket_uid") or od.get("upstream_uid") or ""),
+                            )
+                        except Exception:
+                            prior_set = set()
+                    enabled_addons_for_card = [
+                        {
+                            "id": it["id"],
+                            "label": it["label"],
+                            "short": it.get("short", it["label"]),
+                            "icon": it.get("icon", "📱"),
+                        }
+                        for it in getattr(config, "APPS_ADDON_CATALOG", ())
+                        if it["id"] in prior_set or it["id"] in od_addons or it["id"] in (od.get("apps_enabled") or [])
+                    ]
+                    upgradeable_cnt = sum(
+                        1 for it in getattr(config, "APPS_ADDON_CATALOG", ())
+                        if db.is_plan_enabled("apps_addon", it["id"])
+                        and it["id"] not in {x["id"] for x in enabled_addons_for_card}
+                        and not (prod_k in ("combo", "locket_spotify") and it["id"] == "spotify")
+                    )
+                    can_up = bool(
+                        is_done
+                        and prod_k in ("locket", "combo", "locket_spotify")
+                        and not config.is_test_trial_plan(od.get("plan") or "")
+                        and db.is_product_enabled("apps_addon")
+                        and upgradeable_cnt > 0
+                    )
+
                     results.append({
                         "order_id": oid,
                         "product": prod_k,
@@ -2292,7 +2369,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "direct_safari_url": exact_safari,
                         "dns_link": exact_safari,
                         "studio_url": None,
-                        "contact_admin": is_ai or is_filter
+                        "contact_admin": is_ai or is_filter,
+                        "apps_addon_apps": od_addons,
+                        "apps_addon_badges": enabled_addons_for_card,
+                        "can_upgrade_apps": can_up,
+                        "upgrade_target": u_clean or str(od.get("uid") or "").lstrip("@"),
                     })
 
             # Nếu chưa thấy trong database local nhưng tài khoản đã kích hoạt trên máy chủ API CTV (web chủ)
@@ -2728,14 +2809,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # API Admin: Lấy danh sách bảng giá & mã gói (kèm cấu hình Banner & Add-on Studio)
+        # API Admin: Lấy danh sách bảng giá & mã gói (kèm cấu hình Banner, Combo Addon & Ẩn/Hiện sản phẩm)
         if path == "/api/admin/prices":
             if not self._require_permission("prices", params=params):
                 return
+            sys_cfg = db.get_system_settings()
             self._send_json(200, {
                 "ok": True,
                 "products": db.get_all_admin_pricing(),
                 "custom_prices": db.get_custom_prices(),
+                "addon_combo_discount": db.get_addon_combo_config(),
+                "disabled_products": sys_cfg.get("disabled_products", []),
                 "banner": db.get_banner_config(),
                 "free_enabled": db.is_free_tier_enabled(),
             })
@@ -2793,7 +2877,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     return "combo"
                 if p == "locket_ai":
                     return "locket_ai"
-                if p in ("filter_topup", "caption_pack", "studio_caption"):
+                if p in ("filter_topup", "caption_pack", "studio_caption", "apps_upgrade"):
                     return "addons"
                 return "other"
 
@@ -2877,7 +2961,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             spotify_done = [o for o in done_orders if o.get("product") == "spotify"]
             combo_done = [o for o in done_orders if o.get("product") in ("combo", "locket_spotify")]
             ai_done = [o for o in done_orders if o.get("product") == "locket_ai"]
-            addon_done = [o for o in done_orders if o.get("product") in ("filter_topup", "caption_pack", "studio_caption")]
+            addon_done = [o for o in done_orders if o.get("product") in ("filter_topup", "caption_pack", "studio_caption", "apps_upgrade")]
 
             self._send_json(200, {
                 "ok": True,
@@ -3267,20 +3351,100 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Giá tiền không hợp lệ"})
                 return
             label_v = str(body.get("label")).strip() if body.get("label") is not None else None
+            badge_v = str(body.get("badge")).strip() if "badge" in body else None
             features_v = body.get("features") if isinstance(body.get("features"), list) else None
             enabled_v = bool(body["enabled"]) if "enabled" in body else None
             ok = db.update_plan_config(
                 product, plan,
                 price=price_v, original_price=orig_v,
-                label=label_v, features=features_v, enabled=enabled_v,
+                label=label_v, badge=badge_v, features=features_v, enabled=enabled_v,
             )
             if not ok:
                 self._send_json(400, {"ok": False, "error": "Gói cước không tồn tại"})
                 return
-            self._audit_admin("update_plan_config", "prices", f"{product}:{plan}", {"price": price_v, "original_price": orig_v, "enabled": enabled_v})
+            self._audit_admin("update_plan_config", "prices", f"{product}:{plan}", {"price": price_v, "original_price": orig_v, "badge": badge_v, "enabled": enabled_v})
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã cập nhật cấu hình gói cước thành công!",
+                "products": db.get_all_admin_pricing(),
+            })
+            return
+
+        # API Admin: Bật / Ẩn cả một nhóm dịch vụ (product) trên Website
+        if path == "/api/admin/toggle_product_visibility":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            product = str(body.get("product") or "").strip()
+            if not product:
+                self._send_json(400, {"ok": False, "error": "Thiếu mã dịch vụ product"})
+                return
+            enabled_v = bool(body.get("enabled", True))
+            sys_cfg = db.get_system_settings()
+            dis_prods = set(sys_cfg.get("disabled_products") or [])
+            if enabled_v:
+                dis_prods.discard(product)
+            else:
+                dis_prods.add(product)
+            new_cfg = db.update_system_settings({"disabled_products": sorted(dis_prods)})
+            self._audit_admin("toggle_product_visibility", "prices", product, {"enabled": enabled_v})
+            self._send_json(200, {
+                "ok": True,
+                "disabled_products": new_cfg.get("disabled_products", []),
+                "products": db.get_all_admin_pricing(),
+                "message": f"Đã {'hiển thị' if enabled_v else 'ẩn'} nhóm dịch vụ {product}!",
+            })
+            return
+
+        # API Admin: Cấu hình ưu đãi Combo giảm giá khi khách chọn nhiều App đi kèm
+        if path == "/api/admin/update_addon_combo":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            combo_payload = {
+                "enabled": bool(body.get("enabled", True)),
+                "min_apps": body.get("min_apps", 3),
+                "discount_percent": body.get("discount_percent", 0),
+            }
+            db.update_system_settings({"addon_combo_discount": combo_payload})
+            saved_combo = db.get_addon_combo_config()
+            self._audit_admin("update_addon_combo", "prices", "addon_combo_discount", saved_combo)
+            self._send_json(200, {
+                "ok": True,
+                "addon_combo_discount": saved_combo,
+                "message": "Đã lưu cấu hình ưu đãi Combo nhiều App!",
+            })
+            return
+
+        # API Admin: Thêm mới / Sửa / Xóa App đi kèm động (ví dụ appId mới từ CTV V2)
+        if path == "/api/admin/addon_catalog":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            action = str(body.get("action") or "upsert").strip().lower()
+            app_id = str(body.get("app_id") or body.get("appId") or body.get("id") or "").strip().lower()
+            if action == "delete":
+                ok_del, msg_del = db.delete_addon_app(app_id)
+                if not ok_del:
+                    self._send_json(400, {"ok": False, "error": msg_del})
+                    return
+                self._audit_admin("delete_addon_app", "prices", app_id, {})
+                self._send_json(200, {
+                    "ok": True,
+                    "message": msg_del,
+                    "products": db.get_all_admin_pricing(),
+                })
+                return
+            label_a = str(body.get("label") or "").strip()
+            short_a = str(body.get("short") or "").strip()
+            icon_a = str(body.get("icon") or "📱").strip()
+            price_a = body.get("price", 0)
+            orig_a = body.get("original_price") if str(body.get("original_price") or "").strip() != "" else None
+            ok_up, msg_up = db.upsert_addon_app(app_id, label_a, price_a, icon=icon_a, short=short_a, original_price=orig_a)
+            if not ok_up:
+                self._send_json(400, {"ok": False, "error": msg_up})
+                return
+            self._audit_admin("upsert_addon_app", "prices", app_id, {"label": label_a, "price": price_a})
+            self._send_json(200, {
+                "ok": True,
+                "message": msg_up,
                 "products": db.get_all_admin_pricing(),
             })
             return
@@ -3833,7 +3997,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "account_target": clean_acc,
                 "display_name": clean_acc,
             }
-            if prod in ("locket", "combo", "locket_spotify", "locket_ai", "filter_topup", "caption_pack", "studio_caption"):
+            if prod in ("locket", "combo", "locket_spotify", "locket_ai", "filter_topup", "caption_pack", "studio_caption", "apps_upgrade"):
                 upd["locket_username"] = clean_acc
             if prod in ("combo", "locket_spotify") and sp_acc_raw:
                 clean_sp = utils.extract_spotify_uid(sp_acc_raw) or utils.clean_input(sp_acc_raw)
@@ -5095,7 +5259,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     return
 
                 plnv = pv["plans"][plan]
-                addon_apps, apps_addon_price, has_apps_addon = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
+                addon_bundle = _extract_addon_bundle(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
+                addon_apps = addon_bundle["apps"]
+                apps_addon_price = int(addon_bundle["final_price"])
+                has_apps_addon = bool(addon_bundle["has_apps_addon"])
                 price = plnv["price"] + apps_addon_price
                 orig_price = price
 
@@ -5213,6 +5380,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "apps_addon_apps": p_addons,
                         "apps_addon_label": config.format_addon_apps_label(p_addons),
                         "apps_addon_price": int(pending_same_order.get("apps_addon_price") or 0),
+                        "addon_combo_discount": int(pending_same_order.get("addon_combo_discount") or 0),
                         "is_reused": True,
                         "expires_at_ms": int(payment_deadline(pending_same_order) * 1000)
                     })
@@ -5236,6 +5404,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "has_studio": has_studio,
                     "has_apps_addon": has_apps_addon,
                     "apps_addon_price": apps_addon_price,
+                    "addon_raw_price": int(addon_bundle["raw_price"]),
+                    "addon_combo_discount": int(addon_bundle["discount_amount"]),
                     "apps_addon_apps": addon_apps,
                 }
 
@@ -5279,12 +5449,284 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "apps_addon_apps": addon_apps,
                     "apps_addon_label": config.format_addon_apps_label(addon_apps),
                     "apps_addon_price": apps_addon_price,
+                    "addon_combo_discount": int(addon_bundle["discount_amount"]),
                     "expires_at_ms": int(payment_deadline(order) * 1000),
                 })
                 return
             except Exception as e_create:
                 logger.error(f"Error in /api/create_order: {e_create}", exc_info=True)
                 self._send_json(500, {"ok": False, "error": f"Lỗi tạo đơn hàng: {e_create}"})
+                return
+
+        # 2.4 API Kiểm tra tài khoản Locket để Mua Bổ Sung App Đi Kèm (lãi 100%, không tốn xu CTV)
+        if path == "/api/addon_upgrade/check":
+            try:
+                db.apply_custom_prices()
+            except Exception:
+                pass
+            if not db.is_product_enabled("apps_addon"):
+                self._send_json(403, {"ok": False, "error": "Dịch vụ App đi kèm hiện đang tạm đóng."})
+                return
+            raw_ident = str(body.get("identifier") or body.get("username") or body.get("uid") or "").strip()
+            if not raw_ident:
+                self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username hoặc Link Locket của bạn!"})
+                return
+            is_vip, info = self._verify_customer_locket_vip(raw_ident)
+            if "error" in info:
+                self._send_json(400, {"ok": False, "error": info["error"]})
+                return
+            if not is_vip:
+                self._send_json(403, {
+                    "ok": False,
+                    "error": f"Tài khoản @{info['username']} chưa kích hoạt gói Locket Gold VIP ở shop! Vui lòng mua gói Locket VIP trước khi thêm app đi kèm.",
+                })
+                return
+
+            locket_username = str(info.get("username") or utils.clean_input(raw_ident) or raw_ident).lstrip("@")
+            locket_uid = str(info.get("uid") or "").strip()
+            if info.get("is_active") and str(info.get("package_name") or "").strip().upper() in ("LKGT3D", "TEST 3 NGÀY"):
+                self._send_json(403, {
+                    "ok": False,
+                    "error": "Gói Test 3 Ngày không áp dụng mua thêm app đi kèm. Vui lòng nâng cấp lên gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn!",
+                })
+                return
+
+            owned_apps: set[str] = set()
+            if locket_uid or locket_username:
+                try:
+                    up_apps = api.get_uid_apps(uid_string=locket_uid, token="") if locket_uid else {}
+                    for a_it in (up_apps.get("apps") or []):
+                        if isinstance(a_it, dict) and a_it.get("enabled"):
+                            aid_k = str(a_it.get("appId") or "").strip().lower()
+                            if aid_k:
+                                owned_apps.add(aid_k)
+                except Exception:
+                    pass
+            try:
+                from order_service import _customer_prior_app_privileges
+                owned_apps.update(_customer_prior_app_privileges([locket_username, raw_ident], locket_uid))
+            except Exception:
+                pass
+
+            apps_status = []
+            for it in getattr(config, "APPS_ADDON_CATALOG", ()):
+                aid = it["id"]
+                if not db.is_plan_enabled("apps_addon", aid):
+                    continue
+                apps_status.append({
+                    "id": aid,
+                    "label": it["label"],
+                    "short": it.get("short", it["label"]),
+                    "icon": it.get("icon", "📱"),
+                    "price": int(it.get("price", 0)),
+                    **({"original_price": int(it["original_price"])} if it.get("original_price") else {}),
+                    "already_enabled": aid in owned_apps,
+                })
+
+            self._send_json(200, {
+                "ok": True,
+                "uid": locket_uid,
+                "username": locket_username,
+                "avatar": _proxy_media_url(info.get("avatar")),
+                "package_name": info.get("package_name") or "Locket Gold VIP",
+                "expires_at": info.get("expires_at"),
+                "apps_status": apps_status,
+                "combo_discount": db.get_addon_combo_config(),
+            })
+            return
+
+        # 2.5 API Tạo đơn Mua Bổ Sung App Đi Kèm cho khách ĐÃ mua Locket
+        if path == "/api/addon_upgrade/create_order":
+            try:
+                sys_cfg = db.get_system_settings()
+                if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
+                    self._send_json(503, {"ok": False, "error": "Thanh toán hoặc hệ thống đang tạm ngưng bảo trì."})
+                    return
+                try:
+                    db.apply_custom_prices()
+                except Exception:
+                    pass
+                if not db.is_product_enabled("apps_addon"):
+                    self._send_json(403, {"ok": False, "error": "Dịch vụ App đi kèm hiện đang tạm đóng."})
+                    return
+
+                raw_ident = str(body.get("identifier") or body.get("username") or "").strip()
+                if not raw_ident:
+                    self._send_json(400, {"ok": False, "error": "Thiếu tài khoản Locket cần nâng cấp!"})
+                    return
+                is_vip, info = self._verify_customer_locket_vip(raw_ident)
+                if "error" in info:
+                    self._send_json(400, {"ok": False, "error": info["error"]})
+                    return
+                if not is_vip:
+                    self._send_json(403, {"ok": False, "error": f"Tài khoản @{info['username']} chưa kích hoạt Locket Gold VIP ở shop!"})
+                    return
+
+                locket_username = str(info.get("username") or utils.clean_input(raw_ident) or raw_ident).lstrip("@")
+                locket_uid = str(info.get("uid") or "").strip()
+
+                owned_apps: set[str] = set()
+                if locket_uid:
+                    try:
+                        up_apps = api.get_uid_apps(uid_string=locket_uid)
+                        for a_it in (up_apps.get("apps") or []):
+                            if isinstance(a_it, dict) and a_it.get("enabled"):
+                                owned_apps.add(str(a_it.get("appId") or "").strip().lower())
+                    except Exception:
+                        pass
+                try:
+                    from order_service import _customer_prior_app_privileges, _find_customer_prior_locket_dns, payment_deadline
+                    owned_apps.update(_customer_prior_app_privileges([locket_username, raw_ident], locket_uid))
+                    p_uid, p_tok, p_dns = _find_customer_prior_locket_dns([locket_username, raw_ident], locket_uid)
+                    locket_uid = locket_uid or p_uid
+                except Exception:
+                    from order_service import payment_deadline
+                    p_tok, p_dns = "", ""
+
+                req_apps = config.normalize_addon_apps(body.get("addon_apps"), product="apps_upgrade")
+                selected_apps = [
+                    aid for aid in req_apps
+                    if db.is_plan_enabled("apps_addon", aid) and aid not in owned_apps
+                ]
+                if not selected_apps:
+                    self._send_json(400, {"ok": False, "error": "Vui lòng chọn ít nhất 1 App chưa kích hoạt để mua bổ sung!"})
+                    return
+
+                bundle = config.calc_addon_bundle_pricing(
+                    selected_apps,
+                    product="apps_upgrade",
+                    combo_cfg=db.get_addon_combo_config(),
+                )
+                price = int(bundle["final_price"])
+                orig_price = price
+
+                coupon = str(body.get("discount_code", "") or body.get("coupon", "")).strip().upper()
+                discount_amount = 0
+                applied_code = ""
+                if coupon:
+                    chk = utils.check_and_apply_coupon(coupon, orig_price, product="apps_upgrade", user_key=locket_username)
+                    if chk.get("ok"):
+                        discount_amount = int(chk["discount_amount"])
+                        price = int(chk["final_price"])
+                        applied_code = chk["code"]
+
+                clean_ident = locket_username.lower()
+                existing_orders = db.get_orders()
+                pending_same_order = None
+                pending_count_user = 0
+                for od in existing_orders.values():
+                    deadline = payment_deadline(od)
+                    if od.get("status") in ("waiting_payment", "pending") and deadline is not None and time.time() < deadline:
+                        od_ident = str(od.get("uid", "")).lower().lstrip("@")
+                        od_target = str(od.get("account_target", "")).lower().lstrip("@")
+                        if clean_ident in (od_ident, od_target):
+                            pending_count_user += 1
+                            if (
+                                od.get("product") == "apps_upgrade"
+                                and od.get("source") == "web"
+                                and (od.get("apps_addon_apps") or []) == selected_apps
+                                and (od.get("discount_code") or "") == applied_code
+                            ):
+                                pending_same_order = od
+
+                if pending_count_user >= 5 and not pending_same_order:
+                    self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
+                    return
+
+                plan_label_str = config.format_addon_apps_label(selected_apps) or "App VIP"
+                if pending_same_order:
+                    p_id = pending_same_order["order_id"]
+                    p_price = pending_same_order["price"]
+                    p_memo = utils.format_bank_memo(p_id)
+                    self._send_json(200, {
+                        "ok": True,
+                        "order_id": p_id,
+                        "memo": p_memo,
+                        "price": p_price,
+                        "qr_url": _get_masked_vietqr_url(amount=p_price, add_info=p_memo),
+                        **_get_bank_public_info(),
+                        "product": "apps_upgrade",
+                        "plan": "upgrade",
+                        "product_name": "Nâng Cấp App Đi Kèm",
+                        "plan_label": plan_label_str,
+                        "display_name": locket_username,
+                        "has_apps_addon": True,
+                        "apps_addon_apps": selected_apps,
+                        "apps_addon_label": plan_label_str,
+                        "apps_addon_price": int(pending_same_order.get("apps_addon_price") or price),
+                        "addon_combo_discount": int(pending_same_order.get("addon_combo_discount") or 0),
+                        "is_reused": True,
+                        "expires_at_ms": int(payment_deadline(pending_same_order) * 1000),
+                    })
+                    return
+
+                up_order_id = utils.gen_order_id()
+                extra_up = {
+                    "source": "web",
+                    "avatar": info.get("avatar") or "",
+                    "account_target": locket_username,
+                    "locket_uid": locket_uid,
+                    "dns_v2_token": p_tok,
+                    "dns_link": p_dns,
+                    "plan_label": plan_label_str,
+                    "discount_code": applied_code,
+                    "discount_amount": discount_amount,
+                    "original_price": orig_price,
+                    "has_apps_addon": True,
+                    "apps_addon_price": int(bundle["final_price"]),
+                    "addon_raw_price": int(bundle["raw_price"]),
+                    "addon_combo_discount": int(bundle["discount_amount"]),
+                    "apps_addon_apps": selected_apps,
+                }
+                order = db.create_order(
+                    order_id=up_order_id,
+                    user_id=0,
+                    username=f"web_{locket_username[:15]}",
+                    product="apps_upgrade",
+                    plan="upgrade",
+                    price=price,
+                    uid=locket_username,
+                    display_name=locket_username,
+                    **extra_up,
+                )
+                dispatch_admin_order_alert(
+                    up_order_id,
+                    {"name": "Nâng Cấp App Đi Kèm", "service": "apps_upgrade"},
+                    {"label": plan_label_str},
+                    locket_username,
+                    locket_username,
+                    price,
+                    orig_price,
+                    applied_code,
+                    discount_amount,
+                    has_apps_addon=True,
+                    addon_apps=selected_apps,
+                    addon_price=int(bundle["final_price"]),
+                )
+                up_memo = utils.format_bank_memo(up_order_id)
+                self._send_json(200, {
+                    "ok": True,
+                    "order_id": up_order_id,
+                    "memo": up_memo,
+                    "price": price,
+                    "qr_url": _get_masked_vietqr_url(amount=price, add_info=up_memo),
+                    **_get_bank_public_info(),
+                    "product": "apps_upgrade",
+                    "plan": "upgrade",
+                    "product_name": "Nâng Cấp App Đi Kèm",
+                    "plan_label": plan_label_str,
+                    "display_name": locket_username,
+                    "has_apps_addon": True,
+                    "apps_addon_apps": selected_apps,
+                    "apps_addon_label": plan_label_str,
+                    "apps_addon_price": int(bundle["final_price"]),
+                    "addon_combo_discount": int(bundle["discount_amount"]),
+                    "expires_at_ms": int(payment_deadline(order) * 1000),
+                })
+                return
+            except Exception as e_up:
+                logger.error(f"Error in /api/addon_upgrade/create_order: {e_up}", exc_info=True)
+                self._send_json(500, {"ok": False, "error": f"Lỗi tạo đơn nâng cấp app: {e_up}"})
                 return
 
         # 2.1 API Tạo đơn phụ nâng cấp Studio Chú Thích & Khung Viền (+10.000đ)

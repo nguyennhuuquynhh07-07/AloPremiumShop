@@ -773,11 +773,86 @@ def _capture_base_product_defaults() -> dict:
     snap = {"products": copy.deepcopy(config.PRODUCTS)}
     snap["filter_topup"] = copy.deepcopy(getattr(config, "FILTER_TOPUP_PACKS", {}))
     snap["caption_pack"] = copy.deepcopy(getattr(config, "CAPTION_TOPUP_PACKS", {}))
-    snap["apps_addon"] = copy.deepcopy(list(getattr(config, "APPS_ADDON_CATALOG", ())))
+    snap["apps_addon"] = copy.deepcopy(list(getattr(config, "_DEFAULT_APPS_ADDON_CATALOG", getattr(config, "APPS_ADDON_CATALOG", ()))))
     return snap
 
 
 _BASE_PRODUCT_SNAPSHOT = _capture_base_product_defaults()
+
+
+def _rebuild_addon_catalog_from_custom(prices: dict):
+    """Tái tạo danh mục APPS_ADDON_CATALOG từ danh sách mặc định kết hợp tùy chỉnh & app mới của Admin."""
+    import copy
+    import config
+    base_list = copy.deepcopy(list(_BASE_PRODUCT_SNAPSHOT.get("apps_addon") or getattr(config, "_DEFAULT_APPS_ADDON_CATALOG", ())))
+    custom_addons = prices.get("apps_addon") if isinstance(prices.get("apps_addon"), dict) else {}
+    rebuilt: list[dict] = []
+    seen_ids: set[str] = set()
+    for base_it in base_list:
+        aid = str(base_it.get("id") or "").strip().lower()
+        if not aid:
+            continue
+        seen_ids.add(aid)
+        entry = custom_addons.get(aid)
+        meta = entry if isinstance(entry, dict) else ({"price": entry} if entry is not None else {})
+        if meta.get("deleted"):
+            continue
+        it = dict(base_it)
+        if meta.get("price") is not None:
+            try:
+                p_int = int(meta["price"])
+                if p_int >= 0:
+                    it["price"] = p_int
+            except (ValueError, TypeError):
+                pass
+        if meta.get("original_price") is not None:
+            try:
+                op = int(meta["original_price"])
+                if op > 0:
+                    it["original_price"] = op
+                else:
+                    it.pop("original_price", None)
+            except (ValueError, TypeError):
+                pass
+        if str(meta.get("label") or "").strip():
+            lbl_c = str(meta["label"]).strip()[:80]
+            it["label"] = lbl_c
+            it["short"] = str(meta.get("short") or (lbl_c.split(" ")[0] if len(lbl_c) > 16 else lbl_c)).strip()[:32]
+        if str(meta.get("icon") or "").strip():
+            it["icon"] = str(meta["icon"]).strip()[:8]
+        rebuilt.append(it)
+
+    for aid_raw, entry in custom_addons.items():
+        aid = str(aid_raw or "").strip().lower()
+        if not aid or aid in seen_ids or not isinstance(entry, dict):
+            continue
+        if entry.get("deleted"):
+            continue
+        try:
+            p_int = max(0, int(entry.get("price") or 0))
+        except (ValueError, TypeError):
+            p_int = 0
+        lbl_c = str(entry.get("label") or aid).strip()[:80]
+        new_it = {
+            "id": aid,
+            "label": lbl_c,
+            "short": str(entry.get("short") or (lbl_c.split(" ")[0] if len(lbl_c) > 16 else lbl_c)).strip()[:32],
+            "icon": str(entry.get("icon") or "📱").strip()[:8] or "📱",
+            "price": p_int,
+            "is_custom": True,
+        }
+        if entry.get("original_price"):
+            try:
+                op = int(entry["original_price"])
+                if op > 0:
+                    new_it["original_price"] = op
+            except (ValueError, TypeError):
+                pass
+        rebuilt.append(new_it)
+        seen_ids.add(aid)
+
+    if hasattr(config, "sync_addon_catalog"):
+        config.sync_addon_catalog(rebuilt)
 
 
 def apply_custom_prices():
@@ -787,10 +862,10 @@ def apply_custom_prices():
     from config import PRODUCTS
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
     caption_packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
-    addon_map = getattr(config, "APPS_ADDON_MAP", {})
+    _rebuild_addon_catalog_from_custom(prices)
 
     for prod_key, plans in prices.items():
-        if not isinstance(plans, dict):
+        if not isinstance(plans, dict) or prod_key == "apps_addon":
             continue
         for plan_key, price_val in plans.items():
             meta = price_val if isinstance(price_val, dict) else {"price": price_val}
@@ -813,6 +888,12 @@ def apply_custom_prices():
                         pass
                 if str(meta.get("label") or "").strip():
                     plan_obj["label"] = str(meta["label"]).strip()[:80]
+                if "badge" in meta:
+                    b_val = str(meta.get("badge") or "").strip()[:36]
+                    if b_val:
+                        plan_obj["badge"] = b_val
+                    else:
+                        plan_obj.pop("badge", None)
                 if isinstance(meta.get("features"), list):
                     plan_obj["features"] = [str(f).strip()[:160] for f in meta["features"] if str(f).strip()][:20]
             elif prod_key == "filter_topup":
@@ -825,23 +906,6 @@ def apply_custom_prices():
                     _apply_addon_pack_price(caption_packs, plan_key, p_int)
                 if plan_key in caption_packs and str(meta.get("label") or "").strip():
                     caption_packs[plan_key]["label"] = str(meta["label"]).strip()[:80]
-            elif prod_key == "apps_addon" and plan_key in addon_map:
-                addon_obj = addon_map[plan_key]
-                if p_int is not None and p_int >= 0:
-                    addon_obj["price"] = p_int
-                if meta.get("original_price") is not None:
-                    try:
-                        op = int(meta["original_price"])
-                        if op > 0:
-                            addon_obj["original_price"] = op
-                        elif "original_price" in addon_obj:
-                            addon_obj.pop("original_price", None)
-                    except (ValueError, TypeError):
-                        pass
-                if str(meta.get("label") or "").strip():
-                    lbl_clean = str(meta["label"]).strip()[:80]
-                    addon_obj["label"] = lbl_clean
-                    addon_obj["short"] = lbl_clean.split(" ")[0] if len(lbl_clean) > 16 else lbl_clean
 
 
 def get_prices() -> dict:
@@ -860,6 +924,7 @@ def get_all_admin_pricing() -> dict:
     combined = {}
     for pk, pv in config.PRODUCTS.items():
         p_copy = dict(pv)
+        p_copy["product_enabled"] = pk not in disabled_prods
         plans_copy = {}
         for plk, plv in (pv.get("plans") or {}).items():
             pl_c = dict(plv)
@@ -873,6 +938,7 @@ def get_all_admin_pricing() -> dict:
             "name": "Nạp Lượt Filter AI (Studio)",
             "emoji": "🎭",
             "service": "filter_topup",
+            "product_enabled": "filter_topup" not in disabled_prods,
             "description": "Các gói nạp thêm lượt chụp Filter AI trong Locket Custom Studio.",
             "plans": {
                 k: {
@@ -890,6 +956,7 @@ def get_all_admin_pricing() -> dict:
             "name": "Mua Thêm Caption VIP (Studio)",
             "emoji": "💬",
             "service": "caption_pack",
+            "product_enabled": "caption_pack" not in disabled_prods,
             "description": "Gói cộng thêm slot lưu Caption cá nhân (ngoài 5 Caption miễn phí).",
             "plans": {
                 k: {
@@ -902,18 +969,22 @@ def get_all_admin_pricing() -> dict:
             },
         }
     addon_catalog = getattr(config, "APPS_ADDON_CATALOG", ())
-    if addon_catalog:
+    if addon_catalog or True:
         combined["apps_addon"] = {
             "name": "App Đi Kèm DNS (YouTube, Wink, Meitu...)",
             "emoji": "📱",
             "service": "apps_addon",
-            "description": "Chỉnh giá từng App đi kèm gói Locket / Combo trên Website & Telegram Bot.",
+            "product_enabled": "apps_addon" not in disabled_prods,
+            "description": "Chỉnh giá, thêm/xoá appId mới & ẩn/hiện từng App đi kèm trên Web & Bot.",
             "plans": {
                 item["id"]: {
                     "label": item.get("label", item["id"]),
+                    "short": item.get("short", item.get("label", item["id"])),
+                    "icon": item.get("icon", "📱"),
                     "packageCode": f"APP_{item['id'].upper()}",
                     "price": int(item.get("price", 0)),
                     **({"original_price": int(item["original_price"])} if item.get("original_price") else {}),
+                    **({"is_custom": True} if item.get("is_custom") else {}),
                     "enabled": ("apps_addon" not in disabled_prods) and (f"apps_addon:{item['id']}" not in disabled_plans),
                 }
                 for item in addon_catalog
@@ -922,16 +993,92 @@ def get_all_admin_pricing() -> dict:
     return combined
 
 
+def upsert_addon_app(
+    app_id: str,
+    label: str,
+    price: int,
+    icon: str = "📱",
+    short: str = "",
+    original_price: int | None = None,
+) -> tuple[bool, str]:
+    """Thêm app đi kèm mới hoặc cập nhật thông tin một app đi kèm trong Admin."""
+    import config
+    aid = re.sub(r"[^a-z0-9_-]", "", str(app_id or "").strip().lower())[:32]
+    if not aid or aid in ("locket", "all", "__all__"):
+        return False, "appId không hợp lệ (chỉ gồm chữ thường, số, dấu '-' hoặc '_')."
+    lbl_clean = str(label or "").strip()[:80]
+    if not lbl_clean:
+        return False, "Vui lòng nhập tên hiển thị của App."
+    try:
+        p_int = int(price)
+        if p_int < 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        return False, "Giá bán không hợp lệ."
+
+    with _db_lock:
+        prices = get_custom_prices()
+        if "apps_addon" not in prices or not isinstance(prices["apps_addon"], dict):
+            prices["apps_addon"] = {}
+        cur = prices["apps_addon"].get(aid)
+        entry = dict(cur) if isinstance(cur, dict) else {}
+        entry.pop("deleted", None)
+        entry["price"] = p_int
+        entry["label"] = lbl_c = lbl_clean
+        entry["short"] = str(short or (lbl_c.split(" ")[0] if len(lbl_c) > 16 else lbl_c)).strip()[:32]
+        entry["icon"] = str(icon or entry.get("icon") or "📱").strip()[:8] or "📱"
+        if aid not in {x.get("id") for x in getattr(config, "_DEFAULT_APPS_ADDON_CATALOG", ())}:
+            entry["is_custom"] = True
+        if original_price is not None:
+            try:
+                op = int(original_price)
+                if op > 0:
+                    entry["original_price"] = op
+                else:
+                    entry.pop("original_price", None)
+            except (ValueError, TypeError):
+                pass
+        prices["apps_addon"][aid] = entry
+        save_custom_prices(prices)
+        apply_custom_prices()
+        return True, f"Đã lưu app {lbl_c} ({aid})!"
+
+
+def delete_addon_app(app_id: str) -> tuple[bool, str]:
+    """Xóa app đi kèm (xóa hẳn nếu là app tự thêm, hoặc đánh dấu ẩn/xóa nếu là app mặc định)."""
+    import config
+    aid = str(app_id or "").strip().lower()
+    if not aid:
+        return False, "Thiếu appId cần xóa."
+    default_ids = {x.get("id") for x in getattr(config, "_DEFAULT_APPS_ADDON_CATALOG", ())}
+    with _db_lock:
+        prices = get_custom_prices()
+        addons_dict = prices.get("apps_addon") if isinstance(prices.get("apps_addon"), dict) else {}
+        if aid not in default_ids and aid not in addons_dict:
+            return False, "Không tìm thấy app này trong danh mục."
+        if aid in default_ids:
+            entry = dict(addons_dict.get(aid)) if isinstance(addons_dict.get(aid), dict) else {}
+            entry["deleted"] = True
+            addons_dict[aid] = entry
+        else:
+            addons_dict.pop(aid, None)
+        prices["apps_addon"] = addons_dict
+        save_custom_prices(prices)
+        apply_custom_prices()
+        return True, f"Đã xóa app {aid} khỏi danh mục."
+
+
 def update_plan_config(
     prod_key: str,
     plan_key: str,
     price: int | None = None,
     original_price: int | None = None,
     label: str | None = None,
+    badge: str | None = None,
     features: list | None = None,
     enabled: bool | None = None,
 ) -> bool:
-    """Cập nhật đầy đủ thông tin một gói cước (giá bán, giá gốc gạch ngang, tên hiển thị, tính năng mô tả, bật/tắt Web)."""
+    """Cập nhật đầy đủ thông tin một gói cước (giá bán, giá gốc gạch ngang, nhãn badge, tên hiển thị, tính năng mô tả, bật/tắt Web)."""
     if not _is_valid_pricing_target(prod_key, plan_key):
         return False
 
@@ -951,6 +1098,8 @@ def update_plan_config(
             entry["original_price"] = max(0, int(original_price))
         if label is not None and str(label).strip():
             entry["label"] = str(label).strip()[:80]
+        if badge is not None:
+            entry["badge"] = str(badge or "").strip()[:36]
         if features is not None and isinstance(features, list):
             entry["features"] = [str(f).strip()[:160] for f in features if str(f).strip()][:20]
 
@@ -1035,12 +1184,9 @@ def reset_default_prices() -> bool:
         for pl, val in (_BASE_PRODUCT_SNAPSHOT.get("caption_pack", {}) or {}).items():
             if pl in caption_packs:
                 caption_packs[pl] = copy.deepcopy(val)
+        if hasattr(config, "sync_addon_catalog"):
+            config.sync_addon_catalog(copy.deepcopy(list(_BASE_PRODUCT_SNAPSHOT.get("apps_addon") or [])))
         addon_map = getattr(config, "APPS_ADDON_MAP", {})
-        for item in (_BASE_PRODUCT_SNAPSHOT.get("apps_addon", []) or []):
-            aid = item.get("id")
-            if aid in addon_map:
-                addon_map[aid].clear()
-                addon_map[aid].update(copy.deepcopy(item))
         for pk, plans in DEFAULT_PRICES.items():
             for pl, val in plans.items():
                 if pk in PRODUCTS and pl in PRODUCTS[pk]["plans"]:
@@ -1139,6 +1285,11 @@ DEFAULT_SETTINGS = {
         "gift_title": "Một món quà dành cho bạn ♡",
         "applicable_products": [],
     },
+    "addon_combo_discount": {
+        "enabled": True,
+        "min_apps": 3,
+        "discount_percent": 15,
+    },
     "bot_auto_replies": {
         "maintenance": "🔧 Bot đang tạm bảo trì để nâng cấp. Vui lòng quay lại sau ít phút hoặc liên hệ Admin!",
         "support_footer": "Hotline / Zalo CSKH: 0345.222.802 (@nguyennhuquynh28)",
@@ -1153,11 +1304,23 @@ def get_system_settings() -> dict:
         merged[k] = list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)
     if isinstance(cfg, dict):
         for k, v in cfg.items():
-            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift") and isinstance(v, dict):
+            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift", "addon_combo_discount") and isinstance(v, dict):
                 merged[k].update(v)
             else:
                 merged[k] = v
     return merged
+
+
+def get_addon_combo_config() -> dict:
+    """Lấy cấu hình giảm giá combo nhiều app đi kèm."""
+    cfg = get_system_settings().get("addon_combo_discount")
+    if isinstance(cfg, dict):
+        return {
+            "enabled": bool(cfg.get("enabled", True)),
+            "min_apps": max(2, min(10, int(cfg.get("min_apps", 3) or 3))),
+            "discount_percent": max(0, min(80, int(cfg.get("discount_percent", 15) or 0))),
+        }
+    return {"enabled": True, "min_apps": 3, "discount_percent": 15}
 
 
 def update_system_settings(updates: dict) -> dict:
@@ -1281,6 +1444,23 @@ def update_system_settings(updates: dict) -> dict:
             if isinstance(gp.get("applicable_products"), list):
                 cur_gp["applicable_products"] = sorted({str(x).strip().lower() for x in gp["applicable_products"] if str(x).strip()})[:20]
             cfg["post_purchase_gift"] = cur_gp
+
+        if "addon_combo_discount" in updates and isinstance(updates["addon_combo_discount"], dict):
+            ac = updates["addon_combo_discount"]
+            cur_ac = dict(cfg.get("addon_combo_discount") or {})
+            if "enabled" in ac:
+                cur_ac["enabled"] = bool(ac["enabled"])
+            if "min_apps" in ac:
+                try:
+                    cur_ac["min_apps"] = max(2, min(10, int(ac["min_apps"] or 3)))
+                except (ValueError, TypeError):
+                    pass
+            if "discount_percent" in ac:
+                try:
+                    cur_ac["discount_percent"] = max(0, min(80, int(ac["discount_percent"] or 0)))
+                except (ValueError, TypeError):
+                    pass
+            cfg["addon_combo_discount"] = cur_ac
 
         if "bot_auto_replies" in updates and isinstance(updates["bot_auto_replies"], dict):
             ar = dict(cfg.get("bot_auto_replies") or {})

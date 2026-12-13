@@ -133,7 +133,7 @@ async def stats_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     spotify_done = [o for o in done_orders if o.get("product") == "spotify"]
     combo_done = [o for o in done_orders if o.get("product") in ("combo", "locket_spotify")]
     ai_done = [o for o in done_orders if o.get("product") == "locket_ai"]
-    addon_done = [o for o in done_orders if o.get("product") in ("filter_topup", "caption_pack", "studio_caption")]
+    addon_done = [o for o in done_orders if o.get("product") in ("filter_topup", "caption_pack", "studio_caption", "apps_upgrade")]
 
     locket_rev = sum(o.get("price", 0) for o in locket_done)
     spotify_rev = sum(o.get("price", 0) for o in spotify_done)
@@ -1511,7 +1511,7 @@ async def duyet_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "account_target": new_acc,
             "display_name": new_acc,
         }
-        if order.get("product") in ("locket", "combo", "locket_spotify", "locket_ai", "filter_topup", "caption_pack", "studio_caption"):
+        if order.get("product") in ("locket", "combo", "locket_spotify", "locket_ai", "filter_topup", "caption_pack", "studio_caption", "apps_upgrade"):
             upd_fields["locket_username"] = new_acc
         if order.get("product") in ("combo", "locket_spotify") and len(ctx.args) >= 3:
             sp_new = utils.extract_spotify_uid(ctx.args[2]) or utils.clean_input(ctx.args[2])

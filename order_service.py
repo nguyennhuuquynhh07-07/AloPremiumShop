@@ -95,6 +95,37 @@ def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str =
     return entitled
 
 
+def _find_customer_prior_locket_dns(candidate_accounts: list[str], uid_str: str = "") -> tuple[str, str, str]:
+    """Tìm lại (locket_uid, dns_v2_token, dns_link) từ các đơn Locket/Combo đã kích hoạt trước đó."""
+    needles = {
+        str(c or "").strip().lower().lstrip("@")
+        for c in (*(candidate_accounts or []), uid_str)
+        if str(c or "").strip()
+    }
+    if not needles:
+        return "", "", ""
+    prior_orders = sorted(
+        (db.get_orders() or {}).values(),
+        key=lambda o: o.get("done_at") or o.get("created_at") or "",
+        reverse=True,
+    )
+    for od in prior_orders:
+        if not od or od.get("status") != "done" or od.get("product") not in ("locket", "combo", "locket_spotify"):
+            continue
+        od_keys = {
+            str(od.get(k) or "").strip().lower().lstrip("@")
+            for k in ("uid", "account_target", "display_name", "locket_uid", "upstream_uid")
+            if od.get(k)
+        }
+        if needles & od_keys:
+            return (
+                str(od.get("locket_uid") or od.get("upstream_uid") or "").strip(),
+                str(od.get("dns_v2_token_locket") or od.get("dns_v2_token") or "").strip(),
+                str(od.get("dns_link_locket") or od.get("dns_link") or "").strip(),
+            )
+    return "", "", ""
+
+
 async def _sync_uid_apps_for_order(
     order_id: str,
     order: dict,
@@ -104,7 +135,7 @@ async def _sync_uid_apps_for_order(
     candidate_accounts: list[str],
 ) -> dict:
     """Tự động bật đúng các App đi kèm khách đã chọn (và khóa các app chưa mua) lên DNS V2 sau thanh toán."""
-    if product_key not in ("locket", "combo", "locket_spotify"):
+    if product_key not in ("locket", "combo", "locket_spotify", "apps_upgrade"):
         return {}
     target_uid = str(uid_str or order.get("locket_uid") or order.get("upstream_uid") or "").strip()
     if not target_uid and not v2_tok and candidate_accounts:
@@ -128,11 +159,24 @@ async def _sync_uid_apps_for_order(
     )
 
     prior_apps = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)
-    entitled_apps: set[str] = {"locket"} | set(selected_addons) | set(prior_apps)
+    upstream_enabled_apps: set[str] = set()
+    if product_key == "apps_upgrade":
+        # Khi khách nâng cấp thêm app, đọc trạng thái hiện tại trên DNS V2 để bảo toàn mọi app đã bật trước đó
+        try:
+            cur_state = await asyncio.to_thread(api.get_uid_apps, uid_string=target_uid, token=v2_tok)
+            for item in (cur_state.get("apps") or []):
+                if isinstance(item, dict) and item.get("enabled"):
+                    aid_on = str(item.get("appId") or "").strip().lower()
+                    if aid_on:
+                        upstream_enabled_apps.add(aid_on)
+        except Exception:
+            pass
+
+    entitled_apps: set[str] = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
     if product_key in ("combo", "locket_spotify"):
         entitled_apps.add("spotify")
 
-    controllable_ids = ("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))
+    controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
 
     try:
@@ -196,6 +240,13 @@ def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
             {"name": "Mua Thêm Caption VIP", "emoji": "💬", "service": "caption_pack"},
             {"label": label, "packageCode": f"CAPTION_{plan_key}", "price": order.get("price", pack_info.get("price", 5000))},
         )
+    if product_key == "apps_upgrade":
+        addon_ids = config.normalize_addon_apps(order.get("apps_addon_apps"), product="apps_upgrade")
+        label = order.get("plan_label") or config.format_addon_apps_label(addon_ids) or "Mở thêm App VIP"
+        return (
+            {"name": "Nâng Cấp Thêm App Đi Kèm", "emoji": "📱", "service": "apps_upgrade"},
+            {"label": label, "packageCode": "APPS_UPGRADE", "price": order.get("price", 0)},
+        )
     pv = PRODUCTS.get(product_key, {"name": str(product_key or "Dịch vụ VIP"), "emoji": "📦", "plans": {}})
     plnv = pv.get("plans", {}).get(plan_key, {"label": order.get("plan_label") or str(plan_key or "VIP"), "price": order.get("price", 0)})
     return pv, plnv
@@ -255,7 +306,7 @@ def is_zalo_group_eligible_order(order: dict | None) -> bool:
         return False
     prod = str(order.get("product") or "").strip().lower()
     plan = str(order.get("plan") or "").strip().lower()
-    if prod in ("filter_topup", "caption_pack", "studio_caption"):
+    if prod in ("filter_topup", "caption_pack", "studio_caption", "apps_upgrade"):
         return False
     if plan == "test":
         return False
@@ -364,21 +415,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
     product_key = order["product"]
     plan_key = order["plan"]
-    if product_key == "studio_caption":
-        pv = {"name": "Studio Chỉnh Chú Thích & Khung Viền", "emoji": "🎨", "service": "studio"}
-        plnv = {"label": "Bản Quyền Vĩnh Viễn", "packageCode": "STUDIO", "price": 10000}
-    elif product_key == "filter_topup":
-        pack_info = getattr(config, "FILTER_TOPUP_PACKS", {}).get(str(plan_key), {})
-        turns = pack_info.get("turns") or (int(plan_key) if str(plan_key).isdigit() else 20)
-        label = pack_info.get("label") or f"Gói {turns} Lượt Filter AI"
-        pv = {"name": "Nạp Lượt Filter AI", "emoji": "🎭", "service": "filter_topup"}
-        plnv = {"label": label, "packageCode": f"FILTER_{plan_key}", "price": order.get("price", pack_info.get("price", 7000))}
-    elif product_key == "caption_pack":
-        pack_info = getattr(config, "CAPTION_TOPUP_PACKS", {}).get(str(plan_key), {})
-        caps = pack_info.get("captions") or (int(plan_key) if str(plan_key).isdigit() else 10)
-        label = order.get("plan_label") or pack_info.get("label") or f"Gói +{caps} Caption VIP"
-        pv = {"name": "Mua Thêm Caption VIP", "emoji": "💬", "service": "caption_pack"}
-        plnv = {"label": label, "packageCode": f"CAPTION_{plan_key}", "price": order.get("price", pack_info.get("price", 5000))}
+    if product_key in ("studio_caption", "filter_topup", "caption_pack", "apps_upgrade"):
+        pv, plnv = resolve_order_product_meta(order)
     else:
         pv = PRODUCTS.get(product_key)
         if not pv:
@@ -389,9 +427,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
     try:
         # Danh sách tài khoản thử kích hoạt:
-        # Đối với Locket & Combo: API yêu cầu Username Locket (ví dụ: nminhtruong) chứ KHÔNG nhận UID Firebase 28 ký tự hay Tên hiển thị có dấu.
-        # Do đó với Locket và Combo, ưu tiên locket_username / account_target / display_name trước UID!
-        if pv.get("service") in ("locket", "combo") or product_key in ("locket", "combo", "locket_spotify"):
+        # Đối với Locket & Combo & Nâng cấp App: API yêu cầu Username Locket chứ KHÔNG nhận UID Firebase 28 ký tự hay Tên hiển thị có dấu.
+        if pv.get("service") in ("locket", "combo") or product_key in ("locket", "combo", "locket_spotify", "apps_upgrade"):
             raw_cands = [
                 str(order.get("locket_username") or "").strip().lstrip("@"),
                 str(order.get("account_target") or "").strip().lstrip("@"),
@@ -464,6 +501,49 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 status="done",
                 done_at=datetime.now().isoformat(),
             )
+        elif product_key == "apps_upgrade":
+            # Nâng cấp thêm App đi kèm cho khách ĐÃ mua Locket (chỉ gọi POST /api/uid/apps, không tốn xu API CTV)
+            prior_uid, prior_tok, prior_dns = _find_customer_prior_locket_dns(
+                candidate_accounts,
+                str(order.get("locket_uid") or order.get("upstream_uid") or ""),
+            )
+            eff_uid = str(order.get("locket_uid") or order.get("upstream_uid") or prior_uid or "").strip()
+            eff_tok = str(order.get("dns_v2_token") or prior_tok or "").strip()
+            eff_dns = str(order.get("dns_link") or prior_dns or "").strip()
+            if (not eff_tok or not eff_dns or not eff_uid) and candidate_accounts:
+                try:
+                    looked = await asyncio.to_thread(api.lookup_dns_v2_for_customer, candidate_accounts[0], "locket", True)
+                    if looked:
+                        eff_uid = eff_uid or str(looked.get("uid") or "").strip()
+                        eff_tok = eff_tok or str(looked.get("dns_v2_token") or "").strip()
+                        eff_dns = eff_dns or str(looked.get("dns_v2_profile_url") or "").strip()
+                except Exception:
+                    pass
+            if eff_tok and not eff_dns:
+                eff_dns = _resolve_dns_url(dns_v2_token=eff_tok)
+            if not eff_dns:
+                eff_dns = _resolve_dns_url()
+            dns_link = eff_dns
+
+            upgrade_upd = {
+                "status": "done",
+                "done_at": datetime.now().isoformat(),
+                "dns_link": eff_dns,
+            }
+            if eff_uid:
+                upgrade_upd["locket_uid"] = eff_uid
+                upgrade_upd["upstream_uid"] = eff_uid
+            if eff_tok:
+                upgrade_upd["dns_v2_token"] = eff_tok
+            db.update_order(order_id, **upgrade_upd)
+
+            apps_sync_res = await _sync_uid_apps_for_order(
+                order_id, order, product_key, eff_uid, eff_tok, candidate_accounts
+            )
+            if apps_sync_res:
+                db.update_order(order_id, **apps_sync_res)
+                if not apps_sync_res.get("apps_addon_synced") and apps_sync_res.get("apps_sync_error"):
+                    logger.warning("Upgrade apps_sync_error for %s: %s", order_id, apps_sync_res.get("apps_sync_error"))
         elif product_key in ("combo", "locket_spotify"):
             # GÓI COMBO DUO CHÍNH CHỦ (LOCKET + SPOTIFY QUA API CTV locket.2707226.xyz)
             dns_base = _resolve_dns_url()
@@ -899,6 +979,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 admin_header = "🎭 <b>[CẦN CỘNG LƯỢT FILTER AI — ĐÃ THANH TOÁN]</b>"
             elif product_key == "caption_pack":
                 admin_header = "💬 <b>[ĐÃ CỘNG QUOTA CAPTION TỰ ĐỘNG]</b>"
+            elif product_key == "apps_upgrade":
+                admin_header = "📱 <b>[ĐÃ NÂNG CẤP THÊM APP ĐI KÈM — LÃI 0 XU]</b>"
             else:
                 admin_header = "💰 <b>[KÍCH HOẠT THÀNH CÔNG]</b>"
             coin_line = f"\n• Phí API: <b>{order.get('ctv_cost_coin')} Coin</b>" if order.get("ctv_cost_coin") is not None else ""
@@ -936,6 +1018,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             return True, "Đã xác nhận thanh toán gói Nạp Lượt Filter AI!"
         if product_key == "caption_pack":
             return True, f"Đã cộng thêm lượt Caption ({plnv['label']}) tự động!"
+        if product_key == "apps_upgrade":
+            return True, f"Đã bật thêm App đi kèm ({plnv['label']}) trên DNS V2!"
         return True, "Kích hoạt API CTV thành công!"
 
     except Exception as e:

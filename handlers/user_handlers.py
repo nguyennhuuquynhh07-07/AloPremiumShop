@@ -1461,6 +1461,16 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
             f"• Hệ thống đã tự động cộng lượt tạo Caption mới (<b>{plnv['label']}</b>) vào tài khoản của bạn.\n"
             f"• Hãy quay lại mục <b>Tính Năng VIP → Caption Chú Thích</b> trên website để tạo thêm Caption ngay!"
         )
+    elif order["product"] == "apps_upgrade":
+        order_addons_up = config.normalize_addon_apps(order.get("apps_addon_apps"), product="apps_upgrade")
+        addons_txt = config.format_addon_apps_label(order_addons_up) or plnv.get("label", "App đi kèm")
+        step4 = (
+            f"📱 <b>TRẠNG THÁI NÂNG CẤP APP ĐI KÈM:</b>\n"
+            f"• Hệ thống đã tự động BẬT <b>{escape(addons_txt)}</b> ngay trên hồ sơ DNS V2 của bạn!\n"
+            f"• Bạn chỉ cần vuốt tắt hẳn app mới bật thêm và mở lại là dùng được VIP ngay.\n"
+            f"• Nếu bạn đổi máy hoặc chưa cài hồ sơ DNS V2, mở Safari truy cập link dưới đây để cài lại:\n"
+            f"   👉 <code>{dns_link}</code>"
+        )
     else:
         step4 = (
             f"📌 <b>BƯỚC CÀI ĐẶT CẤU HÌNH DNS PROFILE:</b>\n"
@@ -2463,7 +2473,28 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         product=prod_key,
         legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
     )
-    if target_app:
+    if target_app == "__all__":
+        visible_all = [
+            item["id"]
+            for item in getattr(config, "APPS_ADDON_CATALOG", ())
+            if not (prod_key in ("combo", "locket_spotify") and item["id"] == "spotify")
+            and db.is_plan_enabled("apps_addon", item["id"])
+        ]
+        if visible_all and all(aid in current_addons for aid in visible_all):
+            next_addons = []
+            toggled_on = False
+        else:
+            next_addons = config.normalize_addon_apps(visible_all, product=prod_key, plan=order.get("plan") or "")
+            toggled_on = True
+        bundle = config.calc_addon_bundle_pricing(
+            next_addons,
+            product=prod_key,
+            plan=order.get("plan") or "",
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+        )
+        addon_price = int(bundle["final_price"])
+        new_addon = bool(next_addons)
+    elif target_app:
         if target_app not in current_addons and not db.is_plan_enabled("apps_addon", target_app):
             await query.answer("App này hiện đang tạm đóng bởi Admin.", show_alert=True)
             return
@@ -2471,15 +2502,22 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             next_addons = [aid for aid in current_addons if aid != target_app]
             toggled_on = False
         else:
-            next_addons = config.normalize_addon_apps([*current_addons, target_app], product=prod_key)
+            next_addons = config.normalize_addon_apps([*current_addons, target_app], product=prod_key, plan=order.get("plan") or "")
             toggled_on = True
-        addon_price = config.calc_addon_apps_price(next_addons, product=prod_key)
+        bundle = config.calc_addon_bundle_pricing(
+            next_addons,
+            product=prod_key,
+            plan=order.get("plan") or "",
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+        )
+        addon_price = int(bundle["final_price"])
         new_addon = bool(next_addons)
     else:
         # Tương thích callback cũ không có appId
         new_addon = not bool(order.get("has_apps_addon", False))
         next_addons = config.normalize_addon_apps(None, product=prod_key, legacy_has_addon=new_addon)
         addon_price = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000) if new_addon else 0
+        bundle = {"raw_price": addon_price, "discount_amount": 0, "final_price": addon_price, "combo_applied": False}
         toggled_on = new_addon
 
     pv = PRODUCTS.get(prod_key, {"name": "Locket Gold VIP", "emoji": "💛", "plans": {}})
@@ -2503,6 +2541,8 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         order_id,
         has_apps_addon=new_addon,
         apps_addon_price=addon_price,
+        addon_raw_price=int(bundle.get("raw_price") or addon_price),
+        addon_combo_discount=int(bundle.get("discount_amount") or 0),
         apps_addon_apps=next_addons,
         original_price=orig_price,
         price=final_price,
@@ -2510,7 +2550,9 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         discount_code=applied_code,
     )
 
-    if target_app and target_app in getattr(config, "APPS_ADDON_MAP", {}):
+    if target_app == "__all__":
+        toast = f"⚡ Đã chọn tất cả {len(next_addons)} app đi kèm!" if toggled_on else "Đã bỏ tất cả app đi kèm."
+    elif target_app and target_app in getattr(config, "APPS_ADDON_MAP", {}):
         app_info = config.APPS_ADDON_MAP[target_app]
         toast = (
             f"✅ Đã thêm {app_info['label']} (+{utils.fmt_price(app_info['price'])})!"
@@ -2528,8 +2570,9 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     account_name = getattr(config, "ACCOUNT_NAME", "")
     display = escape(str(order.get("display_name") or order.get("uid") or ""))
     addons_label = config.format_addon_apps_label(next_addons)
+    combo_save_note = f" · Đã giảm -{utils.fmt_price(int(bundle['discount_amount']))} combo" if bundle.get("discount_amount") else ""
     addon_line = (
-        f"✨ <b>App đi kèm:</b> <b>{escape(addons_label)} (+{utils.fmt_price(addon_price)})</b>\n"
+        f"✨ <b>App đi kèm:</b> <b>{escape(addons_label)} (+{utils.fmt_price(addon_price)}{combo_save_note})</b>\n"
         if next_addons else ""
     )
     coupon_line = (

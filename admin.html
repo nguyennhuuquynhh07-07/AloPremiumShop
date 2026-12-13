@@ -1568,6 +1568,39 @@
                 </div>
             </div>
 
+            <!-- CẤU HÌNH ƯU ĐÃI COMBO NHIỀU APP ĐI KÈM -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="text-2xl">🎁</span>
+                        <div>
+                            <h3 class="text-base font-black text-white">Ưu Đãi Combo Nhiều App Đi Kèm</h3>
+                            <p class="text-xs text-slate-400">Tự động giảm % tiền các app đi kèm (YouTube, Wink, Meitu...) khi khách chọn từ số app tối thiểu trở lên (cả Web &amp; Bot).</p>
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700">
+                        <input type="checkbox" id="adminAddonComboEnabled" checked class="w-4 h-4 rounded text-emerald-500 cursor-pointer">
+                        <span class="text-xs font-bold text-slate-200">Bật giảm giá Combo App</span>
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Từ tối thiểu mấy App:</label>
+                        <input type="number" id="adminAddonComboMinApps" value="3" min="2" max="10"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Mức giảm giá (%):</label>
+                        <input type="number" id="adminAddonComboPct" value="15" min="0" max="80"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
+                    </div>
+                    <button type="button" onclick="saveAdminAddonCombo()" id="btnSaveAddonCombo"
+                        class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
+                        💾 Lưu Ưu Đãi Combo App
+                    </button>
+                </div>
+            </div>
+
             <!-- 3 PRODUCT PRICE CARDS (Locket, Spotify, Combo) -->
             <div id="adminPricesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="p-8 text-center text-slate-500 col-span-3">Đang tải danh sách bảng giá...</div>
@@ -2742,6 +2775,16 @@
                     </div>
                 </div>
                 <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nhãn nổi bật (Badge — để trống nếu ẩn):</label>
+                    <input type="text" id="editPlanBadge" maxlength="36" placeholder="VD: 🔥 Phổ biến nhất" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-semibold text-slate-900">
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                        <button type="button" onclick="document.getElementById('editPlanBadge').value='🔥 Phổ biến nhất'" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold cursor-pointer">🔥 Phổ biến nhất</button>
+                        <button type="button" onclick="document.getElementById('editPlanBadge').value='🔥 Tiết kiệm hơn'" class="px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 text-[10px] font-bold cursor-pointer">🔥 Tiết kiệm hơn</button>
+                        <button type="button" onclick="document.getElementById('editPlanBadge').value='💎 Bán chạy'" class="px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-800 text-[10px] font-bold cursor-pointer">💎 Bán chạy</button>
+                        <button type="button" onclick="document.getElementById('editPlanBadge').value=''" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold cursor-pointer">✕ Xóa nhãn</button>
+                    </div>
+                </div>
+                <div>
                     <label class="block font-bold text-slate-700 mb-1">Tính năng mô tả (mỗi dòng 1 tính năng):</label>
                     <textarea id="editPlanFeatures" rows="4" placeholder="VD:&#10;Mở full Locket Gold&#10;Tặng kèm Custom Frame" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-900"></textarea>
                 </div>
@@ -2753,6 +2796,47 @@
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="closePlanEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
                 <button type="button" onclick="savePlanEditModal()" id="btnSavePlanEditModal" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Thay Đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL THÊM APP ĐI KÈM MỚI (ĐỘNG) -->
+    <div id="addonCatalogModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-black text-slate-900">➕ Thêm App Đi Kèm Mới</h3>
+                <button type="button" onclick="closeAddonCatalogModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">Mã appId (khớp API CTV):</label>
+                        <input type="text" id="newAddonAppId" placeholder="vd: capcut, soundcloud" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Icon:</label>
+                        <input type="text" id="newAddonAppIcon" value="📱" maxlength="8" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-center text-base">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Tên hiển thị:</label>
+                    <input type="text" id="newAddonAppLabel" placeholder="VD: CapCut Pro" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-semibold text-slate-900">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giá bán (VNĐ):</label>
+                        <input type="number" id="newAddonAppPrice" value="20000" min="0" step="1000" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Giá gốc gạch ngang:</label>
+                        <input type="number" id="newAddonAppOrigPrice" value="0" min="0" step="1000" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">Lưu ý: <b>appId</b> phải trùng với mã app hỗ trợ trên máy chủ DNS V2 (<code>/api/uid/apps</code>).</p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeAddonCatalogModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
+                <button type="button" onclick="saveNewAddonApp()" id="btnSaveNewAddonApp" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">➕ Lưu App Mới</button>
             </div>
         </div>
     </div>
@@ -3673,6 +3757,7 @@
                     locket_ai: ['✨', 'VIP All-in-One'],
                     filter_topup: ['🎨', 'Lượt Filter AI'],
                     caption_pack: ['💬', 'Gói Caption VIP'],
+                    apps_upgrade: ['📱', 'Nâng Cấp App Đi Kèm'],
                     studio_caption: ['🎨', 'Studio VIP']
                 };
                 const [svcIcon, rawSvcName] = PROD_META[o.product] || ['📦', o.product || 'Gói VIP'];
@@ -4305,7 +4390,17 @@
                 }
 
                 cachedAdminProducts = data.products;
+                syncUidAppMetaFromProducts(data.products);
                 renderAdminPrices(data.products);
+
+                if (data.addon_combo_discount) {
+                    const cEn = document.getElementById('adminAddonComboEnabled');
+                    const cMin = document.getElementById('adminAddonComboMinApps');
+                    const cPct = document.getElementById('adminAddonComboPct');
+                    if (cEn) cEn.checked = data.addon_combo_discount.enabled !== false;
+                    if (cMin && data.addon_combo_discount.min_apps) cMin.value = data.addon_combo_discount.min_apps;
+                    if (cPct && data.addon_combo_discount.discount_percent !== undefined) cPct.value = data.addon_combo_discount.discount_percent;
+                }
 
                 // Tải cấu hình Banner thông báo ưu đãi
                 if (data.banner) {
@@ -4377,12 +4472,18 @@
                         `;
                     }
 
+                    const iconPrefix = (prodKey === 'apps_addon' && plan.icon) ? `<span>${escapeAdminHtml(plan.icon)}</span>` : '';
+                    const delAddonBtn = (prodKey === 'apps_addon' && plan.is_custom)
+                        ? `<button type="button" onclick="deleteCustomAddonApp('${escapeAdminJsAttr(planKey)}')" title="Xóa app tự thêm" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-black text-xs border border-rose-500/30 cursor-pointer">🗑️</button>`
+                        : '';
                     return `
                         <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between flex-wrap gap-3 hover:border-slate-700 transition-colors">
                             <div class="min-w-[140px] flex-1">
                                 <div class="font-bold text-white text-xs flex items-center gap-1.5 flex-wrap">
+                                    ${iconPrefix}
                                     <span>${escapeAdminHtml(plan.label || planKey)}</span>
                                     <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">${escapeAdminHtml(pkgCode)}</span>
+                                    ${plan.badge ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">${escapeAdminHtml(plan.badge)}</span>` : ''}
                                     ${plan.enabled === false ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-bold">Đang ẩn</span>' : ''}
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-0.5">Mã gói: <code class="text-amber-400/80">${planKey}</code></div>
@@ -4403,21 +4504,34 @@
                                         class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-black text-xs border border-amber-500/30 transition-all cursor-pointer">
                                     Lưu
                                 </button>
+                                ${delAddonBtn}
                             </div>
                         </div>
                     `;
                 }).join('');
 
+                const isProdOn = prod.product_enabled !== false;
+                const jsPk = escapeAdminJsAttr(prodKey);
+                const addAddonBtn = prodKey === 'apps_addon'
+                    ? `<button type="button" onclick="openAddonCatalogModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer shrink-0">➕ Thêm App</button>`
+                    : '';
                 return `
-                    <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
+                    <div class="bg-slate-900/90 border ${isProdOn ? 'border-slate-800' : 'border-rose-500/40 opacity-75'} rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
                         <div>
-                            <div class="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-4">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-3xl">${prod.emoji || '📦'}</span>
-                                    <div>
-                                        <h3 class="font-black text-white text-base">${prod.name || prodKey}</h3>
-                                        <p class="text-[11px] text-slate-400 mt-0.5">${prod.description || ''}</p>
+                            <div class="flex items-start justify-between gap-2 pb-4 border-b border-slate-800/80 mb-4">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="text-3xl shrink-0">${prod.emoji || '📦'}</span>
+                                    <div class="min-w-0">
+                                        <h3 class="font-black text-white text-base truncate">${escapeAdminHtml(prod.name || prodKey)}</h3>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">${escapeAdminHtml(prod.description || '')}</p>
                                     </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${addAddonBtn}
+                                    <button type="button" onclick="toggleProductVisibility('${jsPk}', ${!isProdOn})"
+                                        class="px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer transition-all ${isProdOn ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30'}">
+                                        ${isProdOn ? '● Đang Hiện' : '○ Đang Ẩn Nhóm'}
+                                    </button>
                                 </div>
                             </div>
                             <div class="space-y-2.5">
@@ -4487,6 +4601,7 @@
             document.getElementById('editPlanLabel').value = plan.label || planKey;
             document.getElementById('editPlanPrice').value = Number(plan.price || 0);
             document.getElementById('editPlanOrigPrice').value = Number(plan.original_price || 0);
+            document.getElementById('editPlanBadge').value = plan.badge || '';
             document.getElementById('editPlanFeatures').value = Array.isArray(plan.features) ? plan.features.join('\n') : '';
             document.getElementById('editPlanEnabled').checked = plan.enabled !== false;
             document.getElementById('planEditModal')?.classList.remove('hidden');
@@ -4502,6 +4617,7 @@
             const label = document.getElementById('editPlanLabel').value.trim();
             const price = Number(document.getElementById('editPlanPrice').value || 0);
             const origPrice = Number(document.getElementById('editPlanOrigPrice').value || 0);
+            const badge = document.getElementById('editPlanBadge').value.trim();
             const featuresRaw = document.getElementById('editPlanFeatures').value || '';
             const features = featuresRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
             const enabled = Boolean(document.getElementById('editPlanEnabled').checked);
@@ -4509,14 +4625,125 @@
                 const res = await fetch('/api/admin/update_plan_config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, features, enabled }),
+                    body: JSON.stringify({ product: prodKey, plan: planKey, label, price, original_price: origPrice, badge, features, enabled }),
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu gói');
                 cachedAdminProducts = data.products || cachedAdminProducts;
+                syncUidAppMetaFromProducts(cachedAdminProducts);
                 renderAdminPrices(cachedAdminProducts);
                 closePlanEditModal();
                 showAdminToast('✅ Đã lưu cấu hình gói cước!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        function syncUidAppMetaFromProducts(products) {
+            const addonPlans = products?.apps_addon?.plans;
+            if (!addonPlans || typeof addonPlans !== 'object') return;
+            Object.entries(addonPlans).forEach(([aid, info]) => {
+                if (!info) return;
+                UID_APP_META[aid] = {
+                    label: info.label || aid,
+                    icon: info.icon || (UID_APP_META[aid]?.icon || '📱'),
+                };
+            });
+        }
+
+        async function toggleProductVisibility(prodKey, nextEnabled) {
+            try {
+                const res = await fetch('/api/admin/toggle_product_visibility', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ product: prodKey, enabled: nextEnabled }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không cập nhật được trạng thái nhóm');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast(nextEnabled ? `🟢 Đã hiển thị nhóm ${prodKey} trên Web!` : `🙈 Đã ẩn nhóm ${prodKey} khỏi Web!`);
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        async function saveAdminAddonCombo() {
+            const enabled = Boolean(document.getElementById('adminAddonComboEnabled')?.checked);
+            const minApps = Number(document.getElementById('adminAddonComboMinApps')?.value || 3);
+            const discountPct = Number(document.getElementById('adminAddonComboPct')?.value || 0);
+            const btn = document.getElementById('btnSaveAddonCombo');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/update_addon_combo', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled, min_apps: minApps, discount_percent: discountPct }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình Combo App');
+                showAdminToast('✅ Đã lưu ưu đãi Combo nhiều App!');
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Ưu Đãi Combo App'; }
+            }
+        }
+
+        function openAddonCatalogModal() {
+            document.getElementById('newAddonAppId').value = '';
+            document.getElementById('newAddonAppIcon').value = '📱';
+            document.getElementById('newAddonAppLabel').value = '';
+            document.getElementById('newAddonAppPrice').value = 20000;
+            document.getElementById('newAddonAppOrigPrice').value = 0;
+            document.getElementById('addonCatalogModal')?.classList.remove('hidden');
+        }
+
+        function closeAddonCatalogModal() {
+            document.getElementById('addonCatalogModal')?.classList.add('hidden');
+        }
+
+        async function saveNewAddonApp() {
+            const appId = document.getElementById('newAddonAppId').value.trim().toLowerCase();
+            const icon = document.getElementById('newAddonAppIcon').value.trim() || '📱';
+            const label = document.getElementById('newAddonAppLabel').value.trim();
+            const price = Number(document.getElementById('newAddonAppPrice').value || 0);
+            const origPrice = Number(document.getElementById('newAddonAppOrigPrice').value || 0);
+            if (!appId || !label) {
+                alert('Vui lòng nhập đầy đủ mã appId và Tên hiển thị!');
+                return;
+            }
+            const btn = document.getElementById('btnSaveNewAddonApp');
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/addon_catalog', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'upsert', app_id: appId, icon, label, price, original_price: origPrice }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể thêm app mới');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                syncUidAppMetaFromProducts(cachedAdminProducts);
+                renderAdminPrices(cachedAdminProducts);
+                closeAddonCatalogModal();
+                showAdminToast('✅ Đã thêm App đi kèm mới: ' + label);
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '➕ Lưu App Mới'; }
+            }
+        }
+
+        async function deleteCustomAddonApp(appId) {
+            if (!confirm(`Xóa app "${appId}" khỏi danh mục app đi kèm?`)) return;
+            try {
+                const res = await fetch('/api/admin/addon_catalog', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete', app_id: appId }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không xóa được app');
+                cachedAdminProducts = data.products || cachedAdminProducts;
+                renderAdminPrices(cachedAdminProducts);
+                showAdminToast('🗑️ Đã xóa app ' + appId);
             } catch (err) { alert('❌ ' + err.message); }
         }
 

@@ -141,6 +141,20 @@ def payment_kb(
             )
         for i in range(0, len(app_btns), 2):
             rows.append(app_btns[i:i + 2])
+        visible_ids = [
+            item["id"]
+            for item in getattr(config, "APPS_ADDON_CATALOG", ())
+            if item["id"] not in excluded and (item["id"] in selected or db.is_plan_enabled("apps_addon", item["id"]))
+        ]
+        if len(visible_ids) >= 2:
+            all_selected = all(aid in selected for aid in visible_ids)
+            combo_cfg = db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else {}
+            pct = int(combo_cfg.get("discount_percent") or 0) if combo_cfg.get("enabled") and len(visible_ids) >= int(combo_cfg.get("min_apps") or 3) else 0
+            if all_selected:
+                rows.append([InlineKeyboardButton("🧹 Bỏ chọn hết app đi kèm", callback_data=f"toggle_apps_addon:{order_id}:__ALL__")])
+            else:
+                pct_note = f" (Giảm {pct}%)" if pct > 0 else ""
+                rows.append([InlineKeyboardButton(f"⚡ Chọn tất cả {len(visible_ids)} app{pct_note}", callback_data=f"toggle_apps_addon:{order_id}:__ALL__")])
     if applied_coupon:
         rows.append([InlineKeyboardButton(f"🎟 Đã áp mã: {applied_coupon} ✓", callback_data=f"coupon_info:{order_id}")])
     elif db.is_feature_enabled("coupon"):

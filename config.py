@@ -95,8 +95,8 @@ PRODUCTS = {
         "description": "Mở khoá toàn bộ tính năng Locket Gold – Widget ảnh live trên màn hình chính.",
         "plans": {
             "test": {"label": "Test 3 Ngày", "packageCode": "LKGT3D",   "price": 5000, "durationDays": 3},
-            "6m":   {"label": "6 Tháng",     "packageCode": "LKG6M",    "price": 40000},
-            "1y":   {"label": "1 Năm",       "packageCode": "LKG1Y",    "price": 60000},
+            "6m":   {"label": "6 Tháng",     "packageCode": "LKG6M",    "price": 40000, "badge": "🔥 Phổ biến nhất"},
+            "1y":   {"label": "1 Năm",       "packageCode": "LKG1Y",    "price": 60000, "badge": "🔥 Tiết kiệm hơn"},
             "ltm":  {"label": "Vĩnh Viễn",   "packageCode": "LKGVV",    "price": 160000},
         },
     },
@@ -107,8 +107,8 @@ PRODUCTS = {
         "description": "Nghe nhạc không giới hạn, không quảng cáo, tải nhạc offline – Spotify Premium DNS.",
         "plans": {
             "test": {"label": "Test 3 Ngày", "packageCode": "SPT",      "price": 5000, "durationDays": 3},
-            "6m":   {"label": "6 Tháng",     "packageCode": "SP6M",     "price": 40000},
-            "1y":   {"label": "1 Năm",       "packageCode": "SPOTIFY1Y", "price": 60000},
+            "6m":   {"label": "6 Tháng",     "packageCode": "SP6M",     "price": 40000, "badge": "🔥 Phổ biến nhất"},
+            "1y":   {"label": "1 Năm",       "packageCode": "SPOTIFY1Y", "price": 60000, "badge": "🔥 Tiết kiệm hơn"},
             "ltm":  {"label": "Vĩnh Viễn",   "packageCode": "SPVV",      "price": 180000},
         },
     },
@@ -118,8 +118,8 @@ PRODUCTS = {
         "service": "combo",
         "description": "Trọn bộ Locket Gold VIP & Spotify Premium – Tiết kiệm tới 81.000đ, kích hoạt đồng thời cả hai dịch vụ.",
         "plans": {
-            "6m":   {"label": "6 Tháng",     "packageCode": "COMBO6M",  "price": 65000},
-            "1y":   {"label": "1 Năm",       "packageCode": "COMBO1Y",  "price": 99000},
+            "6m":   {"label": "6 Tháng",     "packageCode": "COMBO6M",  "price": 65000, "badge": "🔥 Phổ biến nhất"},
+            "1y":   {"label": "1 Năm",       "packageCode": "COMBO1Y",  "price": 99000, "badge": "🔥 Tiết kiệm hơn"},
             "ltm":  {"label": "Vĩnh Viễn",   "packageCode": "COMBOVV",  "price": 259000},
         },
     },
@@ -137,7 +137,7 @@ PRODUCTS = {
 VIP_DOWNLOAD_URL = "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1"
 STUDIO_CAPTION_BASE_URL = "https://locket.jayteam.click/caption.html?u="
 STUDIO_CAPTION_PRICE = 10000
-APPS_ADDON_CATALOG = (
+_DEFAULT_APPS_ADDON_CATALOG = (
     {
         "id": "youtube",
         "label": "YouTube Premium",
@@ -174,10 +174,46 @@ APPS_ADDON_CATALOG = (
         "price": int(os.getenv("ADDON_PRICE_DUOLINGO", "10000") or 10000),
     },
 )
+APPS_ADDON_CATALOG = [dict(it) for it in _DEFAULT_APPS_ADDON_CATALOG]
 APPS_ADDON_MAP = {item["id"]: item for item in APPS_ADDON_CATALOG}
 APPS_ADDON_PRICE = int(os.getenv("APPS_ADDON_PRICE", "20000") or 20000)
 APPS_ADDON_IDS = ("wink", "duolingo", "spotify")
 APPS_ADDON_LABEL = "Wink VIP + Duolingo + Spotify"
+
+
+def sync_addon_catalog(items: list[dict]) -> list[dict]:
+    """Cập nhật động danh sách App đi kèm dùng chung trên toàn hệ thống (không làm mất reference)."""
+    cleaned: list[dict] = []
+    seen: set[str] = set()
+    for raw in (items or []):
+        if not isinstance(raw, dict):
+            continue
+        aid = str(raw.get("id") or "").strip().lower()
+        if not aid or aid in seen:
+            continue
+        seen.add(aid)
+        entry = {
+            "id": aid,
+            "label": str(raw.get("label") or aid).strip()[:80],
+            "short": str(raw.get("short") or raw.get("label") or aid).strip()[:32],
+            "icon": str(raw.get("icon") or "📱").strip()[:8] or "📱",
+            "price": max(0, int(raw.get("price") or 0)),
+        }
+        if raw.get("original_price"):
+            try:
+                op = int(raw["original_price"])
+                if op > 0:
+                    entry["original_price"] = op
+            except (ValueError, TypeError):
+                pass
+        if raw.get("is_custom"):
+            entry["is_custom"] = True
+        cleaned.append(entry)
+    APPS_ADDON_CATALOG[:] = cleaned
+    APPS_ADDON_MAP.clear()
+    for item in APPS_ADDON_CATALOG:
+        APPS_ADDON_MAP[item["id"]] = item
+    return APPS_ADDON_CATALOG
 
 
 def is_test_trial_plan(plan: str = "", package_code: str = "") -> bool:
@@ -196,9 +232,9 @@ def normalize_addon_apps(
 ) -> list[str]:
     """Chuẩn hóa danh sách appId đi kèm hợp lệ theo đúng thứ tự catalog và sản phẩm."""
     prod = str(product or "").strip().lower()
-    if prod not in ("locket", "combo", "locket_spotify"):
+    if prod not in ("locket", "combo", "locket_spotify", "apps_upgrade"):
         return []
-    if is_test_trial_plan(plan, package_code):
+    if prod != "apps_upgrade" and is_test_trial_plan(plan, package_code):
         return []
     excluded = {"spotify"} if prod in ("combo", "locket_spotify") else set()
     chosen: set[str] = set()
@@ -219,15 +255,66 @@ def normalize_addon_apps(
     return [item["id"] for item in APPS_ADDON_CATALOG if item["id"] in chosen]
 
 
+def calc_addon_bundle_pricing(
+    addon_ids: list[str] | tuple[str, ...],
+    product: str = "locket",
+    plan: str = "",
+    package_code: str = "",
+    combo_cfg: dict | None = None,
+) -> dict:
+    """Tính giá gốc, giảm giá combo nhiều app và giá cuối cùng cho danh sách app đi kèm."""
+    norm = normalize_addon_apps(addon_ids, product=product, plan=plan, package_code=package_code)
+    raw_price = sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
+    cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
+    enabled = bool(cfg.get("enabled", False))
+    try:
+        min_apps = max(2, int(cfg.get("min_apps", 3) or 3))
+    except (ValueError, TypeError):
+        min_apps = 3
+    try:
+        pct = max(0, min(80, int(cfg.get("discount_percent", 0) or 0)))
+    except (ValueError, TypeError):
+        pct = 0
+
+    discount_amount = 0
+    if enabled and pct > 0 and raw_price > 0 and len(norm) >= min_apps:
+        raw_disc = raw_price * pct / 100.0
+        if raw_price >= 2000:
+            discount_amount = int(round(raw_disc / 1000.0) * 1000)
+            if discount_amount == 0 and raw_disc >= 500:
+                discount_amount = 1000
+        else:
+            discount_amount = int(round(raw_disc))
+        discount_amount = max(0, min(raw_price, discount_amount))
+
+    final_price = max(0, raw_price - discount_amount)
+    combo_applied = discount_amount > 0
+    return {
+        "apps": norm,
+        "raw_price": raw_price,
+        "discount_amount": discount_amount,
+        "final_price": final_price,
+        "combo_applied": combo_applied,
+        "discount_percent": pct if combo_applied else 0,
+        "min_apps": min_apps,
+    }
+
+
 def calc_addon_apps_price(
     addon_ids: list[str] | tuple[str, ...],
     product: str = "locket",
     plan: str = "",
     package_code: str = "",
+    combo_cfg: dict | None = None,
 ) -> int:
-    """Tính tổng tiền cộng thêm (VNĐ) cho danh sách app đi kèm đã chọn."""
-    norm = normalize_addon_apps(addon_ids, product=product, plan=plan, package_code=package_code)
-    return sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
+    """Tính tổng tiền cộng thêm (VNĐ) sau giảm giá combo cho danh sách app đi kèm đã chọn."""
+    return calc_addon_bundle_pricing(
+        addon_ids,
+        product=product,
+        plan=plan,
+        package_code=package_code,
+        combo_cfg=combo_cfg,
+    )["final_price"]
 
 
 def format_addon_apps_label(addon_ids: list[str] | tuple[str, ...], use_short: bool = False) -> str:
