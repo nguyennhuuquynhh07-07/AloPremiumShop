@@ -7738,14 +7738,22 @@
                 if (hasAddon) {
                     const isSynced = currentOrderData.apps_addon_activated !== false;
                     const namesText = currentOrderData.apps_addon_label || formatSelectedAddonNames(orderAddons).join(', ') || 'Wink VIP, Duolingo Super, Spotify Premium';
+                    const isStandalone = Boolean(currentOrderData.standalone_app);
                     const addonFee = Number(currentOrderData.apps_addon_price || 0);
                     const feeSuffix = addonFee > 0 ? ` (+${addonFee.toLocaleString('vi-VN')}đ)` : '';
                     const tEl = document.getElementById('appsAddonSuccessTitle');
                     const dEl = document.getElementById('appsAddonSuccessDesc');
-                    if (tEl) tEl.textContent = isSynced ? `Đã tự động BẬT app đi kèm${feeSuffix}!` : `Đã ghi nhận app đi kèm${feeSuffix}!`;
-                    if (dEl) dEl.innerHTML = isSynced
-                        ? `Hệ thống đã kích hoạt sẵn <b>${escapeFeatureHtml(namesText)}</b> trên cùng hồ sơ DNS riêng của tài khoản Locket.`
-                        : `Đơn đã thanh toán thêm <b>${escapeFeatureHtml(namesText)}</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.`;
+                    if (isStandalone) {
+                        if (tEl) tEl.textContent = isSynced ? `Đã tự động BẬT ${namesText}!` : `Đã ghi nhận gói ${namesText}!`;
+                        if (dEl) dEl.innerHTML = isSynced
+                            ? `Hệ thống đã tự động kích hoạt sẵn <b>${escapeFeatureHtml(namesText)}</b> trên hồ sơ DNS V2 của bạn (chỉ bật gói bạn đã mua).`
+                            : `Đơn đã thanh toán gói <b>${escapeFeatureHtml(namesText)}</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.`;
+                    } else {
+                        if (tEl) tEl.textContent = isSynced ? `Đã tự động BẬT app đi kèm${feeSuffix}!` : `Đã ghi nhận app đi kèm${feeSuffix}!`;
+                        if (dEl) dEl.innerHTML = isSynced
+                            ? `Hệ thống đã kích hoạt sẵn <b>${escapeFeatureHtml(namesText)}</b> trên cùng hồ sơ DNS riêng của tài khoản Locket.`
+                            : `Đơn đã thanh toán thêm <b>${escapeFeatureHtml(namesText)}</b> — nếu app chưa lên vui lòng nhắn Admin hỗ trợ bật lại.`;
+                    }
                 }
             }
 

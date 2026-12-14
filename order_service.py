@@ -216,8 +216,29 @@ async def _sync_uid_apps_for_order(
     if product_key in ("spotify", "combo", "locket_spotify"):
         required_enable_ids.add("spotify")
 
+    async def _enforce_standalone_state(res_obj: dict | None) -> dict | None:
+        apps_list = (res_obj or {}).get("apps") if isinstance(res_obj, dict) else None
+        if not standalone_app or not apps_list:
+            return res_obj
+        enabled_set = {
+            str(a.get("appId") or "").strip().lower()
+            for a in (res_obj.get("apps") or [])
+            if isinstance(a, dict) and a.get("enabled")
+        }
+        updated_res = res_obj
+        if standalone_app not in enabled_set:
+            updated_res = await asyncio.to_thread(
+                api.set_uid_apps, uid_string=target_uid, app_id=standalone_app, enabled=True, token=v2_tok
+            )
+        if not desired_apps.get("locket") and "locket" in enabled_set:
+            updated_res = await asyncio.to_thread(
+                api.set_uid_apps, uid_string=target_uid, app_id="locket", enabled=False, token=v2_tok
+            )
+        return updated_res
+
     try:
         res = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
+        res = await _enforce_standalone_state(res)
         enabled_from_api = [
             str(a.get("appId") or "").strip().lower()
             for a in (res.get("apps") or [])
@@ -234,6 +255,7 @@ async def _sync_uid_apps_for_order(
         if filtered_desired and len(filtered_desired) < len(desired_apps):
             try:
                 res_f = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=filtered_desired, token=v2_tok)
+                res_f = await _enforce_standalone_state(res_f)
                 enabled_from_api = [
                     str(a.get("appId") or "").strip().lower()
                     for a in (res_f.get("apps") or [])
@@ -247,7 +269,7 @@ async def _sync_uid_apps_for_order(
             except Exception as e_filt:
                 last_err = e_filt
 
-        # Fallback: bật riêng từng app khách đã mua để không làm mất quyền lợi khách hàng
+        # Fallback: bật riêng từng app khách đã mua và tắt Locket nếu mua gói độc lập
         fallback_ok = []
         for aid in [k for k, v in desired_apps.items() if v]:
             try:
@@ -255,6 +277,11 @@ async def _sync_uid_apps_for_order(
                 fallback_ok.append(aid)
             except Exception as e_single:
                 last_err = e_single
+        if standalone_app and desired_apps.get("locket") is False:
+            try:
+                await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id="locket", enabled=False, token=v2_tok)
+            except Exception:
+                pass
         if fallback_ok and all(aid in fallback_ok for aid in required_enable_ids):
             return {
                 "apps_addon_synced": True,
@@ -815,6 +842,13 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 apps_sync_res = await _sync_uid_apps_for_order(
                     order_id, order, product_key, sync_uid, v2_tok, candidate_accounts
                 )
+                if apps_sync_res and not apps_sync_res.get("apps_addon_synced") and (order.get("standalone_app") or order.get("apps_addon_apps")):
+                    await asyncio.sleep(0.8)
+                    retry_res = await _sync_uid_apps_for_order(
+                        order_id, order, product_key, sync_uid, v2_tok, candidate_accounts
+                    )
+                    if retry_res:
+                        apps_sync_res = retry_res
                 if apps_sync_res:
                     db.update_order(order_id, **apps_sync_res)
 
