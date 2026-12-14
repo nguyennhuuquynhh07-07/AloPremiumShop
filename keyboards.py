@@ -33,6 +33,16 @@ def main_menu_kb() -> InlineKeyboardMarkup:
             btn_text,
             callback_data=f"product:{pk}"
         )])
+    vip_infos = getattr(config, "VIP_INFO_PACKAGES", ())
+    vip_btns = [
+        InlineKeyboardButton(
+            f"{vp['emoji']} {vp['name']}",
+            callback_data=f"vip_pkg:{vp['id']}",
+        )
+        for vp in vip_infos
+    ]
+    for i in range(0, len(vip_btns), 2):
+        rows.append(vip_btns[i:i + 2])
     rows.append([
         InlineKeyboardButton("👤 Tài khoản của tôi", callback_data="my_account"),
         InlineKeyboardButton("📦 Đơn hàng của tôi",  callback_data="my_orders"),
@@ -81,6 +91,45 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
     rows.append([
         InlineKeyboardButton("🔙 Đổi dịch vụ khác", callback_data="back_products"),
         InlineKeyboardButton("🏠 Về trang chủ",      callback_data="back_main")
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
+def vip_pkg_detail_kb(pkg_id: str) -> InlineKeyboardMarkup:
+    """Bàn phím chi tiết cho 4 gói ứng dụng VIP (không để giá, dẫn sang mua kèm Locket Gold)."""
+    import database as db
+    vp = getattr(config, "VIP_INFO_PACKAGES_MAP", {}).get(pkg_id) or {}
+    addon_id = str(vp.get("addon_id") or pkg_id or "").strip().lower()
+    in_addon = (
+        addon_id in getattr(config, "APPS_ADDON_MAP", {})
+        and db.is_product_enabled("apps_addon")
+        and db.is_plan_enabled("apps_addon", addon_id)
+    )
+    phone = getattr(config, "SUPPORT_PHONE", "0345222802")
+    tele_url = getattr(config, "SUPPORT_TELEGRAM", "https://t.me/nguyennhuquynh28")
+    rows = []
+    if in_addon:
+        rows.append([
+            InlineKeyboardButton(
+                f"💛 Chọn Locket Gold (+ thêm {vp.get('name', addon_id)})",
+                callback_data=f"locket_addon:{addon_id}",
+            )
+        ])
+        rows.append([
+            InlineKeyboardButton("💬 Chat Zalo Admin", url=f"https://zalo.me/{phone}"),
+            InlineKeyboardButton("✈️ Telegram Admin", url=tele_url),
+        ])
+    else:
+        rows.append([
+            InlineKeyboardButton("💬 Chat Zalo Admin", url=f"https://zalo.me/{phone}"),
+            InlineKeyboardButton("✈️ Telegram Admin", url=tele_url),
+        ])
+        rows.append([
+            InlineKeyboardButton("💛 Xem gói Locket Gold VIP", callback_data="product:locket")
+        ])
+    rows.append([
+        InlineKeyboardButton("🔙 Danh sách dịch vụ", callback_data="back_products"),
+        InlineKeyboardButton("🏠 Về trang chủ",      callback_data="back_main"),
     ])
     return InlineKeyboardMarkup(rows)
 

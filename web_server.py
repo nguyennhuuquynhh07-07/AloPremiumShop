@@ -1801,6 +1801,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     ]
                 ),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "vip_info_packages": [
+                    {
+                        "id": item["id"],
+                        "name": item["name"],
+                        "subtitle": item["subtitle"],
+                        "emoji": item["emoji"],
+                        "badge": item["badge"],
+                        "accent": item["accent"],
+                        "addon_id": item["addon_id"],
+                        "features": list(item.get("features") or ()),
+                        "in_locket_addon": (
+                            item.get("addon_id") in getattr(config, "APPS_ADDON_MAP", {})
+                            and db.is_product_enabled("apps_addon")
+                            and db.is_plan_enabled("apps_addon", str(item.get("addon_id") or ""))
+                        ),
+                    }
+                    for item in getattr(config, "VIP_INFO_PACKAGES", ())
+                ],
                 "apps_addon_price": int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000),
                 "apps_addon_label": getattr(config, "APPS_ADDON_LABEL", "Wink VIP + Duolingo + Spotify"),
                 "free_caption_quota": int(getattr(config, "FREE_CAPTION_QUOTA", 5) or 5),

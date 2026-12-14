@@ -284,7 +284,13 @@ def build_product_menu_text() -> str:
     for pk, pv in prods.items():
         lines.append(f"{pv['emoji']} <b>{pv['name'].upper()}</b>")
         lines.append(f"   └ <i>{pv['description']}</i>\n")
-    lines.append("👇 <i>Chọn dịch vụ bạn muốn đăng ký hoặc mở Website bên dưới:</i>")
+    vip_infos = getattr(config, "VIP_INFO_PACKAGES", ())
+    if vip_infos:
+        lines.append("✨ <b>CÁC GÓI ỨNG DỤNG VIP KHÁC (DÙNG KÈM LOCKET GOLD):</b>")
+        for vp in vip_infos:
+            lines.append(f"• {vp['emoji']} <b>{vp['name']}</b> — <i>{vp['subtitle']}</i>")
+        lines.append("")
+    lines.append("👇 <i>Chọn dịch vụ bạn muốn đăng ký hoặc xem chi tiết bên dưới:</i>")
     return "\n".join(lines)
 
 
@@ -304,6 +310,40 @@ def build_plan_text(product_key: str) -> str:
         "🔒 <b>Cam kết:</b> Bảo hành 1 đổi 1 trong suốt thời gian sử dụng.",
         "👇 <i>Chọn gói thời hạn bạn muốn mua bên dưới:</i>"
     ])
+    return "\n".join(lines)
+
+
+def build_vip_pkg_detail_text(pkg_id: str) -> str:
+    """Tạo nội dung chi tiết các tính năng nổi bật cho gói ứng dụng VIP (không hiển thị giá)."""
+    vp = getattr(config, "VIP_INFO_PACKAGES_MAP", {}).get(pkg_id)
+    if not vp:
+        return "⚠️ Không tìm thấy thông tin gói dịch vụ này."
+
+    import database as db
+    addon_id = str(vp.get("addon_id") or pkg_id or "").strip().lower()
+    in_addon = (
+        addon_id in getattr(config, "APPS_ADDON_MAP", {})
+        and db.is_product_enabled("apps_addon")
+        and db.is_plan_enabled("apps_addon", addon_id)
+    )
+    lines = [
+        f"{vp['emoji']} <b>{vp['name'].upper()} — {vp['subtitle']}</b>",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "✨ <b>Các tính năng nổi bật:</b>",
+    ]
+    for feat in vp.get("features") or ():
+        lines.append(f"  • {feat}")
+    lines.append("\n━━━━━━━━━━━━━━━━━━━━━━━━━")
+    if in_addon:
+        lines.append(
+            f"💡 <b>Cách mua:</b> Chọn gói <b>💛 Locket Gold VIP</b> bên dưới "
+            f"(áp dụng từ gói 6 Tháng trở lên) — hệ thống sẽ tự động <b>+ thêm {vp['name']}</b> ngay trên hoá đơn của bạn!"
+        )
+    else:
+        lines.append(
+            f"💡 <b>Cách mua / tư vấn:</b> Nhắn trực tiếp Admin Zalo hoặc Telegram bên dưới "
+            f"để được hỗ trợ kích hoạt <b>{vp['name']}</b> (hoặc mua kèm gói Locket Gold VIP)."
+        )
     return "\n".join(lines)
 
 

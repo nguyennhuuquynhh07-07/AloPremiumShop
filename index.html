@@ -893,6 +893,40 @@
                     </div>
                 </div>
 
+                <!-- HÀNG 2 TRONG BƯỚC 1: 4 GÓI ỨNG DỤNG VIP KHÁC (KHÔNG HIỂN THỊ GIÁ, CHỌN KÈM Ở GÓI LOCKET) -->
+                <div id="vipInfoPackagesSection" class="mt-6 pt-5 border-t border-[#F0E4C8]">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3.5">
+                        <div>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF5DC] border border-[#E8D8B0] text-[#92400E] text-[10px] font-fredoka font-black uppercase tracking-wide mb-1">
+                                ✨ Gói Ứng Dụng VIP Khác · Không Để Giá Riêng
+                            </span>
+                            <h3 class="font-fredoka text-base sm:text-xl font-black text-[#1E1B18]">
+                                Meitu VIP · Wink VIP · CapCut Pro · YouTube Premium
+                            </h3>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-[#6E6659] font-medium">
+                            Xem quyền lợi chi tiết — khi mua chọn gói Locket Gold rồi cộng thêm ở Bước 2.
+                        </p>
+                    </div>
+
+                    <!-- Bảng chọn nhanh 4 gói trên Mobile -->
+                    <div id="vipInfoQuickTabs" class="sm:hidden grid grid-cols-2 gap-2 mb-3"></div>
+
+                    <!-- Carousel ngang trên Mobile / Grid 4 cột trên Desktop -->
+                    <div id="vipInfoCardsContainer" onscroll="handleVipInfoCarouselScroll()"
+                         class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3.5 pb-3 pt-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible scroll-smooth">
+                    </div>
+
+                    <!-- Chỉ báo vuốt ngang cho 4 gói trên Mobile -->
+                    <div class="sm:hidden flex items-center justify-between px-2 pt-1 text-xs text-[#A09685]">
+                        <div class="flex items-center gap-1.5 font-medium">
+                            <span>👉</span>
+                            <span>Vuốt ngang để xem 4 gói</span>
+                        </div>
+                        <div class="flex items-center gap-1.5" id="vipInfoCarouselDots"></div>
+                    </div>
+                </div>
+
                 <!-- LỐI TẮT CHO KHÁCH CŨ -->
                 <div class="mt-4 pt-3 border-t border-[#F0E4C8]">
                     <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
@@ -955,6 +989,18 @@
                         Bật trong DNS riêng của tài khoản Locket, dùng chung thời hạn gói. Không cấp tài khoản app riêng.
                     </p>
                     <div id="appsAddonList" class="space-y-2"></div>
+                    <div id="capcutConsultNotice" class="hidden mt-2.5 p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-900 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="font-bold leading-relaxed">
+                                🎬 <b>CapCut Pro</b> hiện hỗ trợ tư vấn kích hoạt kèm theo gói <b>Locket Gold VIP</b>. Bạn có thể hoàn tất chọn gói Locket hoặc nhắn Admin để thêm CapCut Pro ngay:
+                            </p>
+                            <button type="button" onclick="document.getElementById('capcutConsultNotice')?.classList.add('hidden')" class="text-sky-700 font-black text-xs cursor-pointer shrink-0">✕</button>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="https://zalo.me/0345222802" target="_blank" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-fredoka font-bold text-[11px] transition-all">💬 Nhắn Zalo Admin</a>
+                            <a href="https://t.me/nguyennhuquynh28" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#0088cc] hover:bg-[#0077b5] text-white font-fredoka font-bold text-[11px] transition-all">✈️ Nhắn Telegram Admin</a>
+                        </div>
+                    </div>
                     <div id="appsAddonComboBanner" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-fredoka font-bold text-emerald-800 flex items-center justify-between gap-2">
                         <span id="appsAddonComboBannerText"></span>
                         <span id="appsAddonComboSavedTag" class="font-black shrink-0"></span>
@@ -5408,6 +5454,9 @@
                         if (elBankAcc) elBankAcc.textContent = data.bank_account;
                         if (elHolder && data.account_holder) elHolder.textContent = data.account_holder;
                     }
+                    if (Array.isArray(data.vip_info_packages) && data.vip_info_packages.length > 0) {
+                        window.vipInfoPackages = data.vip_info_packages;
+                    }
                     if (Array.isArray(data.apps_addon_catalog)) {
                         window.appsAddonCatalog = data.apps_addon_catalog;
                     }
@@ -5418,6 +5467,7 @@
                         window.appsAddonPrice = Number(data.apps_addon_price);
                     }
                     if (typeof renderAppsAddonUI === 'function') renderAppsAddonUI();
+                    if (typeof renderVipInfoPackages === 'function') renderVipInfoPackages();
                 }
             } catch (e) {
                 console.warn('Failed to load packages:', e);
@@ -6101,6 +6151,332 @@
             if (pTag) {
                 pTag.textContent = addonTotal > 0 ? `+${addonTotal.toLocaleString('vi-VN')}đ` : '+0đ';
                 pTag.className = addonTotal > 0 ? 'text-emerald-700 font-black' : 'text-[#6E6659] font-bold';
+            }
+            if (typeof renderVipInfoPackages === 'function') renderVipInfoPackages();
+        }
+
+        const DEFAULT_VIP_INFO_PACKAGES = [
+            {
+                id: 'meitu',
+                name: 'Meitu VIP',
+                subtitle: 'Chỉnh sửa ảnh và làm đẹp',
+                emoji: '🪄',
+                badge: 'Làm đẹp AI',
+                accent: 'pink',
+                addon_id: 'meitu',
+                features: [
+                    'Mở khóa hơn 1.000+ tài nguyên VIP (tùy khu vực).',
+                    'Bộ lọc màu ảnh cao cấp.',
+                    'Sticker, khung ảnh và hiệu ứng độc quyền.',
+                    'Makeup ảo, trang điểm và làm đẹp khuôn mặt.',
+                    'Chỉnh sửa mắt, răng và nếp nhăn.',
+                    'Chỉnh tóc mái và các chi tiết chân dung.',
+                    'Chỉnh sửa ảnh bằng AI.',
+                    'Hiệu ứng camera AR.',
+                    'Chỉnh sửa video và làm đẹp khuôn mặt trong video.',
+                    'Không quảng cáo.',
+                    'Xuất ảnh không watermark theo quyền lợi gói.'
+                ]
+            },
+            {
+                id: 'wink',
+                name: 'Wink VIP',
+                subtitle: 'Chỉnh sửa và nâng cấp chất lượng ảnh/video',
+                emoji: '✨',
+                badge: 'Video 4K AI',
+                accent: 'violet',
+                addon_id: 'wink',
+                features: [
+                    'Nâng cấp video lên 4K không giới hạn theo quyền lợi VIP.',
+                    'AI làm nét video.',
+                    'Khử nhiễu hình ảnh.',
+                    'Làm đẹp khuôn mặt trong video.',
+                    'AI chỉnh sửa chân dung.',
+                    'Phục hồi ảnh cũ.',
+                    'Tăng độ phân giải ảnh.',
+                    'Xóa vật thể bằng AI.',
+                    'Xóa watermark bằng AI.',
+                    'Tăng cường màu sắc.',
+                    'Cải thiện video ban đêm.',
+                    'Hiệu ứng AI và bộ lọc độc quyền.',
+                    'Tạo ảnh động và hiệu ứng chuyển động.',
+                    'Ưu tiên tốc độ xử lý.',
+                    'Xuất video không watermark.'
+                ]
+            },
+            {
+                id: 'capcut',
+                name: 'CapCut Pro',
+                subtitle: 'Chỉnh sửa video Pro & công cụ AI',
+                emoji: '🎬',
+                badge: 'Edit Pro',
+                accent: 'sky',
+                addon_id: 'capcut',
+                features: [
+                    'Hiệu ứng video Pro độc quyền',
+                    'Filter màu cao cấp',
+                    'Transition Pro',
+                    'Font, kiểu chữ, hiệu ứng chữ VIP',
+                    'Tài nguyên âm thanh cao cấp',
+                    'Tạo phụ đề tự động',
+                    'Công cụ chỉnh sửa video AI',
+                    'Retouch khuôn mặt, hiệu ứng cơ thể',
+                    'Camera tracking',
+                    'Hỗ trợ xuất 4K/60FPS tùy thiết bị',
+                    'Tùy chọn xuất không watermark',
+                    'Cloud storage',
+                    'Thư viện template cao cấp'
+                ]
+            },
+            {
+                id: 'youtube',
+                name: 'YouTube Premium',
+                subtitle: 'Xem video & nghe nhạc không quảng cáo',
+                emoji: '▶️',
+                badge: 'Không Ads',
+                accent: 'rose',
+                addon_id: 'youtube',
+                features: [
+                    'Xem video không quảng cáo của YouTube',
+                    'Phát video khi tắt màn hình',
+                    'Xem video cửa sổ nổi',
+                    'Tải video xem ngoại tuyến',
+                    'Nghe nhạc không quảng cáo',
+                    'Nghe nhạc không cần phát hình',
+                    'Tự động tải nội dung đề xuất',
+                    'Tiếp tục xem từ vị trí đã dừng',
+                    'Thêm video vào danh sách chờ',
+                    'Chuyển nhanh đến đoạn đáng xem',
+                    'Chất lượng hình ảnh 1080p nâng cao trên video hỗ trợ',
+                    'Chất lượng âm thanh nâng cao trên nội dung hỗ trợ'
+                ]
+            }
+        ];
+        window.vipInfoPackages = window.vipInfoPackages || DEFAULT_VIP_INFO_PACKAGES;
+        let expandedVipInfoCards = {};
+        let activeVipInfoId = 'meitu';
+
+        function isAddonIdInCatalog(addonId) {
+            const aid = String(addonId || '').trim().toLowerCase();
+            if (!aid) return false;
+            return (window.appsAddonCatalog || []).some(item => String(item.id || '').toLowerCase() === aid);
+        }
+
+        function getVipAccentTheme(accent) {
+            const map = {
+                pink:   { iconBg: 'from-pink-500 to-rose-500',     border: 'hover:border-pink-400',   activeBorder: 'border-pink-500 ring-2 ring-pink-400/30',   badgeBg: 'bg-pink-100 text-pink-800 border-pink-200',     checkBg: 'bg-pink-500 text-white' },
+                violet: { iconBg: 'from-violet-600 to-indigo-500', border: 'hover:border-violet-400', activeBorder: 'border-violet-500 ring-2 ring-violet-400/30', badgeBg: 'bg-violet-100 text-violet-800 border-violet-200', checkBg: 'bg-violet-600 text-white' },
+                sky:    { iconBg: 'from-sky-500 to-cyan-600',      border: 'hover:border-sky-400',    activeBorder: 'border-sky-500 ring-2 ring-sky-400/30',       badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',         checkBg: 'bg-sky-600 text-white' },
+                rose:   { iconBg: 'from-red-600 to-rose-500',      border: 'hover:border-rose-400',   activeBorder: 'border-rose-500 ring-2 ring-rose-400/30',     badgeBg: 'bg-rose-100 text-rose-800 border-rose-200',       checkBg: 'bg-rose-600 text-white' }
+            };
+            return map[accent] || map.pink;
+        }
+
+        function toggleVipInfoFeatures(pkgId) {
+            expandedVipInfoCards[pkgId] = !expandedVipInfoCards[pkgId];
+            renderVipInfoPackages();
+        }
+
+        function scrollToVipInfoCard(pkgId) {
+            activeVipInfoId = pkgId;
+            renderVipInfoPackages();
+            const card = document.getElementById('card_vip_' + pkgId);
+            const container = document.getElementById('vipInfoCardsContainer');
+            if (card && container && window.innerWidth < 640) {
+                const targetScroll = card.offsetLeft - (container.offsetWidth / 2) + (card.offsetWidth / 2);
+                container.scrollTo({ left: targetScroll, behavior: 'smooth' });
+            }
+        }
+
+        let vipCarouselScrollTimeout = null;
+        function handleVipInfoCarouselScroll() {
+            if (window.innerWidth >= 640) return;
+            clearTimeout(vipCarouselScrollTimeout);
+            vipCarouselScrollTimeout = setTimeout(() => {
+                const container = document.getElementById('vipInfoCardsContainer');
+                if (!container) return;
+                const center = container.scrollLeft + (container.offsetWidth / 2);
+                let closest = activeVipInfoId;
+                let minD = Infinity;
+                (window.vipInfoPackages || []).forEach(pkg => {
+                    const card = document.getElementById('card_vip_' + pkg.id);
+                    if (card) {
+                        const d = Math.abs(center - (card.offsetLeft + card.offsetWidth / 2));
+                        if (d < minD) { minD = d; closest = pkg.id; }
+                    }
+                });
+                if (closest && closest !== activeVipInfoId) {
+                    activeVipInfoId = closest;
+                    updateVipQuickTabHighlights();
+                }
+            }, 80);
+        }
+
+        function updateVipQuickTabHighlights() {
+            (window.vipInfoPackages || []).forEach(pkg => {
+                const tab = document.getElementById('quickTab_vip_' + pkg.id);
+                const dot = document.getElementById('dot_vip_' + pkg.id);
+                const isAct = pkg.id === activeVipInfoId;
+                if (tab) {
+                    tab.className = isAct
+                        ? 'p-2 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-sm transition-all cursor-pointer flex items-center gap-2'
+                        : 'p-2 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] transition-all cursor-pointer flex items-center gap-2';
+                }
+                if (dot) {
+                    dot.className = isAct
+                        ? 'w-3 h-2 rounded-full bg-[#FFB800] transition-all'
+                        : 'w-2 h-2 rounded-full bg-[#E8D8B0] transition-all';
+                }
+            });
+        }
+
+        function selectVipPackageIntoLocket(pkgId) {
+            const list = window.vipInfoPackages || DEFAULT_VIP_INFO_PACKAGES;
+            const pkg = list.find(x => x.id === pkgId);
+            if (!pkg) return;
+
+            const locketPlans = Object.keys(systemProducts?.locket?.plans || {});
+            const currentIsValidNonTest = (selectedProduct === 'locket') && isAddonEligibleProduct('locket', selectedPlan);
+            if (!currentIsValidNonTest) {
+                const fallbackPlan = ['6m', '1y', 'ltm'].find(p => locketPlans.includes(p)) || locketPlans.find(p => p !== 'test') || '6m';
+                selectedPlan = fallbackPlan;
+            }
+
+            const aid = String(pkg.addon_id || pkg.id || '').toLowerCase();
+            const hasAddon = isAddonIdInCatalog(aid);
+            const capNotice = document.getElementById('capcutConsultNotice');
+
+            if (hasAddon) {
+                if (!selectedAddonApps.includes(aid)) {
+                    selectedAddonApps = [...selectedAddonApps, aid];
+                }
+                if (capNotice) capNotice.classList.add('hidden');
+            } else if (pkg.id === 'capcut') {
+                if (capNotice) capNotice.classList.remove('hidden');
+            }
+
+            selectProduct('locket', true);
+
+            const targetEl = document.getElementById('appsAddonUpsellCard') || document.getElementById('step2Section');
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetEl.classList.add('ring-2', 'ring-[#FFB800]');
+                setTimeout(() => targetEl.classList.remove('ring-2', 'ring-[#FFB800]'), 1600);
+            }
+
+            if (typeof showToast === 'function') {
+                if (hasAddon) {
+                    showToast(`✨ Đã chọn Locket Gold + thêm ${pkg.name} tại Bước 2!`);
+                } else {
+                    showToast(`💛 Đã chuyển sang gói Locket Gold — xem mục App đi kèm hoặc nhắn Admin để thêm ${pkg.name}!`);
+                }
+            }
+        }
+
+        function renderVipInfoPackages() {
+            const list = Array.isArray(window.vipInfoPackages) && window.vipInfoPackages.length
+                ? window.vipInfoPackages
+                : DEFAULT_VIP_INFO_PACKAGES;
+            const quickEl = document.getElementById('vipInfoQuickTabs');
+            const cardsEl = document.getElementById('vipInfoCardsContainer');
+            const dotsEl  = document.getElementById('vipInfoCarouselDots');
+            if (!cardsEl) return;
+
+            if (quickEl) {
+                quickEl.innerHTML = list.map(pkg => {
+                    const isAct = pkg.id === activeVipInfoId;
+                    const cls = isAct
+                        ? 'p-2 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-sm transition-all cursor-pointer flex items-center gap-2'
+                        : 'p-2 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] transition-all cursor-pointer flex items-center gap-2';
+                    return `
+                        <button type="button" onclick="scrollToVipInfoCard('${escapeFeatureHtml(pkg.id)}')" id="quickTab_vip_${escapeFeatureHtml(pkg.id)}" class="${cls}">
+                            <span class="w-7 h-7 rounded-xl bg-[#FFF5DC] border border-[#E8D8B0] flex items-center justify-center text-sm shrink-0">${escapeFeatureHtml(pkg.emoji)}</span>
+                            <span class="min-w-0">
+                                <span class="block font-fredoka font-black text-xs text-[#1E1B18] truncate">${escapeFeatureHtml(pkg.name)}</span>
+                                <span class="block text-[10px] font-semibold text-[#6E6659] truncate">${escapeFeatureHtml(pkg.badge)}</span>
+                            </span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            cardsEl.innerHTML = list.map(pkg => {
+                const t = getVipAccentTheme(pkg.accent);
+                const feats = Array.isArray(pkg.features) ? pkg.features : [];
+                const previewCount = 5;
+                const isExpanded = Boolean(expandedVipInfoCards[pkg.id]);
+                const aid = String(pkg.addon_id || pkg.id || '').toLowerCase();
+                const inCatalog = isAddonIdInCatalog(aid);
+                const isSelectedInLocket = (selectedProduct === 'locket' || selectedProduct === 'combo' || selectedProduct === 'locket_spotify') && selectedAddonApps.includes(aid);
+                const cardRing = isSelectedInLocket ? `${t.activeBorder} bg-white shadow-lg` : `border-[#E8D8B0] bg-white/95 ${t.border} shadow-md`;
+
+                const featHtml = feats.map((f, idx) => {
+                    const hideCls = (!isExpanded && idx >= previewCount) ? 'hidden' : 'flex';
+                    return `
+                        <li class="${hideCls} items-start gap-2">
+                            <span class="w-4 h-4 rounded-full ${t.checkBg} flex items-center justify-center font-black text-[9px] shrink-0 mt-0.5 shadow-2xs">✓</span>
+                            <span class="font-medium text-[#1E1B18] leading-snug">${escapeFeatureHtml(f)}</span>
+                        </li>
+                    `;
+                }).join('');
+
+                const toggleBtnHtml = feats.length > previewCount
+                    ? `<button type="button" onclick="toggleVipInfoFeatures('${escapeFeatureHtml(pkg.id)}')" class="mt-2.5 text-[11px] font-fredoka font-bold text-[#B45309] hover:text-[#78350F] underline cursor-pointer">${isExpanded ? '▲ Thu gọn tính năng' : `📋 Xem đầy đủ ${feats.length} tính năng ↓`}</button>`
+                    : '';
+
+                const ctaLabel = isSelectedInLocket
+                    ? '✓ Đã chọn kèm Locket Gold (Bước 2 ↓)'
+                    : (inCatalog ? '➕ Chọn Locket Gold & + thêm ↓' : '💛 Qua gói Locket / Nhắn Admin ↓');
+                const ctaCls = isSelectedInLocket
+                    ? 'bg-[#FFB800] text-[#1E1B18] font-black shadow-sm'
+                    : 'bg-[#FFF5DC] hover:bg-[#FFB800] text-[#1E1B18] border border-[#E8D8B0] font-bold';
+
+                const subNoteHtml = inCatalog
+                    ? (isSelectedInLocket
+                        ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-bold">✓ Đang bật trong Bước 2</span>'
+                        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FFF8E5] border border-[#FFE29A] text-[#92400E] text-[10px] font-bold">➕ Bật kèm trong gói Locket Gold</span>')
+                    : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-bold">💬 Hỗ trợ kèm Locket / Tư vấn riêng</span>';
+
+                return `
+                    <div id="card_vip_${escapeFeatureHtml(pkg.id)}"
+                         class="w-[84vw] max-w-[330px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[28px] p-5 border-2 transition-all ${cardRing}">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${t.iconBg} flex items-center justify-center text-xl shadow-sm shrink-0 text-white">${escapeFeatureHtml(pkg.emoji)}</div>
+                                    <div class="min-w-0">
+                                        <h4 class="font-fredoka text-lg font-black text-[#1E1B18] leading-tight truncate">${escapeFeatureHtml(pkg.name)}</h4>
+                                        <p class="text-[11px] text-[#6E6659] font-semibold leading-snug mt-0.5">${escapeFeatureHtml(pkg.subtitle)}</p>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 px-2 py-0.5 rounded-full border text-[9px] font-fredoka font-black uppercase ${t.badgeBg}">${escapeFeatureHtml(pkg.badge)}</span>
+                            </div>
+
+                            <div class="mb-3 pb-2.5 border-b border-[#F3E9CE]">
+                                ${subNoteHtml}
+                            </div>
+
+                            <ul class="space-y-1.5 text-xs">
+                                ${featHtml}
+                            </ul>
+                            ${toggleBtnHtml}
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-[#F3E9CE]">
+                            <button type="button" onclick="selectVipPackageIntoLocket('${escapeFeatureHtml(pkg.id)}')"
+                                    class="w-full py-2.5 px-3 rounded-2xl font-fredoka text-xs text-center transition-all cursor-pointer ${ctaCls}">
+                                ${ctaLabel}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (dotsEl) {
+                dotsEl.innerHTML = list.map(pkg => {
+                    const isAct = pkg.id === activeVipInfoId;
+                    return `<button type="button" onclick="scrollToVipInfoCard('${escapeFeatureHtml(pkg.id)}')" id="dot_vip_${escapeFeatureHtml(pkg.id)}" class="${isAct ? 'w-3 h-2 bg-[#FFB800]' : 'w-2 h-2 bg-[#E8D8B0]'} rounded-full transition-all" aria-label="${escapeFeatureHtml(pkg.name)}"></button>`;
+                }).join('');
             }
         }
 
@@ -7632,6 +8008,7 @@
 
             setTimeout(renderSavedProfiles, 300);
             setTimeout(loadRecentActivity, 800);
+            if (typeof renderVipInfoPackages === 'function') renderVipInfoPackages();
             try {
                 const params = new URLSearchParams(window.location.search);
                 const voucher = params.get('voucher') || params.get('code');

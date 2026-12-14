@@ -25,7 +25,7 @@ import config
 from config import PRODUCTS, SUPPORT_USERNAME, DNS_BASE_URL, DNS_SLUG
 from keyboards import (
     main_menu_kb, plan_kb, confirm_buy_kb, back_main_kb,
-    payment_kb, admin_approval_kb, back_to_plan_kb,
+    payment_kb, admin_approval_kb, back_to_plan_kb, vip_pkg_detail_kb,
     success_kb, pending_approval_kb, orders_kb, support_kb, account_kb, language_kb,
     apidocs_kb, apierrors_kb, locket_ai_ask_studio_kb, locket_ai_success_kb, studio_success_kb
 )
@@ -681,6 +681,7 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    ctx.user_data.pop("preselect_addon_app", None)
     product_key = query.data.split(":")[1]
     if product_key == "locket_ai" or not db.is_product_enabled(product_key):
         kb = InlineKeyboardMarkup([
@@ -711,6 +712,53 @@ async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             text, parse_mode=ParseMode.HTML,
             reply_markup=plan_kb(product_key)
         )
+
+
+async def cb_vip_pkg(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Hiển thị thông tin chi tiết 4 gói ứng dụng VIP (Meitu, Wink, CapCut, YouTube) không để giá."""
+    query = update.callback_query
+    await query.answer()
+    ctx.user_data.pop("preselect_addon_app", None)
+    pkg_id = (query.data.split(":", 1)[1] if ":" in query.data else "").strip().lower()
+    text = utils.build_vip_pkg_detail_text(pkg_id)
+    kb = vip_pkg_detail_kb(pkg_id)
+    try:
+        await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+    except Exception:
+        await query.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+    return ConversationHandler.END
+
+
+async def cb_locket_with_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Chuyển sang chọn gói Locket Gold VIP và đánh dấu app sẽ được + thêm vào hoá đơn."""
+    query = update.callback_query
+    await query.answer()
+    addon_id = (query.data.split(":", 1)[1] if ":" in query.data else "").strip().lower()
+    if not db.is_product_enabled("locket"):
+        await query.message.reply_text(
+            "🚫 Gói Locket Gold VIP hiện đang tạm đóng!",
+            parse_mode=ParseMode.HTML,
+            reply_markup=main_menu_kb(),
+        )
+        return
+    ctx.user_data["product"] = "locket"
+    app_info = getattr(config, "APPS_ADDON_MAP", {}).get(addon_id)
+    hint_line = ""
+    if app_info and db.is_product_enabled("apps_addon") and db.is_plan_enabled("apps_addon", addon_id):
+        ctx.user_data["preselect_addon_app"] = addon_id
+        hint_line = (
+            f"✨ <b>Đang chọn mua kèm:</b> <b>{escape(app_info['label'])}</b> "
+            f"<i>(sẽ tự động tích sẵn trên hoá đơn từ gói 6 Tháng trở lên)</i>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        )
+    else:
+        ctx.user_data.pop("preselect_addon_app", None)
+    text = hint_line + utils.build_plan_text("locket")
+    try:
+        await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=plan_kb("locket"))
+    except Exception:
+        await query.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=plan_kb("locket"))
+    return ConversationHandler.END
 
 
 async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -1074,22 +1122,65 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             if utils.has_used_test_trial(product_key, trial_cands):
                 raise ValueError("Mỗi tài khoản chỉ được dùng thử gói Test 3 Ngày 1 lần! Tài khoản này đã dùng thử trước đó — vui lòng bấm Quay lại để chọn gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn.")
 
+        pre_addon = str(ctx.user_data.pop("preselect_addon_app", "") or "").strip().lower()
+        can_addon = (
+            product_key in ("locket", "combo", "locket_spotify")
+            and not config.is_test_trial_plan(plan_key, str(plnv.get("packageCode") or ""))
+        )
+        init_addons: list[str] = []
+        init_addon_bundle: dict = {"raw_price": 0, "discount_amount": 0, "final_price": 0, "combo_applied": False}
+        if (
+            can_addon
+            and pre_addon
+            and pre_addon in getattr(config, "APPS_ADDON_MAP", {})
+            and db.is_product_enabled("apps_addon")
+            and db.is_plan_enabled("apps_addon", pre_addon)
+        ):
+            init_addons = config.normalize_addon_apps(
+                [pre_addon],
+                product=product_key,
+                plan=plan_key,
+                package_code=str(plnv.get("packageCode") or ""),
+            )
+            if init_addons:
+                init_addon_bundle = config.calc_addon_bundle_pricing(
+                    init_addons,
+                    product=product_key,
+                    plan=plan_key,
+                    package_code=str(plnv.get("packageCode") or ""),
+                    combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+                )
+        init_addon_price = int(init_addon_bundle.get("final_price") or 0)
+
         # Tính toán giá sau giảm nếu khách gửi kèm mã giảm giá
-        orig_price = plnv["price"]
+        orig_price = int(plnv["price"]) + init_addon_price
         final_price = orig_price
         discount_amount = 0
         applied_coupon_code = ""
         discount_desc = ""
 
         if coupon_candidate and coupon_candidate.get("ok"):
-            final_price = coupon_candidate["final_price"]
-            discount_amount = coupon_candidate["discount_amount"]
-            applied_coupon_code = coupon_candidate["code"]
-            discount_desc = coupon_candidate.get("desc", "")
+            rechk = utils.check_and_apply_coupon(
+                coupon_candidate["code"],
+                orig_price,
+                product=product_key,
+                user_key=str(uid or ""),
+            )
+            if rechk.get("ok"):
+                final_price = int(rechk["final_price"])
+                discount_amount = int(rechk["discount_amount"])
+                applied_coupon_code = rechk["code"]
+                discount_desc = rechk.get("desc", "")
 
         extra_order_fields["discount_code"] = applied_coupon_code
         extra_order_fields["discount_amount"] = discount_amount
         extra_order_fields["original_price"] = orig_price
+        if init_addons:
+            extra_order_fields["has_apps_addon"] = True
+            extra_order_fields["apps_addon_apps"] = init_addons
+            extra_order_fields["apps_addon_price"] = init_addon_price
+            extra_order_fields["addon_raw_price"] = int(init_addon_bundle.get("raw_price") or init_addon_price)
+            extra_order_fields["addon_combo_discount"] = int(init_addon_bundle.get("discount_amount") or 0)
 
         # Tạo đơn hàng vào cơ sở dữ liệu
         order_id = utils.gen_order_id()
@@ -1126,18 +1217,19 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         else:
             price_line = f"💵 <b>Số tiền:</b> <b>{utils.fmt_price(final_price)}</b>\n"
 
-        can_addon = (
-            product_key in ("locket", "combo", "locket_spotify")
-            and not config.is_test_trial_plan(plan_key, str(plnv.get("packageCode") or ""))
-        )
         apps_addon_hint = (
             "💡 <i>Tuỳ chọn: Bấm nút từng app bên dưới (YouTube, Wink VIP, Meitu VIP, Spotify, Duolingo) để tự động bật kèm ngay sau khi thanh toán!</i>\n"
             if can_addon else ""
+        )
+        init_addon_line = (
+            f"✨ <b>App đi kèm:</b> <b>{escape(config.format_addon_apps_label(init_addons))} (+{utils.fmt_price(init_addon_price)})</b>\n"
+            if init_addons else ""
         )
         caption = (
             f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
+            f"{init_addon_line}"
             f"👤 <b>Tài khoản:</b> <b>{display}</b>\n"
             f"🆔 <b>UID:</b> <code>{uid}</code>\n"
             f"{spotify_extra_info}"
@@ -1159,8 +1251,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             order_id,
             applied_coupon=applied_coupon_code,
             show_apps_addon=can_addon,
-            has_apps_addon=False,
-            addon_apps=[],
+            has_apps_addon=bool(init_addons),
+            addon_apps=init_addons,
             product_key=product_key,
         )
         try:
