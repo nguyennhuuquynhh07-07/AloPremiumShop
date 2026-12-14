@@ -184,7 +184,7 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
     "meitu": {
         "id": "meitu",
         "name": "Meitu VIP",
-        "full_name": "Locket Gold + Meitu VIP",
+        "full_name": "Meitu VIP (Mua riêng)",
         "emoji": "🪄",
         "badge": "Làm đẹp AI",
         "plans": {
@@ -196,7 +196,7 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
     "wink": {
         "id": "wink",
         "name": "Wink VIP",
-        "full_name": "Locket Gold + Wink VIP",
+        "full_name": "Wink VIP (Mua riêng)",
         "emoji": "✨",
         "badge": "Video 4K AI",
         "plans": {
@@ -208,7 +208,7 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
     "youtube": {
         "id": "youtube",
         "name": "YouTube Premium",
-        "full_name": "Locket Gold + YouTube Premium",
+        "full_name": "YouTube Premium (Mua riêng)",
         "emoji": "▶️",
         "badge": "Không Ads",
         "plans": {

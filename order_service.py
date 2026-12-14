@@ -78,8 +78,12 @@ def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str =
         if not (needles & od_keys):
             continue
         prod = str(od.get("product") or "").strip().lower()
-        if prod in ("locket", "combo", "locket_spotify"):
+        if prod in ("locket", "combo", "locket_spotify") and not od.get("standalone_app"):
             entitled.add("locket")
+        if od.get("standalone_app"):
+            ent_st = str(od.get("standalone_app") or "").strip().lower()
+            if ent_st in valid_ids:
+                entitled.add(ent_st)
         if prod in ("spotify", "combo", "locket_spotify"):
             entitled.add("spotify")
         if prod == "locket_ai":
@@ -194,8 +198,11 @@ async def _sync_uid_apps_for_order(
         except Exception:
             pass
 
+    standalone_app = str(order.get("standalone_app") or "").strip().lower()
     if product_key == "spotify":
         entitled_apps: set[str] = {"spotify"} | set(prior_apps) | upstream_enabled_apps
+    elif standalone_app:
+        entitled_apps = {standalone_app} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
     else:
         entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
         if product_key in ("combo", "locket_spotify"):
@@ -204,6 +211,8 @@ async def _sync_uid_apps_for_order(
     controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
     required_enable_ids = set(selected_addons)
+    if standalone_app:
+        required_enable_ids.add(standalone_app)
     if product_key in ("spotify", "combo", "locket_spotify"):
         required_enable_ids.add("spotify")
 
@@ -1054,14 +1063,19 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 product=product_key,
                 legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
             )
-            order_bundle_name = str(order.get("locket_bundle_name") or "").strip()
-            if order_addons:
+            order_standalone = str(order.get("standalone_app") or "").strip().lower()
+            order_standalone_name = str(order.get("standalone_app_name") or "").strip()
+            if order_standalone:
+                addons_label = config.format_addon_apps_label([order_standalone]) or order_standalone_name or order_standalone
+                apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
+                apps_line = f"\n• Chế độ DNS: <b>✨ Chỉ bật {_html_esc(addons_label)} (Tắt Locket)</b> ({apps_state})"
+            elif order_addons:
                 addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
                 addon_p_val = int(order.get("apps_addon_price") or 0)
                 fee_note = f"+{utils.fmt_price(addon_p_val)}" if addon_p_val > 0 else "Trọn gói"
                 apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
                 apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
-            pkg_display_name = order_bundle_name or str(pv['name'])
+            pkg_display_name = order_standalone_name or str(pv['name'])
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(

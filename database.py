@@ -965,11 +965,11 @@ def get_all_admin_pricing() -> dict:
             pl_c["enabled"] = is_b_on and (f"{b_prod_key}:{plk}" not in disabled_plans)
             b_plans_copy[plk] = pl_c
         combined[b_prod_key] = {
-            "name": bdata.get("full_name") or f"Locket + {bdata.get('name', bid)}",
+            "name": bdata.get("full_name") or f"{bdata.get('name', bid)} (Mua riêng)",
             "emoji": bdata.get("emoji", "✨"),
             "service": b_prod_key,
             "product_enabled": is_b_on,
-            "description": f"Giá trọn bộ Locket Gold + {bdata.get('name', bid)} khi khách bấm vào gói Locket.",
+            "description": f"Bảng giá mua riêng {bdata.get('name', bid)} (chọn ở mục 3 Ngày Locket, chỉ bật app này và tắt Locket Gold).",
             "plans": b_plans_copy,
         }
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
