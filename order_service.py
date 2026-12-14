@@ -621,6 +621,13 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             apps_sync_res = await _sync_uid_apps_for_order(
                 order_id, order, product_key, eff_uid, eff_tok, candidate_accounts
             )
+            if apps_sync_res and not apps_sync_res.get("apps_addon_synced"):
+                await asyncio.sleep(0.8)
+                retry_up = await _sync_uid_apps_for_order(
+                    order_id, order, product_key, eff_uid, eff_tok, candidate_accounts
+                )
+                if retry_up:
+                    apps_sync_res = retry_up
             if apps_sync_res:
                 db.update_order(order_id, **apps_sync_res)
                 if not apps_sync_res.get("apps_addon_synced") and apps_sync_res.get("apps_sync_error"):

@@ -1310,7 +1310,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         uid_l = uid.lower()
         uname_l = username.lower().lstrip("@")
         for od in db.get_orders().values():
-            if od.get("status") == "done" and od.get("product") in ("locket", "combo", "locket_spotify", "locket_ai"):
+            if od.get("status") == "done" and od.get("product") in ("locket", "combo", "locket_spotify", "locket_ai") and not od.get("standalone_app"):
                 cand = [
                     str(od.get("identifier", "")).lower().lstrip("@"),
                     str(od.get("uid", "")).lower(),
@@ -1383,6 +1383,73 @@ class WebAppHandler(BaseHTTPRequestHandler):
         official_url = api.build_dns_v2_url(tok, raw_dns if "/combo-profile/" in raw_dns else "", fallback_url=raw_dns)
         return official_url, tok, uid_for_profile
 
+    def _build_lookup_addon_meta(
+        self,
+        prod_k: str,
+        plan_val: str,
+        is_done: bool,
+        ident_cands: list[str],
+        uid_str: str = "",
+        od_addons: list[str] | None = None,
+        apps_enabled: list[str] | None = None,
+        legacy_has_addon: bool = False,
+        dns_v2_token: str = "",
+        extra_test_hint: str = "",
+        fetch_upstream_apps: bool = False,
+    ) -> tuple[list[dict], bool, str]:
+        """Tính badges app đã bật, cờ cho phép mua thêm Wink/Meitu/YouTube & target dùng chung cho /api/lookup."""
+        addon_list = list(od_addons or [])
+        prior_set: set[str] = set()
+        if is_done and prod_k in ("locket", "combo", "locket_spotify"):
+            try:
+                from order_service import _customer_prior_app_privileges
+                prior_set = _customer_prior_app_privileges(ident_cands, uid_str)
+            except Exception:
+                prior_set = set()
+            if fetch_upstream_apps and (uid_str or dns_v2_token):
+                try:
+                    up_state = api.get_uid_apps(uid_string=uid_str, token=dns_v2_token)
+                    for a_it in (up_state.get("apps") or []):
+                        if isinstance(a_it, dict) and a_it.get("enabled"):
+                            aid_k = str(a_it.get("appId") or "").strip().lower()
+                            if aid_k:
+                                prior_set.add(aid_k)
+                except Exception:
+                    pass
+        if legacy_has_addon and not addon_list:
+            for aid_l in getattr(config, "APPS_ADDON_IDS", ()):
+                prior_set.add(aid_l)
+
+        enabled_set = prior_set | set(addon_list) | {str(x or "").strip().lower() for x in (apps_enabled or [])}
+        enabled_badges = [
+            {
+                "id": it["id"],
+                "label": it["label"],
+                "short": it.get("short", it["label"]),
+                "icon": it.get("icon", "📱"),
+            }
+            for it in getattr(config, "APPS_ADDON_CATALOG", ())
+            if it["id"] in enabled_set
+        ]
+        enabled_ids = {b["id"] for b in enabled_badges}
+        upgradeable_cnt = sum(
+            1 for it in getattr(config, "APPS_ADDON_CATALOG", ())
+            if db.is_plan_enabled("apps_addon", it["id"])
+            and it["id"] not in enabled_ids
+            and not (prod_k in ("combo", "locket_spotify") and it["id"] == "spotify")
+        )
+        hint_up = f"{plan_val} {extra_test_hint}".strip().upper()
+        is_trial = config.is_test_trial_plan(plan_val, hint_up) or ("3 NGÀY" in hint_up) or ("3DAY" in hint_up)
+        can_up = bool(
+            is_done
+            and prod_k in ("locket", "combo", "locket_spotify")
+            and not is_trial
+            and db.is_product_enabled("apps_addon")
+            and upgradeable_cnt > 0
+        )
+        target_clean = next((str(x or "").strip().lstrip("@") for x in ident_cands if str(x or "").strip()), "") or uid_str.lstrip("@")
+        return enabled_badges, can_up, target_clean
+
     def _upsert_ctv_lookup_order(
         self,
         ret_oid: str,
@@ -1428,7 +1495,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if (not existing_od or existing_od.get("ctv_cost_coin") is None) and est_coin is not None:
             fields_ctv["ctv_cost_coin"] = est_coin
         if not db.update_order(ret_oid, **fields_ctv):
-            db.create_order(order_id=ret_oid, price=est_price, **fields_ctv)
+            fields_ctv.setdefault("price", est_price)
+            db.create_order(order_id=ret_oid, **fields_ctv)
+
+        tok_clean = str(dns_v2_token or "").strip()
+        enabled_badges, can_up, upgrade_target = self._build_lookup_addon_meta(
+            prod_k=str(product or "locket").lower(),
+            plan_val=inferred_plan or str(plan_name or ""),
+            is_done=True,
+            ident_cands=[ret_user, ret_uid],
+            uid_str=str(ret_uid or ""),
+            dns_v2_token=tok_clean,
+            extra_test_hint=str(plan_name or ""),
+            fetch_upstream_apps=True,
+        )
         masked_avatar = _proxy_media_url(avatar)
         return {
             "order_id": ret_oid,
@@ -1441,10 +1521,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "avatar": masked_avatar,
             "expires_at": expires_at,
             "created_at": created_str,
-            "dns_v2_token": str(dns_v2_token or "").strip(),
+            "dns_v2_token": tok_clean,
             "dns_v2_url": dns_str if "/combo-profile/" in dns_str else None,
             "download_url": f"/api/download_profile?order_id={ret_oid}&mode=file",
             "direct_safari_url": f"/api/download_profile?order_id={ret_oid}",
+            "apps_addon_apps": [b["id"] for b in enabled_badges],
+            "apps_addon_badges": enabled_badges,
+            "can_upgrade_apps": can_up,
+            "upgrade_target": upgrade_target or str(ret_user or "").lstrip("@"),
         }
 
     def do_HEAD(self):
@@ -2459,39 +2543,21 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         legacy_has_addon=bool(od.get("has_apps_addon") and not od.get("apps_addon_apps")),
                         plan=str(od.get("plan") or ""),
                     )
-                    prior_set = set()
-                    if is_done and prod_k in ("locket", "combo", "locket_spotify"):
-                        try:
-                            from order_service import _customer_prior_app_privileges
-                            prior_set = _customer_prior_app_privileges(
-                                [u_clean, str(od.get("uid") or ""), str(od.get("account_target") or "")],
-                                str(od.get("locket_uid") or od.get("upstream_uid") or ""),
-                            )
-                        except Exception:
-                            prior_set = set()
-                    enabled_addons_for_card = [
-                        {
-                            "id": it["id"],
-                            "label": it["label"],
-                            "short": it.get("short", it["label"]),
-                            "icon": it.get("icon", "📱"),
-                        }
-                        for it in getattr(config, "APPS_ADDON_CATALOG", ())
-                        if it["id"] in prior_set or it["id"] in od_addons or it["id"] in (od.get("apps_enabled") or [])
-                    ]
-                    upgradeable_cnt = sum(
-                        1 for it in getattr(config, "APPS_ADDON_CATALOG", ())
-                        if db.is_plan_enabled("apps_addon", it["id"])
-                        and it["id"] not in {x["id"] for x in enabled_addons_for_card}
-                        and not (prod_k in ("combo", "locket_spotify") and it["id"] == "spotify")
+                    enabled_addons_for_card, can_up, upgrade_target_str = self._build_lookup_addon_meta(
+                        prod_k=prod_k,
+                        plan_val=str(od.get("plan") or ""),
+                        is_done=is_done,
+                        ident_cands=[u_clean, str(od.get("account_target") or ""), str(od.get("uid") or "")],
+                        uid_str=str(od.get("locket_uid") or od.get("upstream_uid") or ""),
+                        od_addons=od_addons,
+                        apps_enabled=list(od.get("apps_enabled") or []),
+                        legacy_has_addon=bool(od.get("has_apps_addon") and not od.get("apps_addon_apps")),
+                        dns_v2_token=str(od.get("dns_v2_token") or ""),
+                        extra_test_hint=str(od.get("plan_label") or ""),
+                        fetch_upstream_apps=bool(is_done and not od.get("standalone_app")),
                     )
-                    can_up = bool(
-                        is_done
-                        and prod_k in ("locket", "combo", "locket_spotify")
-                        and not config.is_test_trial_plan(od.get("plan") or "")
-                        and db.is_product_enabled("apps_addon")
-                        and upgradeable_cnt > 0
-                    )
+                    if od.get("standalone_app"):
+                        can_up = False
 
                     results.append({
                         "order_id": oid,
@@ -2517,7 +2583,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "apps_addon_apps": od_addons,
                         "apps_addon_badges": enabled_addons_for_card,
                         "can_upgrade_apps": can_up,
-                        "upgrade_target": u_clean or str(od.get("uid") or "").lstrip("@"),
+                        "upgrade_target": upgrade_target_str,
                     })
 
             # Nếu chưa thấy trong database local nhưng tài khoản đã kích hoạt trên máy chủ API CTV (web chủ)
@@ -5642,7 +5708,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             locket_username = str(info.get("username") or utils.clean_input(raw_ident) or raw_ident).lstrip("@")
             locket_uid = str(info.get("uid") or "").strip()
-            if info.get("is_active") and str(info.get("package_name") or "").strip().upper() in ("LKGT3D", "TEST 3 NGÀY"):
+            pkg_up_name = str(info.get("package_name") or "").strip().upper()
+            if (info.get("active_on_server") or info.get("has_shop_order")) and (pkg_up_name in ("LKGT3D", "TEST 3 NGÀY", "TEST") or "3 NGÀY" in pkg_up_name):
                 self._send_json(403, {
                     "ok": False,
                     "error": "Gói Test 3 Ngày không áp dụng mua thêm app đi kèm. Vui lòng nâng cấp lên gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn!",
@@ -5722,6 +5789,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
                 locket_username = str(info.get("username") or utils.clean_input(raw_ident) or raw_ident).lstrip("@")
                 locket_uid = str(info.get("uid") or "").strip()
+                pkg_up_name = str(info.get("package_name") or "").strip().upper()
+                if (info.get("active_on_server") or info.get("has_shop_order")) and (pkg_up_name in ("LKGT3D", "TEST 3 NGÀY", "TEST") or "3 NGÀY" in pkg_up_name):
+                    self._send_json(403, {
+                        "ok": False,
+                        "error": "Gói Test 3 Ngày không áp dụng mua thêm app đi kèm. Vui lòng nâng cấp lên gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn!",
+                    })
+                    return
 
                 owned_apps: set[str] = set()
                 if locket_uid:
