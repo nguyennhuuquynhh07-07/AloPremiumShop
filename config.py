@@ -188,8 +188,8 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
         "emoji": "🪄",
         "badge": "Làm đẹp AI",
         "plans": {
-            "6m":  {"label": "6 Tháng",   "price": 59000,  "packageCode": "BUNDLE_MEITU_6M"},
-            "1y":  {"label": "1 Năm",     "price": 110000, "packageCode": "BUNDLE_MEITU_1Y"},
+            "6m":  {"label": "6 Tháng",   "price": 49000,  "packageCode": "BUNDLE_MEITU_6M"},
+            "1y":  {"label": "1 Năm",     "price": 90000,  "packageCode": "BUNDLE_MEITU_1Y"},
             "ltm": {"label": "Vĩnh Viễn", "price": 199000, "packageCode": "BUNDLE_MEITU_VV"},
         },
     },
@@ -212,8 +212,8 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
         "emoji": "▶️",
         "badge": "Không Ads",
         "plans": {
-            "6m":  {"label": "6 Tháng",   "price": 60000,  "packageCode": "BUNDLE_YOUTUBE_6M"},
-            "1y":  {"label": "1 Năm",     "price": 110000, "packageCode": "BUNDLE_YOUTUBE_1Y"},
+            "6m":  {"label": "6 Tháng",   "price": 49000,  "packageCode": "BUNDLE_YOUTUBE_6M"},
+            "1y":  {"label": "1 Năm",     "price": 90000,  "packageCode": "BUNDLE_YOUTUBE_1Y"},
             "ltm": {"label": "Vĩnh Viễn", "price": 189000, "packageCode": "BUNDLE_YOUTUBE_VV"},
         },
     },

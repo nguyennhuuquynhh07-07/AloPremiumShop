@@ -695,9 +695,9 @@ DEFAULT_PRICES = {
     "filter_topup": {"20": 7000, "50": 17000, "100": 33000},
     "caption_pack": {"10": 5000, "30": 10000},
     "apps_addon": {"youtube": 30000, "wink": 20000, "meitu": 50000, "spotify": 10000, "duolingo": 10000},
-    "locket_bundle_meitu": {"6m": 59000, "1y": 110000, "ltm": 199000},
+    "locket_bundle_meitu": {"6m": 49000, "1y": 90000, "ltm": 199000},
     "locket_bundle_wink": {"6m": 49000, "1y": 90000, "ltm": 189000},
-    "locket_bundle_youtube": {"6m": 60000, "1y": 110000, "ltm": 189000},
+    "locket_bundle_youtube": {"6m": 49000, "1y": 90000, "ltm": 189000},
 }
 
 
