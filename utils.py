@@ -7,7 +7,7 @@ import random
 import re
 import string
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from config import PRODUCTS
 
@@ -62,6 +62,11 @@ def sanitize_custom_html(raw_html: str, max_len: int = 20000) -> str:
     return s.strip()
 
 
+def _now_vn_naive() -> datetime:
+    """Thời gian hiện tại theo múi giờ Việt Nam (UTC+7, naive) để khớp với input datetime-local."""
+    return datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
+
+
 def _parse_dt_bound(raw: str, end_of_day: bool = False):
     s = str(raw or "").strip()
     if not s:
@@ -72,7 +77,7 @@ def _parse_dt_bound(raw: str, end_of_day: bool = False):
         else:
             dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
             if dt.tzinfo is not None:
-                dt = dt.replace(tzinfo=None)
+                dt = dt.astimezone(timezone(timedelta(hours=7))).replace(tzinfo=None)
         return dt
     except Exception:
         return None
@@ -91,7 +96,7 @@ def check_and_apply_coupon(code: str, original_price: int, product: str = "", us
         import database as db
         db_item = db.get_code(code_clean)
         if db_item and db_item.get("active", True):
-            now_dt = datetime.now()
+            now_dt = _now_vn_naive()
             st_dt = _parse_dt_bound(db_item.get("starts_at", ""), end_of_day=False)
             if st_dt and now_dt < st_dt:
                 return {"ok": False, "error": f"Mã '{code_clean}' chưa tới thời gian áp dụng."}

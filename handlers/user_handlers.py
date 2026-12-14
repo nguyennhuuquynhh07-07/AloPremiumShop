@@ -889,7 +889,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     if len(tokens) >= 2 and base_price > 0:
         potential = tokens[-1].strip().upper()
-        chk = utils.check_and_apply_coupon(potential, base_price)
+        chk = utils.check_and_apply_coupon(potential, base_price, product=product_key_pre or "")
         if chk.get("ok"):
             coupon_candidate = chk
             raw_identifier = " ".join(tokens[:-1]).strip()
@@ -2455,9 +2455,14 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
 
     pv = PRODUCTS.get(order["product"], {})
     plnv = pv.get("plans", {}).get(order["plan"], {})
-    orig_price = order.get("original_price") or plnv.get("price") or order.get("price", 0)
+    orig_price = order.get("original_price") or (int(plnv.get("price") or 0) + int(order.get("apps_addon_price") or 0)) or order.get("price", 0)
 
-    chk = utils.check_and_apply_coupon(code, orig_price)
+    chk = utils.check_and_apply_coupon(
+        code,
+        orig_price,
+        product=order.get("product") or "",
+        user_key=str(order.get("uid") or ""),
+    )
     if not chk.get("ok"):
         await update.message.reply_text(
             f"❌ {chk.get('error', 'Mã giảm giá không hợp lệ hoặc đã hết hạn.')}\n"

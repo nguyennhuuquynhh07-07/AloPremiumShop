@@ -1332,8 +1332,15 @@
                         </div>
                         <div id="codePrefixWrap" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block font-bold text-slate-300 mb-1">Prefix đầu mã:</label>
-                                <input type="text" id="newCodePrefixInput" value="SALE-" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-bold uppercase">
+                                <div class="flex items-center justify-between gap-1 mb-1">
+                                    <label class="block font-bold text-slate-300">Prefix đầu mã:</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="setCouponPrefixPreset('ALO')" class="px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 font-mono text-[10px] font-bold cursor-pointer">ALO</button>
+                                        <button type="button" onclick="setCouponPrefixPreset('ALO-')" class="px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 font-mono text-[10px] font-bold cursor-pointer">ALO-</button>
+                                        <button type="button" onclick="setCouponPrefixPreset('ALOVIP')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] font-bold cursor-pointer">ALOVIP</button>
+                                    </div>
+                                </div>
+                                <input type="text" id="newCodePrefixInput" value="ALO" placeholder="VD: ALO, ALO-, VIP-" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono font-bold uppercase">
                             </div>
                             <div>
                                 <label class="block font-bold text-slate-300 mb-1">Số lượng mã sinh (1-30):</label>
@@ -1391,7 +1398,7 @@
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket"> <span>Locket Gold</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="spotify"> <span>Spotify Premium</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
-                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_ai"> <span>VIP All-in-One</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
                         </div>
@@ -4248,8 +4255,16 @@
             }
         }
 
+        function setCouponPrefixPreset(prefix) {
+            const inp = document.getElementById('newCodePrefixInput');
+            if (inp) {
+                inp.value = prefix;
+                inp.focus();
+            }
+        }
+
         function generateRandomCodes() {
-            const prefix = prompt('Nhập tiền tố cho mã (ví dụ: VIP, TET, QUYNH):', 'VIP');
+            const prefix = prompt('Nhập tiền tố cho mã (ví dụ: ALO, ALOVIP, VIP, TET):', 'ALO');
             if (prefix === null) return;
             const count = parseInt(prompt('Bạn muốn tạo bao nhiêu mã ngẫu nhiên?', '5')) || 5;
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

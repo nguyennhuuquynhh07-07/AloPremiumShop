@@ -368,7 +368,7 @@ def use_code(code: str, user_key: str = "") -> bool:
 def get_public_coupons(product: str = "") -> list[dict]:
     """Trả về các mã giảm giá công khai (visibility == 'public') còn hạn và còn lượt để hiện trên Web."""
     import utils
-    now_dt = datetime.now()
+    now_dt = utils._now_vn_naive()
     prod_norm = str(product or "").strip().lower()
     out = []
     for item in get_codes().values():
@@ -476,7 +476,7 @@ def issue_post_purchase_gift_coupon(order_id: str) -> dict | None:
         max_disc = max(0, int(gift_cfg.get("max_discount_vnd", 0) or 0))
         uses_per_code = max(1, int(gift_cfg.get("uses_per_code", 1) or 1))
         exp_days = max(0, int(gift_cfg.get("expiry_days", 0) or 0))
-        expires_at = (datetime.now() + timedelta(days=exp_days)).strftime("%Y-%m-%d") if exp_days > 0 else ""
+        expires_at = (utils._now_vn_naive() + timedelta(days=exp_days)).strftime("%Y-%m-%d") if exp_days > 0 else ""
 
         add_code(
             code_gen,
