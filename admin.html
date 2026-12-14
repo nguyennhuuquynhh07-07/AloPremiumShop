@@ -1627,17 +1627,21 @@
                         <span class="text-xs font-bold text-slate-200">Bật giảm giá Combo App</span>
                     </label>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                     <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Từ tối thiểu mấy App:</label>
-                        <input type="number" id="adminAddonComboMinApps" value="3" min="2" max="10"
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Gộp 2 App giảm (%):</label>
+                        <input type="number" id="adminAddonComboTwoPct" value="8" min="0" max="80"
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Mức giảm giá (%):</label>
-                        <input type="number" id="adminAddonComboPct" value="15" min="0" max="80"
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Gộp 3+ App giảm (%):</label>
+                        <input type="number" id="adminAddonComboPct" value="12" min="0" max="80"
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
                     </div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <input type="checkbox" id="adminAddonComboHideCustomer" checked class="w-4 h-4 rounded text-amber-500 cursor-pointer">
+                        <span class="text-[11px] font-bold text-slate-200">🙈 Ẩn % giảm với khách</span>
+                    </label>
                     <button type="button" onclick="saveAdminAddonCombo()" id="btnSaveAddonCombo"
                         class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
                         💾 Lưu Ưu Đãi Combo App
@@ -4523,11 +4527,14 @@
 
                 if (data.addon_combo_discount) {
                     const cEn = document.getElementById('adminAddonComboEnabled');
-                    const cMin = document.getElementById('adminAddonComboMinApps');
+                    const cTwo = document.getElementById('adminAddonComboTwoPct');
                     const cPct = document.getElementById('adminAddonComboPct');
+                    const cHide = document.getElementById('adminAddonComboHideCustomer');
                     if (cEn) cEn.checked = data.addon_combo_discount.enabled !== false;
-                    if (cMin && data.addon_combo_discount.min_apps) cMin.value = data.addon_combo_discount.min_apps;
-                    if (cPct && data.addon_combo_discount.discount_percent !== undefined) cPct.value = data.addon_combo_discount.discount_percent;
+                    if (cTwo && data.addon_combo_discount.two_apps_percent !== undefined) cTwo.value = data.addon_combo_discount.two_apps_percent;
+                    const pct3Val = data.addon_combo_discount.three_apps_percent !== undefined ? data.addon_combo_discount.three_apps_percent : data.addon_combo_discount.discount_percent;
+                    if (cPct && pct3Val !== undefined) cPct.value = pct3Val;
+                    if (cHide) cHide.checked = data.addon_combo_discount.hide_from_customer !== false;
                 }
 
                 // Tải cấu hình Banner thông báo ưu đãi
@@ -4811,15 +4818,23 @@
 
         async function saveAdminAddonCombo() {
             const enabled = Boolean(document.getElementById('adminAddonComboEnabled')?.checked);
-            const minApps = Number(document.getElementById('adminAddonComboMinApps')?.value || 3);
-            const discountPct = Number(document.getElementById('adminAddonComboPct')?.value || 0);
+            const twoPct = Number(document.getElementById('adminAddonComboTwoPct')?.value || 0);
+            const threePct = Number(document.getElementById('adminAddonComboPct')?.value || 0);
+            const hideCust = Boolean(document.getElementById('adminAddonComboHideCustomer')?.checked);
             const btn = document.getElementById('btnSaveAddonCombo');
             if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
             try {
                 const res = await fetch('/api/admin/update_addon_combo', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ enabled, min_apps: minApps, discount_percent: discountPct }),
+                    body: JSON.stringify({
+                        enabled,
+                        min_apps: 2,
+                        discount_percent: threePct,
+                        two_apps_percent: twoPct,
+                        three_apps_percent: threePct,
+                        hide_from_customer: hideCust,
+                    }),
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu cấu hình Combo App');

@@ -1,3 +1,4 @@
+import math
 import os
 
 # Tự động nạp file .env nếu tồn tại (hỗ trợ cả môi trường Local và Render /etc/secrets/.env)
@@ -424,6 +425,33 @@ def resolve_locket_bundle(bundle_id: str, plan: str = "", package_code: str = ""
     return bid, b_obj, pl_obj
 
 
+def resolve_bundle_discount_percent(num_apps: int, combo_cfg: dict | None = None) -> int:
+    """Tính % giảm giá ẩn khi gộp nhiều app: mặc định 2 app = 8%, >= 3 app = 12%."""
+    cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
+    if not bool(cfg.get("enabled", False)):
+        return 0
+    try:
+        min_apps = max(2, int(cfg.get("min_apps", 2) or 2))
+    except (ValueError, TypeError):
+        min_apps = 2
+    if num_apps < min_apps:
+        return 0
+    try:
+        base_pct = max(0, min(80, int(cfg.get("discount_percent", 0) or 0)))
+    except (ValueError, TypeError):
+        base_pct = 0
+    if num_apps >= 3:
+        raw_p = cfg.get("three_apps_percent")
+    else:
+        raw_p = cfg.get("two_apps_percent")
+    if raw_p is None:
+        return base_pct
+    try:
+        return max(0, min(80, int(raw_p)))
+    except (ValueError, TypeError):
+        return base_pct
+
+
 def calc_addon_bundle_pricing(
     addon_ids: list[str] | tuple[str, ...],
     product: str = "locket",
@@ -433,17 +461,22 @@ def calc_addon_bundle_pricing(
     excluded_apps=None,
     addon_plans: dict | None = None,
     default_plan: str = "6m",
+    use_bundle_tiers: bool | None = None,
 ) -> dict:
-    """Tính giá gốc, giảm giá combo nhiều app và giá cuối cùng cho danh sách app đi kèm."""
+    """Tính giá gốc, giảm giá gộp 2 app (8%) / 3 app (12%) và giá cuối cùng cho danh sách app đi kèm."""
     prod_low = str(product or "").strip().lower()
+    use_tiers = bool(use_bundle_tiers) if use_bundle_tiers is not None else (prod_low == "apps_upgrade")
     norm_plans: dict[str, str] = {}
     item_prices: dict[str, int] = {}
-    if prod_low == "apps_upgrade":
+    if use_tiers:
         norm, norm_plans, item_prices = resolve_upgrade_addon_selection(
             addon_ids,
             addon_plans=addon_plans,
             default_plan=default_plan,
             excluded_apps=excluded_apps,
+            product=prod_low or "locket",
+            plan=plan,
+            package_code=package_code,
         )
         raw_price = sum(int(item_prices.get(aid, 0)) for aid in norm)
     else:
@@ -457,25 +490,21 @@ def calc_addon_bundle_pricing(
         raw_price = sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
         item_prices = {aid: int(APPS_ADDON_MAP[aid]["price"]) for aid in norm}
     cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
-    enabled = bool(cfg.get("enabled", False))
     try:
-        min_apps = max(2, int(cfg.get("min_apps", 3) or 3))
+        min_apps = max(2, int(cfg.get("min_apps", 2) or 2))
     except (ValueError, TypeError):
-        min_apps = 3
-    try:
-        pct = max(0, min(80, int(cfg.get("discount_percent", 0) or 0)))
-    except (ValueError, TypeError):
-        pct = 0
+        min_apps = 2
+    pct = resolve_bundle_discount_percent(len(norm), cfg)
 
     discount_amount = 0
-    if enabled and pct > 0 and raw_price > 0 and len(norm) >= min_apps:
+    if pct > 0 and raw_price > 0 and len(norm) >= min_apps:
         raw_disc = raw_price * pct / 100.0
         if raw_price >= 2000:
-            discount_amount = int(round(raw_disc / 1000.0) * 1000)
+            discount_amount = int(math.floor(raw_disc / 1000.0 + 0.5)) * 1000
             if discount_amount == 0 and raw_disc >= 500:
                 discount_amount = 1000
         else:
-            discount_amount = int(round(raw_disc))
+            discount_amount = int(math.floor(raw_disc + 0.5))
         discount_amount = max(0, min(raw_price, discount_amount))
 
     final_price = max(0, raw_price - discount_amount)
@@ -490,6 +519,7 @@ def calc_addon_bundle_pricing(
         "combo_applied": combo_applied,
         "discount_percent": pct if combo_applied else 0,
         "min_apps": min_apps,
+        "hide_from_customer": bool(cfg.get("hide_from_customer", True)),
     }
 
 
@@ -539,8 +569,11 @@ def resolve_upgrade_addon_selection(
     addon_plans: dict | None = None,
     default_plan: str = "6m",
     excluded_apps=None,
+    product: str = "apps_upgrade",
+    plan: str = "",
+    package_code: str = "",
 ) -> tuple[list[str], dict[str, str], dict[str, int]]:
-    """Chuẩn hóa danh sách app & mức thời hạn (6m/1y/ltm) + giá từng app cho đơn apps_upgrade."""
+    """Chuẩn hóa danh sách app & mức thời hạn (6m/1y/ltm) + giá từng app cho đơn gộp đa thời hạn."""
     plans_req: dict[str, str] = {}
     if isinstance(addon_plans, dict):
         for k, v in addon_plans.items():
@@ -567,7 +600,9 @@ def resolve_upgrade_addon_selection(
 
     ordered_ids = normalize_addon_apps(
         raw_ids,
-        product="apps_upgrade",
+        product=product or "apps_upgrade",
+        plan=plan,
+        package_code=package_code,
         excluded_apps=excluded_apps,
     )
     def_pk = str(default_plan or "6m").strip().lower() or "6m"

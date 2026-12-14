@@ -198,11 +198,12 @@ def payment_kb(
         if len(visible_ids) >= 2:
             all_selected = all(aid in selected for aid in visible_ids)
             combo_cfg = db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else {}
-            pct = int(combo_cfg.get("discount_percent") or 0) if combo_cfg.get("enabled") and len(visible_ids) >= int(combo_cfg.get("min_apps") or 3) else 0
+            pct = config.resolve_bundle_discount_percent(len(visible_ids), combo_cfg) if hasattr(config, "resolve_bundle_discount_percent") else 0
+            hide_disc = bool(combo_cfg.get("hide_from_customer", True)) if isinstance(combo_cfg, dict) else True
             if all_selected:
                 rows.append([InlineKeyboardButton("🧹 Bỏ chọn hết app đi kèm", callback_data=f"toggle_apps_addon:{order_id}:__ALL__")])
             else:
-                pct_note = f" (Giảm {pct}%)" if pct > 0 else ""
+                pct_note = f" (Giảm {pct}%)" if (pct > 0 and not hide_disc) else ""
                 rows.append([InlineKeyboardButton(f"⚡ Chọn tất cả {len(visible_ids)} app{pct_note}", callback_data=f"toggle_apps_addon:{order_id}:__ALL__")])
     if applied_coupon:
         rows.append([InlineKeyboardButton(f"🎟 Đã áp mã: {applied_coupon} ✓", callback_data=f"coupon_info:{order_id}")])

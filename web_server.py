@@ -755,15 +755,16 @@ def _extract_addon_bundle(
     package_code: str = "",
     excluded_apps=None,
 ) -> dict:
-    """Chuẩn hóa app đi kèm & tính giá (gồm ưu đãi Combo nhiều app) từ payload web."""
+    """Chuẩn hóa app đi kèm & tính giá (gồm chế độ gộp 2 app -8% / 3 app -12% & đa thời hạn Locket)."""
     empty = {
         "apps": [],
+        "plans": {},
         "raw_price": 0,
         "discount_amount": 0,
         "final_price": 0,
         "combo_applied": False,
         "discount_percent": 0,
-        "min_apps": 3,
+        "min_apps": 2,
         "has_apps_addon": False,
     }
     if not isinstance(body, dict) or config.is_test_trial_plan(plan, package_code):
@@ -774,8 +775,47 @@ def _extract_addon_bundle(
         pass
     combo_cfg = db.get_addon_combo_config()
     has_explicit_list = "addon_apps" in body or "apps_addon_apps" in body
+    raw_plans_map = body.get("addon_plans") if isinstance(body.get("addon_plans"), dict) else {}
+    tier_mode = str(body.get("addon_tier_mode") or "").strip().lower()
+    use_bundle_tiers = (str(product or "").strip().lower() == "locket") and bool(raw_plans_map or tier_mode == "bundle")
+
     if has_explicit_list:
         raw_list = body.get("addon_apps") if "addon_apps" in body else body.get("apps_addon_apps")
+        if use_bundle_tiers:
+            norm_ids, norm_plans, _ = config.resolve_upgrade_addon_selection(
+                raw_list,
+                addon_plans=raw_plans_map,
+                default_plan=str(plan or "6m"),
+                excluded_apps=excluded_apps,
+                product=product,
+                plan=plan,
+                package_code=package_code,
+            )
+            allowed_ids: list[str] = []
+            allowed_plans: dict[str, str] = {}
+            bundle_map = getattr(config, "LOCKET_BUNDLE_PLANS", {}) or {}
+            for aid in norm_ids:
+                if aid in bundle_map:
+                    pk = norm_plans.get(aid) or str(plan or "6m").strip().lower() or "6m"
+                    if db.is_product_enabled(f"locket_bundle_{aid}") and db.is_plan_enabled(f"locket_bundle_{aid}", pk):
+                        allowed_ids.append(aid)
+                        allowed_plans[aid] = pk
+                elif db.is_plan_enabled("apps_addon", aid):
+                    allowed_ids.append(aid)
+            res = config.calc_addon_bundle_pricing(
+                allowed_ids,
+                product=product,
+                plan=plan,
+                package_code=package_code,
+                combo_cfg=combo_cfg,
+                excluded_apps=excluded_apps,
+                addon_plans=allowed_plans,
+                default_plan=str(plan or "6m"),
+                use_bundle_tiers=True,
+            )
+            res["has_apps_addon"] = bool(res["apps"])
+            return res
+
         norm = [
             aid for aid in config.normalize_addon_apps(
                 raw_list,
@@ -869,6 +909,7 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
             "addon_bundle": empty_addon,
             "extra_apps": [],
             "all_apps": all_apps_to_enable,
+            "addon_plans": {},
             "apps_addon_price": 0,
             "has_apps_addon": True,
             "orig_price": base_price,
@@ -878,8 +919,14 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
 
     addon_bundle = _extract_addon_bundle(body, product, plan=plan, package_code=pkg_code)
     extra_apps = list(addon_bundle["apps"])
+    addon_plans = dict(addon_bundle.get("plans") or {})
     apps_addon_price = int(addon_bundle["final_price"])
     base_price = int(plnv.get("price", 0))
+    extra_lbl = (
+        config.format_upgrade_addon_label(extra_apps, addon_plans)
+        if addon_plans
+        else config.format_addon_apps_label(extra_apps)
+    )
     return {
         "pv": pv,
         "plnv": plnv,
@@ -889,11 +936,12 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
         "addon_bundle": addon_bundle,
         "extra_apps": extra_apps,
         "all_apps": list(extra_apps),
+        "addon_plans": addon_plans,
         "apps_addon_price": apps_addon_price,
         "has_apps_addon": bool(addon_bundle["has_apps_addon"]),
         "orig_price": base_price + apps_addon_price,
         "product_display_name": str(pv.get("name") or product),
-        "extra_apps_label": config.format_addon_apps_label(extra_apps),
+        "extra_apps_label": extra_lbl,
     }, ""
 
 
@@ -3650,16 +3698,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             combo_payload = {
                 "enabled": bool(body.get("enabled", True)),
-                "min_apps": body.get("min_apps", 3),
-                "discount_percent": body.get("discount_percent", 0),
+                "min_apps": body.get("min_apps", 2),
+                "discount_percent": body.get("discount_percent", body.get("three_apps_percent", 12)),
             }
+            if "two_apps_percent" in body:
+                combo_payload["two_apps_percent"] = body.get("two_apps_percent")
+            if "three_apps_percent" in body:
+                combo_payload["three_apps_percent"] = body.get("three_apps_percent")
+            if "hide_from_customer" in body:
+                combo_payload["hide_from_customer"] = bool(body.get("hide_from_customer"))
             db.update_system_settings({"addon_combo_discount": combo_payload})
             saved_combo = db.get_addon_combo_config()
             self._audit_admin("update_addon_combo", "prices", "addon_combo_discount", saved_combo)
             self._send_json(200, {
                 "ok": True,
                 "addon_combo_discount": saved_combo,
-                "message": "Đã lưu cấu hình ưu đãi Combo nhiều App!",
+                "message": "Đã lưu cấu hình ưu đãi gộp nhiều App!",
             })
             return
 
@@ -5508,6 +5562,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 standalone_app = pricing_res["standalone_app"]
                 addon_bundle = pricing_res["addon_bundle"]
                 addon_apps = pricing_res["all_apps"]
+                addon_plans = pricing_res.get("addon_plans") or {}
                 extra_apps = pricing_res["extra_apps"]
                 apps_addon_price = pricing_res["apps_addon_price"]
                 has_apps_addon = pricing_res["has_apps_addon"]
@@ -5595,6 +5650,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 and (od.get("standalone_app") or "") == standalone_app
                                 and bool(od.get("has_apps_addon", False)) == has_apps_addon
                                 and od_addons == addon_apps
+                                and (od.get("apps_addon_plans") or {}) == addon_plans
                             ):
                                 pending_same_order = od
 
@@ -5617,6 +5673,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         legacy_has_addon=bool(pending_same_order.get("has_apps_addon") and not pending_same_order.get("apps_addon_apps")),
                     )
                     p_extra_apps = [] if standalone_app else p_addons
+                    p_addon_plans = pending_same_order.get("apps_addon_plans") or {}
+                    p_lbl_all = (
+                        config.format_upgrade_addon_label(p_addons, p_addon_plans)
+                        if p_addon_plans
+                        else config.format_addon_apps_label(p_addons)
+                    )
+                    p_lbl_extra = (
+                        config.format_upgrade_addon_label(p_extra_apps, p_addon_plans)
+                        if p_addon_plans
+                        else config.format_addon_apps_label(p_extra_apps)
+                    )
                     self._send_json(200, {
                         "ok": True,
                         "order_id": p_id,
@@ -5631,9 +5698,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "plan_label": plnv["label"],
                         "has_apps_addon": bool(pending_same_order.get("has_apps_addon", False) or p_addons),
                         "apps_addon_apps": p_addons,
+                        "apps_addon_plans": p_addon_plans,
                         "apps_addon_extra_apps": p_extra_apps,
-                        "apps_addon_label": config.format_addon_apps_label(p_addons),
-                        "apps_extra_label": config.format_addon_apps_label(p_extra_apps),
+                        "apps_addon_label": p_lbl_all,
+                        "apps_extra_label": p_lbl_extra,
                         "apps_addon_price": int(pending_same_order.get("apps_addon_price") or 0),
                         "addon_combo_discount": int(pending_same_order.get("addon_combo_discount") or 0),
                         "is_reused": True,
@@ -5664,6 +5732,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "addon_raw_price": int(addon_bundle["raw_price"]),
                     "addon_combo_discount": int(addon_bundle["discount_amount"]),
                     "apps_addon_apps": addon_apps,
+                    "apps_addon_plans": addon_plans,
+                    "apps_addon_label": extra_apps_label,
                     "apps_addon_extra_apps": extra_apps,
                 }
 
@@ -5708,8 +5778,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "plan_label": plnv["label"],
                     "has_apps_addon": has_apps_addon,
                     "apps_addon_apps": addon_apps,
+                    "apps_addon_plans": addon_plans,
                     "apps_addon_extra_apps": extra_apps,
-                    "apps_addon_label": config.format_addon_apps_label(addon_apps),
+                    "apps_addon_label": (
+                        config.format_upgrade_addon_label(addon_apps, addon_plans)
+                        if addon_plans
+                        else config.format_addon_apps_label(addon_apps)
+                    ),
                     "apps_extra_label": extra_apps_label,
                     "apps_addon_price": apps_addon_price,
                     "addon_combo_discount": int(addon_bundle["discount_amount"]),

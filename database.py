@@ -1335,8 +1335,11 @@ DEFAULT_SETTINGS = {
     },
     "addon_combo_discount": {
         "enabled": True,
-        "min_apps": 3,
-        "discount_percent": 15,
+        "min_apps": 2,
+        "discount_percent": 12,
+        "two_apps_percent": 8,
+        "three_apps_percent": 12,
+        "hide_from_customer": True,
     },
     "bot_auto_replies": {
         "maintenance": "🔧 Bot đang tạm bảo trì để nâng cấp. Vui lòng quay lại sau ít phút hoặc liên hệ Admin!",
@@ -1360,15 +1363,42 @@ def get_system_settings() -> dict:
 
 
 def get_addon_combo_config() -> dict:
-    """Lấy cấu hình giảm giá combo nhiều app đi kèm."""
+    """Lấy cấu hình giảm giá combo nhiều app đi kèm (2 app = 8%, 3+ app = 12%, mặc định ẩn với khách)."""
     cfg = get_system_settings().get("addon_combo_discount")
     if isinstance(cfg, dict):
+        is_legacy_default = (
+            "two_apps_percent" not in cfg
+            and "three_apps_percent" not in cfg
+            and int(cfg.get("min_apps", 3) or 3) == 3
+            and int(cfg.get("discount_percent", 15) or 0) == 15
+        )
+        if is_legacy_default:
+            return {
+                "enabled": bool(cfg.get("enabled", True)),
+                "min_apps": 2,
+                "discount_percent": 12,
+                "two_apps_percent": 8,
+                "three_apps_percent": 12,
+                "hide_from_customer": bool(cfg.get("hide_from_customer", True)),
+            }
+        pct3 = max(0, min(80, int(cfg.get("three_apps_percent", cfg.get("discount_percent", 12)) or 0)))
+        pct2 = max(0, min(80, int(cfg.get("two_apps_percent", cfg.get("discount_percent", 8)) or 0)))
         return {
             "enabled": bool(cfg.get("enabled", True)),
-            "min_apps": max(2, min(10, int(cfg.get("min_apps", 3) or 3))),
-            "discount_percent": max(0, min(80, int(cfg.get("discount_percent", 15) or 0))),
+            "min_apps": max(2, min(10, int(cfg.get("min_apps", 2) or 2))),
+            "discount_percent": pct3,
+            "two_apps_percent": pct2,
+            "three_apps_percent": pct3,
+            "hide_from_customer": bool(cfg.get("hide_from_customer", True)),
         }
-    return {"enabled": True, "min_apps": 3, "discount_percent": 15}
+    return {
+        "enabled": True,
+        "min_apps": 2,
+        "discount_percent": 12,
+        "two_apps_percent": 8,
+        "three_apps_percent": 12,
+        "hide_from_customer": True,
+    }
 
 
 def update_system_settings(updates: dict) -> dict:
@@ -1498,14 +1528,34 @@ def update_system_settings(updates: dict) -> dict:
             cur_ac = dict(cfg.get("addon_combo_discount") or {})
             if "enabled" in ac:
                 cur_ac["enabled"] = bool(ac["enabled"])
+            if "hide_from_customer" in ac:
+                cur_ac["hide_from_customer"] = bool(ac["hide_from_customer"])
             if "min_apps" in ac:
                 try:
-                    cur_ac["min_apps"] = max(2, min(10, int(ac["min_apps"] or 3)))
+                    cur_ac["min_apps"] = max(2, min(10, int(ac["min_apps"] or 2)))
                 except (ValueError, TypeError):
                     pass
+            has_split_pct = ("two_apps_percent" in ac) or ("three_apps_percent" in ac)
             if "discount_percent" in ac:
                 try:
-                    cur_ac["discount_percent"] = max(0, min(80, int(ac["discount_percent"] or 0)))
+                    d_pct = max(0, min(80, int(ac["discount_percent"] or 0)))
+                    cur_ac["discount_percent"] = d_pct
+                    if not has_split_pct:
+                        cur_ac["two_apps_percent"] = d_pct
+                        cur_ac["three_apps_percent"] = d_pct
+                except (ValueError, TypeError):
+                    pass
+            if "two_apps_percent" in ac:
+                try:
+                    cur_ac["two_apps_percent"] = max(0, min(80, int(ac["two_apps_percent"] or 0)))
+                except (ValueError, TypeError):
+                    pass
+            if "three_apps_percent" in ac:
+                try:
+                    p3 = max(0, min(80, int(ac["three_apps_percent"] or 0)))
+                    cur_ac["three_apps_percent"] = p3
+                    if "discount_percent" not in ac:
+                        cur_ac["discount_percent"] = p3
                 except (ValueError, TypeError):
                     pass
             cfg["addon_combo_discount"] = cur_ac

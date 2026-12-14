@@ -2667,7 +2667,9 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     account_name = getattr(config, "ACCOUNT_NAME", "")
     display = escape(str(order.get("display_name") or order.get("uid") or ""))
     addons_label = config.format_addon_apps_label(next_addons)
-    combo_save_note = f" · Đã giảm -{utils.fmt_price(int(bundle['discount_amount']))} combo" if bundle.get("discount_amount") else ""
+    combo_cfg_bot = db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else {}
+    hide_combo_bot = bool(combo_cfg_bot.get("hide_from_customer", True)) if isinstance(combo_cfg_bot, dict) else True
+    combo_save_note = f" · Đã giảm -{utils.fmt_price(int(bundle['discount_amount']))} combo" if (bundle.get("discount_amount") and not hide_combo_bot) else ""
     addon_line = (
         f"✨ <b>App đi kèm:</b> <b>{escape(addons_label)} (+{utils.fmt_price(addon_price)}{combo_save_note})</b>\n"
         if next_addons else ""
