@@ -748,7 +748,13 @@ def check_upload_rate_limit(ip: str, max_uploads: int = 12, window_secs: int = 6
 
 _RECENT_DISPATCHED_ALERTS = {}  # order_id -> (timestamp, price)
 
-def _extract_addon_bundle(body: dict, product: str, plan: str = "", package_code: str = "") -> dict:
+def _extract_addon_bundle(
+    body: dict,
+    product: str,
+    plan: str = "",
+    package_code: str = "",
+    excluded_apps=None,
+) -> dict:
     """Chuẩn hóa app đi kèm & tính giá (gồm ưu đãi Combo nhiều app) từ payload web."""
     empty = {
         "apps": [],
@@ -771,7 +777,13 @@ def _extract_addon_bundle(body: dict, product: str, plan: str = "", package_code
     if has_explicit_list:
         raw_list = body.get("addon_apps") if "addon_apps" in body else body.get("apps_addon_apps")
         norm = [
-            aid for aid in config.normalize_addon_apps(raw_list, product=product, plan=plan, package_code=package_code)
+            aid for aid in config.normalize_addon_apps(
+                raw_list,
+                product=product,
+                plan=plan,
+                package_code=package_code,
+                excluded_apps=excluded_apps,
+            )
             if db.is_plan_enabled("apps_addon", aid)
         ]
         res = config.calc_addon_bundle_pricing(
@@ -780,12 +792,20 @@ def _extract_addon_bundle(body: dict, product: str, plan: str = "", package_code
             plan=plan,
             package_code=package_code,
             combo_cfg=combo_cfg,
+            excluded_apps=excluded_apps,
         )
         res["has_apps_addon"] = bool(res["apps"])
         return res
     legacy_flag = bool(product == "locket" and body.get("has_apps_addon", False))
     if legacy_flag:
-        norm = config.normalize_addon_apps(None, product=product, legacy_has_addon=True, plan=plan, package_code=package_code)
+        norm = config.normalize_addon_apps(
+            None,
+            product=product,
+            legacy_has_addon=True,
+            plan=plan,
+            package_code=package_code,
+            excluded_apps=excluded_apps,
+        )
         p_leg = int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000)
         return {
             **empty,
@@ -797,13 +817,74 @@ def _extract_addon_bundle(body: dict, product: str, plan: str = "", package_code
     return empty
 
 
+def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tuple[dict | None, str]:
+    """Tính giá gốc gói (+ Locket bundle nếu chọn) và app đi kèm dùng chung cho /api/check_coupon & /api/create_order."""
+    try:
+        db.apply_custom_prices()
+    except Exception:
+        pass
+    pv = config.PRODUCTS.get(product)
+    if not pv or plan not in pv.get("plans", {}):
+        return None, "Gói cước không hợp lệ"
+    plnv = pv["plans"][plan]
+    pkg_code = str(plnv.get("packageCode") or "")
+    raw_bundle = str((body or {}).get("locket_bundle") or (body or {}).get("bundle_id") or "").strip().lower()
+
+    bundle_id = ""
+    bundle_obj = None
+    bundle_plan_obj = None
+    if raw_bundle and product == "locket" and not config.is_test_trial_plan(plan, pkg_code):
+        bundle_id, bundle_obj, bundle_plan_obj = config.resolve_locket_bundle(raw_bundle, plan=plan, package_code=pkg_code)
+        if not bundle_id or not bundle_obj or not bundle_plan_obj:
+            return None, "Gói kết hợp đi kèm Locket không hợp lệ."
+        if not db.is_plan_enabled(f"locket_bundle_{bundle_id}", plan):
+            return None, "Gói kết hợp này hiện đang tạm ngưng phục vụ."
+
+    excluded = {bundle_id} if bundle_id else None
+    addon_bundle = _extract_addon_bundle(body, product, plan=plan, package_code=pkg_code, excluded_apps=excluded)
+    extra_apps = list(addon_bundle["apps"])
+    apps_addon_price = int(addon_bundle["final_price"])
+
+    if bundle_id and bundle_plan_obj and bundle_obj:
+        base_price = int(bundle_plan_obj["price"])
+        all_apps_to_enable = config.normalize_addon_apps(
+            [bundle_id, *extra_apps],
+            product=product,
+            plan=plan,
+            package_code=pkg_code,
+        )
+        has_apps_addon = bool(all_apps_to_enable)
+        product_display_name = str(bundle_obj.get("full_name") or f"{pv.get('name', 'Locket Gold VIP')} + {bundle_obj.get('name', bundle_id)}")
+    else:
+        base_price = int(plnv.get("price", 0))
+        all_apps_to_enable = list(extra_apps)
+        has_apps_addon = bool(addon_bundle["has_apps_addon"])
+        product_display_name = str(pv.get("name") or product)
+
+    return {
+        "pv": pv,
+        "plnv": plnv,
+        "bundle_id": bundle_id,
+        "bundle_obj": bundle_obj,
+        "base_price": base_price,
+        "addon_bundle": addon_bundle,
+        "extra_apps": extra_apps,
+        "all_apps": all_apps_to_enable,
+        "apps_addon_price": apps_addon_price,
+        "has_apps_addon": has_apps_addon,
+        "orig_price": base_price + apps_addon_price,
+        "product_display_name": product_display_name,
+        "extra_apps_label": config.format_addon_apps_label(extra_apps),
+    }, ""
+
+
 def _extract_addon_selection(body: dict, product: str, plan: str = "", package_code: str = "") -> tuple[list[str], int, bool]:
     """Chuẩn hóa danh sách app đi kèm & tổng tiền từ payload web (không áp dụng cho gói Test 3 Ngày)."""
     b = _extract_addon_bundle(body, product, plan=plan, package_code=package_code)
     return b["apps"], int(b["final_price"]), bool(b["has_apps_addon"])
 
 
-def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name: str, identifier: str, price: int, orig_price: int, applied_code: str = "", discount_amount: int = 0, has_apps_addon: bool = False, addon_apps: list | None = None, addon_price: int = 0):
+def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name: str, identifier: str, price: int, orig_price: int, applied_code: str = "", discount_amount: int = 0, has_apps_addon: bool = False, addon_apps: list | None = None, addon_price: int = 0, product_name_override: str = "", locket_bundle: str = "", extra_apps: list | None = None):
     """Gửi thông báo đơn hàng mới từ Web sang Bot Telegram siêu tốc (< 0.2s, đa kênh dự phòng, chống spam tin nhắn trùng mã đơn)"""
     import time
     now = time.time()
@@ -828,19 +909,28 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
         else:
             price_line = f"• Số tiền: <b>{utils.fmt_price(price)}</b>"
 
-        norm_addons = config.normalize_addon_apps(addon_apps, product=pv.get("service", "locket"), legacy_has_addon=bool(has_apps_addon and not addon_apps))
-        if norm_addons:
+        svc_key = pv.get("service", "locket")
+        norm_addons = config.normalize_addon_apps(addon_apps, product=svc_key, legacy_has_addon=bool(has_apps_addon and not addon_apps))
+        extra_only = list(extra_apps) if extra_apps is not None else [a for a in norm_addons if a != locket_bundle]
+        if locket_bundle:
+            if extra_only:
+                extra_lbl = config.format_addon_apps_label(extra_only) or "App VIP"
+                addon_line = f"\n• Kèm thêm ngoài gói: <b>✨ {_html_esc(extra_lbl)} (+{utils.fmt_price(addon_price or config.calc_addon_apps_price(extra_only))})</b>"
+            else:
+                addon_line = ""
+        elif norm_addons:
             lbl_str = config.format_addon_apps_label(norm_addons) or "App VIP"
             addon_line = f"\n• Kèm App VIP: <b>✨ {_html_esc(lbl_str)} (+{utils.fmt_price(addon_price or config.calc_addon_apps_price(norm_addons))})</b>"
         elif has_apps_addon:
             addon_line = "\n• Kèm App VIP: <b>✨ Wink + Duolingo + Spotify (+20k)</b>"
         else:
             addon_line = ""
+        svc_title = product_name_override or str(pv.get('name', 'Gói VIP'))
         msg_admin = (
             f"🛒 <b>[ĐƠN HÀNG WEB MỚI]</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-            f"• Dịch vụ: <b>{_html_esc(str(pv.get('name', 'Gói VIP')))} - {_html_esc(str(plnv.get('label', '')))}</b>{addon_line}\n"
+            f"• Dịch vụ: <b>{_html_esc(svc_title)} - {_html_esc(str(plnv.get('label', '')))}</b>{addon_line}\n"
             f"• Khách: {_html_esc(str(display_name or ''))} (<code>@{_html_esc(str(identifier or ''))}</code>)\n"
             f"{price_line}\n"
             f"• Đang chờ chuyển khoản VietQR..."
@@ -1801,6 +1891,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     ]
                 ),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "locket_bundles": {
+                    bid: {
+                        "id": bdata["id"],
+                        "name": bdata["name"],
+                        "full_name": bdata.get("full_name") or f"Locket Gold + {bdata['name']}",
+                        "emoji": bdata.get("emoji", "✨"),
+                        "badge": bdata.get("badge", ""),
+                        "plans": {
+                            plk: dict(plv)
+                            for plk, plv in (bdata.get("plans") or {}).items()
+                            if db.is_plan_enabled(f"locket_bundle_{bid}", plk)
+                        },
+                    }
+                    for bid, bdata in getattr(config, "LOCKET_BUNDLE_PLANS", {}).items()
+                    if db.is_product_enabled(f"locket_bundle_{bid}")
+                    and any(db.is_plan_enabled(f"locket_bundle_{bid}", plk) for plk in (bdata.get("plans") or {}))
+                },
                 "vip_info_packages": [
                     {
                         "id": item["id"],
@@ -2128,6 +2235,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 raw_dns_od = str(order.get("dns_link") or "").strip()
                 v2_url = raw_dns_od if (is_done and "/combo-profile/" in raw_dns_od) else None
 
+            od_all_addons = config.normalize_addon_apps(
+                order.get("apps_addon_apps"),
+                product=order.get("product") or "locket",
+                legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+            )
+            od_bundle = str(order.get("locket_bundle") or "").strip().lower()
+            od_extra = [a for a in od_all_addons if a != od_bundle] if od_bundle else od_all_addons
+
             self._send_json(200, {
                 "ok": True,
                 "order_id": order_id,
@@ -2135,6 +2250,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "is_paid": is_done,
                 "expires_at_ms": int(deadline * 1000) if deadline is not None else None,
                 "product": order.get("product"),
+                "product_name": order.get("locket_bundle_name") or (config.PRODUCTS.get(prod_key, {}) or {}).get("name"),
+                "locket_bundle": od_bundle,
                 "plan": order.get("plan"),
                 "plan_label": order.get("plan_label"),
                 "price": order.get("price"),
@@ -2152,20 +2269,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "contact_admin": is_locket_ai or is_filter_topup,
                 "has_studio": has_studio,
                 "has_apps_addon": bool(order.get("has_apps_addon", False) or order.get("apps_addon_apps")),
-                "apps_addon_apps": config.normalize_addon_apps(
-                    order.get("apps_addon_apps"),
-                    product=order.get("product") or "locket",
-                    legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
-                ),
+                "apps_addon_apps": od_all_addons,
+                "apps_addon_extra_apps": od_extra,
                 "apps_addon_price": int(order.get("apps_addon_price") or 0),
                 "addon_combo_discount": int(order.get("addon_combo_discount") or 0),
-                "apps_addon_label": config.format_addon_apps_label(
-                    config.normalize_addon_apps(
-                        order.get("apps_addon_apps"),
-                        product=order.get("product") or "locket",
-                        legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
-                    )
-                ),
+                "apps_addon_label": config.format_addon_apps_label(od_all_addons),
+                "apps_extra_label": config.format_addon_apps_label(od_extra),
                 "apps_addon_activated": bool(order.get("apps_addon_synced", False)) if (order.get("has_apps_addon") or order.get("apps_addon_apps")) else False,
                 "apps_enabled": order.get("apps_enabled", []) if is_done else [],
                 "studio_url": studio_url if is_done else None,
@@ -2372,6 +2481,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     results.append({
                         "order_id": oid,
                         "product": prod_k,
+                        "locket_bundle": od.get("locket_bundle") or "",
+                        "locket_bundle_name": od.get("locket_bundle_name") or "",
                         "plan": od.get("plan") or "VIP",
                         "plan_label": od.get("plan_label"),
                         "price": od.get("price", 0),
@@ -5204,14 +5315,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
             plan = str(body.get("plan", "ltm"))
             user_key = str(body.get("identifier") or body.get("uid") or "").strip()
 
-            try:
-                db.apply_custom_prices()
-            except Exception:
-                pass
-            pv = config.PRODUCTS.get(product, {})
-            plnv = pv.get("plans", {}).get(plan, {})
-            _, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
-            orig_price = plnv.get("price", 160000) + addon_price
+            pricing_res, pricing_err = _resolve_order_pricing_and_addons(body, product, plan)
+            if not pricing_res:
+                pv = config.PRODUCTS.get(product, {})
+                plnv = pv.get("plans", {}).get(plan, {})
+                _, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
+                orig_price = plnv.get("price", 160000) + addon_price
+            else:
+                orig_price = pricing_res["orig_price"]
 
             chk = utils.check_and_apply_coupon(code, orig_price, product=product, user_key=user_key)
             if chk.get("ok"):
@@ -5267,22 +5378,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"ok": False, "error": "Gói VIP ALL-IN-ONE hiện đang tạm đóng. Quý khách vui lòng chọn gói Locket Gold VIP hoặc Combo Duo VIP!"})
                     return
 
-                try:
-                    db.apply_custom_prices()
-                except Exception:
-                    pass
-                pv = config.PRODUCTS.get(product)
-                if not pv or plan not in pv.get("plans", {}):
-                    self._send_json(400, {"ok": False, "error": "Gói cước không hợp lệ"})
+                pricing_res, pricing_err = _resolve_order_pricing_and_addons(body, product, plan)
+                if not pricing_res:
+                    self._send_json(400, {"ok": False, "error": pricing_err or "Gói cước không hợp lệ"})
                     return
 
-                plnv = pv["plans"][plan]
-                addon_bundle = _extract_addon_bundle(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
-                addon_apps = addon_bundle["apps"]
-                apps_addon_price = int(addon_bundle["final_price"])
-                has_apps_addon = bool(addon_bundle["has_apps_addon"])
-                price = plnv["price"] + apps_addon_price
-                orig_price = price
+                pv = pricing_res["pv"]
+                plnv = pricing_res["plnv"]
+                bundle_id = pricing_res["bundle_id"]
+                addon_bundle = pricing_res["addon_bundle"]
+                addon_apps = pricing_res["all_apps"]
+                extra_apps = pricing_res["extra_apps"]
+                apps_addon_price = pricing_res["apps_addon_price"]
+                has_apps_addon = pricing_res["has_apps_addon"]
+                orig_price = pricing_res["orig_price"]
+                price = orig_price
+                product_display_name = pricing_res["product_display_name"]
+                extra_apps_label = pricing_res["extra_apps_label"]
 
                 locket_uid_param = str(body.get("locket_uid") or "").strip()
                 if plan == "test" or str(plnv.get("packageCode") or "").upper() in ("LKGT3D", "SPT"):
@@ -5360,6 +5472,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 and od.get("source") == "web"
                                 and (od.get("spotify_uid") or "") == spotify_uid
                                 and (od.get("discount_code") or "") == applied_code
+                                and (od.get("locket_bundle") or "") == bundle_id
                                 and bool(od.get("has_apps_addon", False)) == has_apps_addon
                                 and od_addons == addon_apps
                             ):
@@ -5383,6 +5496,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         product=product,
                         legacy_has_addon=bool(pending_same_order.get("has_apps_addon") and not pending_same_order.get("apps_addon_apps")),
                     )
+                    p_extra_apps = [a for a in p_addons if a != bundle_id] if bundle_id else p_addons
                     self._send_json(200, {
                         "ok": True,
                         "order_id": p_id,
@@ -5392,11 +5506,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         **_get_bank_public_info(),
                         "product": product,
                         "plan": plan,
-                        "product_name": pv["name"],
+                        "locket_bundle": bundle_id,
+                        "product_name": pending_same_order.get("locket_bundle_name") or product_display_name,
                         "plan_label": plnv["label"],
                         "has_apps_addon": bool(pending_same_order.get("has_apps_addon", False) or p_addons),
                         "apps_addon_apps": p_addons,
+                        "apps_addon_extra_apps": p_extra_apps,
                         "apps_addon_label": config.format_addon_apps_label(p_addons),
+                        "apps_extra_label": config.format_addon_apps_label(p_extra_apps),
                         "apps_addon_price": int(pending_same_order.get("apps_addon_price") or 0),
                         "addon_combo_discount": int(pending_same_order.get("addon_combo_discount") or 0),
                         "is_reused": True,
@@ -5416,6 +5533,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "account_target": identifier,  # Luôn lưu UID thực tế, không dùng display_name
                     "locket_uid": locket_uid_param,
                     "spotify_uid": spotify_uid,
+                    "locket_bundle": bundle_id,
+                    "locket_bundle_name": product_display_name if bundle_id else "",
                     "discount_code": applied_code,
                     "discount_amount": discount_amount,
                     "original_price": orig_price,
@@ -5425,6 +5544,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "addon_raw_price": int(addon_bundle["raw_price"]),
                     "addon_combo_discount": int(addon_bundle["discount_amount"]),
                     "apps_addon_apps": addon_apps,
+                    "apps_addon_extra_apps": extra_apps,
                 }
 
                 order = db.create_order(
@@ -5450,6 +5570,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     has_apps_addon=has_apps_addon,
                     addon_apps=addon_apps,
                     addon_price=apps_addon_price,
+                    product_name_override=product_display_name,
+                    locket_bundle=bundle_id,
+                    extra_apps=extra_apps,
                 )
 
                 self._send_json(200, {
@@ -5461,11 +5584,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     **_get_bank_public_info(),
                     "product": product,
                     "plan": plan,
-                    "product_name": pv["name"],
+                    "locket_bundle": bundle_id,
+                    "product_name": product_display_name,
                     "plan_label": plnv["label"],
                     "has_apps_addon": has_apps_addon,
                     "apps_addon_apps": addon_apps,
+                    "apps_addon_extra_apps": extra_apps,
                     "apps_addon_label": config.format_addon_apps_label(addon_apps),
+                    "apps_extra_label": extra_apps_label,
                     "apps_addon_price": apps_addon_price,
                     "addon_combo_discount": int(addon_bundle["discount_amount"]),
                     "expires_at_ms": int(payment_deadline(order) * 1000),

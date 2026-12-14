@@ -695,15 +695,31 @@ DEFAULT_PRICES = {
     "filter_topup": {"20": 7000, "50": 17000, "100": 33000},
     "caption_pack": {"10": 5000, "30": 10000},
     "apps_addon": {"youtube": 30000, "wink": 20000, "meitu": 50000, "spotify": 10000, "duolingo": 10000},
+    "locket_bundle_meitu": {"6m": 59000, "1y": 110000, "ltm": 199000},
+    "locket_bundle_wink": {"6m": 49000, "1y": 90000, "ltm": 189000},
+    "locket_bundle_youtube": {"6m": 60000, "1y": 110000, "ltm": 189000},
 }
 
 
+def _parse_locket_bundle_key(prod_key: str) -> str:
+    """Trích xuất bundleId ('meitu'/'wink'/'youtube') từ mã nhóm giá 'locket_bundle_<id>'."""
+    pk = str(prod_key or "").strip().lower()
+    if pk.startswith("locket_bundle_"):
+        return pk[len("locket_bundle_"):]
+    return ""
+
+
 def _is_valid_pricing_target(prod_key: str, plan_key: str | None = None) -> bool:
-    """Kiểm tra product/plan hợp lệ trong bảng giá (gói chính, filter_topup, caption_pack, apps_addon)."""
+    """Kiểm tra product/plan hợp lệ trong bảng giá (gói chính, locket_bundle_*, filter_topup, caption_pack, apps_addon)."""
     import config
     from config import PRODUCTS
     if prod_key in PRODUCTS:
         return plan_key is None or plan_key in PRODUCTS[prod_key].get("plans", {})
+    bundle_id = _parse_locket_bundle_key(prod_key)
+    if bundle_id:
+        bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+        if bundle_id in bundles:
+            return plan_key is None or plan_key in (bundles[bundle_id].get("plans") or {})
     if prod_key == "filter_topup":
         packs = getattr(config, "FILTER_TOPUP_PACKS", {})
         return plan_key is None or plan_key in packs
@@ -774,6 +790,7 @@ def _capture_base_product_defaults() -> dict:
     snap["filter_topup"] = copy.deepcopy(getattr(config, "FILTER_TOPUP_PACKS", {}))
     snap["caption_pack"] = copy.deepcopy(getattr(config, "CAPTION_TOPUP_PACKS", {}))
     snap["apps_addon"] = copy.deepcopy(list(getattr(config, "_DEFAULT_APPS_ADDON_CATALOG", getattr(config, "APPS_ADDON_CATALOG", ()))))
+    snap["locket_bundles"] = copy.deepcopy(getattr(config, "_DEFAULT_LOCKET_BUNDLE_PLANS", getattr(config, "LOCKET_BUNDLE_PLANS", {})))
     return snap
 
 
@@ -862,11 +879,36 @@ def apply_custom_prices():
     from config import PRODUCTS
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
     caption_packs = getattr(config, "CAPTION_TOPUP_PACKS", {})
+    locket_bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
     _rebuild_addon_catalog_from_custom(prices)
+
+    def _apply_plan_meta_to_dict(plan_obj: dict, meta: dict, p_int: int | None):
+        if p_int is not None and p_int >= 0:
+            plan_obj["price"] = p_int
+        if meta.get("original_price") is not None:
+            try:
+                op = int(meta["original_price"])
+                if op > 0:
+                    plan_obj["original_price"] = op
+                elif "original_price" in plan_obj:
+                    plan_obj.pop("original_price", None)
+            except (ValueError, TypeError):
+                pass
+        if str(meta.get("label") or "").strip():
+            plan_obj["label"] = str(meta["label"]).strip()[:80]
+        if "badge" in meta:
+            b_val = str(meta.get("badge") or "").strip()[:36]
+            if b_val:
+                plan_obj["badge"] = b_val
+            else:
+                plan_obj.pop("badge", None)
+        if isinstance(meta.get("features"), list):
+            plan_obj["features"] = [str(f).strip()[:160] for f in meta["features"] if str(f).strip()][:20]
 
     for prod_key, plans in prices.items():
         if not isinstance(plans, dict) or prod_key == "apps_addon":
             continue
+        bundle_id = _parse_locket_bundle_key(prod_key)
         for plan_key, price_val in plans.items():
             meta = price_val if isinstance(price_val, dict) else {"price": price_val}
             try:
@@ -874,28 +916,9 @@ def apply_custom_prices():
             except (ValueError, TypeError):
                 p_int = None
             if prod_key in PRODUCTS and plan_key in PRODUCTS[prod_key].get("plans", {}):
-                plan_obj = PRODUCTS[prod_key]["plans"][plan_key]
-                if p_int is not None and p_int >= 0:
-                    plan_obj["price"] = p_int
-                if meta.get("original_price") is not None:
-                    try:
-                        op = int(meta["original_price"])
-                        if op > 0:
-                            plan_obj["original_price"] = op
-                        elif "original_price" in plan_obj:
-                            plan_obj.pop("original_price", None)
-                    except (ValueError, TypeError):
-                        pass
-                if str(meta.get("label") or "").strip():
-                    plan_obj["label"] = str(meta["label"]).strip()[:80]
-                if "badge" in meta:
-                    b_val = str(meta.get("badge") or "").strip()[:36]
-                    if b_val:
-                        plan_obj["badge"] = b_val
-                    else:
-                        plan_obj.pop("badge", None)
-                if isinstance(meta.get("features"), list):
-                    plan_obj["features"] = [str(f).strip()[:160] for f in meta["features"] if str(f).strip()][:20]
+                _apply_plan_meta_to_dict(PRODUCTS[prod_key]["plans"][plan_key], meta, p_int)
+            elif bundle_id and bundle_id in locket_bundles and plan_key in (locket_bundles[bundle_id].get("plans") or {}):
+                _apply_plan_meta_to_dict(locket_bundles[bundle_id]["plans"][plan_key], meta, p_int)
             elif prod_key == "filter_topup":
                 if p_int is not None and p_int >= 0:
                     _apply_addon_pack_price(filter_packs, plan_key, p_int)
@@ -932,6 +955,23 @@ def get_all_admin_pricing() -> dict:
             plans_copy[plk] = pl_c
         p_copy["plans"] = plans_copy
         combined[pk] = p_copy
+    locket_bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    for bid, bdata in locket_bundles.items():
+        b_prod_key = f"locket_bundle_{bid}"
+        is_b_on = b_prod_key not in disabled_prods
+        b_plans_copy = {}
+        for plk, plv in (bdata.get("plans") or {}).items():
+            pl_c = dict(plv)
+            pl_c["enabled"] = is_b_on and (f"{b_prod_key}:{plk}" not in disabled_plans)
+            b_plans_copy[plk] = pl_c
+        combined[b_prod_key] = {
+            "name": bdata.get("full_name") or f"Locket + {bdata.get('name', bid)}",
+            "emoji": bdata.get("emoji", "✨"),
+            "service": b_prod_key,
+            "product_enabled": is_b_on,
+            "description": f"Giá trọn bộ Locket Gold + {bdata.get('name', bid)} khi khách bấm vào gói Locket.",
+            "plans": b_plans_copy,
+        }
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
     if filter_packs:
         combined["filter_topup"] = {
@@ -1186,11 +1226,19 @@ def reset_default_prices() -> bool:
                 caption_packs[pl] = copy.deepcopy(val)
         if hasattr(config, "sync_addon_catalog"):
             config.sync_addon_catalog(copy.deepcopy(list(_BASE_PRODUCT_SNAPSHOT.get("apps_addon") or [])))
+        locket_bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+        base_bundles = _BASE_PRODUCT_SNAPSHOT.get("locket_bundles", {}) or {}
+        for bid, bdata in base_bundles.items():
+            if bid in locket_bundles:
+                locket_bundles[bid]["plans"] = copy.deepcopy(bdata.get("plans", {}))
         addon_map = getattr(config, "APPS_ADDON_MAP", {})
         for pk, plans in DEFAULT_PRICES.items():
+            b_id = _parse_locket_bundle_key(pk)
             for pl, val in plans.items():
                 if pk in PRODUCTS and pl in PRODUCTS[pk]["plans"]:
                     PRODUCTS[pk]["plans"][pl]["price"] = val
+                elif b_id and b_id in locket_bundles and pl in (locket_bundles[b_id].get("plans") or {}):
+                    locket_bundles[b_id]["plans"][pl]["price"] = val
                 elif pk == "filter_topup":
                     _apply_addon_pack_price(filter_packs, pl, val)
                 elif pk == "caption_pack":

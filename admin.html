@@ -4549,17 +4549,26 @@
         }
 
         const CTV_PACKAGE_COST_META = {
-            'LKGT3D':    { baseCoin: 1,  milestoneCoin: 1  },
-            'LKG6M':     { baseCoin: 9,  milestoneCoin: 5  },
-            'LKG1Y':     { baseCoin: 15, milestoneCoin: 9  },
-            'LKGVV':     { baseCoin: 31, milestoneCoin: 25 },
-            'SPT':       { baseCoin: 1,  milestoneCoin: 1  },
-            'SP6M':      { baseCoin: 9,  milestoneCoin: 5  },
-            'SPOTIFY1Y': { baseCoin: 15, milestoneCoin: 9  },
-            'SPVV':      { baseCoin: 31, milestoneCoin: 25 },
-            'COMBO6M':   { baseCoin: 18, milestoneCoin: 10 },
-            'COMBO1Y':   { baseCoin: 30, milestoneCoin: 18 },
-            'COMBOVV':   { baseCoin: 62, milestoneCoin: 50 }
+            'LKGT3D':           { baseCoin: 1,  milestoneCoin: 1  },
+            'LKG6M':            { baseCoin: 9,  milestoneCoin: 5  },
+            'LKG1Y':            { baseCoin: 15, milestoneCoin: 9  },
+            'LKGVV':            { baseCoin: 31, milestoneCoin: 25 },
+            'BUNDLE_MEITU_6M':  { baseCoin: 9,  milestoneCoin: 5  },
+            'BUNDLE_MEITU_1Y':  { baseCoin: 15, milestoneCoin: 9  },
+            'BUNDLE_MEITU_VV':  { baseCoin: 31, milestoneCoin: 25 },
+            'BUNDLE_WINK_6M':   { baseCoin: 9,  milestoneCoin: 5  },
+            'BUNDLE_WINK_1Y':   { baseCoin: 15, milestoneCoin: 9  },
+            'BUNDLE_WINK_VV':   { baseCoin: 31, milestoneCoin: 25 },
+            'BUNDLE_YOUTUBE_6M':{ baseCoin: 9,  milestoneCoin: 5  },
+            'BUNDLE_YOUTUBE_1Y':{ baseCoin: 15, milestoneCoin: 9  },
+            'BUNDLE_YOUTUBE_VV':{ baseCoin: 31, milestoneCoin: 25 },
+            'SPT':              { baseCoin: 1,  milestoneCoin: 1  },
+            'SP6M':             { baseCoin: 9,  milestoneCoin: 5  },
+            'SPOTIFY1Y':        { baseCoin: 15, milestoneCoin: 9  },
+            'SPVV':             { baseCoin: 31, milestoneCoin: 25 },
+            'COMBO6M':          { baseCoin: 18, milestoneCoin: 10 },
+            'COMBO1Y':          { baseCoin: 30, milestoneCoin: 18 },
+            'COMBOVV':          { baseCoin: 62, milestoneCoin: 50 }
         };
 
         function renderAdminPrices(products) {
@@ -4678,7 +4687,15 @@
             const rows = [];
             let stt = 1;
             Object.entries(products || {}).forEach(([prodKey, prod]) => {
-                const svcLabel = prodKey === 'locket' ? 'LOCKET' : (prodKey === 'spotify' ? 'SPOTIFY' : (prodKey === 'locket_spotify' || prodKey === 'combo' ? 'COMBO' : (prodKey === 'apps_addon' ? 'APP ĐI KÈM' : prodKey.toUpperCase())));
+                const svcLabel = prodKey === 'locket'
+                    ? 'LOCKET'
+                    : (prodKey === 'spotify'
+                        ? 'SPOTIFY'
+                        : (prodKey === 'locket_spotify' || prodKey === 'combo'
+                            ? 'COMBO'
+                            : (prodKey === 'apps_addon'
+                                ? 'APP ĐI KÈM'
+                                : (prodKey.startsWith('locket_bundle_') ? 'LOCKET + APP' : prodKey.toUpperCase()))));
                 Object.entries(prod.plans || {}).forEach(([planKey, plan]) => {
                     const priceVal = Number(plan.price || 0);
                     const origVal = Number(plan.original_price || 0);

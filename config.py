@@ -180,6 +180,58 @@ APPS_ADDON_PRICE = int(os.getenv("APPS_ADDON_PRICE", "20000") or 20000)
 APPS_ADDON_IDS = ("wink", "duolingo", "spotify")
 APPS_ADDON_LABEL = "Wink VIP + Duolingo + Spotify"
 
+_DEFAULT_LOCKET_BUNDLE_PLANS = {
+    "meitu": {
+        "id": "meitu",
+        "name": "Meitu VIP",
+        "full_name": "Locket Gold + Meitu VIP",
+        "emoji": "🪄",
+        "badge": "Làm đẹp AI",
+        "plans": {
+            "6m":  {"label": "6 Tháng",   "price": 59000,  "packageCode": "BUNDLE_MEITU_6M"},
+            "1y":  {"label": "1 Năm",     "price": 110000, "packageCode": "BUNDLE_MEITU_1Y"},
+            "ltm": {"label": "Vĩnh Viễn", "price": 199000, "packageCode": "BUNDLE_MEITU_VV"},
+        },
+    },
+    "wink": {
+        "id": "wink",
+        "name": "Wink VIP",
+        "full_name": "Locket Gold + Wink VIP",
+        "emoji": "✨",
+        "badge": "Video 4K AI",
+        "plans": {
+            "6m":  {"label": "6 Tháng",   "price": 49000,  "packageCode": "BUNDLE_WINK_6M"},
+            "1y":  {"label": "1 Năm",     "price": 90000,  "packageCode": "BUNDLE_WINK_1Y"},
+            "ltm": {"label": "Vĩnh Viễn", "price": 189000, "packageCode": "BUNDLE_WINK_VV"},
+        },
+    },
+    "youtube": {
+        "id": "youtube",
+        "name": "YouTube Premium",
+        "full_name": "Locket Gold + YouTube Premium",
+        "emoji": "▶️",
+        "badge": "Không Ads",
+        "plans": {
+            "6m":  {"label": "6 Tháng",   "price": 60000,  "packageCode": "BUNDLE_YOUTUBE_6M"},
+            "1y":  {"label": "1 Năm",     "price": 110000, "packageCode": "BUNDLE_YOUTUBE_1Y"},
+            "ltm": {"label": "Vĩnh Viễn", "price": 189000, "packageCode": "BUNDLE_YOUTUBE_VV"},
+        },
+    },
+}
+
+
+def _copy_default_locket_bundles() -> dict:
+    return {
+        bid: {
+            **bdata,
+            "plans": {pk: dict(pv) for pk, pv in (bdata.get("plans") or {}).items()},
+        }
+        for bid, bdata in _DEFAULT_LOCKET_BUNDLE_PLANS.items()
+    }
+
+
+LOCKET_BUNDLE_PLANS = _copy_default_locket_bundles()
+
 VIP_INFO_PACKAGES = (
     {
         "id": "meitu",
@@ -328,6 +380,7 @@ def normalize_addon_apps(
     legacy_has_addon: bool = False,
     plan: str = "",
     package_code: str = "",
+    excluded_apps=None,
 ) -> list[str]:
     """Chuẩn hóa danh sách appId đi kèm hợp lệ theo đúng thứ tự catalog và sản phẩm."""
     prod = str(product or "").strip().lower()
@@ -336,6 +389,8 @@ def normalize_addon_apps(
     if prod != "apps_upgrade" and is_test_trial_plan(plan, package_code):
         return []
     excluded = {"spotify"} if prod in ("combo", "locket_spotify") else set()
+    if excluded_apps:
+        excluded |= {str(x or "").strip().lower() for x in excluded_apps if str(x or "").strip()}
     chosen: set[str] = set()
     if isinstance(raw_apps, (list, tuple, set)):
         for x in raw_apps:
@@ -354,15 +409,37 @@ def normalize_addon_apps(
     return [item["id"] for item in APPS_ADDON_CATALOG if item["id"] in chosen]
 
 
+def resolve_locket_bundle(bundle_id: str, plan: str = "", package_code: str = "") -> tuple[str, dict | None, dict | None]:
+    """Trả về (bundle_id, bundle_meta, plan_meta) nếu chọn gói Locket trọn bộ hợp lệ."""
+    bid = str(bundle_id or "").strip().lower()
+    if not bid or is_test_trial_plan(plan, package_code):
+        return "", None, None
+    b_obj = LOCKET_BUNDLE_PLANS.get(bid)
+    if not isinstance(b_obj, dict):
+        return "", None, None
+    pl_key = str(plan or "").strip().lower()
+    pl_obj = (b_obj.get("plans") or {}).get(pl_key)
+    if not isinstance(pl_obj, dict):
+        return "", None, None
+    return bid, b_obj, pl_obj
+
+
 def calc_addon_bundle_pricing(
     addon_ids: list[str] | tuple[str, ...],
     product: str = "locket",
     plan: str = "",
     package_code: str = "",
     combo_cfg: dict | None = None,
+    excluded_apps=None,
 ) -> dict:
     """Tính giá gốc, giảm giá combo nhiều app và giá cuối cùng cho danh sách app đi kèm."""
-    norm = normalize_addon_apps(addon_ids, product=product, plan=plan, package_code=package_code)
+    norm = normalize_addon_apps(
+        addon_ids,
+        product=product,
+        plan=plan,
+        package_code=package_code,
+        excluded_apps=excluded_apps,
+    )
     raw_price = sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
     cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
     enabled = bool(cfg.get("enabled", False))
@@ -405,6 +482,7 @@ def calc_addon_apps_price(
     plan: str = "",
     package_code: str = "",
     combo_cfg: dict | None = None,
+    excluded_apps=None,
 ) -> int:
     """Tính tổng tiền cộng thêm (VNĐ) sau giảm giá combo cho danh sách app đi kèm đã chọn."""
     return calc_addon_bundle_pricing(
@@ -413,6 +491,7 @@ def calc_addon_apps_price(
         plan=plan,
         package_code=package_code,
         combo_cfg=combo_cfg,
+        excluded_apps=excluded_apps,
     )["final_price"]
 
 

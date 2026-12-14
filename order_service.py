@@ -1054,11 +1054,14 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 product=product_key,
                 legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
             )
+            order_bundle_name = str(order.get("locket_bundle_name") or "").strip()
             if order_addons:
                 addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
-                addon_p_str = utils.fmt_price(int(order.get("apps_addon_price") or 0))
+                addon_p_val = int(order.get("apps_addon_price") or 0)
+                fee_note = f"+{utils.fmt_price(addon_p_val)}" if addon_p_val > 0 else "Trọn gói"
                 apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
-                apps_line = f"\n• App đi kèm (+{addon_p_str}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
+                apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
+            pkg_display_name = order_bundle_name or str(pv['name'])
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(
@@ -1066,7 +1069,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         text=(
                             f"{admin_header}\n"
                             f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-                            f"• Gói: <b>{_html_esc(str(pv['name']))} ({_html_esc(str(plnv['label']))})</b>\n"
+                            f"• Gói: <b>{_html_esc(pkg_display_name)} ({_html_esc(str(plnv['label']))})</b>\n"
                             f"• Khách: {_html_esc(str(order.get('display_name') or ''))} (<code>@{_html_esc(str(order.get('uid') or ''))}</code>)\n"
                             f"• Nguồn: <b>{_html_esc(str(order.get('source', 'Telegram')).upper())}</b>\n"
                             f"• Số tiền: <b>{utils.fmt_price(order['price'])}</b>{apps_line}{coin_line}{exp_line}"
