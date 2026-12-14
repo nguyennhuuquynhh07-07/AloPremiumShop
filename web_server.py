@@ -1434,7 +1434,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         enabled_ids = {b["id"] for b in enabled_badges}
         upgradeable_cnt = sum(
             1 for it in getattr(config, "APPS_ADDON_CATALOG", ())
-            if db.is_plan_enabled("apps_addon", it["id"])
+            if db.is_upgrade_app_enabled(it["id"])
             and it["id"] not in enabled_ids
             and not (prod_k in ("combo", "locket_spotify") and it["id"] == "spotify")
         )
@@ -1444,7 +1444,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             is_done
             and prod_k in ("locket", "combo", "locket_spotify")
             and not is_trial
-            and db.is_product_enabled("apps_addon")
+            and db.is_feature_enabled("apps_upgrade")
             and upgradeable_cnt > 0
         )
         target_clean = next((str(x or "").strip().lstrip("@") for x in ident_cands if str(x or "").strip()), "") or uid_str.lstrip("@")
@@ -1987,6 +1987,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     else [
                         dict(item) for item in getattr(config, "APPS_ADDON_CATALOG", ())
                         if f"apps_addon:{item['id']}" not in disabled_plans
+                    ]
+                ),
+                "apps_upgrade_catalog": (
+                    []
+                    if not db.is_feature_enabled("apps_upgrade")
+                    else [
+                        dict(item) for item in getattr(config, "APPS_ADDON_CATALOG", ())
+                        if db.is_upgrade_app_enabled(item["id"])
                     ]
                 ),
                 "addon_combo_discount": db.get_addon_combo_config(),
@@ -5688,8 +5696,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 db.apply_custom_prices()
             except Exception:
                 pass
-            if not db.is_product_enabled("apps_addon"):
-                self._send_json(403, {"ok": False, "error": "Dịch vụ App đi kèm hiện đang tạm đóng."})
+            if not db.is_feature_enabled("apps_upgrade"):
+                self._send_json(403, {"ok": False, "error": "Tính năng Mua thêm App đi kèm hiện đang tạm đóng."})
                 return
             raw_ident = str(body.get("identifier") or body.get("username") or body.get("uid") or "").strip()
             if not raw_ident:
@@ -5736,7 +5744,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             apps_status = []
             for it in getattr(config, "APPS_ADDON_CATALOG", ()):
                 aid = it["id"]
-                if not db.is_plan_enabled("apps_addon", aid):
+                if not db.is_upgrade_app_enabled(aid):
                     continue
                 apps_status.append({
                     "id": aid,
@@ -5771,8 +5779,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     db.apply_custom_prices()
                 except Exception:
                     pass
-                if not db.is_product_enabled("apps_addon"):
-                    self._send_json(403, {"ok": False, "error": "Dịch vụ App đi kèm hiện đang tạm đóng."})
+                if not db.is_feature_enabled("apps_upgrade"):
+                    self._send_json(403, {"ok": False, "error": "Tính năng Mua thêm App đi kèm hiện đang tạm đóng."})
                     return
 
                 raw_ident = str(body.get("identifier") or body.get("username") or "").strip()
@@ -5818,7 +5826,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 req_apps = config.normalize_addon_apps(body.get("addon_apps"), product="apps_upgrade")
                 selected_apps = [
                     aid for aid in req_apps
-                    if db.is_plan_enabled("apps_addon", aid) and aid not in owned_apps
+                    if db.is_upgrade_app_enabled(aid) and aid not in owned_apps
                 ]
                 if not selected_apps:
                     self._send_json(400, {"ok": False, "error": "Vui lòng chọn ít nhất 1 App chưa kích hoạt để mua bổ sung!"})

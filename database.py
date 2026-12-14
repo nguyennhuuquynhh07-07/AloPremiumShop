@@ -1551,6 +1551,15 @@ def is_plan_enabled(product: str, plan: str) -> bool:
     return f"{product}:{plan}" not in disabled
 
 
+def is_upgrade_app_enabled(app_id: str) -> bool:
+    """Kiểm tra app đi kèm có được bật để mua bổ sung cho khách đã mua Locket (tách riêng khỏi cờ ẩn upsell lúc mua mới)."""
+    if not is_feature_enabled("apps_upgrade"):
+        return False
+    cfg = get_system_settings()
+    disabled = set(cfg.get("disabled_plans") or [])
+    return f"apps_addon:{str(app_id or '').strip().lower()}" not in disabled
+
+
 def is_feature_enabled(feature: str) -> bool:
     cfg = get_system_settings()
     disabled = set(cfg.get("disabled_features") or [])
