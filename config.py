@@ -431,16 +431,31 @@ def calc_addon_bundle_pricing(
     package_code: str = "",
     combo_cfg: dict | None = None,
     excluded_apps=None,
+    addon_plans: dict | None = None,
+    default_plan: str = "6m",
 ) -> dict:
     """Tính giá gốc, giảm giá combo nhiều app và giá cuối cùng cho danh sách app đi kèm."""
-    norm = normalize_addon_apps(
-        addon_ids,
-        product=product,
-        plan=plan,
-        package_code=package_code,
-        excluded_apps=excluded_apps,
-    )
-    raw_price = sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
+    prod_low = str(product or "").strip().lower()
+    norm_plans: dict[str, str] = {}
+    item_prices: dict[str, int] = {}
+    if prod_low == "apps_upgrade":
+        norm, norm_plans, item_prices = resolve_upgrade_addon_selection(
+            addon_ids,
+            addon_plans=addon_plans,
+            default_plan=default_plan,
+            excluded_apps=excluded_apps,
+        )
+        raw_price = sum(int(item_prices.get(aid, 0)) for aid in norm)
+    else:
+        norm = normalize_addon_apps(
+            addon_ids,
+            product=product,
+            plan=plan,
+            package_code=package_code,
+            excluded_apps=excluded_apps,
+        )
+        raw_price = sum(int(APPS_ADDON_MAP[aid]["price"]) for aid in norm)
+        item_prices = {aid: int(APPS_ADDON_MAP[aid]["price"]) for aid in norm}
     cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
     enabled = bool(cfg.get("enabled", False))
     try:
@@ -467,6 +482,8 @@ def calc_addon_bundle_pricing(
     combo_applied = discount_amount > 0
     return {
         "apps": norm,
+        "plans": norm_plans,
+        "item_prices": item_prices,
         "raw_price": raw_price,
         "discount_amount": discount_amount,
         "final_price": final_price,
@@ -474,6 +491,123 @@ def calc_addon_bundle_pricing(
         "discount_percent": pct if combo_applied else 0,
         "min_apps": min_apps,
     }
+
+
+UPGRADE_DURATION_ORDER = ("6m", "1y", "ltm")
+UPGRADE_DURATION_LABELS = {
+    "6m": "6 Tháng",
+    "1y": "1 Năm",
+    "ltm": "Vĩnh Viễn",
+}
+
+
+def get_upgrade_app_plans(app_id: str) -> dict[str, dict]:
+    """Trả về bảng giá các mức thời hạn (6 Tháng / 1 Năm / Vĩnh Viễn) cho app nâng cấp sau Locket."""
+    aid = str(app_id or "").strip().lower()
+    source_plans = None
+    if aid in LOCKET_BUNDLE_PLANS:
+        source_plans = LOCKET_BUNDLE_PLANS[aid].get("plans") or {}
+    elif aid == "spotify" and "spotify" in PRODUCTS:
+        sp_plans = PRODUCTS["spotify"].get("plans") or {}
+        source_plans = {k: sp_plans[k] for k in UPGRADE_DURATION_ORDER if k in sp_plans}
+    if not isinstance(source_plans, dict) or not source_plans:
+        return {}
+    ordered_keys = [k for k in UPGRADE_DURATION_ORDER if k in source_plans]
+    ordered_keys.extend(k for k in source_plans if k not in ordered_keys)
+    out: dict[str, dict] = {}
+    for pk in ordered_keys:
+        pl = source_plans.get(pk)
+        if not isinstance(pl, dict):
+            continue
+        entry = {
+            "label": str(pl.get("label") or UPGRADE_DURATION_LABELS.get(pk, pk)),
+            "price": max(0, int(pl.get("price", 0) or 0)),
+        }
+        if pl.get("original_price"):
+            try:
+                op = int(pl["original_price"])
+                if op > entry["price"]:
+                    entry["original_price"] = op
+            except (ValueError, TypeError):
+                pass
+        out[pk] = entry
+    return out
+
+
+def resolve_upgrade_addon_selection(
+    raw_apps=None,
+    addon_plans: dict | None = None,
+    default_plan: str = "6m",
+    excluded_apps=None,
+) -> tuple[list[str], dict[str, str], dict[str, int]]:
+    """Chuẩn hóa danh sách app & mức thời hạn (6m/1y/ltm) + giá từng app cho đơn apps_upgrade."""
+    plans_req: dict[str, str] = {}
+    if isinstance(addon_plans, dict):
+        for k, v in addon_plans.items():
+            ak = str(k or "").strip().lower()
+            pv = str(v or "").strip().lower()
+            if ak and pv:
+                plans_req[ak] = pv
+    raw_ids: list[str] = []
+    if isinstance(raw_apps, (list, tuple, set)):
+        for item in raw_apps:
+            if isinstance(item, dict):
+                ak = str(item.get("id") or item.get("app_id") or "").strip().lower()
+                pv = str(item.get("plan") or item.get("duration") or "").strip().lower()
+                if ak:
+                    raw_ids.append(ak)
+                    if pv and ak not in plans_req:
+                        plans_req[ak] = pv
+            else:
+                ak = str(item or "").strip().lower()
+                if ak:
+                    raw_ids.append(ak)
+    else:
+        raw_ids = raw_apps
+
+    ordered_ids = normalize_addon_apps(
+        raw_ids,
+        product="apps_upgrade",
+        excluded_apps=excluded_apps,
+    )
+    def_pk = str(default_plan or "6m").strip().lower() or "6m"
+    resolved_plans: dict[str, str] = {}
+    resolved_prices: dict[str, int] = {}
+    for aid in ordered_ids:
+        app_plans = get_upgrade_app_plans(aid)
+        if app_plans:
+            picked_pk = plans_req.get(aid) or def_pk
+            if picked_pk not in app_plans:
+                picked_pk = "6m" if "6m" in app_plans else next(iter(app_plans))
+            resolved_plans[aid] = picked_pk
+            resolved_prices[aid] = int(app_plans[picked_pk]["price"])
+        else:
+            resolved_prices[aid] = int((APPS_ADDON_MAP.get(aid) or {}).get("price", 0) or 0)
+    return ordered_ids, resolved_plans, resolved_prices
+
+
+def format_upgrade_addon_label(
+    addon_ids: list[str] | tuple[str, ...],
+    addon_plans: dict | None = None,
+    use_short: bool = False,
+) -> str:
+    """Format tên các app nâng cấp kèm thời hạn, ví dụ: 'Wink VIP (1 Năm), Meitu VIP (6 Tháng)'."""
+    key = "short" if use_short else "label"
+    pmap = addon_plans if isinstance(addon_plans, dict) else {}
+    parts: list[str] = []
+    for aid in addon_ids:
+        if aid not in APPS_ADDON_MAP:
+            continue
+        base_name = APPS_ADDON_MAP[aid][key]
+        pk = str(pmap.get(aid) or "").strip().lower()
+        app_plans = get_upgrade_app_plans(aid) if pk else {}
+        if pk and pk in app_plans:
+            parts.append(f"{base_name} ({app_plans[pk]['label']})")
+        elif pk and pk in UPGRADE_DURATION_LABELS:
+            parts.append(f"{base_name} ({UPGRADE_DURATION_LABELS[pk]})")
+        else:
+            parts.append(base_name)
+    return ", ".join(parts)
 
 
 def calc_addon_apps_price(

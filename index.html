@@ -3349,12 +3349,14 @@
                 </div>
 
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-fredoka font-bold text-[#1E1B18]">Chọn app muốn bật thêm:</span>
+                    <span class="text-xs font-fredoka font-bold text-[#1E1B18]">Chọn app &amp; thời hạn muốn bật thêm:</span>
                     <button type="button" id="btnSelectAllUpgradeApps" onclick="toggleSelectAllUpgradeApps()"
                             class="px-2.5 py-1 rounded-lg bg-[#FFF3D6] hover:bg-[#FFE6A6] border border-[#E8D8B0] text-[11px] font-fredoka font-black text-[#92400E] cursor-pointer">
                         ⚡ Chọn hết chưa có
                     </button>
                 </div>
+
+                <div id="addonUpgradeDurationBar" class="hidden flex items-center justify-between gap-2 flex-wrap"></div>
 
                 <div id="addonUpgradeAppsList" class="space-y-2"></div>
 
@@ -6026,7 +6028,11 @@
             { id: 'spotify',  label: 'Spotify Premium', short: 'Spotify',  icon: '🎵', price: 10000 },
             { id: 'duolingo', label: 'Duolingo Super',  short: 'Duolingo', icon: '🦉', price: 10000 },
         ];
-        window.appsUpgradeCatalog = [...window.appsAddonCatalog];
+        window.appsUpgradeCatalog = [
+            { id: 'wink',     label: 'Wink VIP',        short: 'Wink VIP',  icon: '✨', price: 49000, default_plan: '6m', plans: { '6m': { label: '6 Tháng', price: 49000 }, '1y': { label: '1 Năm', price: 90000 },  'ltm': { label: 'Vĩnh Viễn', price: 189000 } } },
+            { id: 'meitu',    label: 'Meitu VIP',       short: 'Meitu VIP', icon: '🪄', price: 59000, default_plan: '6m', plans: { '6m': { label: '6 Tháng', price: 59000 }, '1y': { label: '1 Năm', price: 110000 }, 'ltm': { label: 'Vĩnh Viễn', price: 199000 } } },
+            { id: 'youtube',  label: 'YouTube Premium', short: 'YouTube',   icon: '🎬', price: 60000, default_plan: '6m', plans: { '6m': { label: '6 Tháng', price: 60000 }, '1y': { label: '1 Năm', price: 110000 }, 'ltm': { label: 'Vĩnh Viễn', price: 189000 } } },
+        ];
         let selectedAddonApps = [];
         let selectedStandaloneApp = '';
         let selectedStandaloneDuration = '';
@@ -6227,13 +6233,43 @@
             return catalogIds.filter(id => selectedAddonApps.includes(id) && !isIncludedInSelectedPackage(id));
         }
 
-        function calcAddonBundlePricing(pickedIds, catalogSource, comboCfg) {
+        const UPGRADE_DURATION_OPTS = [
+            { key: '6m',  label: '6 Tháng',   short: '6T' },
+            { key: '1y',  label: '1 Năm',     short: '1N' },
+            { key: 'ltm', label: 'Vĩnh Viễn', short: 'VV' },
+        ];
+
+        function formatCompactVndK(price) {
+            const val = Number(price || 0);
+            if (val > 0 && val % 1000 === 0) return String(val / 1000) + 'k';
+            return val.toLocaleString('vi-VN') + 'đ';
+        }
+
+        function resolveUpgradeAppTier(item, pickedPlans, defaultPlan = '6m') {
+            const plans = (item && item.plans && typeof item.plans === 'object') ? item.plans : {};
+            const keys = Object.keys(plans);
+            if (!keys.length) {
+                return { planKey: '', planLabel: '', price: Number(item?.price || 0), plans: {} };
+            }
+            const req = String((pickedPlans && item?.id ? pickedPlans[item.id] : '') || defaultPlan || item?.default_plan || '6m').toLowerCase();
+            const pickedKey = plans[req] ? req : (plans['6m'] ? '6m' : keys[0]);
+            const pickedObj = plans[pickedKey] || {};
+            const defOpt = UPGRADE_DURATION_OPTS.find(o => o.key === pickedKey);
+            return {
+                planKey: pickedKey,
+                planLabel: String(pickedObj.label || defOpt?.label || pickedKey),
+                price: Number(pickedObj.price ?? item?.price ?? 0),
+                plans,
+            };
+        }
+
+        function calcAddonBundlePricing(pickedIds, catalogSource, comboCfg, pickedPlans = null, defaultPlan = '6m') {
             const ids = Array.isArray(pickedIds) ? pickedIds : [];
             const catalog = Array.isArray(catalogSource) ? catalogSource : (window.appsAddonCatalog || []);
             let rawPrice = 0;
             ids.forEach(id => {
                 const found = catalog.find(x => x.id === id);
-                if (found) rawPrice += Number(found.price || 0);
+                if (found) rawPrice += resolveUpgradeAppTier(found, pickedPlans, defaultPlan).price;
             });
             const cfg = comboCfg || window.addonComboDiscount || {};
             const enabled = Boolean(cfg.enabled);
@@ -7388,7 +7424,7 @@
             const modal = document.getElementById('paymentModal');
             if (modal.classList.contains('hidden')) paymentFocusReturn = document.activeElement;
             const orderAddons = Array.isArray(order.apps_addon_apps) ? order.apps_addon_apps : [];
-            const orderAddonLabel = order.standalone_app
+            const orderAddonLabel = (order.standalone_app || order.product === 'apps_upgrade')
                 ? ''
                 : (order.apps_addon_label || formatSelectedAddonNames(orderAddons, true).join(' · ') || (order.has_apps_addon ? 'Wink · Duolingo · Spotify' : ''));
             document.getElementById('modalProductName').textContent = [
@@ -8151,6 +8187,8 @@
                             ident: upgradeTargetRaw,
                             ownedIds,
                             selectedIds: [],
+                            defaultPlan: '6m',
+                            selectedPlans: {},
                         };
                         upgradeCtaHtml = `<div id="lookupInlineUpgrade_${safeQrBoxId}" class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-[#FFFDF7] to-[#FFF6DC] border-2 border-[#FFB800]/80 space-y-2.5 shadow-2xs"></div>`;
                     }
@@ -8803,6 +8841,8 @@
             appsStatus: [],
             comboDiscount: null,
             selectedIds: [],
+            defaultPlan: '6m',
+            selectedPlans: {},
         };
 
         function openAddonUpgradeModal(prefillIdent = '') {
@@ -8818,7 +8858,7 @@
             if (inp) inp.value = candidate.replace(/^@+/, '');
             if (errEl) errEl.classList.add('hidden');
             if (profBox) profBox.classList.add('hidden');
-            addonUpgradeState = { username: '', uid: '', avatar: '', appsStatus: [], comboDiscount: null, selectedIds: [] };
+            addonUpgradeState = { username: '', uid: '', avatar: '', appsStatus: [], comboDiscount: null, selectedIds: [], defaultPlan: '6m', selectedPlans: {} };
             modal.classList.remove('hidden');
             if (candidate && !candidate.includes(' ') && !candidate.toUpperCase().startsWith('ORDER')) {
                 checkAddonUpgradeAccount();
@@ -8860,6 +8900,8 @@
                     appsStatus: Array.isArray(data.apps_status) ? data.apps_status : [],
                     comboDiscount: data.combo_discount || window.addonComboDiscount || {},
                     selectedIds: [],
+                    defaultPlan: '6m',
+                    selectedPlans: {},
                 };
                 const avEl = document.getElementById('addonUpgradeAvatar');
                 if (avEl) avEl.src = safeHttpUrl(data.avatar, 'logo.png');
@@ -8879,8 +8921,42 @@
             }
         }
 
+        function collectUpgradeDurationKeys(items, ownedSet) {
+            const avail = new Set();
+            (items || []).forEach(it => {
+                if (ownedSet && ownedSet.has(it.id)) return;
+                Object.keys(it.plans || {}).forEach(k => avail.add(k));
+            });
+            return UPGRADE_DURATION_OPTS.filter(opt => avail.has(opt.key));
+        }
+
+        function renderUpgradeDurationQuickBarHtml(items, ownedSet, activePlan, clickExprBuilder) {
+            const opts = collectUpgradeDurationKeys(items, ownedSet);
+            if (!opts.length) return '';
+            const pills = opts.map(opt => {
+                const isAct = opt.key === activePlan;
+                const cls = isAct
+                    ? 'bg-[#1E1B18] text-[#FFB800] border-[#1E1B18] shadow-xs'
+                    : 'bg-white hover:bg-[#FFF5DC] text-[#6E6659] border-[#E8D8B0]';
+                return `<button type="button" onclick="${clickExprBuilder(opt.key)}" class="px-2.5 py-1 rounded-lg border font-fredoka font-black text-[11px] cursor-pointer transition-all ${cls}">⏳ ${escapeFeatureHtml(opt.label)}</button>`;
+            }).join('');
+            return `<span class="text-[11px] font-fredoka font-bold text-[#6E6659]">Thời hạn gói:</span><div class="flex items-center gap-1.5 flex-wrap">${pills}</div>`;
+        }
+
+        function buildSubmittedAddonPlansMap(selectedIds, items, selectedPlans, defaultPlan) {
+            const out = {};
+            (selectedIds || []).forEach(aid => {
+                const found = (items || []).find(x => x.id === aid);
+                if (!found) return;
+                const tier = resolveUpgradeAppTier(found, selectedPlans, defaultPlan);
+                if (tier.planKey) out[aid] = tier.planKey;
+            });
+            return out;
+        }
+
         function renderAddonUpgradeAppsList() {
             const listEl = document.getElementById('addonUpgradeAppsList');
+            const durBarEl = document.getElementById('addonUpgradeDurationBar');
             const comboEl = document.getElementById('addonUpgradeComboMsg');
             const rawEl = document.getElementById('addonUpgradeRawPrice');
             const totalEl = document.getElementById('addonUpgradeTotalPrice');
@@ -8889,6 +8965,7 @@
             if (!listEl) return;
 
             const items = addonUpgradeState.appsStatus || [];
+            const ownedSet = new Set(items.filter(x => x.already_enabled).map(x => x.id));
             const buyableIds = items.filter(x => !x.already_enabled).map(x => x.id);
             addonUpgradeState.selectedIds = addonUpgradeState.selectedIds.filter(id => buyableIds.includes(id));
 
@@ -8896,6 +8973,16 @@
                 const isAllUp = buyableIds.length > 0 && buyableIds.every(id => addonUpgradeState.selectedIds.includes(id));
                 selAllBtn.classList.toggle('hidden', buyableIds.length === 0);
                 selAllBtn.textContent = isAllUp ? '✓ Đã chọn hết' : `⚡ Chọn hết (${buyableIds.length} app)`;
+            }
+            if (durBarEl) {
+                const barHtml = renderUpgradeDurationQuickBarHtml(
+                    items,
+                    ownedSet,
+                    addonUpgradeState.defaultPlan || '6m',
+                    pk => `setAllUpgradeAddonDuration('${escapeFeatureHtml(pk)}')`
+                );
+                durBarEl.innerHTML = barHtml;
+                durBarEl.classList.toggle('hidden', !barHtml);
             }
 
             if (!items.length) {
@@ -8905,34 +8992,60 @@
                     const isOwned = Boolean(it.already_enabled);
                     const isPicked = addonUpgradeState.selectedIds.includes(it.id);
                     const safeId = escapeFeatureHtml(it.id);
+                    const tier = resolveUpgradeAppTier(it, addonUpgradeState.selectedPlans, addonUpgradeState.defaultPlan);
                     const rowCls = isOwned
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900 opacity-90 cursor-default'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900 opacity-90'
                         : (isPicked
-                            ? 'border-[#A16207] bg-[#FFF6DC] text-[#1E1B18] ring-1 ring-[#A16207]/25 cursor-pointer'
-                            : 'border-[#E8D8B0] bg-white hover:border-[#D97706] text-[#1E1B18] cursor-pointer');
+                            ? 'border-[#A16207] bg-[#FFF6DC] text-[#1E1B18] ring-1 ring-[#A16207]/25'
+                            : 'border-[#E8D8B0] bg-white hover:border-[#D97706] text-[#1E1B18]');
                     const boxCls = isOwned
                         ? 'bg-emerald-600 border-emerald-600 text-white'
                         : (isPicked
                             ? 'bg-[#B45309] border-[#B45309] text-white'
                             : 'bg-white border-[#C8B894] text-transparent');
                     const rightTxt = isOwned
-                        ? '<span class="text-[11px] font-fredoka font-black text-emerald-700">✓ Đã bật sẵn</span>'
-                        : `<span class="text-xs font-fredoka font-black ${isPicked ? 'text-[#92400E]' : 'text-[#1E1B18]'}">+${Number(it.price || 0).toLocaleString('vi-VN')}đ</span>`;
-                    const clickAttr = isOwned ? 'disabled' : `onclick="toggleUpgradeAddonApp('${safeId}')"`;
+                        ? '<span class="text-[11px] font-fredoka font-black text-emerald-700 shrink-0">✓ Đã bật sẵn</span>'
+                        : `<span class="text-xs font-fredoka font-black shrink-0 ${isPicked ? 'text-[#92400E]' : 'text-[#1E1B18]'}">+${tier.price.toLocaleString('vi-VN')}đ${tier.planLabel ? ` <span class="text-[10px] font-bold text-[#6E6659]">· ${escapeFeatureHtml(tier.planLabel)}</span>` : ''}</span>`;
+                    const planKeys = UPGRADE_DURATION_OPTS.map(o => o.key).filter(k => tier.plans[k]);
+                    const extraKeys = Object.keys(tier.plans).filter(k => !planKeys.includes(k));
+                    const allTierKeys = [...planKeys, ...extraKeys];
+                    const tiersHtml = (!isOwned && allTierKeys.length)
+                        ? `<div class="grid grid-cols-3 gap-1.5 mt-2 pt-2 border-t border-[#F0E4C8]">${allTierKeys.map(pk => {
+                            const plObj = tier.plans[pk];
+                            const isCurTier = tier.planKey === pk;
+                            const optMeta = UPGRADE_DURATION_OPTS.find(o => o.key === pk);
+                            const plLabel = plObj?.label || optMeta?.label || pk;
+                            const pCls = (isCurTier && isPicked)
+                                ? 'bg-[#B45309] text-white border-[#B45309] shadow-2xs'
+                                : (isCurTier
+                                    ? 'bg-[#FFEBAF] text-[#92400E] border-[#D97706]'
+                                    : 'bg-[#FFFDF7] hover:bg-[#FFF5DC] text-[#423C32] border-[#E8D8B0]');
+                            return `<button type="button" onclick="setUpgradeAppPlan('${safeId}', '${escapeFeatureHtml(pk)}')" class="px-2 py-1.5 rounded-lg border text-[10px] sm:text-[11px] font-fredoka font-bold cursor-pointer transition-all text-center leading-tight ${pCls}"><div>${escapeFeatureHtml(plLabel)}</div><div class="font-black">${escapeFeatureHtml(formatCompactVndK(plObj.price))}</div></button>`;
+                        }).join('')}</div>`
+                        : '';
                     return `
-                        <button type="button" ${clickAttr}
-                            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border-2 text-left transition-all ${rowCls}">
-                            <span class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs font-black shrink-0 ${boxCls}">✓</span>
-                                <span class="font-fredoka font-bold text-xs sm:text-sm truncate">${escapeFeatureHtml((it.icon || '📱') + ' ' + it.label)}</span>
-                            </span>
-                            ${rightTxt}
-                        </button>
+                        <div class="p-3 rounded-xl border-2 transition-all ${rowCls}">
+                            <button type="button" ${isOwned ? 'disabled' : `onclick="toggleUpgradeAddonApp('${safeId}')"`}
+                                class="w-full flex items-center justify-between gap-2 text-left ${isOwned ? 'cursor-default' : 'cursor-pointer'}">
+                                <span class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs font-black shrink-0 ${boxCls}">✓</span>
+                                    <span class="font-fredoka font-bold text-xs sm:text-sm truncate">${escapeFeatureHtml((it.icon || '📱') + ' ' + it.label)}</span>
+                                </span>
+                                ${rightTxt}
+                            </button>
+                            ${tiersHtml}
+                        </div>
                     `;
                 }).join('');
             }
 
-            const bundle = calcAddonBundlePricing(addonUpgradeState.selectedIds, items, addonUpgradeState.comboDiscount);
+            const bundle = calcAddonBundlePricing(
+                addonUpgradeState.selectedIds,
+                items,
+                addonUpgradeState.comboDiscount,
+                addonUpgradeState.selectedPlans,
+                addonUpgradeState.defaultPlan
+            );
             if (comboEl) {
                 if (bundle.combo_applied) {
                     comboEl.textContent = `🎉 Giảm ${bundle.discount_percent}% Combo ${addonUpgradeState.selectedIds.length} app (-${bundle.discount_amount.toLocaleString('vi-VN')}đ)!`;
@@ -8960,6 +9073,26 @@
                     ? `💳 Thanh Toán ${bundle.final_price.toLocaleString('vi-VN')}đ & Bật ${nSel} App`
                     : (buyableIds.length === 0 ? '✅ Bạn đã bật đủ tất cả App đi kèm!' : 'Chọn ít nhất 1 App để nâng cấp');
             }
+        }
+
+        function setAllUpgradeAddonDuration(planKey) {
+            const pk = String(planKey || '6m').trim().toLowerCase();
+            addonUpgradeState.defaultPlan = pk;
+            (addonUpgradeState.appsStatus || []).forEach(it => {
+                if (it.plans && it.plans[pk]) addonUpgradeState.selectedPlans[it.id] = pk;
+            });
+            renderAddonUpgradeAppsList();
+        }
+
+        function setUpgradeAppPlan(appId, planKey) {
+            const aid = String(appId || '').trim().toLowerCase();
+            const pk = String(planKey || '6m').trim().toLowerCase();
+            if (!aid) return;
+            addonUpgradeState.selectedPlans[aid] = pk;
+            if (!addonUpgradeState.selectedIds.includes(aid)) {
+                addonUpgradeState.selectedIds = [...addonUpgradeState.selectedIds, aid];
+            }
+            renderAddonUpgradeAppsList();
         }
 
         function toggleUpgradeAddonApp(appId) {
@@ -8998,35 +9131,64 @@
             if (!st || !el) return;
 
             const catalog = getOrderedUpgradeAddonCatalog();
+            const ownedSet = new Set(st.ownedIds || []);
             const buyableIds = catalog.filter(it => !st.ownedIds.includes(it.id)).map(it => it.id);
             st.selectedIds = st.selectedIds.filter(id => buyableIds.includes(id));
-            const bundle = calcAddonBundlePricing(st.selectedIds, catalog, window.addonComboDiscount);
+            const defPlan = st.defaultPlan || '6m';
+            const bundle = calcAddonBundlePricing(st.selectedIds, catalog, window.addonComboDiscount, st.selectedPlans, defPlan);
             const nSel = st.selectedIds.length;
             const totalStr = bundle.final_price.toLocaleString('vi-VN') + 'đ';
+            const safeBox = escapeFeatureHtml(boxKey);
+
+            const durQuickBarHtml = renderUpgradeDurationQuickBarHtml(
+                catalog,
+                ownedSet,
+                defPlan,
+                pk => `setInlineLookupUpgradeAllDuration('${safeBox}', '${escapeFeatureHtml(pk)}')`
+            );
 
             const chipsHtml = catalog.map(it => {
                 const isOwned = st.ownedIds.includes(it.id);
                 const isPicked = st.selectedIds.includes(it.id);
                 const safeAppId = escapeFeatureHtml(it.id);
-                const safeBox = escapeFeatureHtml(boxKey);
+                const tier = resolveUpgradeAppTier(it, st.selectedPlans, defPlan);
                 const cls = isOwned
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 opacity-90 cursor-default'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 opacity-90'
                     : (isPicked
-                        ? 'border-[#B45309] bg-[#FFEBAF] text-[#1E1B18] ring-1 ring-[#B45309]/30 cursor-pointer shadow-2xs'
-                        : 'border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#1E1B18] cursor-pointer');
+                        ? 'border-[#B45309] bg-[#FFEBAF] text-[#1E1B18] ring-1 ring-[#B45309]/30 shadow-2xs'
+                        : 'border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#1E1B18]');
                 const rightBadge = isOwned
                     ? '<span class="text-[10px] font-black text-emerald-700 shrink-0">✓ Đã bật</span>'
-                    : `<span class="text-[11px] font-fredoka font-black text-[#D97706] shrink-0">+${Number(it.price || 0).toLocaleString('vi-VN')}đ</span>`;
-                const clickAttr = isOwned ? 'disabled' : `onclick="toggleInlineLookupUpgradeApp('${safeBox}', '${safeAppId}')"`;
+                    : `<span class="text-[11px] font-fredoka font-black text-[#D97706] shrink-0">+${tier.price.toLocaleString('vi-VN')}đ</span>`;
+                const planKeys = UPGRADE_DURATION_OPTS.map(o => o.key).filter(k => tier.plans[k]);
+                const extraKeys = Object.keys(tier.plans).filter(k => !planKeys.includes(k));
+                const allTierKeys = [...planKeys, ...extraKeys];
+                const miniTiersHtml = (!isOwned && allTierKeys.length)
+                    ? `<div class="grid grid-cols-3 gap-1 mt-1.5 pt-1.5 border-t border-[#F0E4C8]">${allTierKeys.map(pk => {
+                        const plObj = tier.plans[pk];
+                        const isCurTier = tier.planKey === pk;
+                        const optMeta = UPGRADE_DURATION_OPTS.find(o => o.key === pk);
+                        const shortLbl = optMeta?.short || plObj?.label || pk;
+                        const pCls = (isCurTier && isPicked)
+                            ? 'bg-[#B45309] text-white border-[#B45309]'
+                            : (isCurTier
+                                ? 'bg-[#FFF3C4] text-[#92400E] border-[#D97706]'
+                                : 'bg-[#FFFDF7] hover:bg-[#FFF5DC] text-[#423C32] border-[#E8D8B0]');
+                        return `<button type="button" onclick="setInlineLookupUpgradeAppPlan('${safeBox}', '${safeAppId}', '${escapeFeatureHtml(pk)}')" class="py-1 px-1 rounded-md border text-[10px] font-fredoka font-bold cursor-pointer text-center leading-tight transition-all ${pCls}"><div>${escapeFeatureHtml(shortLbl)}</div><div class="font-black">${escapeFeatureHtml(formatCompactVndK(plObj.price))}</div></button>`;
+                    }).join('')}</div>`
+                    : '';
                 return `
-                    <button type="button" ${clickAttr}
-                            class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-left transition-all ${cls}">
-                        <span class="flex items-center gap-1.5 min-w-0">
-                            <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] font-black shrink-0 ${isOwned ? 'bg-emerald-600 text-white' : (isPicked ? 'bg-[#B45309] text-white' : 'bg-[#FFF5DC] text-transparent border border-[#D4C39A]')}">✓</span>
-                            <span class="font-fredoka font-bold text-xs truncate">${escapeFeatureHtml((it.icon || '📱') + ' ' + (it.short || it.label))}</span>
-                        </span>
-                        ${rightBadge}
-                    </button>
+                    <div class="p-2.5 rounded-xl border-2 transition-all ${cls}">
+                        <button type="button" ${isOwned ? 'disabled' : `onclick="toggleInlineLookupUpgradeApp('${safeBox}', '${safeAppId}')"`}
+                                class="w-full flex items-center justify-between gap-2 text-left ${isOwned ? 'cursor-default' : 'cursor-pointer'}">
+                            <span class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] font-black shrink-0 ${isOwned ? 'bg-emerald-600 text-white' : (isPicked ? 'bg-[#B45309] text-white' : 'bg-[#FFF5DC] text-transparent border border-[#D4C39A]')}">✓</span>
+                                <span class="font-fredoka font-bold text-xs truncate">${escapeFeatureHtml((it.icon || '📱') + ' ' + (it.short || it.label))}</span>
+                            </span>
+                            ${rightBadge}
+                        </button>
+                        ${miniTiersHtml}
+                    </div>
                 `;
             }).join('');
 
@@ -9038,7 +9200,7 @@
 
             const btnText = nSel > 0
                 ? `💳 Tạo Mã QR Chuyển Khoản (${totalStr}) & Tự Bật ${nSel} Gói`
-                : (buyableIds.length === 0 ? '✅ Tài khoản đã bật hết các app hỗ trợ!' : 'Chọn Wink / Meitu / YouTube ở trên để tạo QR');
+                : (buyableIds.length === 0 ? '✅ Tài khoản đã bật hết các app hỗ trợ!' : 'Chọn Wink / Meitu / YouTube & thời hạn để tạo QR');
 
             el.innerHTML = `
                 <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -9048,16 +9210,42 @@
                     </div>
                     <span class="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-black">Tự động bật sau CK</span>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${chipsHtml}</div>
+                ${durQuickBarHtml ? `<div class="flex items-center justify-between gap-2 flex-wrap">${durQuickBarHtml}</div>` : ''}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${chipsHtml}</div>
                 ${comboMsgHtml}
-                <p id="lookupInlineErr_${escapeFeatureHtml(boxKey)}" class="hidden text-xs font-bold text-rose-600"></p>
-                <button type="button" id="btnLookupInlinePay_${escapeFeatureHtml(boxKey)}"
-                        onclick="createInlineLookupUpgradeOrder('${escapeFeatureHtml(boxKey)}')"
+                <p id="lookupInlineErr_${safeBox}" class="hidden text-xs font-bold text-rose-600"></p>
+                <button type="button" id="btnLookupInlinePay_${safeBox}"
+                        onclick="createInlineLookupUpgradeOrder('${safeBox}')"
                         ${nSel === 0 ? 'disabled' : ''}
                         class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-fredoka font-black text-xs shadow-sm cursor-pointer transition-all">
                     ${escapeFeatureHtml(btnText)}
                 </button>
             `;
+        }
+
+        function setInlineLookupUpgradeAllDuration(boxKey, planKey) {
+            const st = window.lookupInlineUpgradeState?.[boxKey];
+            const pk = String(planKey || '6m').trim().toLowerCase();
+            if (!st) return;
+            st.defaultPlan = pk;
+            st.selectedPlans = st.selectedPlans || {};
+            getOrderedUpgradeAddonCatalog().forEach(it => {
+                if (it.plans && it.plans[pk]) st.selectedPlans[it.id] = pk;
+            });
+            renderInlineLookupUpgradeBox(boxKey);
+        }
+
+        function setInlineLookupUpgradeAppPlan(boxKey, appId, planKey) {
+            const st = window.lookupInlineUpgradeState?.[boxKey];
+            const aid = String(appId || '').trim().toLowerCase();
+            const pk = String(planKey || '6m').trim().toLowerCase();
+            if (!st || !aid || st.ownedIds.includes(aid)) return;
+            st.selectedPlans = st.selectedPlans || {};
+            st.selectedPlans[aid] = pk;
+            if (!st.selectedIds.includes(aid)) {
+                st.selectedIds = [...st.selectedIds, aid];
+            }
+            renderInlineLookupUpgradeBox(boxKey);
         }
 
         function toggleInlineLookupUpgradeApp(boxKey, appId) {
@@ -9072,7 +9260,7 @@
             renderInlineLookupUpgradeBox(boxKey);
         }
 
-        async function submitAddonUpgradeOrder({ ident, selectedIds, btnEl, errEl, loadingText, onSuccess, onError }) {
+        async function submitAddonUpgradeOrder({ ident, selectedIds, addonPlans, defaultPlan, btnEl, errEl, loadingText, onSuccess, onError }) {
             if (!ident || !Array.isArray(selectedIds) || !selectedIds.length) return;
             if (errEl) errEl.classList.add('hidden');
             const origBtnText = btnEl ? btnEl.textContent : '';
@@ -9087,6 +9275,8 @@
                     body: JSON.stringify({
                         identifier: ident,
                         addon_apps: selectedIds,
+                        addon_plans: addonPlans || {},
+                        plan: defaultPlan || '6m',
                     }),
                 });
                 const data = await res.json();
@@ -9112,9 +9302,13 @@
         async function createInlineLookupUpgradeOrder(boxKey) {
             const st = window.lookupInlineUpgradeState?.[boxKey];
             if (!st || !st.ident || !st.selectedIds.length) return;
+            const catalog = getOrderedUpgradeAddonCatalog();
+            const addonPlans = buildSubmittedAddonPlansMap(st.selectedIds, catalog, st.selectedPlans, st.defaultPlan || '6m');
             await submitAddonUpgradeOrder({
                 ident: st.ident,
                 selectedIds: st.selectedIds,
+                addonPlans,
+                defaultPlan: st.defaultPlan || '6m',
                 btnEl: document.getElementById('btnLookupInlinePay_' + boxKey),
                 errEl: document.getElementById('lookupInlineErr_' + boxKey),
                 loadingText: '⏳ Đang tạo mã QR chuyển khoản...',
@@ -9125,9 +9319,17 @@
         async function createAddonUpgradeOrder() {
             const btn = document.getElementById('btnPayAddonUpgrade');
             const errEl = document.getElementById('addonUpgradeErr');
+            const addonPlans = buildSubmittedAddonPlansMap(
+                addonUpgradeState.selectedIds,
+                addonUpgradeState.appsStatus,
+                addonUpgradeState.selectedPlans,
+                addonUpgradeState.defaultPlan || '6m'
+            );
             await submitAddonUpgradeOrder({
                 ident: addonUpgradeState.username,
                 selectedIds: addonUpgradeState.selectedIds,
+                addonPlans,
+                defaultPlan: addonUpgradeState.defaultPlan || '6m',
                 btnEl: btn,
                 errEl: errEl,
                 loadingText: '⏳ Đang tạo mã QR thanh toán...',

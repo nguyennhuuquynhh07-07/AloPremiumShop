@@ -969,7 +969,7 @@ def get_all_admin_pricing() -> dict:
             "emoji": bdata.get("emoji", "✨"),
             "service": b_prod_key,
             "product_enabled": is_b_on,
-            "description": f"Bảng giá mua riêng {bdata.get('name', bid)} (chọn ở mục 3 Ngày Locket, chỉ bật app này và tắt Locket Gold).",
+            "description": f"Bảng giá {bdata.get('name', bid)} (3 hạn 6 Tháng / 1 Năm / Vĩnh Viễn — dùng chung cho gói 3 Ngày Locket và Mua Thêm App Đi Kèm).",
             "plans": b_plans_copy,
         }
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
@@ -1558,6 +1558,19 @@ def is_upgrade_app_enabled(app_id: str) -> bool:
     cfg = get_system_settings()
     disabled = set(cfg.get("disabled_plans") or [])
     return f"apps_addon:{str(app_id or '').strip().lower()}" not in disabled
+
+
+def is_upgrade_app_plan_enabled(app_id: str, plan_key: str) -> bool:
+    """Kiểm tra từng mức thời hạn (6m/1y/ltm) của app nâng cấp có đang bật hay không."""
+    aid = str(app_id or "").strip().lower()
+    if not is_upgrade_app_enabled(aid):
+        return False
+    pk = str(plan_key or "").strip().lower()
+    if not pk:
+        return True
+    cfg = get_system_settings()
+    disabled = set(cfg.get("disabled_plans") or [])
+    return f"locket_bundle_{aid}:{pk}" not in disabled
 
 
 def is_feature_enabled(feature: str) -> bool:

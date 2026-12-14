@@ -1009,6 +1009,37 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
     threading.Thread(target=_worker, daemon=True).start()
 
 
+def _build_upgrade_catalog_item(item: dict) -> dict:
+    """Chuẩn hóa thông tin app nâng cấp kèm bảng giá 6 Tháng / 1 Năm / Vĩnh Viễn (ưu tiên LOCKET_BUNDLE_PLANS)."""
+    aid = str(item.get("id") or "").strip().lower()
+    raw_plans = config.get_upgrade_app_plans(aid) if hasattr(config, "get_upgrade_app_plans") else {}
+    enabled_plans = {
+        pk: pl for pk, pl in raw_plans.items()
+        if db.is_upgrade_app_plan_enabled(aid, pk)
+    }
+    if enabled_plans:
+        def_pk = "6m" if "6m" in enabled_plans else next(iter(enabled_plans))
+        def_plan_obj = enabled_plans[def_pk]
+        disp_price = int(def_plan_obj.get("price", 0) or 0)
+        orig_price = def_plan_obj.get("original_price")
+    else:
+        def_pk = ""
+        disp_price = int(item.get("price", 0) or 0)
+        orig_price = item.get("original_price")
+    out = {
+        "id": aid,
+        "label": item.get("label", aid),
+        "short": item.get("short", item.get("label", aid)),
+        "icon": item.get("icon", "📱"),
+        "price": disp_price,
+        "plans": enabled_plans,
+        "default_plan": def_pk,
+    }
+    if orig_price and int(orig_price) > disp_price:
+        out["original_price"] = int(orig_price)
+    return out
+
+
 class WebAppHandler(BaseHTTPRequestHandler):
     server_version = "ProtectedServer/2.0"
     sys_version = ""
@@ -1993,7 +2024,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     []
                     if not db.is_feature_enabled("apps_upgrade")
                     else [
-                        dict(item) for item in getattr(config, "APPS_ADDON_CATALOG", ())
+                        _build_upgrade_catalog_item(item) for item in getattr(config, "APPS_ADDON_CATALOG", ())
                         if db.is_upgrade_app_enabled(item["id"])
                     ]
                 ),
@@ -5746,15 +5777,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 aid = it["id"]
                 if not db.is_upgrade_app_enabled(aid):
                     continue
-                apps_status.append({
-                    "id": aid,
-                    "label": it["label"],
-                    "short": it.get("short", it["label"]),
-                    "icon": it.get("icon", "📱"),
-                    "price": int(it.get("price", 0)),
-                    **({"original_price": int(it["original_price"])} if it.get("original_price") else {}),
-                    "already_enabled": aid in owned_apps,
-                })
+                up_item = _build_upgrade_catalog_item(it)
+                up_item["already_enabled"] = aid in owned_apps
+                apps_status.append(up_item)
 
             self._send_json(200, {
                 "ok": True,
@@ -5823,7 +5848,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     from order_service import payment_deadline
                     p_tok, p_dns = "", ""
 
-                req_apps = config.normalize_addon_apps(body.get("addon_apps"), product="apps_upgrade")
+                raw_addon_plans = body.get("addon_plans") if isinstance(body.get("addon_plans"), dict) else {}
+                shared_plan = str(body.get("plan") or body.get("duration") or "6m").strip().lower() or "6m"
+                req_apps, req_plans, _ = config.resolve_upgrade_addon_selection(
+                    body.get("addon_apps"),
+                    addon_plans=raw_addon_plans,
+                    default_plan=shared_plan,
+                )
                 selected_apps = [
                     aid for aid in req_apps
                     if db.is_upgrade_app_enabled(aid) and aid not in owned_apps
@@ -5831,12 +5862,26 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if not selected_apps:
                     self._send_json(400, {"ok": False, "error": "Vui lòng chọn ít nhất 1 App chưa kích hoạt để mua bổ sung!"})
                     return
+                selected_plans: dict[str, str] = {}
+                for aid in selected_apps:
+                    app_tiers = {
+                        pk: pl for pk, pl in config.get_upgrade_app_plans(aid).items()
+                        if db.is_upgrade_app_plan_enabled(aid, pk)
+                    }
+                    if app_tiers:
+                        pk_pick = req_plans.get(aid) or shared_plan
+                        if pk_pick not in app_tiers:
+                            pk_pick = "6m" if "6m" in app_tiers else next(iter(app_tiers))
+                        selected_plans[aid] = pk_pick
 
                 bundle = config.calc_addon_bundle_pricing(
                     selected_apps,
                     product="apps_upgrade",
+                    addon_plans=selected_plans,
+                    default_plan=shared_plan,
                     combo_cfg=db.get_addon_combo_config(),
                 )
+                selected_plans = dict(bundle.get("plans") or selected_plans)
                 price = int(bundle["final_price"])
                 orig_price = price
 
@@ -5865,6 +5910,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 od.get("product") == "apps_upgrade"
                                 and od.get("source") == "web"
                                 and (od.get("apps_addon_apps") or []) == selected_apps
+                                and (od.get("apps_addon_plans") or {}) == selected_plans
                                 and (od.get("discount_code") or "") == applied_code
                             ):
                                 pending_same_order = od
@@ -5873,7 +5919,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
                     return
 
-                plan_label_str = config.format_addon_apps_label(selected_apps) or "App VIP"
+                plan_label_str = config.format_upgrade_addon_label(selected_apps, selected_plans) or config.format_addon_apps_label(selected_apps) or "App VIP"
                 if pending_same_order:
                     p_id = pending_same_order["order_id"]
                     p_price = pending_same_order["price"]
@@ -5892,6 +5938,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "display_name": locket_username,
                         "has_apps_addon": True,
                         "apps_addon_apps": selected_apps,
+                        "apps_addon_plans": pending_same_order.get("apps_addon_plans") or selected_plans,
                         "apps_addon_label": plan_label_str,
                         "apps_addon_price": int(pending_same_order.get("apps_addon_price") or price),
                         "addon_combo_discount": int(pending_same_order.get("addon_combo_discount") or 0),
@@ -5917,6 +5964,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "addon_raw_price": int(bundle["raw_price"]),
                     "addon_combo_discount": int(bundle["discount_amount"]),
                     "apps_addon_apps": selected_apps,
+                    "apps_addon_plans": selected_plans,
                 }
                 order = db.create_order(
                     order_id=up_order_id,
@@ -5958,6 +6006,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "display_name": locket_username,
                     "has_apps_addon": True,
                     "apps_addon_apps": selected_apps,
+                    "apps_addon_plans": selected_plans,
                     "apps_addon_label": plan_label_str,
                     "apps_addon_price": int(bundle["final_price"]),
                     "addon_combo_discount": int(bundle["discount_amount"]),
