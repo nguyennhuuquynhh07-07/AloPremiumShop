@@ -126,6 +126,9 @@ def _find_customer_prior_locket_dns(candidate_accounts: list[str], uid_str: str 
     return "", "", ""
 
 
+_UPSTREAM_KNOWN_APP_IDS = frozenset({"locket", "youtube", "wink", "meitu", "spotify", "duolingo", "rc-unlock", "capcut"})
+
+
 async def _sync_uid_apps_for_order(
     order_id: str,
     order: dict,
@@ -134,16 +137,35 @@ async def _sync_uid_apps_for_order(
     v2_tok: str,
     candidate_accounts: list[str],
 ) -> dict:
-    """Tự động bật đúng các App đi kèm khách đã chọn (và khóa các app chưa mua) lên DNS V2 sau thanh toán."""
-    if product_key not in ("locket", "combo", "locket_spotify", "apps_upgrade"):
+    """Tự động bật đúng các App khách đã chọn (locket, wink, meitu, spotify, youtube, duolingo) lên DNS V2 sau thanh toán."""
+    if product_key not in ("locket", "spotify", "combo", "locket_spotify", "apps_upgrade"):
         return {}
-    target_uid = str(uid_str or order.get("locket_uid") or order.get("upstream_uid") or "").strip()
-    if not target_uid and not v2_tok and candidate_accounts:
+    try:
+        db.apply_custom_prices()
+    except Exception:
+        pass
+
+    target_uid = str(
+        uid_str
+        or (order.get("spotify_uid") if product_key == "spotify" else order.get("locket_uid"))
+        or order.get("upstream_uid")
+        or ""
+    ).strip()
+    svc_lookup = "spotify" if product_key == "spotify" else "locket"
+
+    if not target_uid and v2_tok:
         try:
-            r_res = await asyncio.to_thread(api.locket_resolve, candidate_accounts[0])
+            tok_apps = await asyncio.to_thread(api.get_uid_apps, token=v2_tok)
+            if isinstance(tok_apps, dict) and tok_apps.get("uidString"):
+                target_uid = str(tok_apps["uidString"]).strip()
+        except Exception:
+            pass
+    if not target_uid and candidate_accounts:
+        try:
+            r_res = await asyncio.to_thread(api.resolve_uid, candidate_accounts[0], service=svc_lookup)
             r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else (r_res if isinstance(r_res, dict) else {})
-            if isinstance(r_dt, dict) and r_dt.get("uid"):
-                target_uid = str(r_dt["uid"]).strip()
+            if isinstance(r_dt, dict) and (r_dt.get("uid") or r_dt.get("uidString")):
+                target_uid = str(r_dt.get("uidString") or r_dt.get("uid") or "").strip()
         except Exception:
             pass
     if not target_uid and not v2_tok:
@@ -172,12 +194,18 @@ async def _sync_uid_apps_for_order(
         except Exception:
             pass
 
-    entitled_apps: set[str] = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
-    if product_key in ("combo", "locket_spotify"):
-        entitled_apps.add("spotify")
+    if product_key == "spotify":
+        entitled_apps: set[str] = {"spotify"} | set(prior_apps) | upstream_enabled_apps
+    else:
+        entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
+        if product_key in ("combo", "locket_spotify"):
+            entitled_apps.add("spotify")
 
     controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
+    required_enable_ids = set(selected_addons)
+    if product_key in ("spotify", "combo", "locket_spotify"):
+        required_enable_ids.add("spotify")
 
     try:
         res = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
@@ -192,16 +220,33 @@ async def _sync_uid_apps_for_order(
             "apps_sync_error": "",
         }
     except Exception as e_app:
+        last_err = e_app
+        filtered_desired = {k: v for k, v in desired_apps.items() if k in _UPSTREAM_KNOWN_APP_IDS}
+        if filtered_desired and len(filtered_desired) < len(desired_apps):
+            try:
+                res_f = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=filtered_desired, token=v2_tok)
+                enabled_from_api = [
+                    str(a.get("appId") or "").strip().lower()
+                    for a in (res_f.get("apps") or [])
+                    if isinstance(a, dict) and a.get("enabled")
+                ]
+                return {
+                    "apps_addon_synced": True,
+                    "apps_enabled": enabled_from_api or [k for k, v in filtered_desired.items() if v],
+                    "apps_sync_error": "",
+                }
+            except Exception as e_filt:
+                last_err = e_filt
+
         # Fallback: bật riêng từng app khách đã mua để không làm mất quyền lợi khách hàng
         fallback_ok = []
-        last_err = e_app
         for aid in [k for k, v in desired_apps.items() if v]:
             try:
                 await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok)
                 fallback_ok.append(aid)
             except Exception as e_single:
                 last_err = e_single
-        if fallback_ok and all(aid in fallback_ok for aid in selected_addons):
+        if fallback_ok and all(aid in fallback_ok for aid in required_enable_ids):
             return {
                 "apps_addon_synced": True,
                 "apps_enabled": fallback_ok,
@@ -658,10 +703,11 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
                 if exp_val and not combo_update.get("expires_at"):
                     combo_update["expires_at"] = exp_val
-                if sub_key == "locket" and u_obj.get("uidString"):
-                    combo_update["locket_uid"] = str(u_obj["uidString"]).strip()
-                if sub_key == "spotify" and u_obj.get("uidString"):
-                    combo_update["spotify_uid"] = str(u_obj["uidString"]).strip()
+                u_uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
+                if sub_key == "locket" and u_uid_val:
+                    combo_update["locket_uid"] = u_uid_val
+                if sub_key == "spotify" and u_uid_val:
+                    combo_update["spotify_uid"] = u_uid_val
                 try:
                     total_coin += float(o_obj.get("priceCoin") or 0)
                 except (TypeError, ValueError):
@@ -670,11 +716,25 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 combo_update["ctv_cost_coin"] = total_coin
 
             db.update_order(order_id, **combo_update)
+            lk_target_uid = combo_update.get("locket_uid") or str(order.get("locket_uid") or "").strip()
+            lk_target_tok = lk_tok or final_v2_tok
             apps_sync_res = await _sync_uid_apps_for_order(
-                order_id, order, product_key, combo_update.get("locket_uid", ""), final_v2_tok, candidate_accounts
+                order_id, order, product_key, lk_target_uid, lk_target_tok, candidate_accounts
             )
             if apps_sync_res:
                 db.update_order(order_id, **apps_sync_res)
+            sp_target_uid = str(combo_update.get("spotify_uid") or "").strip()
+            if spotify_ok and ((sp_tok and sp_tok != lk_target_tok) or (sp_target_uid and sp_target_uid != lk_target_uid)):
+                try:
+                    await asyncio.to_thread(
+                        api.set_uid_apps,
+                        uid_string=sp_target_uid,
+                        app_id="spotify",
+                        enabled=True,
+                        token=sp_tok,
+                    )
+                except Exception as e_sp_app:
+                    logger.warning("Combo separate Spotify UID app enable skipped for %s: %s", order_id, e_sp_app)
         else:
             pkg_code = str(plnv.get("packageCode") or "").strip().upper()
             is_test_3d = (plan_key == "test" or pkg_code in ("LKGT3D", "SPT"))
@@ -732,17 +792,19 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
                 if exp_val:
                     single_update["expires_at"] = exp_val
-                if u_obj.get("uidString"):
-                    single_update["upstream_uid"] = str(u_obj["uidString"]).strip()
+                uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
+                if uid_val:
+                    single_update["upstream_uid"] = uid_val
                     if product_key == "locket" and not order.get("locket_uid"):
-                        single_update["locket_uid"] = str(u_obj["uidString"]).strip()
+                        single_update["locket_uid"] = uid_val
                 if o_obj.get("priceCoin") is not None:
                     single_update["ctv_cost_coin"] = o_obj.get("priceCoin")
 
             db.update_order(order_id, **single_update)
-            if pv.get("service") == "locket":
+            if pv.get("service") in ("locket", "spotify"):
+                sync_uid = single_update.get("locket_uid") or single_update.get("upstream_uid") or ""
                 apps_sync_res = await _sync_uid_apps_for_order(
-                    order_id, order, product_key, single_update.get("locket_uid") or single_update.get("upstream_uid") or "", v2_tok, candidate_accounts
+                    order_id, order, product_key, sync_uid, v2_tok, candidate_accounts
                 )
                 if apps_sync_res:
                     db.update_order(order_id, **apps_sync_res)
