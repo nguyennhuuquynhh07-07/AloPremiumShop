@@ -1612,14 +1612,58 @@
                 </div>
             </div>
 
+            <!-- CẤU HÌNH GIÁ ƯU ĐÃI CẶP LOCKET + APP CÙNG THỜI HẠN (MEITU / WINK / YOUTUBE) -->
+            <div class="bg-slate-900/90 border border-amber-500/40 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="text-2xl">🏷️</span>
+                        <div>
+                            <h3 class="text-base font-black text-white">Giá Ưu Đãi Mua Kèm Locket (Meitu · Wink · YouTube cùng hạn)</h3>
+                            <p class="text-xs text-slate-400">Chỉnh <b>tổng giá cặp (Locket + 1 App cùng thời hạn)</b>. Hệ thống tự trừ giá gói Locket đang bật để ra tiền cộng thêm mỗi app (mua 2 hoặc 3 app cũng nhân theo giá ưu đãi mới này; mua lẻ tại mục 3 Ngày &amp; Mua thêm sau giữ nguyên).</p>
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700">
+                        <input type="checkbox" id="adminLocketPairEnabled" checked onchange="updateLocketPairPreviewHints()" class="w-4 h-4 rounded text-amber-500 cursor-pointer">
+                        <span class="text-xs font-bold text-slate-200">Bật giá ưu đãi Cặp Locket</span>
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App 6 Tháng (VNĐ):</label>
+                        <input type="number" id="adminLocketPair6m" value="80000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
+                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_6m">Locket 40.000đ + mỗi app còn: 40.000đ</div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App 1 Năm (VNĐ):</label>
+                        <input type="number" id="adminLocketPair1y" value="135000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
+                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_1y">Locket 60.000đ + mỗi app còn: 75.000đ</div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App Vĩnh Viễn (VNĐ):</label>
+                        <input type="number" id="adminLocketPairLtm" value="340000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
+                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_ltm">Locket 160.000đ + mỗi app còn: 180.000đ</div>
+                    </div>
+                    <div>
+                        <button type="button" onclick="saveAdminLocketPairPrices()" id="btnSaveLocketPairPrices"
+                            class="w-full px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
+                            💾 Lưu Giá Cặp Locket + App
+                        </button>
+                        <div class="text-[10px] text-slate-400 mt-1 text-center">Áp dụng cho Meitu · Wink · YouTube cùng hạn</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- CẤU HÌNH ƯU ĐÃI COMBO NHIỀU APP ĐI KÈM -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                 <div class="flex items-center justify-between flex-wrap gap-3">
                     <div class="flex items-center gap-3">
                         <span class="text-2xl">🎁</span>
                         <div>
-                            <h3 class="text-base font-black text-white">Ưu Đãi Combo Nhiều App Đi Kèm</h3>
-                            <p class="text-xs text-slate-400">Tự động giảm % tiền các app đi kèm (YouTube, Wink, Meitu...) khi khách chọn từ số app tối thiểu trở lên (cả Web &amp; Bot).</p>
+                            <h3 class="text-base font-black text-white">Ưu Đãi Combo Nhiều App Đi Kèm (Mua Thêm Sau Locket &amp; Bot)</h3>
+                            <p class="text-xs text-slate-400">Tự động giảm % tiền các app khi mua bổ sung ở mục <b>Mua Thêm App Đi Kèm</b> sau Locket (hoặc Bot Telegram). Không trừ chồng lên giá cặp Locket + App.</p>
                         </div>
                     </div>
                     <label class="flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700">
@@ -4612,6 +4656,12 @@
                 syncUidAppMetaFromProducts(data.products);
                 renderAdminPrices(data.products);
 
+                if (data.locket_pair_bundle_prices) {
+                    applyLocketPairConfigToUI(data.locket_pair_bundle_prices);
+                } else {
+                    updateLocketPairPreviewHints();
+                }
+
                 if (data.addon_combo_discount) {
                     const cEn = document.getElementById('adminAddonComboEnabled');
                     const cTwo = document.getElementById('adminAddonComboTwoPct');
@@ -4830,6 +4880,7 @@
                 });
             });
             tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="10" class="py-8 text-center text-slate-500">Không có gói cước nào.</td></tr>';
+            updateLocketPairPreviewHints();
         }
 
         function openPlanEditModal(prodKey, planKey) {
@@ -4930,6 +4981,83 @@
                 alert('❌ ' + err.message);
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Ưu Đãi Combo App'; }
+            }
+        }
+
+        function applyLocketPairConfigToUI(pairCfg) {
+            const cfg = pairCfg || {};
+            const pMap = cfg.prices || {};
+            const enEl = document.getElementById('adminLocketPairEnabled');
+            const i6m = document.getElementById('adminLocketPair6m');
+            const i1y = document.getElementById('adminLocketPair1y');
+            const iltm = document.getElementById('adminLocketPairLtm');
+            if (enEl) enEl.checked = cfg.enabled !== false;
+            if (i6m && pMap['6m'] !== undefined) i6m.value = Number(pMap['6m']);
+            if (i1y && pMap['1y'] !== undefined) i1y.value = Number(pMap['1y']);
+            if (iltm && pMap['ltm'] !== undefined) iltm.value = Number(pMap['ltm']);
+            updateLocketPairPreviewHints();
+        }
+
+        function readLocketPairFormPayload() {
+            const enabled = Boolean(document.getElementById('adminLocketPairEnabled')?.checked);
+            const valOf = (id, defVal) => {
+                const raw = document.getElementById(id)?.value;
+                const num = Number(raw);
+                return (!Number.isNaN(num) && raw !== '' && num >= 0) ? Math.round(num) : defVal;
+            };
+            return {
+                enabled,
+                prices: {
+                    '6m': valOf('adminLocketPair6m', 80000),
+                    '1y': valOf('adminLocketPair1y', 135000),
+                    'ltm': valOf('adminLocketPairLtm', 340000),
+                },
+            };
+        }
+
+        function updateLocketPairPreviewHints() {
+            const lkPlans = cachedAdminProducts?.locket?.plans || {};
+            const enabled = Boolean(document.getElementById('adminLocketPairEnabled')?.checked);
+            const pairs = [
+                { pk: '6m',  inpId: 'adminLocketPair6m',  hintId: 'adminLocketPairHint_6m',  defLk: 40000,  defPair: 80000 },
+                { pk: '1y',  inpId: 'adminLocketPair1y',  hintId: 'adminLocketPairHint_1y',  defLk: 60000,  defPair: 135000 },
+                { pk: 'ltm', inpId: 'adminLocketPairLtm', hintId: 'adminLocketPairHint_ltm', defLk: 160000, defPair: 340000 },
+            ];
+            pairs.forEach(item => {
+                const hintEl = document.getElementById(item.hintId);
+                if (!hintEl) return;
+                if (!enabled) {
+                    hintEl.textContent = 'Đang TẮT — dùng bảng giá mua lẻ 49k / 90k / 189k-199k';
+                    hintEl.className = 'text-[11px] text-rose-400 mt-1';
+                    return;
+                }
+                const lkPrice = Number(lkPlans[item.pk]?.price ?? item.defLk);
+                const pairTotal = Number(document.getElementById(item.inpId)?.value ?? item.defPair);
+                const addonEach = Math.max(0, pairTotal - lkPrice);
+                hintEl.textContent = `Locket ${formatVND(lkPrice)} + mỗi app còn: ${formatVND(addonEach)}`;
+                hintEl.className = 'text-[11px] text-emerald-400 font-semibold mt-1';
+            });
+        }
+
+        async function saveAdminLocketPairPrices() {
+            const btn = document.getElementById('btnSaveLocketPairPrices');
+            const payload = readLocketPairFormPayload();
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/update_locket_pair_prices', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu giá cặp Locket + App');
+                if (data.products) cachedAdminProducts = data.products;
+                if (data.locket_pair_bundle_prices) applyLocketPairConfigToUI(data.locket_pair_bundle_prices);
+                showAdminToast('✅ Đã lưu bảng giá ưu đãi cặp Locket + App!');
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Giá Cặp Locket + App'; }
             }
         }
 
@@ -5078,11 +5206,13 @@
             }
 
             try {
+                const pairPayload = readLocketPairFormPayload();
                 const res = await fetch('/api/admin/update_all_prices', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        prices: pricesMap
+                        prices: pricesMap,
+                        locket_pair_bundle_prices: pairPayload
                     })
                 });
                 const data = await res.json();
@@ -5091,6 +5221,9 @@
                     if (data.products) {
                         cachedAdminProducts = data.products;
                         renderAdminPrices(cachedAdminProducts);
+                    }
+                    if (data.locket_pair_bundle_prices) {
+                        applyLocketPairConfigToUI(data.locket_pair_bundle_prices);
                     }
                 } else {
                     alert('Lỗi: ' + (data.error || 'Không thể lưu bảng giá'));

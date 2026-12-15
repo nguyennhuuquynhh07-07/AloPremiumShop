@@ -970,7 +970,7 @@ def get_all_admin_pricing() -> dict:
             "emoji": bdata.get("emoji", "✨"),
             "service": b_prod_key,
             "product_enabled": is_b_on,
-            "description": f"Bảng giá {bdata.get('name', bid)} (3 hạn 6 Tháng / 1 Năm / Vĩnh Viễn — dùng chung cho gói 3 Ngày Locket và Mua Thêm App Đi Kèm).",
+            "description": f"Giá mua lẻ {bdata.get('name', bid)} (mục 3 Ngày & Mua thêm app sau). Khi mua KÈM Locket cùng hạn áp dụng mục 'Giá Ưu Đãi Mua Kèm Locket' ở trên.",
             "plans": b_plans_copy,
         }
     filter_packs = getattr(config, "FILTER_TOPUP_PACKS", {})
@@ -1402,6 +1402,49 @@ def get_addon_combo_config() -> dict:
     }
 
 
+def get_locket_pair_bundle_config() -> dict:
+    """Lấy bảng tổng giá ưu đãi 1 cặp Locket + 1 App cùng thời hạn (Meitu / Wink / YouTube): 6m/1y/ltm."""
+    import config
+    defaults = dict(getattr(config, "DEFAULT_LOCKET_PAIR_BUNDLE_PRICES", {"6m": 80000, "1y": 135000, "ltm": 340000}))
+    cfg = get_system_settings().get("locket_pair_bundle_prices")
+    if isinstance(cfg, dict):
+        enabled = bool(cfg.get("enabled", True))
+        raw_prices = cfg.get("prices") if isinstance(cfg.get("prices"), dict) else {}
+    else:
+        enabled = True
+        raw_prices = {}
+    prices_out: dict[str, int] = {}
+    for pk in ("6m", "1y", "ltm"):
+        raw_val = raw_prices.get(pk, defaults.get(pk, 0))
+        try:
+            prices_out[pk] = max(0, int(raw_val))
+        except (ValueError, TypeError):
+            prices_out[pk] = max(0, int(defaults.get(pk, 0)))
+    return {
+        "enabled": enabled,
+        "prices": prices_out,
+    }
+
+
+def save_locket_pair_bundle_config(enabled: bool, prices: dict | None = None) -> dict:
+    """Lưu cấu hình giá ưu đãi mua kèm Locket + App cùng thời hạn vào settings.json."""
+    cur = get_locket_pair_bundle_config()
+    merged = dict(cur["prices"])
+    if isinstance(prices, dict):
+        for pk in ("6m", "1y", "ltm"):
+            if pk in prices and prices[pk] is not None and str(prices[pk]).strip() != "":
+                try:
+                    merged[pk] = max(0, int(prices[pk]))
+                except (ValueError, TypeError):
+                    pass
+    payload = {
+        "enabled": bool(enabled),
+        "prices": merged,
+    }
+    update_system_settings({"locket_pair_bundle_prices": payload})
+    return get_locket_pair_bundle_config()
+
+
 def update_system_settings(updates: dict) -> dict:
     if not isinstance(updates, dict):
         return get_system_settings()
@@ -1560,6 +1603,20 @@ def update_system_settings(updates: dict) -> dict:
                 except (ValueError, TypeError):
                     pass
             cfg["addon_combo_discount"] = cur_ac
+
+        if "locket_pair_bundle_prices" in updates and isinstance(updates["locket_pair_bundle_prices"], dict):
+            lp = updates["locket_pair_bundle_prices"]
+            cur_lp = get_locket_pair_bundle_config()
+            if "enabled" in lp:
+                cur_lp["enabled"] = bool(lp["enabled"])
+            raw_lp_prices = lp.get("prices") if isinstance(lp.get("prices"), dict) else {}
+            for pk in ("6m", "1y", "ltm"):
+                if pk in raw_lp_prices and raw_lp_prices[pk] is not None and str(raw_lp_prices[pk]).strip() != "":
+                    try:
+                        cur_lp["prices"][pk] = max(0, min(50_000_000, int(raw_lp_prices[pk])))
+                    except (ValueError, TypeError):
+                        pass
+            cfg["locket_pair_bundle_prices"] = cur_lp
 
         if "bot_auto_replies" in updates and isinstance(updates["bot_auto_replies"], dict):
             ar = dict(cfg.get("bot_auto_replies") or {})

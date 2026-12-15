@@ -846,6 +846,8 @@ def _extract_addon_bundle(
                 addon_plans=allowed_plans,
                 default_plan=str(plan or "6m"),
                 use_bundle_tiers=True,
+                pair_cfg=db.get_locket_pair_bundle_config(),
+                apply_combo_discount=False,
             )
             res["has_apps_addon"] = bool(res["apps"])
             return res
@@ -2111,6 +2113,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     ]
                 ),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "locket_pair_bundle_prices": db.get_locket_pair_bundle_config(),
                 "locket_bundles": {
                     bid: {
                         "id": bdata["id"],
@@ -3167,6 +3170,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "products": db.get_all_admin_pricing(),
                 "custom_prices": db.get_custom_prices(),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "locket_pair_bundle_prices": db.get_locket_pair_bundle_config(),
                 "disabled_products": sys_cfg.get("disabled_products", []),
                 "banner": db.get_banner_config(),
                 "free_enabled": db.is_free_tier_enabled(),
@@ -3673,11 +3677,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             db.update_all_prices(prices)
+            pair_body = body.get("locket_pair_bundle_prices")
+            if isinstance(pair_body, dict):
+                db.save_locket_pair_bundle_config(
+                    enabled=bool(pair_body.get("enabled", True)),
+                    prices=pair_body.get("prices") if isinstance(pair_body.get("prices"), dict) else pair_body,
+                )
             self._audit_admin("update_all_prices", "prices", "all_products", {"keys": list(prices.keys())})
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã lưu toàn bộ bảng giá mới thành công!",
-                "products": db.get_all_admin_pricing()
+                "products": db.get_all_admin_pricing(),
+                "locket_pair_bundle_prices": db.get_locket_pair_bundle_config(),
             })
             return
 
@@ -3768,6 +3779,33 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # API Admin: Cấu hình Bảng Giá Ưu Đãi Cặp Locket + App (Meitu / Wink / YouTube cùng hạn)
+        if path == "/api/admin/update_locket_pair_prices":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            enabled_v = bool(body.get("enabled", True))
+            raw_p = body.get("prices") if isinstance(body.get("prices"), dict) else body
+            parsed_prices = {}
+            for pk in ("6m", "1y", "ltm"):
+                if pk in raw_p and raw_p[pk] is not None and str(raw_p[pk]).strip() != "":
+                    try:
+                        val_i = int(raw_p[pk])
+                        if val_i < 0:
+                            raise ValueError()
+                        parsed_prices[pk] = val_i
+                    except (ValueError, TypeError):
+                        self._send_json(400, {"ok": False, "error": f"Giá gói {pk} không hợp lệ"})
+                        return
+            saved_pair = db.save_locket_pair_bundle_config(enabled_v, parsed_prices)
+            self._audit_admin("update_locket_pair_prices", "prices", "locket_pair_bundle_prices", saved_pair)
+            self._send_json(200, {
+                "ok": True,
+                "locket_pair_bundle_prices": saved_pair,
+                "products": db.get_all_admin_pricing(),
+                "message": "Đã lưu bảng giá ưu đãi mua kèm Locket + App cùng thời hạn!",
+            })
+            return
+
         # API Admin: Thêm mới / Sửa / Xóa App đi kèm động (ví dụ appId mới từ CTV V2)
         if path == "/api/admin/addon_catalog":
             if not self._require_permission("prices", params=params, body=body, require_csrf=True):
@@ -3808,11 +3846,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not self._require_permission("prices", params=params, body=body, require_csrf=True):
                 return
             db.reset_default_prices()
+            saved_pair = db.save_locket_pair_bundle_config(True, getattr(config, "DEFAULT_LOCKET_PAIR_BUNDLE_PRICES", {"6m": 80000, "1y": 135000, "ltm": 340000}))
             self._audit_admin("reset_default_prices", "prices", "all_products")
             self._send_json(200, {
                 "ok": True,
                 "message": "Đã khôi phục bảng giá về mặc định thành công!",
-                "products": db.get_all_admin_pricing()
+                "products": db.get_all_admin_pricing(),
+                "locket_pair_bundle_prices": saved_pair,
             })
             return
 

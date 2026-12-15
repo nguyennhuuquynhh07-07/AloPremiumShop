@@ -233,6 +233,12 @@ def _copy_default_locket_bundles() -> dict:
 
 LOCKET_BUNDLE_PLANS = _copy_default_locket_bundles()
 
+DEFAULT_LOCKET_PAIR_BUNDLE_PRICES = {
+    "6m": 80000,   # Locket 6m (40k) + 1 app 6m (40k) = 80k
+    "1y": 135000,  # Locket 1y (60k) + 1 app 1y (75k) = 135k
+    "ltm": 340000, # Locket VV (160k) + 1 app VV (180k) = 340k
+}
+
 VIP_INFO_PACKAGES = (
     {
         "id": "meitu",
@@ -452,6 +458,44 @@ def resolve_bundle_discount_percent(num_apps: int, combo_cfg: dict | None = None
         return base_pct
 
 
+def get_locket_pair_addon_price(
+    app_id: str,
+    addon_plan_key: str,
+    locket_plan_key: str,
+    pair_cfg: dict | None = None,
+    locket_base_price: int | None = None,
+) -> int | None:
+    """
+    Tính giá cộng thêm của 1 app (Meitu / Wink / YouTube) khi mua KÈM Locket CÙNG thời hạn:
+    add_on = max(0, pair_total[plan] - locket_base_price[plan]).
+    Trả về None nếu không áp dụng (khác thời hạn, ngoài 3 app bundle, hoặc đang tắt).
+    """
+    aid = str(app_id or "").strip().lower()
+    ap_k = str(addon_plan_key or "").strip().lower()
+    lk_k = str(locket_plan_key or "").strip().lower()
+    if aid not in LOCKET_BUNDLE_PLANS:
+        return None
+    if not ap_k or not lk_k or lk_k == "test" or ap_k != lk_k:
+        return None
+    cfg = pair_cfg if isinstance(pair_cfg, dict) else {}
+    if cfg.get("enabled") is False:
+        return None
+    prices_map = cfg.get("prices") if isinstance(cfg.get("prices"), dict) else DEFAULT_LOCKET_PAIR_BUNDLE_PRICES
+    raw_pair = prices_map.get(lk_k) if lk_k in prices_map else DEFAULT_LOCKET_PAIR_BUNDLE_PRICES.get(lk_k)
+    if raw_pair is None:
+        return None
+    try:
+        pair_total = max(0, int(raw_pair))
+    except (ValueError, TypeError):
+        return None
+    if locket_base_price is None:
+        locket_plans = (PRODUCTS.get("locket") or {}).get("plans") or {}
+        if lk_k not in locket_plans:
+            return None
+        locket_base_price = max(0, int(locket_plans[lk_k].get("price") or 0))
+    return max(0, pair_total - max(0, int(locket_base_price)))
+
+
 def calc_addon_bundle_pricing(
     addon_ids: list[str] | tuple[str, ...],
     product: str = "locket",
@@ -462,10 +506,13 @@ def calc_addon_bundle_pricing(
     addon_plans: dict | None = None,
     default_plan: str = "6m",
     use_bundle_tiers: bool | None = None,
+    pair_cfg: dict | None = None,
+    apply_combo_discount: bool | None = None,
 ) -> dict:
-    """Tính giá gốc, giảm giá gộp 2 app (8%) / 3 app (12%) và giá cuối cùng cho danh sách app đi kèm."""
+    """Tính giá gốc, giảm giá gộp combo (nếu áp dụng) và giá cuối cùng cho danh sách app đi kèm."""
     prod_low = str(product or "").strip().lower()
     use_tiers = bool(use_bundle_tiers) if use_bundle_tiers is not None else (prod_low == "apps_upgrade")
+    apply_locket_pair = (prod_low == "locket") and use_tiers
     norm_plans: dict[str, str] = {}
     item_prices: dict[str, int] = {}
     if use_tiers:
@@ -477,6 +524,8 @@ def calc_addon_bundle_pricing(
             product=prod_low or "locket",
             plan=plan,
             package_code=package_code,
+            pair_cfg=pair_cfg,
+            apply_locket_pair_pricing=apply_locket_pair,
         )
         raw_price = sum(int(item_prices.get(aid, 0)) for aid in norm)
     else:
@@ -494,7 +543,8 @@ def calc_addon_bundle_pricing(
         min_apps = max(2, int(cfg.get("min_apps", 2) or 2))
     except (ValueError, TypeError):
         min_apps = 2
-    pct = resolve_bundle_discount_percent(len(norm), cfg)
+    use_combo_disc = bool(apply_combo_discount) if apply_combo_discount is not None else (not apply_locket_pair)
+    pct = resolve_bundle_discount_percent(len(norm), cfg) if use_combo_disc else 0
 
     discount_amount = 0
     if pct > 0 and raw_price > 0 and len(norm) >= min_apps:
@@ -572,6 +622,8 @@ def resolve_upgrade_addon_selection(
     product: str = "apps_upgrade",
     plan: str = "",
     package_code: str = "",
+    pair_cfg: dict | None = None,
+    apply_locket_pair_pricing: bool = False,
 ) -> tuple[list[str], dict[str, str], dict[str, int]]:
     """Chuẩn hóa danh sách app & mức thời hạn (6m/1y/ltm) + giá từng app cho đơn gộp đa thời hạn."""
     plans_req: dict[str, str] = {}
@@ -615,7 +667,17 @@ def resolve_upgrade_addon_selection(
             if picked_pk not in app_plans:
                 picked_pk = "6m" if "6m" in app_plans else next(iter(app_plans))
             resolved_plans[aid] = picked_pk
-            resolved_prices[aid] = int(app_plans[picked_pk]["price"])
+            picked_price = int(app_plans[picked_pk]["price"])
+            if apply_locket_pair_pricing:
+                pair_addon_price = get_locket_pair_addon_price(
+                    aid,
+                    picked_pk,
+                    plan or default_plan,
+                    pair_cfg=pair_cfg,
+                )
+                if pair_addon_price is not None:
+                    picked_price = pair_addon_price
+            resolved_prices[aid] = picked_price
         else:
             resolved_prices[aid] = int((APPS_ADDON_MAP.get(aid) or {}).get("price", 0) or 0)
     return ordered_ids, resolved_plans, resolved_prices
