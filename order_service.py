@@ -737,6 +737,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             if sp_tok:
                 combo_update["dns_v2_token_spotify"] = sp_tok
             total_coin = 0
+            combo_coin_logs = []
             for sub_res, sub_key in ((lk_res, "locket"), (sp_res, "spotify")):
                 if not isinstance(sub_res, dict):
                     continue
@@ -751,14 +752,40 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     combo_update["locket_uid"] = u_uid_val
                 if sub_key == "spotify" and u_uid_val:
                     combo_update["spotify_uid"] = u_uid_val
+                raw_sub_coin = o_obj.get("priceCoin")
+                if raw_sub_coin is None and pkg_map.get(sub_key):
+                    try:
+                        p_map_cached = await asyncio.to_thread(api.get_package_map)
+                        raw_sub_coin = (p_map_cached.get(str(pkg_map.get(sub_key) or "").strip().upper()) or {}).get("priceCoin")
+                    except Exception:
+                        raw_sub_coin = None
                 try:
-                    total_coin += float(o_obj.get("priceCoin") or 0)
+                    sub_coin_num = float(raw_sub_coin or 0)
+                    total_coin += sub_coin_num
                 except (TypeError, ValueError):
-                    pass
+                    sub_coin_num = 0.0
+                combo_coin_logs.append({
+                    "action": "deduct" if sub_coin_num > 0 else "free",
+                    "coin_delta": -sub_coin_num if sub_coin_num > 0 else 0,
+                    "service": sub_key,
+                    "package_code": str(o_obj.get("packageCode") or pkg_map.get(sub_key) or "").strip().upper(),
+                    "package_name": str((plnv or {}).get("label") or "").strip(),
+                    "uid": u_uid_val,
+                    "username": str(u_obj.get("username") or (target_account if sub_key == "locket" else sp_target_ok) or order.get("username") or "").strip(),
+                    "order_id": order_id,
+                    "source": "shop_order",
+                    "note": f"Đơn Combo {order_id} ({sub_key})",
+                    "tx_id": f"order:{order_id}:{sub_key}",
+                })
             if total_coin > 0:
                 combo_update["ctv_cost_coin"] = total_coin
 
             db.update_order(order_id, **combo_update)
+            for _cl in combo_coin_logs:
+                try:
+                    db.record_coin_tx(**_cl)
+                except Exception as e_coin_log:
+                    logger.warning("Combo record_coin_tx skipped (%s): %s", order_id, e_coin_log)
             lk_target_uid = combo_update.get("locket_uid") or str(order.get("locket_uid") or "").strip()
             lk_target_tok = lk_tok or final_v2_tok
             apps_sync_res = await _sync_uid_apps_for_order(
@@ -828,22 +855,57 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             }
             if v2_tok:
                 single_update["dns_v2_token"] = v2_tok
+            single_coin_val = None
+            single_uid_val = ""
+            single_u_obj = {}
+            single_o_obj = {}
             if isinstance(result, dict):
                 res_data = result.get("data") if isinstance(result.get("data"), dict) else result
                 u_obj = res_data.get("uid") if isinstance(res_data.get("uid"), dict) else {}
                 o_obj = res_data.get("order") if isinstance(res_data.get("order"), dict) else {}
+                single_u_obj = u_obj
+                single_o_obj = o_obj
                 exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
                 if exp_val:
                     single_update["expires_at"] = exp_val
                 uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
+                single_uid_val = uid_val
                 if uid_val:
                     single_update["upstream_uid"] = uid_val
                     if product_key == "locket" and not order.get("locket_uid"):
                         single_update["locket_uid"] = uid_val
-                if o_obj.get("priceCoin") is not None:
-                    single_update["ctv_cost_coin"] = o_obj.get("priceCoin")
+                single_coin_val = o_obj.get("priceCoin")
+                if single_coin_val is None and pkg_code:
+                    try:
+                        p_map_cached = await asyncio.to_thread(api.get_package_map)
+                        single_coin_val = (p_map_cached.get(pkg_code) or {}).get("priceCoin")
+                    except Exception:
+                        single_coin_val = None
+                if single_coin_val is not None:
+                    single_update["ctv_cost_coin"] = single_coin_val
 
             db.update_order(order_id, **single_update)
+            try:
+                _s_coin = float(single_coin_val or 0)
+            except (TypeError, ValueError):
+                _s_coin = 0.0
+            try:
+                db.record_coin_tx(
+                    action="deduct" if _s_coin > 0 else "free",
+                    coin_delta=-_s_coin if _s_coin > 0 else 0,
+                    service=str(pv.get("service") or product_key or "locket").strip().lower(),
+                    package_code=str(single_o_obj.get("packageCode") or pkg_code or "").strip().upper(),
+                    package_name=str((plnv or {}).get("label") or "").strip(),
+                    uid=single_uid_val,
+                    username=str(single_u_obj.get("username") or target_account or order.get("username") or "").strip(),
+                    order_id=order_id,
+                    source="shop_order",
+                    note=f"Đơn Web/Bot {order_id} ({str(order.get('source') or 'Shop').strip()})",
+                    tx_id=f"order:{order_id}:{str(pv.get('service') or product_key)}",
+                    extra_apps=list(order.get("apps_addon_apps") or []),
+                )
+            except Exception as e_coin_log:
+                logger.warning("Single record_coin_tx skipped (%s): %s", order_id, e_coin_log)
             if pv.get("service") in ("locket", "spotify"):
                 sync_uid = single_update.get("locket_uid") or single_update.get("upstream_uid") or ""
                 apps_sync_res = await _sync_uid_apps_for_order(
@@ -2941,3 +3003,382 @@ def import_upstream_package(
     saved = db.upsert_imported_package(code_clean, entry)
     sync_all_upstream_features(force=False, include_orders=False)
     return saved
+
+
+def _coin_parse_ts_ms(ts_val) -> int:
+    if not ts_val:
+        return 0
+    s = str(ts_val).strip()
+    if not s:
+        return 0
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=7)))
+        return int(dt.timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def _coin_round(val) -> float | int:
+    try:
+        num = round(float(val or 0), 2)
+    except (TypeError, ValueError):
+        return 0
+    return int(num) if num == int(num) else num
+
+
+def build_ctv_coin_history(force_refresh: bool = False, limit: int = 500) -> dict:
+    """
+    Tổng hợp lịch sử biến động Coin trên Web Chính (locket.2707226.xyz):
+    - Sổ cái coin_history.json (trừ khi kích hoạt, hoàn <=60p, tặng 0đ, đối soát số dư web chính)
+    - Đơn hàng lịch sử đã kích hoạt từ orders.json (nếu chưa có trong sổ cái)
+    - Danh sách UID thực tế trên /api/uid/list (kích hoạt trực tiếp trên web chính)
+    Loại bỏ trùng lặp sạch sẽ và tính tổng Coin trừ/hoàn theo giờ Việt Nam (UTC+7).
+    """
+    account: dict = {}
+    uid_items: list = []
+    pkg_map: dict = {}
+    upstream_error = ""
+
+    try:
+        account = api.get_account_info(force_refresh=bool(force_refresh)) or {}
+    except Exception as e_acc:
+        upstream_error = str(e_acc)
+        logger.warning("build_ctv_coin_history get_account_info skipped: %s", e_acc)
+
+    try:
+        uid_items = api.get_activated_uids(force_refresh=bool(force_refresh)) or []
+    except Exception as e_uids:
+        if not upstream_error:
+            upstream_error = str(e_uids)
+        logger.warning("build_ctv_coin_history get_activated_uids skipped: %s", e_uids)
+
+    try:
+        pkg_map = api.get_package_map(force_refresh=bool(force_refresh)) or {}
+    except Exception:
+        pkg_map = {}
+
+    cur_balance = None
+    if isinstance(account, dict) and account:
+        raw_bal = account.get("balanceCoin") if account.get("balanceCoin") is not None else account.get("coinBalance")
+        if raw_bal is not None:
+            cur_balance = _coin_round(raw_bal)
+    total_deposited_vnd = account.get("totalDepositedVnd") if isinstance(account, dict) else None
+
+    ledger = db.get_coin_history()
+    ledger_events = [dict(ev) for ev in (ledger.get("events") or []) if isinstance(ev, dict)]
+    prev_snapshot_at = str(ledger.get("last_snapshot_at") or "").strip()
+    prev_snapshot_ms = _coin_parse_ts_ms(prev_snapshot_at)
+    prev_sigs = set(str(s) for s in (ledger.get("reconciled_uid_sigs") or []) if s)
+
+    seen_order_ids: set[str] = set()
+    unified_rows: list[dict] = []
+
+    def _normalize_row(raw: dict) -> dict:
+        act = str(raw.get("action") or "deduct").strip().lower()
+        delta = _coin_round(raw.get("coin_delta") or 0)
+        ts_str = str(raw.get("created_at") or "").strip()
+        ts_ms = _coin_parse_ts_ms(ts_str)
+        return {
+            "id": str(raw.get("id") or "").strip(),
+            "action": act,
+            "coin_delta": delta,
+            "coin_amount": _coin_round(abs(delta)),
+            "service": str(raw.get("service") or "locket").strip().lower(),
+            "package_code": str(raw.get("package_code") or "").strip().upper(),
+            "package_name": str(raw.get("package_name") or "").strip(),
+            "uid": str(raw.get("uid") or "").strip(),
+            "username": str(raw.get("username") or "").strip(),
+            "display_name": str(raw.get("display_name") or "").strip(),
+            "avatar_url": str(raw.get("avatar_url") or "").strip(),
+            "order_id": str(raw.get("order_id") or "").strip(),
+            "source": str(raw.get("source") or "system").strip(),
+            "note": str(raw.get("note") or "").strip(),
+            "created_at": ts_str,
+            "expires_at": str(raw.get("expires_at") or "").strip(),
+            "upstream_status": str(raw.get("upstream_status") or "").strip(),
+            "extra_apps": list(raw.get("extra_apps") or []),
+            "ts_ms": ts_ms,
+        }
+
+    # 1. Nạp sự kiện từ sổ cái persistent
+    for ev in ledger_events:
+        row = _normalize_row(ev)
+        if row["order_id"]:
+            seen_order_ids.add(row["order_id"])
+        unified_rows.append(row)
+
+    # 2. Bổ sung đơn hàng Shop đã hoàn thành trước khi có coin_history.json (trừ đơn ctv_sync)
+    all_orders = db.get_orders()
+    for oid, ord_obj in (all_orders or {}).items():
+        if not isinstance(ord_obj, dict):
+            continue
+        if ord_obj.get("status") != "done":
+            continue
+        oid_str = str(oid or ord_obj.get("order_id") or "").strip()
+        if not oid_str or oid_str in seen_order_ids:
+            continue
+        if oid_str.startswith("CTV_") or str(ord_obj.get("source") or "").strip() == "upstream_sync":
+            continue
+
+        prod = str(ord_obj.get("product") or "").strip().lower()
+        if prod in ("apps_upgrade", "filter_topup", "caption_pack", "studio_caption"):
+            continue
+
+        raw_coin = ord_obj.get("ctv_cost_coin")
+        plan_k = str(ord_obj.get("plan") or "").strip().lower()
+        pv = config.PRODUCTS.get(prod, {}) if isinstance(config.PRODUCTS, dict) else {}
+        plnv = (pv.get("plans") or {}).get(plan_k, {}) if isinstance(pv, dict) else {}
+        pkg_code = str(ord_obj.get("upstream_package_code") or plnv.get("packageCode") or "").strip().upper()
+
+        if raw_coin is None and plan_k == "test":
+            raw_coin = 0
+        if raw_coin is None and pkg_code and pkg_code in pkg_map:
+            raw_coin = pkg_map[pkg_code].get("priceCoin")
+        if raw_coin is None and prod in ("locket", "spotify", "combo", "locket_spotify"):
+            if prod in ("combo", "locket_spotify") and isinstance(plnv.get("packages"), dict):
+                combo_sum = 0.0
+                found_any = False
+                for sub_k, sub_code in plnv["packages"].items():
+                    sub_meta = pkg_map.get(str(sub_code or "").strip().upper())
+                    if sub_meta and sub_meta.get("priceCoin") is not None:
+                        combo_sum += float(sub_meta["priceCoin"])
+                        found_any = True
+                    else:
+                        _, sub_fallback = _resolve_synced_plan_pricing(sub_k, plan_k, None)
+                        if sub_fallback is not None:
+                            combo_sum += float(sub_fallback)
+                            found_any = True
+                if found_any:
+                    raw_coin = combo_sum
+            else:
+                _, fallback_coin = _resolve_synced_plan_pricing(prod, plan_k, None)
+                if fallback_coin is not None:
+                    raw_coin = fallback_coin
+
+        if raw_coin is None:
+            continue
+        coin_num = _coin_round(raw_coin)
+        ts_str = str(ord_obj.get("done_at") or ord_obj.get("updated_at") or ord_obj.get("created_at") or "").strip()
+        uid_val = str(ord_obj.get("upstream_uid") or ord_obj.get("locket_uid") or ord_obj.get("spotify_uid") or "").strip()
+        target_user = str(
+            ord_obj.get("locket_username")
+            or ord_obj.get("account_target")
+            or ord_obj.get("uid")
+            or ord_obj.get("username")
+            or ""
+        ).strip().lstrip("@")
+        seen_order_ids.add(oid_str)
+        unified_rows.append(_normalize_row({
+            "id": f"order_hist:{oid_str}",
+            "action": "deduct" if coin_num > 0 else "free",
+            "coin_delta": -coin_num if coin_num > 0 else 0,
+            "service": "combo" if prod in ("combo", "locket_spotify") else prod,
+            "package_code": pkg_code or str(plan_k).upper(),
+            "package_name": str(ord_obj.get("plan_label") or plnv.get("label") or "").strip(),
+            "uid": uid_val,
+            "username": target_user,
+            "display_name": str(ord_obj.get("display_name") or "").strip(),
+            "order_id": oid_str,
+            "source": "shop_order",
+            "note": f"Đơn Shop {oid_str} ({ord_obj.get('source') or 'Web/Bot'})",
+            "created_at": ts_str,
+            "expires_at": str(ord_obj.get("expires_at") or "").strip(),
+            "extra_apps": list(ord_obj.get("apps_addon_apps") or []),
+        }))
+
+    # Tạo chỉ mục nhanh các giao dịch deduct/free hiện có để không trùng với /api/uid/list
+    existing_deduct_rows = [
+        r for r in unified_rows
+        if r.get("action") in ("deduct", "free") and r.get("source") != "upstream_uid"
+    ]
+
+    # 3. Hợp nhất danh sách UID trực tiếp từ web chính (/api/uid/list)
+    seen_uid_sigs: list[str] = []
+    unlogged_upstream_coin = 0.0
+
+    for item in uid_items:
+        if not isinstance(item, dict):
+            continue
+        uid_str = str(item.get("uidString") or item.get("uid") or item.get("id") or "").strip()
+        uname = str(item.get("username") or "").strip()
+        dname = str(item.get("displayName") or "").strip()
+        avatar = str(item.get("avatarUrl") or "").strip()
+        svc = str(item.get("service") or "locket").strip().lower()
+        status_str = str(item.get("status") or "").strip().upper()
+        pkg = item.get("package") if isinstance(item.get("package"), dict) else {}
+        pkg_code = str(pkg.get("code") or "").strip().upper()
+        pkg_name = str(pkg.get("name") or "").strip()
+        pkg_id = str(pkg.get("id") or "").strip()
+        dur_days = pkg.get("durationDays")
+        raw_created = str(item.get("createdAt") or "").strip()
+        raw_expires = str(item.get("expiresAt") or "").strip()
+
+        raw_coin = pkg.get("priceCoin")
+        if raw_coin is None and pkg_code and pkg_code in pkg_map:
+            raw_coin = pkg_map[pkg_code].get("priceCoin")
+        if raw_coin is None and pkg_id and pkg_id in pkg_map:
+            raw_coin = pkg_map[pkg_id].get("priceCoin")
+        if raw_coin is None and (pkg_code or pkg_name):
+            inferred_pk = _infer_plan_key_from_pkg(pkg_code, pkg_name)
+            _, fallback_c = _resolve_synced_plan_pricing(svc, inferred_pk, pkg)
+            raw_coin = fallback_c
+
+        unknown_pkg_note = ""
+        if raw_coin is None:
+            coin_num = 0
+            unknown_pkg_note = "Gói chưa gắn priceCoin trên Web Chính"
+        else:
+            coin_num = _coin_round(raw_coin)
+
+        done_iso = _resolve_synced_done_at(raw_created, raw_expires, dur_days)
+        done_ms = _coin_parse_ts_ms(done_iso)
+        sig = f"{uid_str}|{pkg_code or 'NONE'}|{raw_expires or raw_created or done_iso}"
+        seen_uid_sigs.append(sig)
+
+        matched_row = None
+        for r in existing_deduct_rows:
+            same_uid = bool(uid_str and r.get("uid") and r["uid"] == uid_str)
+            same_user = bool(uname and r.get("username") and r["username"].lower() == uname.lower())
+            if not (same_uid or same_user):
+                continue
+            if r.get("service") not in (svc, "combo"):
+                continue
+            ts_diff = abs((r.get("ts_ms") or 0) - done_ms)
+            if ts_diff > 7_200_000:
+                continue
+            if r.get("service") == "combo" or abs((r.get("coin_amount") or 0) - coin_num) <= 0.01:
+                matched_row = r
+                break
+
+        if matched_row is not None:
+            if avatar and not matched_row.get("avatar_url"):
+                matched_row["avatar_url"] = avatar
+            if dname and not matched_row.get("display_name"):
+                matched_row["display_name"] = dname
+            if raw_expires and not matched_row.get("expires_at"):
+                matched_row["expires_at"] = raw_expires
+            if status_str and not matched_row.get("upstream_status"):
+                matched_row["upstream_status"] = status_str
+            continue
+
+        # Phát hiện UID mới xuất hiện trên web chính kể từ snapshot trước (chưa có trong sổ cái)
+        if prev_snapshot_ms > 0 and sig not in prev_sigs and done_ms > prev_snapshot_ms and coin_num > 0:
+            unlogged_upstream_coin += float(coin_num)
+
+        note_text = unknown_pkg_note or f"Kích hoạt trực tiếp trên Web Chính ({pkg_name or pkg_code or svc.upper()})"
+        unified_rows.append(_normalize_row({
+            "id": f"upstream:{sig}",
+            "action": "deduct" if coin_num > 0 else "free",
+            "coin_delta": -coin_num if coin_num > 0 else 0,
+            "service": svc,
+            "package_code": pkg_code or "WEB_CHU",
+            "package_name": pkg_name or pkg_code or "Gói Web Chính",
+            "uid": uid_str,
+            "username": uname,
+            "display_name": dname,
+            "avatar_url": avatar,
+            "order_id": "",
+            "source": "upstream_uid",
+            "note": note_text,
+            "created_at": done_iso,
+            "expires_at": raw_expires,
+            "upstream_status": status_str,
+        }))
+
+    # 4. Đối soát số dư Coin hiện tại trên Web Chính (phát hiện nạp coin / trừ trực tiếp không qua UID list)
+    if cur_balance is not None:
+        try:
+            existing_ids = {r["id"] for r in unified_rows if r.get("id")}
+            reconciled_state = db.reconcile_coin_balance_snapshot(
+                current_balance=cur_balance,
+                total_deposited_vnd=total_deposited_vnd,
+                unlogged_upstream_coin=unlogged_upstream_coin,
+                seen_uid_sigs=seen_uid_sigs,
+            )
+            for ev in (reconciled_state.get("events") or []):
+                if isinstance(ev, dict) and ev.get("id") and ev["id"] not in existing_ids:
+                    unified_rows.append(_normalize_row(ev))
+                    existing_ids.add(ev["id"])
+        except Exception as e_rec:
+            logger.warning("build_ctv_coin_history reconcile skipped: %s", e_rec)
+
+    unified_rows.sort(key=lambda r: (r.get("ts_ms") or 0, str(r.get("created_at") or "")), reverse=True)
+
+    # 5. Tính thống kê theo giờ Việt Nam (UTC+7)
+    vn_tz = timezone(timedelta(hours=7))
+    now_vn = datetime.now(vn_tz)
+    today_start_ms = int(now_vn.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    month_start_ms = int(now_vn.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+
+    total_deducted = 0.0
+    total_refunded = 0.0
+    total_topup = 0.0
+    today_deducted = 0.0
+    today_refunded = 0.0
+    today_tx_count = 0
+    month_deducted = 0.0
+    month_refunded = 0.0
+    month_tx_count = 0
+    free_count = 0
+
+    for r in unified_rows:
+        act = r.get("action")
+        delta = float(r.get("coin_delta") or 0)
+        amt = abs(delta)
+        ts_ms = r.get("ts_ms") or 0
+
+        if act in ("deduct", "web_direct_deduct"):
+            total_deducted += amt
+            if ts_ms >= today_start_ms:
+                today_deducted += amt
+                today_tx_count += 1
+            if ts_ms >= month_start_ms:
+                month_deducted += amt
+                month_tx_count += 1
+        elif act == "refund":
+            total_refunded += amt
+            if ts_ms >= today_start_ms:
+                today_refunded += amt
+                today_tx_count += 1
+            if ts_ms >= month_start_ms:
+                month_refunded += amt
+                month_tx_count += 1
+        elif act == "free":
+            free_count += 1
+            if ts_ms >= today_start_ms:
+                today_tx_count += 1
+            if ts_ms >= month_start_ms:
+                month_tx_count += 1
+        elif act in ("topup", "web_direct_credit"):
+            total_topup += amt
+
+    max_rows = max(1, min(2000, int(limit or 500)))
+    return {
+        "ok": True,
+        "upstream_error": upstream_error,
+        "account": {
+            "username": str(account.get("username") or "").strip(),
+            "balance_coin": cur_balance,
+            "total_deposited_vnd": total_deposited_vnd,
+        },
+        "summary": {
+            "balance_coin": cur_balance,
+            "total_deposited_vnd": total_deposited_vnd,
+            "total_deducted_coin": _coin_round(total_deducted),
+            "total_refunded_coin": _coin_round(total_refunded),
+            "total_topup_coin": _coin_round(total_topup),
+            "net_spent_coin": _coin_round(max(0.0, total_deducted - total_refunded)),
+            "today_deducted_coin": _coin_round(today_deducted),
+            "today_refunded_coin": _coin_round(today_refunded),
+            "today_tx_count": today_tx_count,
+            "month_deducted_coin": _coin_round(month_deducted),
+            "month_refunded_coin": _coin_round(month_refunded),
+            "month_tx_count": month_tx_count,
+            "free_tx_count": free_count,
+            "total_items": len(unified_rows),
+            "last_synced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
+        },
+        "items": unified_rows[:max_rows],
+    }

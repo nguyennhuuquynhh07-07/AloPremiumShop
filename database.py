@@ -7,7 +7,7 @@ import os
 import re
 import tempfile
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pg_sync
 
@@ -23,6 +23,7 @@ DB_BANNER = os.path.join(DATA_DIR, "banner.json")
 DB_SETTINGS = os.path.join(DATA_DIR, "settings.json")
 DB_UPSTREAM_SYNC = os.path.join(DATA_DIR, "upstream_sync.json")
 DB_IMPORTED_PACKAGES = os.path.join(DATA_DIR, "imported_packages.json")
+DB_COIN_HISTORY = os.path.join(DATA_DIR, "coin_history.json")
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -2094,6 +2095,196 @@ def delete_locket_showcase_item(item_id: str) -> tuple[bool, dict | None]:
                     except OSError:
                         pass
         return True, removed
+
+
+# ── LỊCH SỬ TRỪ / HOÀN COIN CTV (WEB CHÍNH) ──────────────────────────────────
+
+def _clean_coin_number(val) -> float | int:
+    try:
+        num = round(float(val or 0), 2)
+    except (TypeError, ValueError):
+        return 0
+    return int(num) if num == int(num) else num
+
+
+def get_coin_history() -> dict:
+    raw = _load(DB_COIN_HISTORY, {})
+    if not isinstance(raw, dict):
+        raw = {}
+    events = raw.get("events")
+    if not isinstance(events, list):
+        events = []
+    reconciled_sigs = raw.get("reconciled_uid_sigs")
+    if not isinstance(reconciled_sigs, list):
+        reconciled_sigs = []
+    return {
+        "events": events,
+        "last_balance": raw.get("last_balance"),
+        "last_deposited_vnd": raw.get("last_deposited_vnd"),
+        "last_snapshot_at": raw.get("last_snapshot_at"),
+        "reconciled_uid_sigs": reconciled_sigs,
+    }
+
+
+def _save_coin_history(state: dict) -> None:
+    _save(DB_COIN_HISTORY, state)
+
+
+def record_coin_tx(
+    action: str,
+    coin_delta: float,
+    service: str = "locket",
+    package_code: str = "",
+    package_name: str = "",
+    uid: str = "",
+    username: str = "",
+    order_id: str = "",
+    source: str = "system",
+    note: str = "",
+    tx_id: str = "",
+    created_at: str = "",
+    extra_apps: list = None,
+) -> dict:
+    """Ghi nhận một biến động Coin (trừ, hoàn, tặng 0đ, nạp) vào coin_history.json."""
+    act = str(action or "deduct").strip().lower()
+    delta = _clean_coin_number(coin_delta)
+    if act in ("deduct", "activate", "renew", "upgrade", "web_direct_deduct") and delta > 0:
+        delta = _clean_coin_number(-delta)
+    elif act in ("refund", "topup", "deposit", "web_direct_credit") and delta < 0:
+        delta = _clean_coin_number(abs(delta))
+    elif delta == 0 and act in ("deduct", "activate", "renew"):
+        act = "free"
+
+    now_iso = str(created_at or "").strip() or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    clean_uid = str(uid or "").strip()
+    clean_svc = str(service or "locket").strip().lower()
+    clean_pkg = str(package_code or "").strip().upper()
+    clean_oid = str(order_id or "").strip()
+    clean_tid = str(tx_id or "").strip()
+    if not clean_tid:
+        if clean_oid:
+            clean_tid = f"{act}:{clean_oid}:{clean_svc}:{clean_pkg}"
+        else:
+            clean_tid = f"{act}:{now_iso}:{clean_svc}:{clean_uid or username}"
+
+    entry = {
+        "id": clean_tid,
+        "action": act,
+        "coin_delta": delta,
+        "coin_amount": _clean_coin_number(abs(delta)),
+        "service": clean_svc,
+        "package_code": clean_pkg,
+        "package_name": str(package_name or "").strip(),
+        "uid": clean_uid,
+        "username": str(username or "").strip(),
+        "order_id": clean_oid,
+        "source": str(source or "system").strip(),
+        "note": str(note or "").strip(),
+        "created_at": now_iso,
+        "extra_apps": list(extra_apps) if isinstance(extra_apps, list) else [],
+    }
+
+    with _db_lock:
+        state = get_coin_history()
+        events = state["events"]
+        for existing in events:
+            if not isinstance(existing, dict):
+                continue
+            if existing.get("id") == clean_tid:
+                return existing
+        events.insert(0, entry)
+        events.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+        if len(events) > 2000:
+            events = events[:2000]
+        state["events"] = events
+        _save_coin_history(state)
+    return entry
+
+
+def reconcile_coin_balance_snapshot(
+    current_balance,
+    total_deposited_vnd=None,
+    unlogged_upstream_coin: float = 0,
+    seen_uid_sigs: list = None,
+) -> dict:
+    """Đối soát số dư Coin hiện tại trên web chính với các biến động đã ghi nhận."""
+    if current_balance is None:
+        return get_coin_history()
+    cur_bal = _clean_coin_number(current_balance)
+    cur_dep = None
+    if total_deposited_vnd is not None:
+        try:
+            cur_dep = int(round(float(total_deposited_vnd)))
+        except (TypeError, ValueError):
+            cur_dep = None
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    with _db_lock:
+        state = get_coin_history()
+        prev_bal = state.get("last_balance")
+        prev_at = str(state.get("last_snapshot_at") or "").strip()
+        prev_dep = state.get("last_deposited_vnd")
+
+        merged_sigs = list(dict.fromkeys([str(s) for s in (state.get("reconciled_uid_sigs") or []) if s]))
+        if isinstance(seen_uid_sigs, list):
+            for sig in seen_uid_sigs:
+                s_val = str(sig or "").strip()
+                if s_val and s_val not in merged_sigs:
+                    merged_sigs.append(s_val)
+        if len(merged_sigs) > 3000:
+            merged_sigs = merged_sigs[-3000:]
+
+        if prev_bal is not None and prev_at:
+            ledger_delta = 0.0
+            for ev in state["events"]:
+                if not isinstance(ev, dict):
+                    continue
+                if ev.get("source") == "snapshot_reconcile":
+                    continue
+                if str(ev.get("created_at") or "") > prev_at:
+                    ledger_delta += float(ev.get("coin_delta") or 0)
+
+            expected = _clean_coin_number(float(prev_bal) + ledger_delta - float(unlogged_upstream_coin or 0))
+            residual = _clean_coin_number(cur_bal - expected)
+            if abs(residual) >= 0.01:
+                if residual < 0:
+                    act = "web_direct_deduct"
+                    note = f"Biến động trừ trực tiếp trên web chính (trước {prev_bal} → sau {cur_bal} Coin)"
+                else:
+                    dep_increased = (cur_dep is not None and prev_dep is not None and cur_dep > prev_dep)
+                    act = "topup" if dep_increased else "web_direct_credit"
+                    if dep_increased:
+                        note = f"Nạp thêm +{cur_dep - prev_dep:,}đ trên web chính (Tổng nạp: {cur_dep:,}đ)"
+                    else:
+                        note = f"Cộng / hoàn Coin trực tiếp trên web chính (trước {prev_bal} → sau {cur_bal} Coin)"
+
+                events = state["events"]
+                events.insert(0, {
+                    "id": f"reconcile:{now_iso}:{cur_bal}",
+                    "action": act,
+                    "coin_delta": residual,
+                    "coin_amount": _clean_coin_number(abs(residual)),
+                    "service": "ctv_wallet",
+                    "package_code": "TOPUP" if act == "topup" else "WEB_CHU",
+                    "package_name": "Nạp Coin Web Chính" if act == "topup" else "Giao dịch trực tiếp Web Chính",
+                    "uid": "",
+                    "username": "",
+                    "order_id": "",
+                    "source": "snapshot_reconcile",
+                    "note": note,
+                    "created_at": now_iso,
+                    "extra_apps": [],
+                })
+                events.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+                state["events"] = events[:2000]
+
+        state["last_balance"] = cur_bal
+        if cur_dep is not None:
+            state["last_deposited_vnd"] = cur_dep
+        state["last_snapshot_at"] = now_iso
+        state["reconciled_uid_sigs"] = merged_sigs
+        _save_coin_history(state)
+        return state
 
 # Tự động đồng bộ bảng giá tuỳ chỉnh ngay khi nạp module
 try:

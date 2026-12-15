@@ -1669,6 +1669,7 @@
                         <span class="text-2xl">🪙</span>
                     </div>
                     <div class="text-4xl font-black text-slate-900" id="statBalanceCoin">---</div>
+                    <p id="statDepositedVnd" class="text-[11px] font-bold text-amber-700 mt-1 hidden"></p>
                     <p class="text-xs text-slate-500 mt-2">Dùng để mua và gia hạn gói cho khách</p>
                 </div>
 
@@ -1954,6 +1955,92 @@
                             <tr>
                                 <td colspan="6" class="py-8 text-center text-slate-500">Đang tải danh sách gói cước từ
                                     API...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- LỊCH SỬ TRỪ & HOÀN COIN TRÊN WEB CHÍNH -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>🪙 Lịch Sử Trừ &amp; Hoàn Coin Trên Web Chính (<code>locket.2707226.xyz</code>)</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Theo dõi từng giao dịch trừ Coin khi kích hoạt đơn Shop, kích hoạt thủ công, kích hoạt trực tiếp trên web chính, hoàn Coin xóa UID &le; 60 phút &amp; đối soát số dư</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" id="coinHistorySearch" oninput="renderCtvCoinHistoryTable()"
+                            placeholder="🔍 Tìm @username, UID, mã đơn, gói..."
+                            class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 w-56">
+                        <select id="coinHistoryActionFilter" onchange="renderCtvCoinHistoryTable()"
+                            class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 cursor-pointer">
+                            <option value="all">Tất cả biến động</option>
+                            <option value="deduct">➖ Trừ Coin</option>
+                            <option value="refund">↩️ Hoàn Coin</option>
+                            <option value="topup">💰 Nạp / Cộng Coin</option>
+                            <option value="free">🎁 Miễn phí (0 Coin)</option>
+                        </select>
+                        <select id="coinHistorySourceFilter" onchange="renderCtvCoinHistoryTable()"
+                            class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 cursor-pointer">
+                            <option value="all">Tất cả nguồn</option>
+                            <option value="shop_order">🛒 Đơn Shop</option>
+                            <option value="manual_admin">⚡ Admin Thủ Công</option>
+                            <option value="upstream_uid">🌐 Trực Tiếp Web Chính</option>
+                            <option value="admin_delete">↩️ Hoàn Xóa UID</option>
+                            <option value="snapshot_reconcile">⚖️ Đối Soát Số Dư</option>
+                        </select>
+                        <button type="button" onclick="loadCtvCoinHistory(true)" id="btnRefreshCoinHistory"
+                            class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold cursor-pointer">
+                            🔄 Làm Mới Coin
+                        </button>
+                        <span id="coinHistoryCountBadge"
+                            class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">0 giao dịch</span>
+                    </div>
+                </div>
+
+                <!-- 4 SUMMARY CARDS -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Hôm Nay Đã Trừ</div>
+                        <div class="text-xl font-black text-rose-400 mt-1" id="coinHistTodayDeducted">0 Coin</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5" id="coinHistTodaySub">0 giao dịch · Hoàn: 0 Coin</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tháng Này Đã Trừ</div>
+                        <div class="text-xl font-black text-amber-400 mt-1" id="coinHistMonthDeducted">0 Coin</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5" id="coinHistMonthSub">0 giao dịch · Hoàn: 0 Coin</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tổng Đã Chi (Ròng)</div>
+                        <div class="text-xl font-black text-white mt-1" id="coinHistTotalNet">0 Coin</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5" id="coinHistTotalSub">Trừ: 0 · Hoàn: 0 Coin</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Số Dư Web Chính</div>
+                        <div class="text-xl font-black text-emerald-400 mt-1" id="coinHistBalanceCurrent">--- Coin</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5" id="coinHistLastSync">Chưa đồng bộ</div>
+                    </div>
+                </div>
+
+                <div id="coinHistoryNotice" class="hidden text-xs px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold"></div>
+
+                <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80 max-h-[500px] overflow-y-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-slate-800">
+                            <tr>
+                                <th class="py-3 px-4">Thời Gian</th>
+                                <th class="py-3 px-4">Loại</th>
+                                <th class="py-3 px-4">Biến Động</th>
+                                <th class="py-3 px-4">Khách / UID</th>
+                                <th class="py-3 px-4">Gói / Dịch Vụ</th>
+                                <th class="py-3 px-4">Nguồn / Chi Tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coinHistoryTableBody" class="divide-y divide-slate-800/60 font-medium">
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-slate-500">Bấm "🔄 Làm Mới Coin" hoặc chuyển tab để tải lịch sử trừ Coin...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -5118,6 +5205,16 @@
                 const coinText = coinNum + ' Coin';
                 document.getElementById('statBalanceCoin').textContent = coinText;
                 document.getElementById('statDashboardCoin').textContent = coinText;
+                const depEl = document.getElementById('statDepositedVnd');
+                if (depEl) {
+                    const depVal = Number(acc.totalDepositedVnd || 0);
+                    if (depVal > 0) {
+                        depEl.textContent = `Tổng đã nạp web chính: ${depVal.toLocaleString('vi-VN')}đ`;
+                        depEl.classList.remove('hidden');
+                    } else {
+                        depEl.classList.add('hidden');
+                    }
+                }
                 document.getElementById('statUsername').textContent = acc.username ? `@${acc.username}` : 'quynh28';
                 document.getElementById('statEmail').textContent = acc.email || 'nguyennhuuquynhh07@gmail.com';
                 document.getElementById('statRoleBadge').textContent = acc.role || 'CTV';
@@ -5158,6 +5255,7 @@
                 }
                 showAdminToast(`✅ Đã đồng bộ thành công (${currentApiSvcFilter})! Nhận ${(data.packages || []).length} gói cước & ${cachedActivatedUids.length} tài khoản.`);
                 loadUpstreamSyncStatus();
+                loadCtvCoinHistory(false);
             } catch (err) {
                 console.error(err);
                 showAdminToast(`❌ Lỗi đồng bộ: ${err.message}`);
@@ -5561,6 +5659,8 @@
                 const rawSvc = String(item.service || (String(item.packageCode || '').startsWith('SP') ? 'spotify' : 'locket')).toLowerCase();
                 const pkgCode = String(item.packageCode || (item.package && item.package.code) || '---');
                 const pkgName = String((item.package && item.package.name) || '');
+                const pkgCoinRaw = item.package && item.package.priceCoin;
+                const pkgCoinTxt = (pkgCoinRaw !== undefined && pkgCoinRaw !== null) ? `${pkgCoinRaw} Coin` : '';
                 const rawSt = String(item.status || '').toUpperCase();
                 const isAct = rawSt === 'ACTIVE' || item.active === true;
                 const isSleeping = rawSt === 'SLEEPING';
@@ -5590,7 +5690,10 @@
                             ${v2Tok ? `<div class="text-[10px] text-cyan-400 font-mono truncate max-w-[170px] mt-0.5" title="${escapeAdminHtml(v2Url)}">V2: ${escapeAdminHtml(v2Tok)}</div>` : ''}
                         </td>
                         <td class="py-2.5 px-4">
-                            <div class="font-bold text-white">${rawSvc === 'spotify' ? '🎵 Spotify' : '💛 Locket'}</div>
+                            <div class="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                                <span>${rawSvc === 'spotify' ? '🎵 Spotify' : '💛 Locket'}</span>
+                                ${pkgCoinTxt ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-black">${escapeAdminHtml(pkgCoinTxt)}</span>` : ''}
+                            </div>
                             <div class="text-[10px] font-mono text-amber-400 font-bold">${escapeAdminHtml(pkgCode)}${pkgName ? ' · ' + escapeAdminHtml(pkgName) : ''}</div>
                         </td>
                         <td class="py-2.5 px-4">
@@ -5687,6 +5790,185 @@
                 showAdminToast('✅ ' + (data.message || 'Đã xóa UID!'));
                 syncApiData();
             } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        let cachedCtvCoinHistory = [];
+
+        async function loadCtvCoinHistory(forceRefresh = false) {
+            const btn = document.getElementById('btnRefreshCoinHistory');
+            const noticeEl = document.getElementById('coinHistoryNotice');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Đang tải...';
+            }
+            try {
+                const res = await fetch(`/api/admin/ctv/coin_history?refresh=${forceRefresh ? '1' : '0'}&limit=500`, {
+                    headers: adminHeaders(),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tải được lịch sử Coin');
+
+                cachedCtvCoinHistory = Array.isArray(data.items) ? data.items : [];
+                const sm = data.summary || {};
+
+                const setEl = (id, text) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = text;
+                };
+                setEl('coinHistTodayDeducted', `-${sm.today_deducted_coin || 0} Coin`);
+                setEl('coinHistTodaySub', `${sm.today_tx_count || 0} GD · Hoàn: +${sm.today_refunded_coin || 0} Coin`);
+                setEl('coinHistMonthDeducted', `-${sm.month_deducted_coin || 0} Coin`);
+                setEl('coinHistMonthSub', `${sm.month_tx_count || 0} GD · Hoàn: +${sm.month_refunded_coin || 0} Coin`);
+                setEl('coinHistTotalNet', `${sm.net_spent_coin || 0} Coin`);
+                setEl('coinHistTotalSub', `Trừ: ${sm.total_deducted_coin || 0} · Hoàn: ${sm.total_refunded_coin || 0} Coin`);
+
+                const balStr = (sm.balance_coin !== null && sm.balance_coin !== undefined) ? `${sm.balance_coin} Coin` : '--- Coin';
+                setEl('coinHistBalanceCurrent', balStr);
+                const depVnd = Number(sm.total_deposited_vnd || 0);
+                const syncTimeTxt = sm.last_synced_at
+                    ? new Date(sm.last_synced_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                    : '---';
+                setEl('coinHistLastSync', depVnd > 0 ? `Tổng nạp: ${depVnd.toLocaleString('vi-VN')}đ · ${syncTimeTxt}` : `Cập nhật: ${syncTimeTxt}`);
+
+                if (noticeEl) {
+                    if (data.upstream_error) {
+                        noticeEl.textContent = `⚠️ Cảnh báo kết nối Web Chính (đang hiển thị dữ liệu lưu cục bộ): ${data.upstream_error}`;
+                        noticeEl.classList.remove('hidden');
+                    } else {
+                        noticeEl.classList.add('hidden');
+                    }
+                }
+                renderCtvCoinHistoryTable();
+                if (forceRefresh) showAdminToast('✅ Đã làm mới lịch sử Coin Web Chính!');
+            } catch (err) {
+                console.error(err);
+                if (noticeEl) {
+                    noticeEl.textContent = `❌ Lỗi tải lịch sử Coin: ${err.message}`;
+                    noticeEl.classList.remove('hidden');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '🔄 Làm Mới Coin';
+                }
+            }
+        }
+
+        function renderCtvCoinHistoryTable() {
+            const tbody = document.getElementById('coinHistoryTableBody');
+            const badge = document.getElementById('coinHistoryCountBadge');
+            if (!tbody) return;
+
+            const q = String(document.getElementById('coinHistorySearch')?.value || '').trim().toLowerCase();
+            const actFilter = String(document.getElementById('coinHistoryActionFilter')?.value || 'all').trim();
+            const srcFilter = String(document.getElementById('coinHistorySourceFilter')?.value || 'all').trim();
+
+            let list = Array.isArray(cachedCtvCoinHistory) ? cachedCtvCoinHistory : [];
+            if (actFilter !== 'all') {
+                list = list.filter(it => {
+                    const a = String(it.action || '').toLowerCase();
+                    if (actFilter === 'deduct') return a === 'deduct' || a === 'web_direct_deduct';
+                    if (actFilter === 'topup') return a === 'topup' || a === 'web_direct_credit';
+                    return a === actFilter;
+                });
+            }
+            if (srcFilter !== 'all') {
+                list = list.filter(it => String(it.source || '').toLowerCase() === srcFilter);
+            }
+            if (q) {
+                list = list.filter(it => {
+                    const hay = [
+                        it.username, it.display_name, it.uid, it.order_id,
+                        it.package_code, it.package_name, it.service, it.note,
+                    ].map(x => String(x || '').toLowerCase()).join(' ');
+                    return hay.includes(q);
+                });
+            }
+
+            if (badge) badge.textContent = `${list.length} giao dịch`;
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Không có giao dịch Coin nào phù hợp bộ lọc.</td></tr>';
+                return;
+            }
+
+            const fmtTime = (val) => {
+                if (!val) return '---';
+                const d = new Date(val);
+                if (!Number.isNaN(d.getTime())) {
+                    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+                }
+                return String(val).substring(0, 16).replace('T', ' ');
+            };
+
+            const actionMeta = {
+                deduct: { label: '➖ Trừ Coin', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/30', deltaCls: 'text-rose-400' },
+                web_direct_deduct: { label: '🌐 Trừ Web Chính', cls: 'bg-orange-500/20 text-orange-300 border-orange-500/30', deltaCls: 'text-orange-400' },
+                refund: { label: '↩️ Hoàn Coin', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', deltaCls: 'text-emerald-400' },
+                topup: { label: '💰 Nạp Coin', cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30', deltaCls: 'text-cyan-400' },
+                web_direct_credit: { label: '➕ Cộng Web Chính', cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30', deltaCls: 'text-cyan-400' },
+                free: { label: '🎁 Free / 0đ', cls: 'bg-slate-800 text-slate-300 border-slate-700', deltaCls: 'text-slate-400' },
+            };
+            const sourceMeta = {
+                shop_order: { label: '🛒 Đơn Shop', cls: 'bg-indigo-500/20 text-indigo-300' },
+                manual_admin: { label: '⚡ Admin Thủ Công', cls: 'bg-amber-500/20 text-amber-300' },
+                upstream_uid: { label: '🌐 Web Chính', cls: 'bg-cyan-500/20 text-cyan-300' },
+                admin_delete: { label: '↩️ Hoàn Xóa UID', cls: 'bg-emerald-500/20 text-emerald-300' },
+                snapshot_reconcile: { label: '⚖️ Đối Soát Số Dư', cls: 'bg-purple-500/20 text-purple-300' },
+            };
+
+            tbody.innerHTML = list.slice(0, 300).map(item => {
+                const act = String(item.action || 'deduct').toLowerCase();
+                const am = actionMeta[act] || actionMeta.deduct;
+                const src = String(item.source || 'system').toLowerCase();
+                const sm = sourceMeta[src] || { label: src, cls: 'bg-slate-800 text-slate-300' };
+
+                const deltaNum = Number(item.coin_delta || 0);
+                const deltaStr = deltaNum > 0 ? `+${deltaNum} Coin` : (deltaNum < 0 ? `${deltaNum} Coin` : '0 Coin');
+
+                const uname = String(item.username || '').trim();
+                const dname = String(item.display_name || '').trim();
+                const uidStr = String(item.uid || '').trim();
+                const jsUid = escapeAdminJsAttr(uidStr);
+                const avatarSrc = safeAdminUrl(item.avatar_url || '', '');
+
+                const svc = String(item.service || 'locket').toLowerCase();
+                const svcLabel = svc === 'spotify' ? '🎵 Spotify' : (svc === 'combo' ? '💎 Combo Duo' : (svc === 'ctv_wallet' ? '👛 Ví CTV' : '💛 Locket'));
+                const pkgCode = String(item.package_code || '').trim();
+                const pkgName = String(item.package_name || '').trim();
+                const oid = String(item.order_id || '').trim();
+                const jsOid = escapeAdminJsAttr(oid);
+                const noteTxt = String(item.note || '').trim();
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-2.5 px-4 font-mono text-[11px] text-slate-300 whitespace-nowrap">${escapeAdminHtml(fmtTime(item.created_at))}</td>
+                        <td class="py-2.5 px-4 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${am.cls}">${am.label}</span>
+                        </td>
+                        <td class="py-2.5 px-4 font-black text-sm whitespace-nowrap ${am.deltaCls}">${escapeAdminHtml(deltaStr)}</td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex items-center gap-2">
+                                ${avatarSrc ? `<img src="${escapeAdminHtml(avatarSrc)}" alt="" class="w-7 h-7 rounded-full object-cover border border-slate-700 shrink-0" onerror="this.style.display='none'">` : ''}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-white truncate max-w-[180px]">${uname ? '@' + escapeAdminHtml(uname) : (dname ? escapeAdminHtml(dname) : '<span class="text-slate-500">---</span>')}</div>
+                                    ${uidStr ? `<div class="flex items-center gap-1 mt-0.5"><span class="text-[10px] font-mono text-slate-400 truncate max-w-[140px]" title="${escapeAdminHtml(uidStr)}">${escapeAdminHtml(uidStr)}</span><button type="button" onclick="copyTextAdmin('${jsUid}', 'Đã copy UID!')" class="px-1 py-0.2 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 cursor-pointer">Copy</button></div>` : ''}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="font-bold text-white">${svcLabel}</div>
+                            <div class="text-[10px] font-mono text-amber-400 font-bold">${escapeAdminHtml(pkgCode || '---')}${pkgName ? ' · ' + escapeAdminHtml(pkgName) : ''}</div>
+                        </td>
+                        <td class="py-2.5 px-4">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${sm.cls}">${escapeAdminHtml(sm.label)}</span>
+                                ${oid ? `<button type="button" onclick="copyTextAdmin('${jsOid}', 'Đã copy mã đơn!')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] text-amber-300 cursor-pointer">#${escapeAdminHtml(oid)}</button>` : ''}
+                            </div>
+                            ${noteTxt ? `<div class="text-[11px] text-slate-400 mt-1 max-w-[260px] truncate" title="${escapeAdminHtml(noteTxt)}">${escapeAdminHtml(noteTxt)}</div>` : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function copyTextAdmin(txt, toastMsg) {

@@ -55,6 +55,40 @@ def _get_frames_library_paths() -> tuple[str, str]:
     return os.path.join(base_dir, "frames.json"), os.path.join(base_dir, "frames.backup.json")
 
 
+def _log_admin_activation_coin(res_obj, svc_name: str, pkg_code: str, target_hint: str, note_text: str, source: str = "manual_admin"):
+    """Ghi nhận biến động Coin khi Admin kích hoạt thủ công hoặc cấp Slot 3 ngày."""
+    try:
+        res_data = res_obj.get("data") if isinstance(res_obj, dict) and isinstance(res_obj.get("data"), dict) else (res_obj if isinstance(res_obj, dict) else {})
+        u_obj = res_data.get("uid") if isinstance(res_data.get("uid"), dict) else {}
+        o_obj = res_data.get("order") if isinstance(res_data.get("order"), dict) else {}
+        code_up = str(o_obj.get("packageCode") or pkg_code or "").strip().upper()
+        pkg_meta = {}
+        try:
+            pkg_meta = (api.get_package_map().get(code_up) if code_up else None) or {}
+        except Exception:
+            pkg_meta = {}
+        raw_coin = o_obj.get("priceCoin")
+        if raw_coin is None:
+            raw_coin = pkg_meta.get("priceCoin")
+        coin_num = float(raw_coin or 0)
+        uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
+        uname_val = str(u_obj.get("username") or target_hint or "").strip()
+        db.record_coin_tx(
+            action="deduct" if coin_num > 0 else "free",
+            coin_delta=-coin_num if coin_num > 0 else 0,
+            service=str(svc_name or "locket").strip().lower(),
+            package_code=code_up,
+            package_name=str(pkg_meta.get("name") or code_up or "").strip(),
+            uid=uid_val,
+            username=uname_val,
+            source=source,
+            note=note_text,
+            tx_id=f"{source}:{int(time.time() * 1000)}:{svc_name}:{uid_val or uname_val}:{code_up}",
+        )
+    except Exception as e_log:
+        logger.warning("_log_admin_activation_coin skipped (%s/%s): %s", svc_name, target_hint, e_log)
+
+
 def _parse_order_ts_ms(val) -> int | None:
     if val is None or val == "" or isinstance(val, bool):
         return None
@@ -2928,6 +2962,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
             return
 
+        # API Admin: Lịch sử trừ / hoàn Coin trên Web Chính (locket.2707226.xyz)
+        if path == "/api/admin/ctv/coin_history":
+            if not self._require_permission("api_ops", params=params):
+                return
+            force_q = str(params.get("refresh", [""])[0] or "").strip().lower() in ("1", "true", "yes")
+            try:
+                limit_q = int(params.get("limit", ["500"])[0] or 500)
+            except (TypeError, ValueError):
+                limit_q = 500
+            try:
+                import order_service
+                res = order_service.build_ctv_coin_history(force_refresh=force_q, limit=limit_q)
+                self._send_json(200, res)
+            except Exception as e_ch:
+                self._send_json(500, {"ok": False, "error": str(e_ch)})
+            return
+
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
         if path == "/api/admin/ctv/overview":
             if not self._require_permission("api_ops", params=params):
@@ -3988,6 +4039,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     sp_tok, sp_v2_url = api.extract_dns_v2_from_response(res_sp)
                     v2_tok = lk_tok or sp_tok
                     v2_url = lk_v2_url or sp_v2_url
+                    _log_admin_activation_coin(res_lk, "locket", lk_pkg, lk_target, f"Admin kích hoạt thủ công Combo ({lk_pkg})")
+                    _log_admin_activation_coin(res_sp, "spotify", sp_pkg, sp_target, f"Admin kích hoạt thủ công Combo ({sp_pkg})")
                     self._audit_admin(
                         "manual_activate", "api_ops",
                         f"{lk_target}|{sp_target}",
@@ -4012,6 +4065,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         note=note or f"Admin manual activation for {clean_target}"
                     )
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
+                    _log_admin_activation_coin(res, service, package_code, clean_target, note or f"Admin kích hoạt thủ công {package_code}")
                     self._audit_admin(
                         "manual_activate", "api_ops", clean_target,
                         {"service": service, "package_code": package_code, "dns_v2_token": v2_tok},
@@ -4034,7 +4088,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             act = str(body.get("action") or "").strip().lower()
             service = str(body.get("service") or "locket").strip().lower()
-            target_raw = str(body.get("identifier") or body.get("uid") or "").strip()
+            target_raw = str(body.get("identifier") or body.get("uid") or body.get("uid_string") or body.get("username") or "").strip()
             if not target_raw:
                 self._send_json(400, {"ok": False, "error": "Thiếu Username hoặc UID khách hàng"})
                 return
@@ -4050,6 +4104,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     api.invalidate_uid_cache(uid_final, service)
+                    _log_admin_activation_coin(res, service, pkg_code, dt.get("username") or target_raw, f"Admin cấp Slot Dùng Thử 3 Ngày ({pkg_code})", source="manual_admin")
                     self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code, "dns_v2_token": v2_tok})
                     self._send_json(200, {
                         "ok": True,
@@ -4076,6 +4131,26 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 uname_arg = str(body.get("username") or ("" if uid_str else target_raw)).strip().lstrip("@")
                 try:
                     res = api.delete_uid(uid_string=uid_str, username=uname_arg, service=service)
+                    try:
+                        del_data = res.get("data") if isinstance(res, dict) and isinstance(res.get("data"), dict) else (res if isinstance(res, dict) else {})
+                        refunded_flag = bool((res.get("refunded") if isinstance(res, dict) else False) or del_data.get("refunded"))
+                        raw_ref_coin = res.get("refundCoin") if isinstance(res, dict) and res.get("refundCoin") is not None else del_data.get("refundCoin")
+                        ref_coin_num = float(raw_ref_coin or 0)
+                        if ref_coin_num > 0:
+                            db.record_coin_tx(
+                                action="refund",
+                                coin_delta=abs(ref_coin_num),
+                                service=service,
+                                package_code="REFUND",
+                                package_name="Hoàn Coin xóa UID (<= 60 phút)",
+                                uid=uid_str,
+                                username=uname_arg,
+                                source="admin_delete",
+                                note=f"Xóa UID {uid_str or uname_arg} trên Web Chính — hoàn {ref_coin_num:g} Coin",
+                                tx_id=f"refund:{int(time.time() * 1000)}:{service}:{uid_str or uname_arg}",
+                            )
+                    except Exception as e_ref:
+                        logger.warning("record refund tx skipped: %s", e_ref)
                     clean_t = (uname_arg or uid_str).lower().lstrip("@")
                     removed = 0
                     with db._db_lock:
