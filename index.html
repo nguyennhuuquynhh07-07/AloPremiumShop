@@ -1452,42 +1452,28 @@
             </div>
 
             <!-- ============================================================ -->
-            <!-- TỔNG HỢP ĐẦY ĐỦ GÓI VIP, BẢNG GIÁ & TÍNH NĂNG HỆ THỐNG     -->
+            <!-- DEAL MUA KÈM LOCKET & HỆ THỐNG TIỆN ÍCH TỰ ĐỘNG 24/7        -->
             <!-- ============================================================ -->
-            <section id="fullCatalogOverviewSection" class="mt-8 bg-white rounded-[32px] p-5 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
-                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+            <section id="fullCatalogOverviewSection" class="mt-8 bg-white rounded-[32px] p-5 sm:p-7 shadow-xl border-2 border-[#FFE29A]">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                     <div>
-                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFB800]/20 text-[#D97706] text-xs font-fredoka font-black mb-2">
-                            📦 TỔNG HỢP TẤT CẢ GÓI &amp; TÍNH NĂNG
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFB800]/20 text-[#D97706] text-[11px] font-fredoka font-black mb-1.5">
+                            🎁 ƯU ĐÃI MUA KÈM &amp; TIỆN ÍCH 24/7
                         </span>
-                        <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">
-                            Toàn Bộ Gói VIP &amp; Tiện Ích Tại AloPremium.Shop
+                        <h3 class="font-fredoka text-lg sm:text-xl font-black text-[#1E1B18]">
+                            Deal Mua Kèm Locket &amp; Hệ Thống Tiện Ích Tự Động
                         </h3>
-                        <p class="text-xs text-[#6E6659] mt-1 max-w-2xl">
-                            Bảng tổng hợp chi tiết mọi gói dịch vụ, giá ưu đãi mua kèm Locket và hệ sinh thái tiện ích tự động 24/7 — đồng bộ trực tiếp từ hệ thống.
+                        <p class="text-xs text-[#6E6659] mt-0.5">
+                            Ưu đãi khi chọn Locket kèm Meitu · Wink · YouTube cùng hạn và các công cụ hỗ trợ trọn đời không cần mật khẩu.
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5" id="fullCatalogFilterBar">
-                        <button type="button" onclick="switchFullCatalogFilter('all')" id="btnFullCat_all"
-                            class="px-3.5 py-2 rounded-xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs cursor-pointer transition-all">
-                            Tất cả
-                        </button>
-                        <button type="button" onclick="switchFullCatalogFilter('main')" id="btnFullCat_main"
-                            class="px-3.5 py-2 rounded-xl border-2 border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#6E6659] font-fredoka font-bold text-xs cursor-pointer transition-all">
-                            Gói Chính
-                        </button>
-                        <button type="button" onclick="switchFullCatalogFilter('apps')" id="btnFullCat_apps"
-                            class="px-3.5 py-2 rounded-xl border-2 border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#6E6659] font-fredoka font-bold text-xs cursor-pointer transition-all">
-                            App VIP Đi Kèm
-                        </button>
-                        <button type="button" onclick="switchFullCatalogFilter('tools')" id="btnFullCat_tools"
-                            class="px-3.5 py-2 rounded-xl border-2 border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#6E6659] font-fredoka font-bold text-xs cursor-pointer transition-all">
-                            Tiện Ích Web
-                        </button>
-                    </div>
+                    <button type="button" onclick="jumpSelectMainProductFromCatalog('locket')"
+                        class="px-4 py-2.5 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs cursor-pointer shadow-sm transition-all shrink-0">
+                        💛 Chọn Gói Locket Ngay ↑
+                    </button>
                 </div>
 
-                <div id="fullCatalogOverviewBody" class="space-y-6"></div>
+                <div id="fullCatalogOverviewBody" class="space-y-4"></div>
             </section>
 
             <!-- ============================================================ -->
@@ -7130,23 +7116,13 @@
             }
         }
 
-        let activeFullCatalogFilter = 'all';
-
-        function switchFullCatalogFilter(filterKey) {
-            const valid = ['all', 'main', 'apps', 'tools'];
-            activeFullCatalogFilter = valid.includes(filterKey) ? filterKey : 'all';
-            valid.forEach(k => {
-                const btn = document.getElementById('btnFullCat_' + k);
-                if (!btn) return;
-                btn.className = (k === activeFullCatalogFilter)
-                    ? 'px-3.5 py-2 rounded-xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs cursor-pointer transition-all'
-                    : 'px-3.5 py-2 rounded-xl border-2 border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#6E6659] font-fredoka font-bold text-xs cursor-pointer transition-all';
-            });
-            renderFullCatalogOverview();
-        }
-
-        function jumpSelectMainProductFromCatalog(prodKey) {
-            selectProduct(prodKey);
+        function jumpSelectMainProductFromCatalog(prodKey, planKey = '') {
+            if (planKey) {
+                selectedPlan = planKey;
+                selectProduct(prodKey, true);
+            } else {
+                selectProduct(prodKey);
+            }
             const target = document.getElementById('step2Section') || document.getElementById('card_' + prodKey);
             if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -7164,164 +7140,25 @@
                 return `${n.toLocaleString('vi-VN')}đ`;
             };
 
-            const fallbackPlans = {
-                locket: {
-                    test: { label: 'Test 3 Ngày', price: 5000 },
+            const sectionsHtml = [];
+            const locketEnabled = !disProds.includes('locket') && (Object.keys(systemProducts || {}).length === 0 || Boolean(systemProducts.locket));
+            const pairEnabled = locketEnabled && (window.locketPairBundlePrices?.enabled !== false);
+            if (pairEnabled) {
+                const pairPrices = window.locketPairBundlePrices?.prices || { '6m': 80000, '1y': 135000, ltm: 340000 };
+                const lkPlans = systemProducts?.locket?.plans || {
                     '6m': { label: '6 Tháng', price: 40000 },
                     '1y': { label: '1 Năm', price: 60000 },
                     ltm:  { label: 'Vĩnh Viễn', price: 160000 },
-                },
-                spotify: {
-                    test: { label: '3 Ngày', price: 5000 },
-                    '6m': { label: '6 Tháng', price: 40000 },
-                    '1y': { label: '1 Năm', price: 60000 },
-                    ltm:  { label: 'Vĩnh Viễn', price: 180000 },
-                },
-                locket_spotify: {
-                    '6m': { label: '6 Tháng', price: 65000 },
-                    '1y': { label: '1 Năm', price: 99000 },
-                    ltm:  { label: 'Vĩnh Viễn', price: 259000 },
-                },
-            };
-
-            const mainDefs = [
-                {
-                    key: 'locket',
-                    emoji: '💛',
-                    title: 'Locket Gold VIP',
-                    subtitle: 'Mở full đặc quyền Locket Gold trực tiếp qua DNS, không cần mật khẩu',
-                    accentCls: 'border-[#FFE29A] bg-[#FFFDF7]',
-                    badgeText: 'Bán chạy nhất',
-                    badgeCls: 'bg-[#FFF3D6] text-[#92400E] border-[#FFE29A]',
-                    btnCls: 'bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18]',
-                    btnText: '💛 Chọn Mua Locket Gold ↑',
-                    features: [
-                        'Bộ lọc DazzCam & kho Filter + Khung Photobooth độc quyền',
-                        'Quay video kèm âm thanh sống động, đăng ảnh & video từ thư viện',
-                        'Chụp với Idol, Cosplay, Meme chụp 2 chiều',
-                        'Bói toán Bài Tarot, Mini Game Hôm nay ăn gì, Giải bài tập',
-                        'Huy hiệu Gold vàng kim, xem ai đã xem Locket & tùy chỉnh Widget + Caption',
-                    ],
-                },
-                {
-                    key: 'spotify',
-                    emoji: '🎵',
-                    title: 'Spotify Premium VIP',
-                    subtitle: 'Âm thanh Lossless / Very High 320kbps, nghe nhạc liền mạch 0 quảng cáo',
-                    accentCls: 'border-emerald-200 bg-emerald-50/35',
-                    badgeText: 'Âm thanh Lossless',
-                    badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                    btnCls: 'bg-emerald-600 hover:bg-emerald-700 text-white',
-                    btnText: '🎵 Chọn Mua Spotify Premium ↑',
-                    features: [
-                        'Chặn 100% quảng cáo âm thanh & banner làm gián đoạn',
-                        'Chuyển bài vô hạn (Unlimited Skip) & chọn phát bài bất kỳ (On-Demand)',
-                        'Chất lượng Very High 320kbps / Lossless cực nét & phòng nghe chung Spotify Jam',
-                        'Hỗ trợ tải nhạc offline tới 10.000 bài hát',
-                        'Tự động Reset IP đổi thiết bị miễn phí 24/7 ngay trên web',
-                    ],
-                },
-                {
-                    key: 'locket_spotify',
-                    emoji: '👑',
-                    title: 'Combo Duo VIP (Locket + Spotify)',
-                    subtitle: 'Gộp trọn Locket Gold VIP & Spotify Premium trên 1 cấu hình DNS duy nhất',
-                    accentCls: 'border-amber-300 bg-gradient-to-br from-[#FFF9EB] to-[#FFFDF8]',
-                    badgeText: 'Tiết kiệm tới 81K',
-                    badgeCls: 'bg-rose-100 text-rose-700 border-rose-200',
-                    btnCls: 'bg-[#1E1B18] hover:bg-[#342F2A] text-[#FFB800]',
-                    btnText: '👑 Chọn Combo Duo VIP ↑',
-                    features: [
-                        'Full toàn bộ quyền lợi Locket Gold VIP (4K, 60s, DazzCam, Idol, Tarot...)',
-                        'Full toàn bộ quyền lợi Spotify Premium Lossless không quảng cáo',
-                        'Mở kho Khung Widget, Filter ảnh & Caption màu VIP',
-                        'Cài 1 hồ sơ DNS duy nhất dùng song song cả 2 ứng dụng mượt mà',
-                        'Hỗ trợ tải lại DNS trọn đời & đổi máy iPhone không mất gói',
-                    ],
-                },
-            ];
-
-            const sectionsHtml = [];
-
-            if (activeFullCatalogFilter === 'all' || activeFullCatalogFilter === 'main') {
-                const mainCards = mainDefs.filter(def => {
-                    if (disProds.includes(def.key)) return false;
-                    if (Object.keys(systemProducts || {}).length > 0 && !systemProducts[def.key]) return false;
-                    return true;
-                }).map(def => {
-                    const livePlans = systemProducts?.[def.key]?.plans || fallbackPlans[def.key] || {};
-                    const planOrder = ['test', '6m', '1y', 'ltm'];
-                    const keys = [...planOrder.filter(k => livePlans[k]), ...Object.keys(livePlans).filter(k => !planOrder.includes(k))];
-                    const pillsHtml = keys.map(pk => {
-                        const pl = livePlans[pk];
-                        return `
-                            <div class="px-2.5 py-1.5 rounded-xl bg-white border border-[#E8D8B0] text-center">
-                                <div class="text-[10px] text-[#6E6659] font-semibold leading-tight">${escapeFeatureHtml(pl.label || pk)}</div>
-                                <div class="font-fredoka font-black text-xs text-[#D97706]">${escapeFeatureHtml(formatK(pl.price))}</div>
-                            </div>
-                        `;
-                    }).join('');
-                    const featHtml = def.features.map(f => `
-                        <li class="flex items-start gap-2">
-                            <span class="w-4 h-4 rounded-full bg-[#FFB800]/25 text-[#92400E] flex items-center justify-center font-black text-[9px] shrink-0 mt-0.5">✓</span>
-                            <span class="text-[#3C352B] leading-snug">${escapeFeatureHtml(f)}</span>
-                        </li>
-                    `).join('');
-                    return `
-                        <div class="rounded-3xl border-2 p-5 flex flex-col justify-between shadow-sm ${def.accentCls}">
-                            <div>
-                                <div class="flex items-start justify-between gap-2 mb-3">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <span class="w-10 h-10 rounded-2xl bg-white border border-[#E8D8B0] flex items-center justify-center text-xl shadow-2xs shrink-0">${def.emoji}</span>
-                                        <div class="min-w-0">
-                                            <h4 class="font-fredoka font-black text-base text-[#1E1B18] leading-tight">${escapeFeatureHtml(def.title)}</h4>
-                                            <p class="text-[11px] text-[#6E6659] mt-0.5">${escapeFeatureHtml(def.subtitle)}</p>
-                                        </div>
-                                    </div>
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full border text-[9px] font-fredoka font-black uppercase ${def.badgeCls}">${escapeFeatureHtml(def.badgeText)}</span>
-                                </div>
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-3.5">${pillsHtml}</div>
-                                <ul class="space-y-1.5 text-xs">${featHtml}</ul>
-                            </div>
-                            <button type="button" onclick="jumpSelectMainProductFromCatalog('${escapeFeatureHtml(def.key)}')"
-                                class="w-full mt-4 py-2.5 px-3 rounded-2xl font-fredoka font-black text-xs transition-all cursor-pointer shadow-2xs ${def.btnCls}">
-                                ${escapeFeatureHtml(def.btnText)}
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-
-                if (mainCards) {
-                    sectionsHtml.push(`
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-3">
-                                <h4 class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18] flex items-center gap-2">
-                                    <span>1️⃣</span><span>Các Gói Dịch Vụ Chính &amp; Bảng Giá Niêm Yết</span>
-                                </h4>
-                                <span class="text-[11px] font-bold text-[#92400E]">Tự động 24/7 • Bảo hành trọn đời</span>
-                            </div>
-                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${mainCards}</div>
-                        </div>
-                    `);
-                }
-            }
-
-            if (activeFullCatalogFilter === 'all' || activeFullCatalogFilter === 'apps') {
-                const pairEnabled = window.locketPairBundlePrices?.enabled !== false;
-                const pairPrices = window.locketPairBundlePrices?.prices || { '6m': 80000, '1y': 135000, ltm: 340000 };
-                const lkPlans = systemProducts?.locket?.plans || fallbackPlans.locket;
-                const vipList = Array.isArray(window.vipInfoPackages) && window.vipInfoPackages.length ? window.vipInfoPackages : DEFAULT_VIP_INFO_PACKAGES;
-                const bundlesObj = window.locketBundles || {};
-
-                const pairBannerHtml = pairEnabled ? `
-                    <div class="p-4 rounded-2xl bg-gradient-to-r from-[#FFF8E5] via-[#FFF3D6] to-[#FFFDF7] border-2 border-[#FFB800]/70 mb-4">
+                };
+                sectionsHtml.push(`
+                    <div class="p-4 rounded-2xl bg-gradient-to-r from-[#FFF8E5] via-[#FFF3D6] to-[#FFFDF7] border-2 border-[#FFB800]/70">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
-                                <div class="text-xs font-fredoka font-black text-[#92400E] flex items-center gap-1.5">
-                                    <span>🏷️</span><span>Deal Hời Khi Mua Kèm Locket Gold Cùng Thời Hạn (Meitu · Wink · YouTube)</span>
+                                <div class="text-xs sm:text-sm font-fredoka font-black text-[#92400E] flex items-center gap-1.5">
+                                    <span>🏷️</span><span>Deal Mua Kèm Locket Gold Cùng Thời Hạn (Meitu · Wink · YouTube)</span>
                                 </div>
                                 <p class="text-[11px] text-[#6E6659] mt-0.5">
-                                    Chọn gói Locket Gold 6 Tháng / 1 Năm / Vĩnh Viễn ở Bước 2 rồi tích thêm app để nhận giá cặp ưu đãi:
+                                    Bấm vào gói bên dưới để chọn Locket Gold rồi tích thêm app kèm cùng thời hạn nhận ngay giá cặp ưu đãi:
                                 </p>
                             </div>
                             <div class="grid grid-cols-3 gap-2 shrink-0">
@@ -7331,159 +7168,86 @@
                                     const addP = Math.max(0, pairP - lkP);
                                     const lbl = pk === '6m' ? '6 Tháng' : (pk === '1y' ? '1 Năm' : 'Vĩnh Viễn');
                                     return `
-                                        <div class="px-3 py-2 rounded-xl bg-white border border-[#E8D8B0] text-center shadow-2xs">
+                                        <button type="button" onclick="jumpSelectMainProductFromCatalog('locket', '${pk}')"
+                                            class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF8E5] border border-[#E8D8B0] hover:border-[#FFB800] text-center shadow-2xs transition-all cursor-pointer">
                                             <div class="text-[10px] font-bold text-[#6E6659]">${lbl}</div>
                                             <div class="font-fredoka font-black text-xs sm:text-sm text-[#D97706]">${escapeFeatureHtml(formatK(pairP))}</div>
                                             <div class="text-[9px] font-bold text-emerald-700">+${escapeFeatureHtml(formatK(addP))}/app</div>
-                                        </div>
+                                        </button>
                                     `;
                                 }).join('')}
                             </div>
                         </div>
                     </div>
-                ` : '';
-
-                const appCardsHtml = vipList.map(pkg => {
-                    const aid = String(pkg.id || pkg.addon_id || '').toLowerCase();
-                    const bData = bundlesObj[aid];
-                    const bPlans = bData?.plans || null;
-                    const priceNoteHtml = bPlans
-                        ? `
-                            <div class="flex flex-wrap gap-1.5 mb-2.5">
-                                ${['6m', '1y', 'ltm'].filter(k => bPlans[k]).map(k => `
-                                    <span class="px-2 py-0.5 rounded-lg bg-white border border-[#E8D8B0] text-[10px] font-bold text-[#423C32]">
-                                        Lẻ ${escapeFeatureHtml(bPlans[k].label || k)}: <b class="text-[#D97706]">${escapeFeatureHtml(formatK(bPlans[k].price))}</b>
-                                    </span>
-                                `).join('')}
-                            </div>
-                        `
-                        : `<div class="mb-2.5"><span class="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-800">Mở khóa trọn bộ công cụ Edit Video &amp; AI</span></div>`;
-
-                    const feats = Array.isArray(pkg.features) ? pkg.features : [];
-                    const featHtml = feats.map(f => `
-                        <li class="flex items-start gap-1.5">
-                            <span class="text-[#D97706] font-black shrink-0">•</span>
-                            <span class="text-[#423C32] leading-snug">${escapeFeatureHtml(f)}</span>
-                        </li>
-                    `).join('');
-
-                    return `
-                        <div class="rounded-2xl border border-[#E8D8B0] bg-[#FFFDF8] p-4 flex flex-col justify-between">
-                            <div>
-                                <div class="flex items-center justify-between gap-2 mb-2">
-                                    <div class="flex items-center gap-2 min-w-0">
-                                        <span class="text-lg shrink-0">${escapeFeatureHtml(pkg.emoji || '✨')}</span>
-                                        <div class="min-w-0">
-                                            <div class="font-fredoka font-black text-sm text-[#1E1B18] truncate">${escapeFeatureHtml(pkg.name)}</div>
-                                            <div class="text-[10px] text-[#6E6659] truncate">${escapeFeatureHtml(pkg.subtitle || '')}</div>
-                                        </div>
-                                    </div>
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#FFF5DC] border border-[#E8D8B0] text-[#92400E] text-[9px] font-fredoka font-black">${escapeFeatureHtml(pkg.badge || 'VIP')}</span>
-                                </div>
-                                ${priceNoteHtml}
-                                <ul class="space-y-1 text-[11px] max-h-44 overflow-y-auto pr-1">${featHtml}</ul>
-                            </div>
-                            <button type="button" onclick="selectVipPackageIntoLocket('${escapeFeatureHtml(pkg.id)}')"
-                                class="w-full mt-3 py-2 px-3 rounded-xl bg-white hover:bg-[#FFB800] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] transition-all cursor-pointer">
-                                ${bPlans ? '✨ Chọn kèm Locket hoặc Mua lẻ ↑' : '🎬 Xem / Tư vấn qua Locket ↑'}
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-
-                sectionsHtml.push(`
-                    <div>
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
-                            <h4 class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18] flex items-center gap-2">
-                                <span>2️⃣</span><span>Hệ Thống App VIP (Meitu · Wink · CapCut Pro · YouTube Premium)</span>
-                            </h4>
-                            <span class="text-[11px] font-semibold text-[#6E6659]">Mua kèm Locket · Mua lẻ ở mục Test 3 Ngày · Hoặc bật bổ sung sau</span>
-                        </div>
-                        ${pairBannerHtml}
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">${appCardsHtml}</div>
-                    </div>
                 `);
             }
 
-            if (activeFullCatalogFilter === 'all' || activeFullCatalogFilter === 'tools') {
-                const fPacks = window.dynamicFilterPackPrices || { '20': 7000, '50': 17000, '100': 33000 };
-                const cPacks = window.dynamicCaptionTopupPacks || { '10': { price: 5000 }, '30': { price: 10000 } };
-                const studioHidden = disFeats.includes('studio');
-                const upgradeHidden = disFeats.includes('apps_upgrade');
-                const resetHidden = disFeats.includes('reset_device');
+            const fPacks = window.dynamicFilterPackPrices || { '20': 7000, '50': 17000, '100': 33000 };
+            const cPacks = window.dynamicCaptionTopupPacks || { '10': { price: 5000 }, '30': { price: 10000 } };
+            const studioHidden = disFeats.includes('studio');
+            const upgradeHidden = disFeats.includes('apps_upgrade');
+            const resetHidden = disFeats.includes('reset_device');
 
-                const tools = [];
-                if (!studioHidden) {
-                    tools.push({
-                        emoji: '🎨',
-                        title: 'Studio Tính Năng VIP',
-                        desc: `Kho Khung Widget cộng đồng & tạo Caption màu (tặng 5 slot Free). Nạp Filter AI: 20/50/100 lượt (${formatK(fPacks['20'])} · ${formatK(fPacks['50'])} · ${formatK(fPacks['100'])}) & thêm Caption (${formatK(cPacks['10']?.price ?? 5000)} / ${formatK(cPacks['30']?.price ?? 10000)}).`,
-                        btn: 'Mở Studio VIP →',
-                        action: "switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});",
-                    });
-                }
-                if (!upgradeHidden) {
-                    tools.push({
-                        emoji: '➕',
-                        title: 'Mua Thêm App Sau Locket',
-                        desc: 'Đã có Locket Gold từ shop? Bật thêm Wink VIP, Meitu VIP, YouTube Premium trực tiếp vào hồ sơ DNS đang dùng (giảm thêm khi chọn nhiều app).',
-                        btn: 'Bật Thêm App →',
-                        action: 'openAddonUpgradeModal()',
-                    });
-                }
+            const tools = [];
+            if (!studioHidden) {
                 tools.push({
-                    emoji: '🔍',
-                    title: 'Tra Cứu & Tải Lại DNS Trọn Đời',
-                    desc: 'Chỉ cần nhập Username hoặc Mã đơn để xem hạn VIP, cài lại qua Safari iOS, tải file .mobileconfig hoặc hiện mã QR nhanh.',
-                    btn: 'Mở Tab Tra Cứu →',
-                    action: "switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});",
+                    emoji: '🎨',
+                    title: 'Studio Tính Năng VIP',
+                    desc: `Kho Khung Widget cộng đồng & tạo Caption màu (tặng 5 slot Free). Nạp Filter AI (${formatK(fPacks['20'])} · ${formatK(fPacks['50'])} · ${formatK(fPacks['100'])}) & thêm Caption (${formatK(cPacks['10']?.price ?? 5000)} / ${formatK(cPacks['30']?.price ?? 10000)}).`,
+                    btn: 'Mở Studio VIP →',
+                    action: "switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});",
                 });
-                if (!resetHidden) {
-                    tools.push({
-                        emoji: '🔄',
-                        title: 'Đổi Máy & Reset IP 24/7',
-                        desc: 'Chuyển iPhone mới, lỡ xóa cấu hình hay kẹt IP Spotify đều tự xử lý miễn phí 24/7 — giữ nguyên 100% ảnh & bạn bè.',
-                        btn: 'Đổi Máy / Reset →',
-                        action: "switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});",
-                    });
-                }
-                tools.push({
-                    emoji: '⚡',
-                    title: 'VietQR AutoBank & Bảo Mật 100%',
-                    desc: 'Không cần mật khẩu Locket / iCloud. Quét QR duyệt đơn tự động 10–30 giây, hỗ trợ cả Bot Telegram & Cộng đồng Zalo 24/7.',
-                    btn: 'Xem Hướng Dẫn Cài →',
-                    action: "switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});",
-                });
-
-                const toolCardsHtml = tools.map(tl => `
-                    <div class="rounded-2xl border border-[#E8D8B0] bg-[#FFFDF8] p-4 flex flex-col justify-between hover:border-[#FFB800] transition-all">
-                        <div>
-                            <div class="flex items-center gap-2 mb-2">
-                                <span class="w-8 h-8 rounded-xl bg-[#FFF3D6] border border-[#E8D8B0] flex items-center justify-center text-base shrink-0">${tl.emoji}</span>
-                                <h5 class="font-fredoka font-black text-xs sm:text-sm text-[#1E1B18] leading-snug">${escapeFeatureHtml(tl.title)}</h5>
-                            </div>
-                            <p class="text-[11px] text-[#6E6659] leading-relaxed">${escapeFeatureHtml(tl.desc)}</p>
-                        </div>
-                        <button type="button" onclick="${tl.action}"
-                            class="w-full mt-3 py-2 px-3 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#92400E] font-fredoka font-bold text-[11px] transition-all cursor-pointer text-center">
-                            ${escapeFeatureHtml(tl.btn)}
-                        </button>
-                    </div>
-                `).join('');
-
-                sectionsHtml.push(`
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3">
-                            <h4 class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18] flex items-center gap-2">
-                                <span>3️⃣</span><span>Hệ Thống Tiện Ích &amp; Cam Kết Tự Động 24/7</span>
-                            </h4>
-                            <span class="text-[11px] font-semibold text-[#6E6659]">Mọi thao tác chỉ mất 10–30 giây</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">${toolCardsHtml}</div>
-                    </div>
-                `);
             }
+            if (!upgradeHidden) {
+                tools.push({
+                    emoji: '➕',
+                    title: 'Mua Thêm App Sau Locket',
+                    desc: 'Đã có Locket Gold từ shop? Bật thêm Wink VIP, Meitu VIP, YouTube Premium trực tiếp vào hồ sơ DNS đang dùng (giảm thêm khi gộp nhiều app).',
+                    btn: 'Bật Thêm App →',
+                    action: 'openAddonUpgradeModal()',
+                });
+            }
+            tools.push({
+                emoji: '🔍',
+                title: 'Tra Cứu & Tải Lại DNS Trọn Đời',
+                desc: 'Chỉ cần nhập Username hoặc Mã đơn để xem hạn VIP, cài lại qua Safari iOS, tải file .mobileconfig hoặc hiện mã QR nhanh.',
+                btn: 'Mở Tab Tra Cứu →',
+                action: "switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});",
+            });
+            if (!resetHidden) {
+                tools.push({
+                    emoji: '🔄',
+                    title: 'Đổi Máy & Reset IP 24/7',
+                    desc: 'Chuyển iPhone mới, lỡ xóa cấu hình hay kẹt IP Spotify đều tự xử lý miễn phí 24/7 — giữ nguyên 100% ảnh & bạn bè.',
+                    btn: 'Đổi Máy / Reset →',
+                    action: "switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});",
+                });
+            }
+            tools.push({
+                emoji: '⚡',
+                title: 'VietQR AutoBank & Bảo Mật 100%',
+                desc: 'Không cần mật khẩu Locket / iCloud. Quét QR duyệt đơn tự động 10–30 giây, hỗ trợ cả Bot Telegram & Cộng đồng Zalo 24/7.',
+                btn: 'Xem Hướng Dẫn Cài →',
+                action: "switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});",
+            });
 
+            const toolCardsHtml = tools.map(tl => `
+                <div class="rounded-2xl border border-[#E8D8B0] bg-[#FFFDF8] p-4 flex flex-col justify-between hover:border-[#FFB800] transition-all">
+                    <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="w-8 h-8 rounded-xl bg-[#FFF3D6] border border-[#E8D8B0] flex items-center justify-center text-base shrink-0">${tl.emoji}</span>
+                            <h5 class="font-fredoka font-black text-xs sm:text-sm text-[#1E1B18] leading-snug">${escapeFeatureHtml(tl.title)}</h5>
+                        </div>
+                        <p class="text-[11px] text-[#6E6659] leading-relaxed">${escapeFeatureHtml(tl.desc)}</p>
+                    </div>
+                    <button type="button" onclick="${tl.action}"
+                        class="w-full mt-3 py-2 px-3 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#92400E] font-fredoka font-bold text-[11px] transition-all cursor-pointer text-center">
+                        ${escapeFeatureHtml(tl.btn)}
+                    </button>
+                </div>
+            `).join('');
+
+            sectionsHtml.push(`<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">${toolCardsHtml}</div>`);
             box.innerHTML = sectionsHtml.join('');
         }
 
