@@ -1235,7 +1235,7 @@
                         <h3 class="text-lg font-black text-white flex items-center gap-2">
                             <span>🏷️</span> Tạo Mã Giảm Giá
                         </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Chỉ cần nhập Mã giảm, Số tiền giảm (gõ được 15k hoặc 15000) và Ngày áp dụng</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Nhập Mã giảm, Số tiền giảm (gõ được 15k hoặc 15000), Ngày áp dụng và Số lần dùng</p>
                     </div>
                     <div class="flex items-center gap-3 flex-wrap text-xs">
                         <label class="flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
@@ -1323,13 +1323,42 @@
                         </div>
                     </div>
 
+                    <!-- 4. SỐ LẦN DÙNG MÃ GIẢM GIÁ -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <label class="block font-bold text-slate-300">Tổng số lần dùng (0 = vô hạn):</label>
+                            <input type="number" id="newLimitInput" min="0" value="0" placeholder="VD: 10 (0 = không giới hạn)" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-black">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[10px] text-slate-400 font-bold mr-0.5">Chọn nhanh:</span>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 0)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">Vô hạn (0)</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 1)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">1 lần</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 5)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">5</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 10)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">10</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 20)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">20</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 50)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">50</button>
+                                <button type="button" onclick="setCouponLimitInput('newLimitInput', 100)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">100</button>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block font-bold text-slate-300">Số lần dùng / mỗi khách (0 = vô hạn):</label>
+                            <input type="number" id="newPerUserLimitInput" min="0" value="0" placeholder="VD: 1 (0 = không giới hạn)" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-black">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[10px] text-slate-400 font-bold mr-0.5">Chọn nhanh:</span>
+                                <button type="button" onclick="setCouponLimitInput('newPerUserLimitInput', 0)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">Vô hạn (0)</button>
+                                <button type="button" onclick="setCouponLimitInput('newPerUserLimitInput', 1)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">1 lần / khách</button>
+                                <button type="button" onclick="setCouponLimitInput('newPerUserLimitInput', 2)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">2</button>
+                                <button type="button" onclick="setCouponLimitInput('newPerUserLimitInput', 5)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-[10px] cursor-pointer transition-all">5</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- TÙY CHỌN NÂNG CAO (THU GỌN MẶC ĐỊNH) -->
                     <details class="rounded-2xl bg-slate-950/50 border border-slate-800/80 p-3.5">
                         <summary class="cursor-pointer font-bold text-slate-300 hover:text-amber-300 select-none">
-                            ⚙️ Tùy chọn nâng cao (Đơn tối thiểu, Lượt dùng, Công khai Web, Gói áp dụng)
+                            ⚙️ Tùy chọn nâng cao (Đơn tối thiểu, Giảm tối đa, Công khai Web, Gói áp dụng)
                         </summary>
                         <div class="mt-3.5 space-y-3 pt-3 border-t border-slate-800/70">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block font-bold text-slate-300 mb-1">Đơn tối thiểu (VNĐ):</label>
                                     <input type="number" id="newMinOrderInput" min="0" value="0" step="1000" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
@@ -1337,14 +1366,6 @@
                                 <div>
                                     <label class="block font-bold text-slate-300 mb-1">Giảm tối đa (VNĐ, nếu dùng %):</label>
                                     <input type="number" id="newMaxDiscountInput" min="0" value="0" step="1000" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-slate-300 mb-1">Tổng lượt dùng (0 = vô hạn):</label>
-                                    <input type="number" id="newLimitInput" min="0" value="0" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-slate-300 mb-1">Lượt / khách (0 = vô hạn):</label>
-                                    <input type="number" id="newPerUserLimitInput" min="0" value="0" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
                                 </div>
                                 <div>
                                     <label class="block font-bold text-slate-300 mb-1">Vị trí hiển thị:</label>
@@ -3020,6 +3041,58 @@
         </div>
     </div>
 
+    <!-- MODAL CHỈNH SỐ LẦN DÙNG MÃ GIẢM GIÁ -->
+    <div id="editCodeLimitModal" onclick="if(event.target===this) closeEditCodeLimitModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <span>🎟️</span> Chỉnh Số Lần Dùng <span id="editLimitCodeBadge" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-mono text-xs font-black"></span>
+                </h3>
+                <button type="button" onclick="closeEditCodeLimitModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer">✕</button>
+            </div>
+            <input type="hidden" id="editLimitCodeHidden">
+            <div class="space-y-3.5 text-xs">
+                <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-between">
+                    <span>Số lượt đã sử dụng hiện tại:</span>
+                    <span id="editLimitUsedText" class="font-mono font-black text-slate-900">0</span>
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block font-bold text-slate-700">Tổng số lần dùng tối đa (0 = vô hạn):</label>
+                    <input type="number" id="editLimitMaxUses" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 0)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">Vô hạn (0)</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 1)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">1</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 5)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">5</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 10)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">10</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 50)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">50</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 100)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">100</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 5, true)" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer">+5</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 10, true)" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer">+10</button>
+                    </div>
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block font-bold text-slate-700">Số lần dùng / mỗi khách (0 = vô hạn):</label>
+                    <input type="number" id="editLimitPerUser" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 0)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">Vô hạn (0)</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 1)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">1 / khách</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 2)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">2</button>
+                        <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 5)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">5</button>
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer pt-1">
+                    <input type="checkbox" id="editLimitResetUsed" class="w-4 h-4 cursor-pointer">
+                    <span>Đặt lại số lượt đã dùng hiện tại về 0</span>
+                </label>
+                <div id="editLimitErrorMsg" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold"></div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeEditCodeLimitModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
+                <button type="button" onclick="saveEditCodeLimit()" id="btnSaveEditCodeLimit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Số Lần Dùng</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL CHI TIẾT ĐƠN HÀNG -->
     <div id="orderDetailModal"
         class="admin-light-panel fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
@@ -4386,6 +4459,80 @@
             } catch (err) { alert('❌ ' + err.message); }
         }
 
+        let cachedAdminCodes = {};
+
+        function setCouponLimitInput(inputId, val, isDelta = false) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const cur = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+            const next = isDelta ? Math.max(0, cur + Number(val || 0)) : Math.max(0, Number(val || 0));
+            inp.value = String(next);
+            inp.focus();
+        }
+
+        function openEditCodeLimitModal(code) {
+            const key = String(code || '').trim().toUpperCase();
+            const item = cachedAdminCodes[key] || {};
+            const modal = document.getElementById('editCodeLimitModal');
+            if (!modal) return;
+            document.getElementById('editLimitCodeHidden').value = key;
+            document.getElementById('editLimitCodeBadge').textContent = key;
+            document.getElementById('editLimitUsedText').textContent = `${Number(item.used_count || 0)} lượt`;
+            document.getElementById('editLimitMaxUses').value = String(Math.max(0, Number(item.max_uses || 0)));
+            document.getElementById('editLimitPerUser').value = String(Math.max(0, Number(item.max_uses_per_user || 0)));
+            const resetCb = document.getElementById('editLimitResetUsed');
+            if (resetCb) resetCb.checked = false;
+            const errEl = document.getElementById('editLimitErrorMsg');
+            if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+            modal.classList.remove('hidden');
+        }
+
+        function closeEditCodeLimitModal() {
+            const modal = document.getElementById('editCodeLimitModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function saveEditCodeLimit() {
+            const code = String(document.getElementById('editLimitCodeHidden')?.value || '').trim().toUpperCase();
+            const maxUses = parseInt(document.getElementById('editLimitMaxUses')?.value || '0', 10);
+            const perUser = parseInt(document.getElementById('editLimitPerUser')?.value || '0', 10);
+            const resetUsed = Boolean(document.getElementById('editLimitResetUsed')?.checked);
+            const errEl = document.getElementById('editLimitErrorMsg');
+            const btn = document.getElementById('btnSaveEditCodeLimit');
+            if (!Number.isFinite(maxUses) || maxUses < 0 || !Number.isFinite(perUser) || perUser < 0) {
+                if (errEl) {
+                    errEl.textContent = '❌ Số lần dùng phải là số nguyên >= 0 (0 = vô hạn).';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/update_code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code,
+                        max_uses: maxUses,
+                        max_uses_per_user: perUser,
+                        reset_used: resetUsed,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể cập nhật số lần dùng');
+                closeEditCodeLimitModal();
+                showAdminToast(`✅ Đã cập nhật số lần dùng cho mã ${code}!`);
+                await loadCodes();
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = `❌ ${err.message}`;
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Số Lần Dùng'; }
+            }
+        }
+
         async function loadCodes() {
             loadGiftVoucherConfig();
             const tbody = document.getElementById('codesTableBody');
@@ -4395,6 +4542,10 @@
                 if (!data.ok) return;
 
                 const codes = data.codes || [];
+                cachedAdminCodes = {};
+                codes.forEach(item => {
+                    if (item && item.code) cachedAdminCodes[String(item.code).trim().toUpperCase()] = item;
+                });
                 if (codes.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500">Chưa có mã giảm giá nào. Hãy tạo mã đầu tiên ở phía trên!</td></tr>';
                     return;
@@ -4415,7 +4566,12 @@
                         ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Công khai Web</span>'
                         : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold">Ẩn (tự nhập)</span>';
                     const expStr = c.expires_at ? `Hết hạn: ${escapeAdminHtml(String(c.expires_at).slice(0, 16).replace('T', ' '))}` : escapeAdminHtml(String(c.created_at || '---').slice(0, 10));
-                    const limitText = Number(c.max_uses || 0) === 0 ? `<span class="text-emerald-400">${Number(c.used_count || 0)} / ∞</span>` : `${Number(c.used_count || 0)} / ${Number(c.max_uses)}`;
+                    const usedCnt = Number(c.used_count || 0);
+                    const maxUsesNum = Number(c.max_uses || 0);
+                    const isExhausted = maxUsesNum > 0 && usedCnt >= maxUsesNum;
+                    const limitText = maxUsesNum === 0
+                        ? `<span class="text-emerald-400">${usedCnt} / ∞</span>`
+                        : `<span class="${isExhausted ? 'text-red-400' : 'text-amber-300'}">${usedCnt} / ${maxUsesNum}</span>${isExhausted ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 text-[10px]">Hết lượt</span>' : ''}`;
                     const perUserTxt = Number(c.max_uses_per_user || 0) > 0 ? `<div class="text-[10px] text-slate-400">Tối đa ${Number(c.max_uses_per_user)}/khách</div>` : '';
                     return `
                         <tr class="hover:bg-slate-800/40 transition-colors">
@@ -4427,9 +4583,14 @@
                             <td class="py-3 px-4 text-slate-300 font-semibold">${limitText}${perUserTxt}</td>
                             <td class="py-3 px-4 space-y-1">${visBadge}<div class="text-slate-400 text-[10px]">${expStr}</div></td>
                             <td class="py-3 px-4 text-right">
-                                <button onclick="deleteCode('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold transition-all cursor-pointer">
-                                    🗑 Xóa
-                                </button>
+                                <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                                    <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 font-bold transition-all cursor-pointer">
+                                        ✏️ Sửa lượt
+                                    </button>
+                                    <button type="button" onclick="deleteCode('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold transition-all cursor-pointer">
+                                        🗑 Xóa
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     `;

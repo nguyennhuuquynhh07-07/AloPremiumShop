@@ -342,6 +342,34 @@ def del_code(code: str) -> bool:
         return False
 
 
+def update_code_limits(
+    code: str,
+    max_uses: int | None = None,
+    max_uses_per_user: int | None = None,
+    reset_used: bool = False,
+) -> dict | None:
+    """Cập nhật giới hạn số lần dùng (tổng / mỗi khách) và tùy chọn đặt lại lượt đã dùng của mã."""
+    code_clean = str(code or "").strip().upper()
+    if not code_clean:
+        return None
+    with _db_lock:
+        codes = get_codes()
+        item = codes.get(code_clean)
+        if not isinstance(item, dict):
+            return None
+        if max_uses is not None:
+            item["max_uses"] = max(0, int(max_uses))
+        if max_uses_per_user is not None:
+            item["max_uses_per_user"] = max(0, int(max_uses_per_user))
+        if reset_used:
+            item["used_count"] = 0
+            item["used_by"] = {}
+        item["updated_at"] = datetime.now().isoformat()
+        codes[code_clean] = item
+        save_codes(codes)
+        return dict(item)
+
+
 def get_code(code: str) -> dict | None:
     codes = get_codes()
     return codes.get(code.strip().upper())

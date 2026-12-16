@@ -3935,6 +3935,47 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # API Admin: Cập nhật giới hạn số lần dùng của mã giảm giá
+        if path == "/api/admin/update_code":
+            if not self._require_permission("codes", params=params, body=body, require_csrf=True):
+                return
+            code = str(body.get("code", "")).strip().upper()
+            if not code:
+                self._send_json(400, {"ok": False, "error": "Thiếu mã giảm giá cần cập nhật"})
+                return
+            try:
+                max_uses = int(body.get("max_uses", 0) if body.get("max_uses") not in ("", None) else 0)
+                if "max_uses_per_user" in body:
+                    per_user = int(body.get("max_uses_per_user", 0) if body.get("max_uses_per_user") not in ("", None) else 0)
+                else:
+                    per_user = None
+            except (TypeError, ValueError):
+                self._send_json(400, {"ok": False, "error": "Số lần dùng phải là số nguyên không âm"})
+                return
+            if max_uses < 0 or (per_user is not None and per_user < 0):
+                self._send_json(400, {"ok": False, "error": "Số lần dùng phải >= 0 (0 = vô hạn)"})
+                return
+            reset_used = bool(body.get("reset_used", False))
+            updated = db.update_code_limits(
+                code,
+                max_uses=max_uses,
+                max_uses_per_user=per_user,
+                reset_used=reset_used,
+            )
+            if not updated:
+                self._send_json(404, {"ok": False, "error": f"Không tìm thấy mã {code}"})
+                return
+            self._audit_admin(
+                "update_code", "codes", code,
+                {
+                    "max_uses": updated.get("max_uses", 0),
+                    "max_uses_per_user": updated.get("max_uses_per_user", 0),
+                    "reset_used": reset_used,
+                },
+            )
+            self._send_json(200, {"ok": True, "item": updated})
+            return
+
         # API Admin: Xóa mã giảm giá
         if path == "/api/admin/del_code":
             if not self._require_permission("codes", params=params, body=body, require_csrf=True):
