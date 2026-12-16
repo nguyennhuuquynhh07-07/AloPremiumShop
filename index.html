@@ -9252,13 +9252,26 @@
                 const planTxt = escapeFeatureHtml(item.plan || 'Vĩnh Viễn');
                 const relTxt = item.time ? _formatRelativeVn(item.time) : 'vừa xong';
                 const avatarUrl = item.avatar ? escapeFeatureHtml(item.avatar) : '';
-                const ringCls = isSpotify
+                const ringCls = isSpotify && !String(item.service || '').toLowerCase().includes('locket')
                     ? 'from-emerald-600 via-emerald-500 to-teal-300'
                     : 'from-[#D97706] via-[#FFB800] to-[#FDE047]';
-                const iconFallback = isSpotify ? '🎵' : '💛';
+                const prodIcon = escapeFeatureHtml(item.product_icon || (isSpotify ? '🎵' : '💛'));
+                const iconFallback = prodIcon;
+                const statusPillTxt = (isSpotify && !String(item.service || '').toLowerCase().includes('locket')) ? '✓ Đã kích hoạt' : '✓ Đã cấp DNS';
                 const planBadgeCls = (planTxt.toLowerCase().includes('vĩnh viễn') || planTxt.toLowerCase().includes('1 năm'))
                     ? 'bg-amber-100 text-[#92400E] border-amber-300'
                     : (isSpotify ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-[#FFF5DC] text-[#92400E] border-[#E8D8B0]');
+                const addonsArr = Array.isArray(item.addons) ? item.addons : [];
+                const addonsHtml = addonsArr.length > 0
+                    ? `<div class="flex items-center flex-wrap gap-1 mt-1.5">
+                        ${addonsArr.map(a => {
+                            const aIcon = escapeFeatureHtml(a.icon || '✨');
+                            const aShort = escapeFeatureHtml(a.short || a.name || '');
+                            const aFull = escapeFeatureHtml(a.name || a.short || '');
+                            return `<span title="${aFull}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50/90 border border-emerald-200 text-[10px] font-bold text-emerald-800 leading-tight">${aIcon} +${aShort}</span>`;
+                        }).join('')}
+                    </div>`
+                    : '';
 
                 const avatarHtml = avatarUrl
                     ? `<img src="${avatarUrl}" alt="@${userTxt}" loading="lazy" class="w-10 h-10 rounded-full object-cover border-2 border-white bg-[#FFF5DC]" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
@@ -9271,17 +9284,18 @@
                             <div class="p-0.5 rounded-full bg-gradient-to-tr ${ringCls} shadow-xs">
                                 ${avatarHtml}
                             </div>
-                            <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center border border-white shadow-2xs" title="Đã kích hoạt DNS thành công">✓</span>
+                            <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center border border-white shadow-2xs" title="Đã kích hoạt thành công">✓</span>
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-1.5">
                                 <span class="text-xs sm:text-[13px] font-fredoka font-black text-[#1E1B18] truncate">@${userTxt}</span>
-                                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">✓ Đã cấp DNS</span>
+                                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">${statusPillTxt}</span>
                             </div>
                             <div class="flex items-center flex-wrap gap-1.5 mt-1">
-                                <span class="text-[11px] font-bold text-[#423C32] truncate">${isSpotify ? '🎵' : '💛'} ${prodTxt}</span>
+                                <span class="text-[11px] font-bold text-[#423C32] truncate">${prodIcon} ${prodTxt}</span>
                                 <span class="text-[10px] font-fredoka font-bold px-2 py-0.5 rounded-md border ${planBadgeCls}">${planTxt}</span>
                             </div>
+                            ${addonsHtml}
                             <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-[#F5EAD2] text-[10px] text-[#6E6659]">
                                 <span class="font-mono font-semibold text-[#6E6659] truncate" title="Mã định danh tài khoản đã che bảo mật">${uidTxt ? `UID: ${uidTxt}` : 'UID: Đã xác thực'}</span>
                                 <span class="font-semibold text-[#A09685] shrink-0">${escapeFeatureHtml(relTxt)}</span>
@@ -9354,11 +9368,15 @@
                     let idx = 0;
                     const updateMiniText = (item) => {
                         const u = escapeFeatureHtml(item.user || 'kh**ch');
+                        const pIcon = escapeFeatureHtml(item.product_icon || '');
                         const p = escapeFeatureHtml(item.product || 'Locket Gold VIP');
                         const pl = escapeFeatureHtml(item.plan || 'Vĩnh Viễn');
+                        const miniAddons = Array.isArray(item.addons) && item.addons.length
+                            ? ` <span class="text-emerald-700 font-bold">+ ${item.addons.map(a => escapeFeatureHtml((a.icon ? a.icon + ' ' : '') + (a.short || a.name || ''))).join(', ')}</span>`
+                            : '';
                         const uid = item.uid_masked ? ` <span class="font-mono text-[10px] text-[#6E6659]">(UID: ${escapeFeatureHtml(item.uid_masked)})</span>` : '';
                         const rel = item.time ? _formatRelativeVn(item.time) : 'vừa xong';
-                        miniTxt.innerHTML = `Vừa kích hoạt (${escapeFeatureHtml(rel)}): <strong class="font-fredoka text-[#1E1B18]">@${u}</strong> · ${p} <span class="text-[#D97706] font-bold">[${pl}]</span>${uid}`;
+                        miniTxt.innerHTML = `Vừa kích hoạt (${escapeFeatureHtml(rel)}): <strong class="font-fredoka text-[#1E1B18]">@${u}</strong> · ${pIcon ? pIcon + ' ' : ''}${p} <span class="text-[#D97706] font-bold">[${pl}]</span>${miniAddons}${uid}`;
                     };
                     updateMiniText(list[0]);
                     miniBar.classList.remove('hidden');

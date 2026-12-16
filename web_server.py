@@ -269,18 +269,29 @@ _REAL_CTV_RECENT_PURCHASES_SEED = [
 def _build_recent_purchases(orders: dict | None, limit: int = 16) -> list:
     if not isinstance(orders, dict):
         orders = {}
-    allowed_products = ("locket", "spotify", "combo", "locket_spotify", "locket_ai")
+    allowed_products = ("locket", "spotify", "combo", "locket_spotify", "locket_ai", "apps_upgrade")
     short_names = {
         "locket": "Locket Gold VIP",
         "spotify": "Spotify Premium",
         "combo": "Combo Duo VIP",
         "locket_spotify": "Combo Duo VIP",
         "locket_ai": "VIP All-in-One",
+        "apps_upgrade": "App Đi Kèm DNS",
+    }
+    product_icons = {
+        "locket": "💛",
+        "spotify": "🎵",
+        "combo": "💎",
+        "locket_spotify": "💎",
+        "locket_ai": "👑",
+        "apps_upgrade": "📱",
     }
     try:
         prods = getattr(utils, "get_dynamic_products", lambda: config.PRODUCTS)()
     except Exception:
         prods = getattr(config, "PRODUCTS", {})
+    bundle_plans = getattr(config, "LOCKET_BUNDLE_PLANS", {}) or {}
+    addon_plan_labels = {"6m": "6T", "1y": "1N", "ltm": "VV", "test": "3N"}
 
     matched = []
     seen_uids = set()
@@ -333,14 +344,69 @@ def _build_recent_purchases(orders: dict | None, limit: int = 16) -> list:
         for prefix in ("Locket Gold ", "Spotify Premium ", "Combo Duo VIP "):
             if plan_label.startswith(prefix):
                 plan_label = plan_label[len(prefix):].strip()
-        svc_type = "spotify" if prod == "spotify" else ("combo" if prod in ("combo", "locket_spotify") else "locket")
+
+        standalone_app = str(od.get("standalone_app") or "").strip().lower()
+        addons_out = []
+        if standalone_app:
+            meta_addon = config.APPS_ADDON_MAP.get(standalone_app) or {}
+            meta_bundle = bundle_plans.get(standalone_app) or {}
+            prod_display = str(
+                od.get("standalone_app_name")
+                or meta_addon.get("label")
+                or meta_bundle.get("name")
+                or standalone_app
+            ).strip()
+            prod_icon = str(meta_addon.get("icon") or meta_bundle.get("icon") or "✨")
+        else:
+            prod_display = short_names.get(prod, prod)
+            prod_icon = product_icons.get(prod, "💛")
+            od_addons = config.normalize_addon_apps(
+                od.get("apps_addon_apps"),
+                product=prod or "locket",
+                legacy_has_addon=bool(od.get("has_apps_addon") and not od.get("apps_addon_apps")),
+                plan=plan_key,
+                package_code=str(od.get("package_code") or ""),
+            )
+            raw_addon_plans = od.get("apps_addon_plans") if isinstance(od.get("apps_addon_plans"), dict) else {}
+            for aid in od_addons:
+                meta_addon = config.APPS_ADDON_MAP.get(aid) or {}
+                meta_bundle = bundle_plans.get(aid) or {}
+                full_name = str(meta_addon.get("label") or meta_bundle.get("name") or aid).strip()
+                short_name = str(meta_addon.get("short") or full_name).strip()
+                icon = str(meta_addon.get("icon") or meta_bundle.get("icon") or "✨")
+                per_dur = str(raw_addon_plans.get(aid) or "").strip().lower()
+                dur_tag = addon_plan_labels.get(per_dur, "") if (prod == "apps_upgrade" or (per_dur and per_dur != plan_key)) else ""
+                addons_out.append({
+                    "id": aid,
+                    "name": full_name,
+                    "short": f"{short_name} ({dur_tag})" if dur_tag else short_name,
+                    "icon": icon,
+                })
+            if od.get("has_studio") and prod in ("locket", "combo", "locket_spotify", "locket_ai"):
+                addons_out.append({
+                    "id": "studio",
+                    "name": "Studio Caption",
+                    "short": "Studio",
+                    "icon": "🎨",
+                })
+
+        if prod == "spotify":
+            svc_type = "spotify"
+        elif prod in ("combo", "locket_spotify"):
+            svc_type = "locket_spotify"
+        else:
+            svc_type = "locket"
+
         avt_raw = str(od.get("avatar") or "").strip()
         purchases.append({
             "user": _mask_customer_name(raw_user),
             "uid_masked": _mask_uid_preview(raw_uid),
             "service": svc_type,
-            "product": short_names.get(prod, prod),
+            "product": prod_display,
+            "product_icon": prod_icon,
+            "standalone_app": standalone_app,
             "plan": plan_label or "VIP",
+            "addons": addons_out,
             "avatar": _proxy_media_url(avt_raw) if avt_raw else "",
             "time": ts_ms,
             "verified": True,
@@ -363,7 +429,10 @@ def _build_recent_purchases(orders: dict | None, limit: int = 16) -> list:
             "uid_masked": _mask_uid_preview(s_uid),
             "service": svc_type,
             "product": short_names.get(prod, prod),
+            "product_icon": product_icons.get(prod, "💛"),
+            "standalone_app": "",
             "plan": seed["plan_label"],
+            "addons": [],
             "avatar": _proxy_media_url(avt_raw) if avt_raw else "",
             "time": now_ms - int(seed["offset_min"] * 60 * 1000),
             "verified": True,
