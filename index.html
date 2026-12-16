@@ -984,7 +984,7 @@
                                 <span id="locketBundleCardTitle">Chọn gói trong mục 3 Ngày Locket</span>
                             </div>
                             <p id="locketBundleCardDesc" class="text-[11px] sm:text-xs text-[#6E6659] mt-0.5">
-                                Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng <b>Meitu VIP</b>, <b>Wink VIP</b>, <b>YouTube Premium</b> theo thời hạn bên dưới (chỉ bật app bạn chọn, không bật Locket).
+                                Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng <b>Meitu VIP</b>, <b>Wink VIP</b>, <b>YouTube Premium</b>, <b>Spotify Premium</b> theo thời hạn bên dưới.
                             </p>
                         </div>
                         <button type="button" id="btnChoosePlain3DayLocket" onclick="clearLocketBundleAction()"
@@ -5944,10 +5944,13 @@
                     const isBest1y = pk === '1y';
                     const isFeaturedPlan = isBest6m || isBest1y;
                     const monthsCount = isBest6m ? 6 : (isBest1y ? 12 : 0);
+                    const spPlansMap = systemProducts?.spotify?.plans || {};
+                    const hasSpotifyOpt = !(Array.isArray(websiteMetaConfig?.disabled_products) && websiteMetaConfig.disabled_products.includes('spotify'))
+                        && ['6m', '1y', 'ltm'].some(dk => spPlansMap[dk] && spPlansMap[dk].enabled !== false);
                     const subHintHtml = monthsCount > 0 && pl.price > 0
                         ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / monthsCount).toLocaleString('vi-VN')}đ/tháng</div>`
-                        : ((prodKey === 'locket' && pk === 'test' && window.locketBundles && Object.keys(window.locketBundles).length)
-                            ? `<div class="text-[9px] font-bold text-[#92400E] mt-0.5">+ Meitu · Wink · YouTube</div>`
+                        : ((prodKey === 'locket' && pk === 'test' && ((window.locketBundles && Object.keys(window.locketBundles).length) || hasSpotifyOpt))
+                            ? `<div class="text-[9px] font-bold text-[#92400E] mt-0.5">+ Meitu · Wink · YouTube${hasSpotifyOpt ? ' · Spotify' : ''}</div>`
                             : '');
                     const resolvedBadge = (pl.badge !== undefined)
                         ? String(pl.badge || '').trim()
@@ -6301,6 +6304,30 @@
             }
         }
 
+        function selectSpotifyFromLocketTest(durKey = '') {
+            const cleanDur = String(durKey || '').trim().toLowerCase();
+            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            if (disabledProds.includes('spotify')) return;
+            const spObj = systemProducts?.spotify;
+            const pObj = spObj?.plans?.[cleanDur];
+            if (!spObj || !pObj || pObj.enabled === false) return;
+
+            selectedStandaloneApp = '';
+            selectedStandaloneDuration = '';
+            selectedPlan = cleanDur;
+            selectProduct('spotify', true);
+            if (appliedCouponData && appliedCouponData.code) recheckCouponSilently();
+            else updatePayAmount();
+
+            const accInp = document.getElementById('accountInput');
+            if (accInp && !String(accInp.value || '').trim()) {
+                try { accInp.focus({ preventScroll: true }); } catch (_) {}
+            }
+            if (typeof showToast === 'function') {
+                showToast(`🎵 Đã chọn Spotify Premium (${pObj.label || cleanDur} · ${Number(pObj.price || 0).toLocaleString('vi-VN')}đ) — Dán Link Profile Spotify bên dưới!`);
+            }
+        }
+
         function renderStandaloneTestCard() {
             const card = document.getElementById('locketTestStandaloneCard');
             const rowsEl = document.getElementById('locketTestStandaloneRows');
@@ -6315,7 +6342,13 @@
             const isTestMode = (selectedProduct === 'locket' && selectedPlan === 'test');
             const isMultiMode = isLocketBundleMultiAddonMode();
             const hasBundles = Boolean(window.locketBundles && Object.keys(window.locketBundles).length > 0);
-            const showCard = hasBundles && (isTestMode || isMultiMode);
+            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            const spotifyPlans = systemProducts?.spotify?.plans || {};
+            const spotifyDurs = (!disabledProds.includes('spotify'))
+                ? ['6m', '1y', 'ltm'].filter(dk => spotifyPlans[dk] && spotifyPlans[dk].enabled !== false)
+                : [];
+            const hasSpotifyTestRow = spotifyDurs.length > 0;
+            const showCard = (isTestMode && (hasBundles || hasSpotifyTestRow)) || (isMultiMode && hasBundles);
             card.classList.toggle('hidden', !showCard);
             if (!showCard) return;
 
@@ -6323,7 +6356,7 @@
 
             if (isTestMode) {
                 if (titleEl) titleEl.textContent = 'Chọn gói trong mục 3 Ngày Locket';
-                if (descEl) descEl.innerHTML = 'Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng <b>Meitu VIP</b>, <b>Wink VIP</b>, <b>YouTube Premium</b> theo thời hạn bên dưới (chỉ bật app bạn chọn, không bật Locket).';
+                if (descEl) descEl.innerHTML = `Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng <b>Meitu VIP</b>, <b>Wink VIP</b>, <b>YouTube Premium</b>${hasSpotifyTestRow ? ', <b>Spotify Premium</b>' : ''} theo thời hạn bên dưới (chỉ bật riêng app bạn chọn).`;
                 if (footerEl) footerEl.classList.add('hidden');
                 const activeSt = getActiveStandaloneSelection();
                 const plainPrice = Number(systemProducts?.locket?.plans?.test?.price || 5000);
@@ -6374,7 +6407,29 @@
                             </div>
                         </div>
                     `;
-                }).join('');
+                }).join('') + (hasSpotifyTestRow ? `
+                    <div class="p-3 rounded-xl border-2 border-[#E8D8B0] bg-white transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-7 h-7 rounded-lg bg-[#DCFCE7] border border-[#86EFAC] flex items-center justify-center text-sm shrink-0">🎵</span>
+                                <span class="font-fredoka font-black text-xs sm:text-sm text-[#1E1B18]">Spotify Premium</span>
+                                <span class="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[10px] font-bold text-[#15803D]">Chỉ bật Spotify</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            ${spotifyDurs.map(dk => {
+                                const pObj = spotifyPlans[dk];
+                                return `
+                                    <button type="button" onclick="selectSpotifyFromLocketTest('${escapeFeatureHtml(dk)}')"
+                                            class="py-2 px-1.5 rounded-xl border border-[#E8D8B0] bg-white hover:border-[#FFB800] hover:bg-[#FFFDF7] text-center cursor-pointer transition-all">
+                                        <span class="block text-[10px] text-[#6E6659] leading-tight">${escapeFeatureHtml(pObj.label || dk)}</span>
+                                        <span class="block font-fredoka font-black text-xs sm:text-sm text-[#D97706] mt-0.5">${escapeFeatureHtml(formatShortKPrice(pObj.price))}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : '');
                 return;
             }
 
