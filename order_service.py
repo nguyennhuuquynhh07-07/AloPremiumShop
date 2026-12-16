@@ -7,6 +7,7 @@ import io
 import logging
 import math
 import asyncio
+import httpx
 import re
 import threading
 import unicodedata
@@ -469,6 +470,224 @@ async def _send_zalo_group_reminder(bot, chat_id: int) -> None:
             logger.warning(f"Could not send Zalo group reminder: {e_txt}")
 
 
+def _is_transient_activation_error(exc: Exception) -> bool:
+    """Nhận diện lỗi tạm thời từ upstream CTV (HTTP 500/502/503/504/429 hoặc lỗi mạng/timeout)."""
+    st = getattr(exc, "status_code", None)
+    if isinstance(st, int) and st in (429, 500, 502, 503, 504):
+        return True
+    if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
+        return True
+    err_low = str(exc or "").lower()
+    return any(tok in err_low for tok in (
+        "http 500", "[500]", "http 502", "http 503", "http 504",
+        "internal_server_error", "rate_limit_exceeded",
+        "timed out", "timeout", "connecterror", "readtimeout",
+    ))
+
+
+def _parse_utc_iso_dt(val) -> datetime | None:
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(val).strip().replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _try_recover_post_error_activation(
+    acc: str,
+    package_code: str,
+    service: str,
+    call_started_utc: datetime,
+    uid_string: str = "",
+) -> dict | None:
+    """
+    Khi POST /api/uid/create bị 5xx hoặc timeout, kiểm tra lại Web Chính xem UID đã được
+    kích hoạt xong ở server upstream hay chưa để giao đơn luôn mà không trừ Coin 2 lần.
+    """
+    target_q = str(uid_string or acc or "").strip().lstrip("@")
+    pkg_up = str(package_code or "").strip().upper()
+    svc_l = str(service or "locket").strip().lower()
+    if not target_q or not pkg_up:
+        return None
+
+    try:
+        chk = api.check_uid_details(acc or target_q, service=svc_l, force_refresh=True)
+    except Exception:
+        chk = None
+    data = chk.get("data") if isinstance(chk, dict) and isinstance(chk.get("data"), dict) else (chk if isinstance(chk, dict) else {})
+    if not isinstance(data, dict) or not (data.get("active") or str(data.get("status") or "").upper() == "ACTIVE"):
+        return None
+    if data.get("isMine") is False:
+        return None
+
+    pkg_obj = data.get("package") if isinstance(data.get("package"), dict) else {}
+    cur_pkg_code = str(pkg_obj.get("code") or "").strip().upper()
+    if cur_pkg_code and cur_pkg_code != pkg_up:
+        return None
+
+    resolved_uid = str(data.get("uidString") or data.get("uid") or uid_string or "").strip()
+    resolved_uname = str(data.get("username") or acc or "").strip().lstrip("@")
+    exp_str = str(data.get("expiresAt") or "").strip()
+    exp_dt = _parse_utc_iso_dt(exp_str)
+    dur_days = 0
+    try:
+        dur_days = int(pkg_obj.get("durationDays") or 0)
+    except (TypeError, ValueError):
+        dur_days = 0
+    if dur_days <= 0:
+        try:
+            dur_days = int((api.get_package_map().get(pkg_up) or {}).get("durationDays") or 0)
+        except Exception:
+            dur_days = 0
+
+    matched_list_item = None
+    try:
+        items = api.search_uid_list(resolved_uname or resolved_uid, service=svc_l, force_refresh=True) or []
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            it_uid = str(it.get("uidString") or it.get("uid") or "").strip()
+            it_un = str(it.get("username") or "").strip().lower()
+            if (resolved_uid and it_uid == resolved_uid) or (resolved_uname and it_un == resolved_uname.lower()):
+                matched_list_item = it
+                break
+    except Exception:
+        matched_list_item = None
+
+    freshly_activated = False
+    if exp_dt and 0 < dur_days < 3650:
+        derived_start = exp_dt - timedelta(days=dur_days)
+        if abs((derived_start - call_started_utc).total_seconds()) <= 180:
+            freshly_activated = True
+    if not freshly_activated and matched_list_item:
+        cr_dt = _parse_utc_iso_dt(matched_list_item.get("createdAt"))
+        if cr_dt and (cr_dt - call_started_utc).total_seconds() >= -60:
+            freshly_activated = True
+
+    if not freshly_activated:
+        return None
+
+    tok = ""
+    v2_url = ""
+    if matched_list_item:
+        tok, v2_url = api.extract_dns_v2_from_response(matched_list_item)
+        if not exp_str:
+            exp_str = str(matched_list_item.get("expiresAt") or "").strip()
+        if not pkg_obj and isinstance(matched_list_item.get("package"), dict):
+            pkg_obj = matched_list_item["package"]
+
+    price_coin = pkg_obj.get("priceCoin")
+    if price_coin is None:
+        try:
+            price_coin = (api.get_package_map().get(pkg_up) or {}).get("priceCoin")
+        except Exception:
+            price_coin = None
+
+    logger.info("Recovered post-5xx/timeout activation from upstream state for %s (%s)", resolved_uname or resolved_uid, pkg_up)
+    return {
+        "ok": True,
+        "recovered": True,
+        "data": {
+            "uid": {
+                "uidString": resolved_uid,
+                "username": resolved_uname,
+                "status": "ACTIVE",
+                "expiresAt": exp_str,
+            },
+            "order": {
+                "packageCode": pkg_up,
+                "priceCoin": price_coin,
+                "expiresAt": exp_str,
+            },
+            "dnsV2Token": tok,
+            "dnsV2ProfileUrl": v2_url,
+        },
+    }
+
+
+async def _create_subscription_with_recovery(
+    uid: str,
+    package_code: str,
+    service: str,
+    note: str = "",
+    uid_string: str = "",
+    max_attempts: int = 3,
+) -> dict:
+    """
+    Gọi POST /api/uid/create kèm chống trừ Coin 2 lần & tự động thử lại khi Web Chính
+    trả lỗi tạm thời (HTTP 500/502/503/504/429 hoặc timeout).
+    """
+    call_started_utc = datetime.now(timezone.utc)
+    attempts = max(1, min(3, int(max_attempts or 3)))
+    last_exc = None
+    for attempt in range(attempts):
+        try:
+            return await asyncio.to_thread(
+                api.create_subscription,
+                uid=uid,
+                package_code=package_code,
+                service=service,
+                note=note,
+                uid_string=uid_string,
+            )
+        except Exception as exc:
+            last_exc = exc
+            if not _is_transient_activation_error(exc):
+                raise
+            logger.warning(
+                "Transient activation error (attempt %s/%s) for %s (%s/%s): %s",
+                attempt + 1, attempts, uid, service, package_code, exc,
+            )
+            await asyncio.sleep(0.6)
+            try:
+                recovered = await asyncio.to_thread(
+                    _try_recover_post_error_activation,
+                    uid,
+                    package_code,
+                    service,
+                    call_started_utc,
+                    uid_string,
+                )
+            except Exception:
+                recovered = None
+            if recovered is not None:
+                return recovered
+            if attempt + 1 < attempts:
+                await asyncio.sleep(1.0 * (attempt + 1))
+    raise last_exc
+
+
+def format_activation_failure_hint(err_msg: str, order_id: str = "") -> str:
+    """Sinh gợi ý xử lý đúng nguyên nhân lỗi (phân biệt lỗi 5xx Web Chính vs hết Coin vs sai Username)."""
+    err_low = str(err_msg or "").lower()
+    if any(tok in err_low for tok in (
+        "500", "502", "503", "504", "internal_server_error",
+        "lỗi máy chủ api", "timed out", "timeout", "connecterror", "readtimeout",
+    )):
+        return (
+            "💡 <b>Nguyên nhân &amp; Cách xử lý:</b>\n"
+            "Lỗi tạm thời từ máy chủ Web Chính (<code>locket.2707226.xyz</code>), <b>không phải do sai Username</b>.\n"
+            "Hệ thống đã tự thử lại nhưng máy chủ gốc vẫn bận. Vui lòng đợi 10–30 giây rồi bấm <b>✅ Duyệt &amp; Kích hoạt</b> lại "
+            "(hoặc kiểm tra UID trong Admin để chắc chắn đơn chưa kích hoạt trước đó)."
+        )
+    if "402" in err_low or "insufficient" in err_low or "hết coin" in err_low or "không đủ coin" in err_low:
+        return "🚨 <b>KHẨN: Ví Coin CTV không đủ!</b> Vui lòng nạp thêm Coin trên <code>locket.2707226.xyz</code> rồi bấm <b>✅ Duyệt &amp; Kích hoạt</b> lại."
+    if "401" in err_low or "403" in err_low or "unauthorized" in err_low or "150k" in err_low:
+        return "🚨 <b>KHẨN: Lỗi xác thực API Key CTV!</b> Kiểm tra Secret Key / kích hoạt tài khoản CTV trên <code>locket.2707226.xyz</code>."
+    if "409" in err_low or "ctv khác" in err_low or "người khác" in err_low:
+        return "⚠️ <b>Lưu ý:</b> UID này đang còn hạn hoạt động thuộc một tài khoản CTV khác."
+    oid_clean = str(order_id or "").strip() or "<mã_đơn>"
+    return (
+        "💡 <b>Cách xử lý nếu khách nhập sai Username:</b>\n"
+        "Nhắn khách gửi lại Username/Link chuẩn, sau đó gửi lệnh:\n"
+        f"<code>/duyet {oid_clean} &lt;username_đúng&gt;</code> để hệ thống sửa và tự động duyệt lại!"
+    )
+
+
 async def execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
     with _processing_lock:
         if order_id in _processing_orders:
@@ -654,8 +873,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             prefetched_lk_uid = str(order.get("locket_uid") or "").strip()
             for acc in candidate_accounts:
                 try:
-                    lk_res = await asyncio.to_thread(
-                        api.create_subscription,
+                    lk_res = await _create_subscription_with_recovery(
                         uid=acc,
                         package_code=pkg_map["locket"],
                         service="locket",
@@ -691,8 +909,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             sp_target_ok = ""
             for sp_acc in sp_candidates:
                 try:
-                    sp_res = await asyncio.to_thread(
-                        api.create_subscription,
+                    sp_res = await _create_subscription_with_recovery(
                         uid=sp_acc,
                         package_code=pkg_map["spotify"],
                         service="spotify",
@@ -823,8 +1040,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             prefetched_single_uid = str(order.get("locket_uid") or "").strip() if pv.get("service") == "locket" else ""
             for acc in candidate_accounts:
                 try:
-                    result = await asyncio.to_thread(
-                        api.create_subscription,
+                    result = await _create_subscription_with_recovery(
                         uid=acc,
                         package_code=plnv["packageCode"],
                         service=pv["service"],
@@ -1779,14 +1995,7 @@ async def process_registered_payment(bot, order_id: str, action: str) -> None:
 
     from html import escape as _html_esc
     reason_line = f"\n⚠️ Lý do chưa tự kích hoạt: <code>{_html_esc(str(err_detail))}</code>" if err_detail else ""
-    err_low = str(err_detail or "").lower()
-    hint_line = ""
-    if "402" in err_low or "coin" in err_low or "insufficient" in err_low:
-        hint_line = "\n🚨 <b>KHẨN: Ví Coin CTV không đủ! Vui lòng nạp Coin trên locket.2707226.xyz rồi bấm Duyệt lại.</b>"
-    elif "401" in err_low or "403" in err_low or "unauthorized" in err_low:
-        hint_line = "\n🚨 <b>KHẨN: Lỗi Secret Key hoặc tài khoản CTV chưa kích hoạt 150K!</b>"
-    elif "409" in err_low or "người khác" in err_low:
-        hint_line = "\n⚠️ <b>Lưu ý: UID đang thuộc về CTV khác còn hạn dùng!</b>"
+    hint_line = ("\n" + format_activation_failure_hint(str(err_detail or ""), order_id)) if err_detail else ""
 
     for aid in getattr(config, "ADMIN_IDS", []):
         try:

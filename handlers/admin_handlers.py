@@ -1322,7 +1322,7 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await query.answer("Đơn này đã được duyệt rồi!", show_alert=True)
         return
 
-    from order_service import execute_order_activation, resolve_order_product_meta
+    from order_service import execute_order_activation, resolve_order_product_meta, format_activation_failure_hint
     pv, plnv = resolve_order_product_meta(order)
 
     await query.edit_message_text(
@@ -1357,15 +1357,14 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     else:
         from keyboards import admin_approval_kb
         acc_info = order.get('display_name') or order.get('uid') or 'Không rõ'
+        hint_html = format_activation_failure_hint(str(act_msg or ''), order_id)
         await query.edit_message_text(
             f"❌ <b>Duyệt đơn thất bại (Lỗi API)!</b>\n\n"
             f"🧾 Mã đơn: <code>ORDER_{order_id}</code>\n"
             f"👤 Khách: @{escape(str(order.get('username', 'N/A')))} \n"
             f"🎯 Tài khoản khách đã gửi: <code>{escape(str(acc_info))}</code>\n"
             f"⚠️ Chi tiết lỗi: <code>{escape(str(act_msg or ''))}</code>\n\n"
-            f"💡 <b>Cách xử lý nếu khách nhập sai Username:</b>\n"
-            f"Nhắn khách gửi lại Username/Link chuẩn, sau đó gửi lệnh:\n"
-            f"<code>/duyet {order_id} &lt;username_đúng&gt;</code> để hệ thống sửa và tự động duyệt lại!",
+            f"{hint_html}",
             parse_mode=ParseMode.HTML,
             reply_markup=admin_approval_kb(order_id)
         )
@@ -1522,16 +1521,16 @@ async def duyet_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         order.update(upd_fields)
         await update.message.reply_text(f"📝 <b>Đã sửa tài khoản đơn ORDER_{raw_id} thành:</b> <code>{new_acc}</code>", parse_mode=ParseMode.HTML)
 
-    from order_service import execute_order_activation
+    from order_service import execute_order_activation, format_activation_failure_hint
     msg = await update.message.reply_text(f"⏳ Đang kích hoạt đơn <code>ORDER_{raw_id}</code>...", parse_mode=ParseMode.HTML)
     ok, res = await execute_order_activation(ctx.bot, raw_id)
     if ok:
         await msg.edit_text(f"✅ Đã duyệt thành công đơn <code>ORDER_{raw_id}</code> cho @{order.get('username', 'khách')}!", parse_mode=ParseMode.HTML)
     else:
+        hint_html = format_activation_failure_hint(str(res or ''), raw_id)
         await msg.edit_text(
-            f"❌ <b>Kích hoạt thất bại:</b> <code>{res}</code>\n\n"
-            f"💡 Nếu khách gửi sai username, bạn sửa lại bằng cú pháp:\n"
-            f"<code>/duyet {raw_id} &lt;username_đúng&gt;</code>",
+            f"❌ <b>Kích hoạt thất bại:</b> <code>{escape(str(res or ''))}</code>\n\n"
+            f"{hint_html}",
             parse_mode=ParseMode.HTML
         )
 

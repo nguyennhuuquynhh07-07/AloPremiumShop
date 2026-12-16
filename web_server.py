@@ -4315,7 +4315,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         execute_order_activation(BOT_INSTANCE, order_id),
                         BOT_LOOP
                     )
-                    ok, msg = future.result(timeout=20)
+                    ok, msg = future.result(timeout=45)
                 else:
                     ok, msg = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
@@ -4438,7 +4438,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         execute_order_activation(BOT_INSTANCE, order_id),
                         BOT_LOOP
                     )
-                    ok_act, msg_act = future.result(timeout=25)
+                    ok_act, msg_act = future.result(timeout=45)
                 else:
                     ok_act, msg_act = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 

@@ -33,7 +33,12 @@ class _InstrumentedClient:
 
     def _call(self, method: str, url: str, **kwargs):
         t_sec, retries = self._dyn_settings()
-        kwargs["timeout"] = t_sec
+        req_timeout = kwargs.get("timeout")
+        try:
+            eff_timeout = max(float(req_timeout), t_sec) if req_timeout is not None else t_sec
+        except (TypeError, ValueError):
+            eff_timeout = t_sec
+        kwargs["timeout"] = min(60.0, eff_timeout)
         attempts = (1 + retries) if method.upper() == "GET" else 1
         last_exc = None
         for attempt in range(attempts):
@@ -145,8 +150,9 @@ def _extract_error_parts(resp: httpx.Response) -> tuple[str, int, str]:
 
     if status in API_ERROR_CODES:
         detail = f"[HTTP {status}] {API_ERROR_CODES[status]}"
-        if msg:
-            detail += f"\n• Chi tiết: {msg}"
+        extra = msg or (err_code if err_code and err_code not in detail else "")
+        if extra:
+            detail += f"\n• Chi tiết: {extra}"
         return detail, status, err_code
 
     return f"Lỗi máy chủ API (Mã {status}): {msg or resp.text}", status, err_code
@@ -557,7 +563,18 @@ def create_subscription(
         pkg_id_clean = str(pkg_meta.get("id") or "").strip()
 
     uid_str_clean = str(uid_string or "").strip()
-    if not uid_str_clean and svc_clean == "locket" and uid:
+    uid_clean_cmp = str(uid or "").strip().lstrip("@").lower()
+    needs_locket_resolve = (
+        svc_clean == "locket"
+        and uid_clean_cmp
+        and (
+            not uid_str_clean
+            or uid_str_clean.startswith("@")
+            or "." in uid_str_clean
+            or uid_str_clean.lstrip("@").lower() == uid_clean_cmp
+        )
+    )
+    if needs_locket_resolve:
         try:
             r_res = resolve_uid(uid, service="locket")
             r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
