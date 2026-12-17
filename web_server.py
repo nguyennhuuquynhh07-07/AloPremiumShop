@@ -4410,6 +4410,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
             order_id = str(body.get("order_id", "")).strip()
+            tx_id = str(body.get("tx_id", "")).strip()
+            paid_amt = body.get("paid_amount")
             order = db.get_order(order_id)
             if not order:
                 self._send_json(404, {"ok": False, "error": "Không tìm thấy đơn hàng trong hệ thống"})
@@ -4417,6 +4419,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if order.get("status") == "done":
                 self._send_json(400, {"ok": False, "error": "Đơn hàng này đã được duyệt trước đó rồi"})
                 return
+            if tx_id:
+                existing_tx = db.get_used_tx_ids().get(tx_id)
+                if existing_tx and existing_tx.get("order_id") not in (None, "", order_id):
+                    self._send_json(409, {"ok": False, "error": f"Giao dịch {tx_id} đã được gán cho đơn {existing_tx.get('order_id')}"})
+                    return
+                if not existing_tx:
+                    db.mark_tx_used(tx_id, order_id)
+                upd_kw = {"payment_tx_id": tx_id}
+                try:
+                    if paid_amt is not None and float(paid_amt) > 0:
+                        upd_kw["paid_amount"] = float(paid_amt)
+                except (TypeError, ValueError):
+                    pass
+                db.update_order(order_id, **upd_kw)
 
             from order_service import execute_order_activation
             try:

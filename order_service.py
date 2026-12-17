@@ -367,8 +367,11 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
     raw_up = "".join(ch for ch in unicodedata.normalize("NFKD", raw_up) if not unicodedata.combining(ch))
     norm_content = re.sub(r"\s+", " ", raw_up).strip()
     escaped_oid = re.escape(raw_oid)
-    # Tương thích mọi định dạng ngân hàng VN: ORDERDERWS6RV, ORDER_DERWS6RV, ORDER DERWS6RV, hoặc dính liền chuỗi trước ORDER
-    if re.search(rf"(?:(?<![A-Z0-9])(?:ORDER[_\s-]?)?|ORDER){escaped_oid}(?![A-Z0-9])", norm_content):
+    # Tương thích mọi định dạng ngân hàng/ví VN (kể cả MoMo dính thêm số/trace ngay sau mã đơn hoặc có :, ., _, -)
+    if (
+        re.search(rf"ORDER[:.\s_-]*{escaped_oid}", norm_content)
+        or re.search(rf"(?<![A-Z0-9]){escaped_oid}(?![A-Z0-9])", norm_content)
+    ):
         return True
 
     # Hỗ trợ thêm các mã đơn cũ từng sinh ký tự 0/O hoặc 1/I nếu ngân hàng/khách gõ nhầm
@@ -377,7 +380,10 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
             "[0O]" if ch in ("0", "O") else ("[1I]" if ch in ("1", "I") else re.escape(ch))
             for ch in raw_oid
         )
-        if re.search(rf"(?:(?<![A-Z0-9])(?:ORDER[_\s-]?)?|ORDER){fuzzy_oid}(?![A-Z0-9])", norm_content):
+        if (
+            re.search(rf"ORDER[:.\s_-]*{fuzzy_oid}", norm_content)
+            or re.search(rf"(?<![A-Z0-9]){fuzzy_oid}(?![A-Z0-9])", norm_content)
+        ):
             return True
     return False
 
@@ -1920,12 +1926,39 @@ def probe_bank_api_live(limit: int = 5, include_ip: bool = False) -> dict:
     return res
 
 
+def _parse_tx_date_ts(tx_date: str) -> float | None:
+    s = str(tx_date or "").strip()
+    if not s:
+        return None
+    vn_tz = timezone(timedelta(hours=7))
+    try:
+        return datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=vn_tz).timestamp()
+    except Exception:
+        return None
+
+
+def _detect_tx_wallet(content: str) -> str:
+    up = str(content or "").replace("Đ", "D").replace("đ", "d").upper()
+    up = "".join(ch for ch in unicodedata.normalize("NFKD", up) if not unicodedata.combining(ch))
+    if "CONG TY CO PHAN DICH VU DI DONG TRUC TUYEN" in up or "MOMO" in up or "M_SERVICE" in up:
+        return "MoMo"
+    if "ZALOPAY" in up or "CONG TY CO PHAN ZION" in up:
+        return "ZaloPay"
+    if "VNPAY" in up:
+        return "VNPay"
+    return ""
+
+
 def get_bank_reconciliation_list() -> list[dict]:
-    """Lấy danh sách 30 giao dịch TPBank gần nhất từ thueapibank.vn và đối chiếu với đơn hàng/used_tx thực tế."""
+    """Lấy danh sách 30 giao dịch ngân hàng gần nhất từ thueapibank.vn và đối chiếu/gợi ý với đơn hàng thực tế."""
     txs = fetch_bank_transactions(force_refresh=True)
     orders = db.get_orders()
     used_tx = db.get_used_tx_ids()
     settled_orders = [od for od in orders.values() if od and od.get("status") in ("done", "paid_review")]
+    unsettled_orders = [
+        od for od in orders.values()
+        if od and od.get("status") in (*db.UNPAID_ORDER_STATUSES, "paid_review", "rejected", "cancelled", "failed")
+    ]
     result = []
     for tx in (txs or [])[:30]:
         tx_id = str(tx.get("id", "")).strip()
@@ -1937,25 +1970,67 @@ def get_bank_reconciliation_list() -> list[dict]:
                     matched_oid = oid
                     break
         amt_in = float(tx.get("amount_in") or 0)
+        tx_content = str(tx.get("transaction_content") or "")
+        tx_date_str = str(tx.get("transaction_date") or "")
         if not matched_oid and amt_in > 0:
             tx_acct = str(tx.get("account_number") or "").strip()
-            tx_content = str(tx.get("transaction_content") or "")
             for od in settled_orders:
                 if payment_matches_order(od, tx_acct, tx_content, amt_in):
                     matched_oid = od.get("order_id")
                     break
         matched_order = orders.get(matched_oid) if matched_oid else None
+
+        suggested_orders = []
+        if not matched_oid and amt_in > 0:
+            amt_int = int(round(amt_in))
+            tx_ts = _parse_tx_date_ts(tx_date_str)
+            cands = []
+            for od in unsettled_orders:
+                od_price = int(od.get("price") or 0)
+                if od_price <= 0 or od_price != amt_int:
+                    continue
+                ord_ts = _order_created_ts(od)
+                if tx_ts is not None and ord_ts is not None:
+                    diff_s = tx_ts - ord_ts
+                    # Ưu tiên đơn tạo trước lúc nhận tiền (tối đa 24h) hoặc chênh đồng hồ nhỏ <= 15p
+                    if diff_s < -900 or diff_s > 86400:
+                        continue
+                    dist = abs(diff_s)
+                else:
+                    dist = 999999.0
+                st_rank = 0 if od.get("status") in (*db.UNPAID_ORDER_STATUSES, "paid_review") else 1
+                pv, plnv = resolve_order_product_meta(od)
+                cands.append((
+                    st_rank,
+                    dist,
+                    {
+                        "order_id": od.get("order_id") or "",
+                        "status": od.get("status") or "",
+                        "user": od.get("display_name") or od.get("locket_username") or od.get("username") or "",
+                        "product_name": f"{pv.get('name', 'VIP')} ({plnv.get('label', '')})".strip(),
+                        "price": od_price,
+                        "created_at": str(od.get("created_at") or "")[:19].replace("T", " "),
+                    },
+                ))
+            cands.sort(key=lambda x: (x[0], x[1]))
+            suggested_orders = [x[2] for x in cands[:3]]
+
+        wallet_name = _detect_tx_wallet(tx_content) if amt_in > 0 else ""
+        has_order_code = bool(re.search(r"ORDER[:.\s_-]*[A-Z0-9]{5,}", tx_content.upper()))
         result.append({
             "tx_id": tx_id,
-            "transaction_date": tx.get("transaction_date") or "",
+            "transaction_date": tx_date_str,
             "account_number": tx.get("account_number") or "",
             "amount_in": amt_in,
             "amount_out": float(tx.get("amount_out") or 0),
-            "content": str(tx.get("transaction_content") or ""),
+            "content": tx_content,
+            "wallet_name": wallet_name,
+            "has_order_code": has_order_code,
             "reconciled": bool(matched_oid),
             "order_id": matched_oid or "",
             "order_status": matched_order.get("status", "") if matched_order else "",
             "order_user": (matched_order.get("display_name") or matched_order.get("username") or "") if matched_order else "",
+            "suggested_orders": suggested_orders,
         })
     return result
 

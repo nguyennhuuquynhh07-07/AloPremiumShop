@@ -464,11 +464,26 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
         if not actor:
             return True
         try:
+            do_scan = str(params.get("scan", ["0"])[0] or "0").strip() == "1"
+            if do_scan:
+                import asyncio
+                import sys
+                ws_mod = sys.modules.get("web_server")
+                bot_inst = getattr(ws_mod, "BOT_INSTANCE", None) if ws_mod else None
+                bot_loop = getattr(ws_mod, "BOT_LOOP", None) if ws_mod else None
+                if bot_loop and bot_loop.is_running():
+                    asyncio.run_coroutine_threadsafe(
+                        order_service.check_bank_payments(bot=bot_inst, force_refresh=True),
+                        bot_loop,
+                    ).result(timeout=35)
+                else:
+                    asyncio.run(order_service.check_bank_payments(bot=bot_inst, force_refresh=True))
             txs = order_service.get_bank_reconciliation_list()
             health = order_service.get_bank_health_status()
             unmatched = [t for t in txs if not t.get("reconciled") and float(t.get("amount_in") or 0) > 0]
             handler._send_json(200, {
                 "ok": True,
+                "scanned": do_scan,
                 "bank_name": str(getattr(config, "BANK_NAME", "") or getattr(config, "BANK_ID", "") or "ACB").strip(),
                 "live_ok": health.get("live_ok") is not False,
                 "live_error": health.get("last_error", ""),

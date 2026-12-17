@@ -1135,7 +1135,7 @@
                             <h4 class="font-black text-white text-sm" id="bankReconcileTitle">🏦 Giao Dịch Ngân Hàng Gần Nhất (ThueAPIBank.vn) &amp; Đối Soát Đơn</h4>
                             <p class="text-[11px] text-slate-400">Tự động đối chiếu 30 giao dịch ngân hàng mới nhất với mã đơn &amp; TX ID trên hệ thống.</p>
                         </div>
-                        <button type="button" onclick="loadBankReconciliation()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét Giao Dịch Ngay</button>
+                        <button type="button" onclick="loadBankReconciliation(true)" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">🔄 Quét Giao Dịch Ngay</button>
                     </div>
                     <div id="bankReconcileList" class="overflow-x-auto custom-scrollbar text-xs">Đang tải...</div>
                 </div>
@@ -4064,14 +4064,22 @@
             }).join('');
         }
 
-        async function approveOrder(orderId) {
-            if (!confirm(`Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ORDER${orderId}?`)) return;
+        async function approveOrder(orderId, txId = '', paidAmount = 0) {
+            const confirmMsg = txId
+                ? `Xác nhận gán giao dịch ${txId} và DUYỆT KÍCH HOẠT đơn ORDER${orderId}?`
+                : `Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ORDER${orderId}?`;
+            if (!confirm(confirmMsg)) return;
 
             try {
+                const payload = { order_id: orderId };
+                if (txId) {
+                    payload.tx_id = txId;
+                    if (Number(paidAmount || 0) > 0) payload.paid_amount = Number(paidAmount);
+                }
                 const res = await fetch('/api/admin/approve_order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ order_id: orderId })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (data.ok) {
@@ -4079,6 +4087,8 @@
                     loadOrders();
                     loadStats();
                     closeOrderModal();
+                    const recBox = document.getElementById('bankReconcileBox');
+                    if (recBox && !recBox.classList.contains('hidden')) loadBankReconciliation(false);
                 } else {
                     alert('❌ Lỗi: ' + (data.error || 'Không thể duyệt đơn'));
                 }
@@ -7512,18 +7522,22 @@
             if (willOpen) loadBankReconciliation();
         }
 
-        async function loadBankReconciliation() {
+        async function loadBankReconciliation(forceScan = false) {
             const el = document.getElementById('bankReconcileList');
             if (!el) return;
-            el.innerHTML = '<div class="py-4 text-center text-slate-400">⏳ Đang kéo sao kê từ ThueAPIBank.vn...</div>';
+            el.innerHTML = `<div class="py-4 text-center text-slate-400">⏳ ${forceScan ? 'Đang quét khớp đơn & kéo sao kê từ ThueAPIBank.vn...' : 'Đang kéo sao kê từ ThueAPIBank.vn...'}</div>`;
             try {
-                const res = await fetch('/api/admin/bank/transactions');
+                const res = await fetch('/api/admin/bank/transactions' + (forceScan ? '?scan=1' : ''));
                 const data = await res.json();
                 const bankLbl = data.bank_name || document.getElementById('sysBankName')?.textContent || 'Ngân hàng';
                 const titleEl = document.getElementById('bankReconcileTitle');
                 if (titleEl) titleEl.textContent = `🏦 Giao Dịch ${bankLbl} Gần Nhất (ThueAPIBank.vn) & Đối Soát Đơn`;
                 if (!res.ok || !data.ok) throw new Error(data.error || `Lỗi tải giao dịch ${bankLbl}`);
                 const txs = data.transactions || [];
+                if (forceScan) {
+                    loadOrders();
+                    loadStats();
+                }
                 const liveWarn = data.live_ok === false
                     ? `<div class="mb-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">🚨 Cảnh báo AutoBank đang lỗi kéo sao kê ${escapeAdminHtml(bankLbl)}: ${escapeAdminHtml(data.live_error || 'Không kết nối được ThueAPIBank.vn')} — Hãy kiểm tra Token/phiên ${escapeAdminHtml(bankLbl)} trên ThueAPIBank.vn!</div>`
                     : '';
@@ -7534,23 +7548,51 @@
                 el.innerHTML = liveWarn + `
                     <table class="w-full text-left border-collapse">
                         <thead><tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase">
-                            <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Biến Động</th><th class="py-2 px-3">Nội Dung</th><th class="py-2 px-3">Đối Soát Đơn</th>
+                            <th class="py-2 px-3">TX ID</th><th class="py-2 px-3">Thời Gian</th><th class="py-2 px-3 text-right">Biến Động</th><th class="py-2 px-3">Nội Dung Đầy Đủ</th><th class="py-2 px-3">Đối Soát Đơn</th>
                         </tr></thead>
                         <tbody class="divide-y divide-slate-800/60">
                             ${txs.map(t => {
                                 const isIn = Number(t.amount_in || 0) > 0;
                                 const amtStr = isIn ? `+${formatVND(t.amount_in)}` : `-${formatVND(t.amount_out || 0)}`;
                                 const amtCls = isIn ? 'text-emerald-400' : 'text-rose-400';
+                                const jsTxId = escapeAdminJsAttr(t.tx_id || '');
+                                const walletBadge = t.wallet_name
+                                    ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">💳 ${escapeAdminHtml(t.wallet_name)}</span>`
+                                    : '';
+                                const safeContent = escapeAdminHtml(t.content || '').replace(
+                                    /(ORDER[:.\s_-]*[A-Z0-9]{5,})/gi,
+                                    '<span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold">$1</span>'
+                                );
+                                let statusHtml = '';
+                                if (t.reconciled) {
+                                    statusHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`;
+                                } else if (isIn) {
+                                    const reasonHint = (t.wallet_name && !t.has_order_code)
+                                        ? `<div class="text-[10px] text-slate-400 mt-1">Ví ${escapeAdminHtml(t.wallet_name)} chưa kèm mã ORDER</div>`
+                                        : (!t.has_order_code ? '<div class="text-[10px] text-slate-400 mt-1">Nội dung thiếu mã ORDER</div>' : '');
+                                    const suggList = Array.isArray(t.suggested_orders) ? t.suggested_orders : [];
+                                    const suggHtml = suggList.length ? `
+                                        <div class="mt-1.5 space-y-1">
+                                            ${suggList.map(s => {
+                                                const jsOid = escapeAdminJsAttr(s.order_id);
+                                                return `
+                                                <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[10px]">
+                                                    <span class="truncate"><b class="font-mono text-amber-400">ORDER${escapeAdminHtml(s.order_id)}</b> · ${escapeAdminHtml(s.user || 'khách')} · ${escapeAdminHtml(s.status)}</span>
+                                                    <button type="button" onclick="approveOrder('${jsOid}', '${jsTxId}', ${Number(t.amount_in || 0)})" class="px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black cursor-pointer shrink-0">✅ Duyệt</button>
+                                                </div>`;
+                                            }).join('')}
+                                        </div>` : '';
+                                    statusHtml = `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>${reasonHint}${suggHtml}`;
+                                } else {
+                                    statusHtml = '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-bold">Tiền ra</span>';
+                                }
                                 return `
                                 <tr>
-                                    <td class="py-2 px-3 font-mono font-bold">${escapeAdminHtml(t.tx_id)}</td>
-                                    <td class="py-2 px-3 font-mono text-[11px] text-slate-400">${escapeAdminHtml(t.transaction_date)}</td>
-                                    <td class="py-2 px-3 text-right font-mono font-black ${amtCls}">${amtStr}</td>
-                                    <td class="py-2 px-3 text-slate-300 max-w-xs truncate">${escapeAdminHtml(t.content)}</td>
-                                    <td class="py-2 px-3">${t.reconciled
-                                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`
-                                        : (isIn ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">⚠️ Chưa khớp đơn</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-bold">Tiền ra</span>')
-                                    }</td>
+                                    <td class="py-2 px-3 font-mono font-bold align-top">${escapeAdminHtml(t.tx_id)}</td>
+                                    <td class="py-2 px-3 font-mono text-[11px] text-slate-400 align-top whitespace-nowrap">${escapeAdminHtml(t.transaction_date)}</td>
+                                    <td class="py-2 px-3 text-right font-mono font-black align-top whitespace-nowrap ${amtCls}">${amtStr}</td>
+                                    <td class="py-2 px-3 text-slate-300 min-w-[240px] max-w-md whitespace-normal break-words align-top leading-relaxed">${walletBadge}${safeContent}</td>
+                                    <td class="py-2 px-3 align-top">${statusHtml}</td>
                                 </tr>
                             `;
                             }).join('')}
