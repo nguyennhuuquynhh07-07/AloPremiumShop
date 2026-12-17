@@ -1628,10 +1628,11 @@ async def cb_cancel(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await query.answer("Đơn đã chuyển trạng thái. Hãy mở Đơn hàng của tôi để kiểm tra.", show_alert=True)
         return
     await query.answer()
+    memo_code = utils.format_bank_memo(order_id) or order_id
     cancel_text = (
         f"❌ <b>ĐÃ HUỶ ĐƠN HÀNG</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"Đơn hàng <code>ORDER_{order_id}</code> đã được huỷ bỏ theo yêu cầu của bạn.\n\n"
+        f"Đơn hàng <code>{escape(memo_code)}</code> đã được huỷ bỏ theo yêu cầu của bạn.\n\n"
         f"Bạn có thể chọn gói dịch vụ khác bất kỳ lúc nào:"
     )
     try:
@@ -1671,8 +1672,9 @@ def render_customer_orders(user_id: int):
         order_id = order["order_id"]
         product = PRODUCTS.get(order.get("product"), {})
         name = product.get("name", "Studio" if order.get("product") == "studio_caption" else "Dịch vụ")
+        memo_code = utils.format_bank_memo(order_id) or order_id
         lines.append(
-            f"<b>ORDER_{escape(order_id)}</b> · {escape(name)} · {utils.fmt_price(order.get('price', 0))}\n"
+            f"<b>{escape(memo_code)}</b> · {escape(name)} · {utils.fmt_price(order.get('price', 0))}\n"
             f"{customer_order_status(order)}"
         )
         rows.append([InlineKeyboardButton(f"Xem đơn {order_id}", callback_data=f"order_details:{order_id}")])

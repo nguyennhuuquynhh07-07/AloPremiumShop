@@ -277,7 +277,7 @@ async def orders_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE, filter_type
         time_str = utils.fmt_datetime(o.get("created_at", 0))
 
         lines.append(
-            f"🧾 <code>ORDER_{o['order_id']}</code> • {status_str}\n"
+            f"🧾 <code>{escape(utils.format_bank_memo(o['order_id']) or o['order_id'])}</code> • {status_str}\n"
             f"   👤 Khách: <b>{cust_name}</b> (<code>{uid_str}</code>)\n"
             f"   🎁 Dịch vụ: {prod} - {plan}\n"
             f"   💰 Số tiền: {price_text}\n"
@@ -443,7 +443,7 @@ async def find_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "• Telegram ID (VD: <code>8313153487</code>)\n"
             "• Username (VD: <code>@quynh</code>)\n"
             "• UID Locket / Spotify (VD: <code>conlaigii</code>)\n"
-            "• Mã đơn hàng (VD: <code>ORDERHMSXWHYV</code>)\n\n"
+            "• Mã đơn hàng (VD: <code>ALO1</code>)\n\n"
             "<i>(Gõ /cancel để huỷ)</i>",
             parse_mode=ParseMode.HTML
         )
@@ -476,7 +476,7 @@ async def find_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             prod = PRODUCTS.get(o["product"], {}).get("name", o["product"])
             plan = PRODUCTS.get(o["product"], {}).get("plans", {}).get(o["plan"], {}).get("label", o["plan"])
             lines.append(
-                f"  • {utils.status_emoji(o['status'])} <code>ORDER_{o['order_id']}</code> | "
+                f"  • {utils.status_emoji(o['status'])} <code>{escape(utils.format_bank_memo(o['order_id']) or o['order_id'])}</code> | "
                 f"UID: <code>{o.get('uid')}</code> | {prod} ({plan}) | {utils.fmt_price(o['price'])}"
             )
 
@@ -1325,8 +1325,9 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     from order_service import execute_order_activation, resolve_order_product_meta, format_activation_failure_hint
     pv, plnv = resolve_order_product_meta(order)
 
+    memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
     await query.edit_message_text(
-        f"⏳ Đang kích hoạt gói cho đơn <code>ORDER_{order_id}</code>…",
+        f"⏳ Đang kích hoạt gói cho đơn <code>{escape(memo_code)}</code>…",
         parse_mode=ParseMode.HTML
     )
 
@@ -1343,7 +1344,7 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 chat_id=query.message.chat_id,
                 text=(
                     f"✅ <b>ĐÃ DUYỆT ĐƠN HÀNG THÀNH CÔNG!</b>\n\n"
-                    f"🧾 Mã đơn: <code>ORDER_{order_id}</code>\n"
+                    f"🧾 Mã đơn: <code>{escape(memo_code)}</code>\n"
                     f"👤 Khách: @{escape(str(order.get('username') or ''))} (ID: <code>{order['user_id']}</code>)\n"
                     f"📦 Gói: {pv['emoji']} {escape(str(pv['name']))} ({escape(str(plnv['label']))})\n"
                     f"🎯 Tài khoản: <b>{escape(str(order.get('display_name') or ''))}</b> (<code>{escape(str(order.get('uid') or ''))}</code>)\n"
@@ -1360,7 +1361,7 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         hint_html = format_activation_failure_hint(str(act_msg or ''), order_id)
         await query.edit_message_text(
             f"❌ <b>Duyệt đơn thất bại (Lỗi API)!</b>\n\n"
-            f"🧾 Mã đơn: <code>ORDER_{order_id}</code>\n"
+            f"🧾 Mã đơn: <code>{escape(memo_code)}</code>\n"
             f"👤 Khách: @{escape(str(order.get('username', 'N/A')))} \n"
             f"🎯 Tài khoản khách đã gửi: <code>{escape(str(acc_info))}</code>\n"
             f"⚠️ Chi tiết lỗi: <code>{escape(str(act_msg or ''))}</code>\n\n"
@@ -1386,8 +1387,9 @@ async def cb_admin_reject(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not db.update_order(order_id, expected_statuses=db.UNPAID_ORDER_STATUSES, status="rejected"):
         await query.message.reply_text("Đơn đã chuyển trạng thái. Hãy kiểm tra giao dịch trước khi xử lý.")
         return
+    memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
     await query.edit_message_text(
-        f"🚫 Đã <b>TỪ CHỐI</b> đơn hàng <code>ORDER_{order_id}</code> của @{order['username']}.",
+        f"🚫 Đã <b>TỪ CHỐI</b> đơn hàng <code>{escape(memo_code)}</code> của @{escape(str(order.get('username') or ''))}.",
         parse_mode=ParseMode.HTML
     )
 
@@ -1395,7 +1397,7 @@ async def cb_admin_reject(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         await ctx.bot.send_message(
             order["user_id"],
-            f"🚫 Đơn hàng <code>ORDER_{order_id}</code> chưa được xác nhận thanh toán.\n"
+            f"🚫 Đơn hàng <code>{escape(memo_code)}</code> chưa được xác nhận thanh toán.\n"
             f"Nếu bạn đã chuyển khoản, vui lòng liên hệ @{SUPPORT_USERNAME} kèm ảnh biên lai để được hỗ trợ.",
             parse_mode=ParseMode.HTML
         )
@@ -1517,15 +1519,17 @@ async def duyet_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             upd_fields["spotify_uid"] = sp_new
             upd_fields["spotify_target"] = sp_new
             upd_fields["spotify_username"] = sp_new
+        memo_code = utils.format_bank_memo(raw_id) or f"ORDER_{raw_id}"
         db.update_order(raw_id, **upd_fields)
         order.update(upd_fields)
-        await update.message.reply_text(f"📝 <b>Đã sửa tài khoản đơn ORDER_{raw_id} thành:</b> <code>{new_acc}</code>", parse_mode=ParseMode.HTML)
+        await update.message.reply_text(f"📝 <b>Đã sửa tài khoản đơn {escape(memo_code)} thành:</b> <code>{escape(str(new_acc))}</code>", parse_mode=ParseMode.HTML)
 
+    memo_code = utils.format_bank_memo(raw_id) or f"ORDER_{raw_id}"
     from order_service import execute_order_activation, format_activation_failure_hint
-    msg = await update.message.reply_text(f"⏳ Đang kích hoạt đơn <code>ORDER_{raw_id}</code>...", parse_mode=ParseMode.HTML)
+    msg = await update.message.reply_text(f"⏳ Đang kích hoạt đơn <code>{escape(memo_code)}</code>...", parse_mode=ParseMode.HTML)
     ok, res = await execute_order_activation(ctx.bot, raw_id)
     if ok:
-        await msg.edit_text(f"✅ Đã duyệt thành công đơn <code>ORDER_{raw_id}</code> cho @{order.get('username', 'khách')}!", parse_mode=ParseMode.HTML)
+        await msg.edit_text(f"✅ Đã duyệt thành công đơn <code>{escape(memo_code)}</code> cho @{escape(str(order.get('username') or 'khách'))}!", parse_mode=ParseMode.HTML)
     else:
         hint_html = format_activation_failure_hint(str(res or ''), raw_id)
         await msg.edit_text(

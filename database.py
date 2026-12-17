@@ -531,6 +531,67 @@ def issue_post_purchase_gift_coupon(order_id: str) -> dict | None:
         return gift_obj
 
 
+DB_ORDER_SEQ = os.path.join(DATA_DIR, "order_seq.json")
+_DEFAULT_DB_ORDER_SEQ = DB_ORDER_SEQ
+
+
+def _order_seq_path() -> str:
+    """Bám theo thư mục DB_ORDERS nếu test chỉ patch DB_ORDERS mà không patch DB_ORDER_SEQ."""
+    if DB_ORDER_SEQ != _DEFAULT_DB_ORDER_SEQ:
+        return DB_ORDER_SEQ
+    orders_dir = os.path.dirname(DB_ORDERS) or DATA_DIR
+    return os.path.join(orders_dir, "order_seq.json")
+
+
+def allocate_next_order_id(prefix: str = "ALO") -> str:
+    """Cấp phát mã đơn tuần tự (ALO1, ALO2, ALO3...) an toàn thread và lưu bền vững qua restarts/Postgres."""
+    norm_prefix = re.sub(r"[^A-Z]", "", str(prefix or "ALO").upper()) or "ALO"
+    seq_re = re.compile(rf"^{re.escape(norm_prefix)}(\d+)$", re.IGNORECASE)
+    with _db_lock:
+        orders = _load(DB_ORDERS, {})
+        if not isinstance(orders, dict):
+            orders = {}
+        seq_file = _order_seq_path()
+        seq_state = _load(seq_file, {})
+        if not isinstance(seq_state, dict):
+            seq_state = {}
+
+        max_existing = 0
+        existing_upper: set[str] = set()
+        for k, v in orders.items():
+            ks = str(k or "").strip().upper()
+            if ks:
+                existing_upper.add(ks)
+            vs = str((v or {}).get("order_id") or "").strip().upper() if isinstance(v, dict) else ""
+            if vs:
+                existing_upper.add(vs)
+            for cand in (ks, vs):
+                m = seq_re.fullmatch(cand)
+                if m:
+                    try:
+                        max_existing = max(max_existing, int(m.group(1)))
+                    except (TypeError, ValueError):
+                        pass
+
+        try:
+            stored_last = int(seq_state.get("last_seq") or 0)
+        except (TypeError, ValueError):
+            stored_last = 0
+
+        next_num = max(max_existing, stored_last) + 1
+        while f"{norm_prefix}{next_num}" in existing_upper:
+            next_num += 1
+        new_oid = f"{norm_prefix}{next_num}"
+
+        _save(seq_file, {
+            "prefix": norm_prefix,
+            "last_seq": next_num,
+            "last_order_id": new_oid,
+            "updated_at": datetime.now().isoformat(),
+        })
+        return new_oid
+
+
 # ── SEARCH / FIND ─────────────────────────────────────────────────────────────
 
 def find_all(query: str) -> dict:
@@ -538,7 +599,9 @@ def find_all(query: str) -> dict:
     Tìm kiếm theo: telegram id, username, order_id, uid locket/spotify
     """
     q = query.strip().lower()
-    q_oid = re.sub(r"^order[_\-\s]*", "", q).strip()
+    q_oid = re.sub(r"^order[:._\-\s]*", "", q).strip()
+    m_alo_q = re.fullmatch(r"alo[:._\-\s]*(\d+)", q_oid)
+    q_alo = f"alo{m_alo_q.group(1)}" if m_alo_q else ""
     matched_users = []
     matched_orders = []
 
@@ -552,8 +615,11 @@ def find_all(query: str) -> dict:
     # Tìm trong Orders
     for o in get_orders().values():
         oid_low = str(o.get("order_id", "")).lower()
-        if (q in oid_low or
-            (q_oid and q_oid in oid_low) or
+        if q_alo:
+            oid_matched = (oid_low == q_alo)
+        else:
+            oid_matched = (q in oid_low) or bool(q_oid and q_oid in oid_low)
+        if (oid_matched or
             q in str(o.get("uid", "")).lower() or
             q in str(o.get("username", "")).lower() or
             q in str(o.get("display_name", "")).lower() or

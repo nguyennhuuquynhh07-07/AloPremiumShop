@@ -32,9 +32,13 @@ def extract_spotify_uid(raw: str) -> str:
 
 
 def gen_order_id() -> str:
-    """Tạo mã đơn hàng ngẫu nhiên 8 ký tự dễ đọc (loại bỏ 0/O, 1/I/L tránh nhầm khi chuyển khoản)."""
-    chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-    return "".join(random.choices(chars, k=8))
+    """Tạo mã đơn hàng tuần tự dạng ALO1, ALO2, ALO3... (lưu bền vững trong DB)."""
+    try:
+        import database as db
+        return db.allocate_next_order_id("ALO")
+    except Exception:
+        chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+        return "".join(random.choices(chars, k=8))
 
 
 def fmt_price(price: int) -> str:
@@ -426,16 +430,22 @@ def sanitize_vietqr_memo(text: str, max_len: int = 50) -> str:
 
 
 def extract_order_id(raw: str) -> str:
-    """Tách mã đơn gốc từ chuỗi người dùng/admin nhập (ORDERABC12345, ORDER_ABC12345 hoặc ABC12345)."""
-    s = str(raw or "").strip().upper()
-    return re.sub(r"^ORDER[_\s-]*", "", s).strip()
+    """Tách & chuẩn hóa mã đơn gốc từ chuỗi người dùng/admin nhập (ALO1, ALO 1, ORDER_ALO1 hoặc ORDER_ABC12345)."""
+    s = re.sub(r"\s+", " ", str(raw or "").strip().upper())
+    s = re.sub(r"^ORDER[:.\s_-]*", "", s).strip()
+    m_alo = re.fullmatch(r"ALO[:.\s_-]*(\d+)", s)
+    if m_alo:
+        return f"ALO{m_alo.group(1)}"
+    return s
 
 
 def format_bank_memo(order_id: str) -> str:
-    """Tạo nội dung chuyển khoản chuẩn mọi ngân hàng VN (chữ + số không gạch dưới: ORDER<ID>)."""
+    """Tạo nội dung chuyển khoản chuẩn mọi ngân hàng VN (ALO1, ALO2... hoặc ORDER<ID> cho đơn cũ)."""
     oid = extract_order_id(order_id)
     if not oid:
         return ""
+    if re.fullmatch(r"ALO\d+", oid):
+        return sanitize_vietqr_memo(oid, max_len=50)
     return sanitize_vietqr_memo(f"ORDER{oid}", max_len=50)
 
 

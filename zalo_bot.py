@@ -532,7 +532,7 @@ def _build_support_reply() -> tuple[str, str | None, str]:
     if zalo_url:
         parts.append(f"• Nhóm cộng đồng Zalo: {zalo_url}")
     parts.append(f"• Website & Tra cứu đơn: {web}")
-    parts.append("• Nếu lỗi đơn hàng, vui lòng gửi kèm Mã đơn (VD: ORDER...) và @username Locket của bạn.")
+    parts.append("• Nếu lỗi đơn hàng, vui lòng gửi kèm Mã đơn (VD: ALO1) và @username Locket của bạn.")
     qr_url = f"{web}/zalo_group_qr.png?v=2"
     return "\n".join(parts), qr_url, "👥 Quét QR để tham gia Nhóm Hỗ Trợ Zalo AloPremium.Shop"
 
@@ -673,7 +673,7 @@ def handle_zalo_event(payload: dict) -> None:
                 "📸 Shop đã nhận được ảnh của bạn!\n"
                 "• Nếu ảnh chụp lỗi chưa lên Gold: nhắn /2 để xem 5 bước xử lý nhanh.\n"
                 "• Nếu cần kiểm tra gói VIP: nhắn /check <username>.\n"
-                "• Nếu gửi bill chuyển khoản cần hỗ trợ: nhắn kèm Mã đơn (ORDER...) hoặc gõ /7 để gặp Admin.",
+                "• Nếu gửi bill chuyển khoản cần hỗ trợ: nhắn kèm Mã đơn (VD: ALO1) hoặc gõ /7 để gặp Admin.",
             )
     except Exception as e:
         logger.warning("handle_zalo_event failed: %s", e)

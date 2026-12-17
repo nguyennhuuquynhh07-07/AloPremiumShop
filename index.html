@@ -2539,7 +2539,7 @@
                 </p>
 
                 <div class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-                    <input type="text" id="lookupQueryInput" placeholder="Nhập Username Locket, Spotify hoặc Mã đơn..."
+                    <input type="text" id="lookupQueryInput" placeholder="Nhập Username Locket, Spotify hoặc Mã đơn (VD: ALO1)..."
                            onkeydown="if(event.key === 'Enter') performLookup();"
                            class="flex-1 px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                     <button type="button" onclick="performLookup()" class="px-7 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm locket-btn-glow locket-btn-interactive cursor-pointer shrink-0">
@@ -3041,14 +3041,14 @@
                     <div class="flex items-center justify-between">
                         <span class="text-[#6E6659]">Nội dung (Bắt buộc):</span>
                         <div class="flex items-center gap-1.5">
-                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalMemo">ORDER...</span>
+                            <span class="font-mono font-black text-[#D97706] text-sm" id="modalMemo">ALO...</span>
                             <button onclick="copyToClipboard(currentOrderData.memo, this)" class="px-2 py-0.5 rounded bg-white hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-[10px] font-bold">Chép</button>
                         </div>
                     </div>
                 </div>
 
                 <div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-[#92400E] text-left leading-relaxed">
-                    <b>💡 Lưu ý khi chuyển từ MoMo / ZaloPay:</b> vui lòng kiểm tra giữ đúng nguyên nội dung <b>ORDER...</b> (không tự xóa hoặc đổi nội dung) trước khi bấm chuyển để hệ thống tự kích hoạt sau ~15 giây.
+                    <b>💡 Lưu ý khi chuyển từ MoMo / ZaloPay:</b> vui lòng kiểm tra giữ đúng nguyên nội dung <b>ALO...</b> (VD: <b>ALO1</b>) trước khi bấm chuyển để hệ thống tự kích hoạt sau ~15 giây.
                 </div>
                 <div class="mt-3 text-[11px] text-[#6E6659] flex items-center justify-center gap-2 font-medium">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
@@ -3251,7 +3251,7 @@
                         <div class="p-3.5 rounded-2xl bg-white/90 border border-purple-200 space-y-2 shadow-xs">
                             <div class="flex items-center justify-between text-xs">
                                 <span class="text-[#6E6659] font-medium">Mã đơn hàng:</span>
-                                <span id="aiOrderCodeText" class="font-mono font-black text-sm text-purple-900">ORDERXXXX</span>
+                                <span id="aiOrderCodeText" class="font-mono font-black text-sm text-purple-900">ALO...</span>
                             </div>
                             <div class="flex items-center justify-between text-xs">
                                 <span class="text-[#6E6659] font-medium">Tài khoản Locket:</span>
@@ -7978,8 +7978,9 @@
             document.getElementById('modalAccountNo').textContent = order.bank_account;
             document.getElementById('modalAccountHolder').textContent = order.account_holder;
             document.getElementById('modalAmount').textContent = order.price.toLocaleString('vi-VN') + 'đ';
-            document.getElementById('modalMemo').textContent = order.memo;
-            document.getElementById('paymentOrderCode').textContent = 'Mã đơn ' + order.memo;
+            const memoDisplay = formatOrderDisplayCode(order.order_id, order.memo);
+            document.getElementById('modalMemo').textContent = memoDisplay;
+            document.getElementById('paymentOrderCode').textContent = 'Mã đơn ' + memoDisplay;
             document.getElementById('modalSuccessPayment').classList.add('hidden');
             const modalDialog = document.getElementById('paymentModalDialog');
             if (modalDialog) {
@@ -8179,7 +8180,7 @@
 
                 const uTarget = (currentOrderData?.display_name || currentOrderData?.uid || '').replace(/^@/, '');
                 const rawOrderCode = currentOrderData?.order_id || orderId || 'VIP';
-                const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
+                const formattedCode = formatOrderDisplayCode(rawOrderCode, currentOrderData?.memo);
                 const priceVal = (currentOrderData?.price || (isCaptionPack ? 5000 : (isFilterTopup ? 7000 : 250000))).toLocaleString('vi-VN') + 'đ';
 
                 const elBadge = document.getElementById('aiModalBadge');
@@ -8400,10 +8401,21 @@
             }
         }
 
+        function formatOrderDisplayCode(orderId, explicitMemo = '') {
+            if (explicitMemo && String(explicitMemo).trim()) {
+                return String(explicitMemo).trim().toUpperCase();
+            }
+            const raw = String(orderId || '').trim();
+            if (!raw) return '';
+            const cleaned = raw.replace(/^ORDER[:.\s_-]*/i, '').trim().toUpperCase();
+            if (/^ALO\d+$/i.test(cleaned)) return cleaned;
+            return 'ORDER' + cleaned;
+        }
+
         function copyAiVipUrl() {
             const rawOrderCode = currentOrderData?.order_id || '';
             if (rawOrderCode) {
-                const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
+                const formattedCode = formatOrderDisplayCode(rawOrderCode, currentOrderData?.memo);
                 navigator.clipboard?.writeText(formattedCode);
                 showToast('✅ Đã chép mã đơn ' + formattedCode + '. Vui lòng gửi cho Admin hỗ trợ kích hoạt!');
             } else {
@@ -8501,7 +8513,7 @@
 
         function copyAiAdminMsg() {
             const rawOrderCode = currentOrderData?.order_id || 'VIP';
-            const formattedCode = currentOrderData?.memo || ('ORDER' + String(rawOrderCode).replace(/^ORDER_?/i, ''));
+            const formattedCode = formatOrderDisplayCode(rawOrderCode, currentOrderData?.memo);
             const user = (currentOrderData?.display_name || currentOrderData?.uid || '').replace(/^@/, '');
             const price = (currentOrderData?.price || 250000).toLocaleString('vi-VN');
             const isFilter = currentOrderData?.product === 'filter_topup';
@@ -8691,7 +8703,7 @@
                     const safeDisp = escapeFeatureHtml(od.display_name || 'Khách VIP');
                     const safeProdName = escapeFeatureHtml(prodName);
                     const safePlan = escapeFeatureHtml(od.plan || 'VIP');
-                    const safeOrderId = escapeFeatureHtml(od.order_id || '');
+                    const safeOrderId = escapeFeatureHtml(formatOrderDisplayCode(od.order_id, od.memo));
                     const safeQrBoxId = safeOrderId.replace(/[^A-Za-z0-9_-]/g, '');
                     let expBadgeHtml = '';
                     if (od.expires_at) {
@@ -9418,7 +9430,8 @@
             if (profBox) profBox.classList.add('hidden');
             addonUpgradeState = { username: '', uid: '', avatar: '', appsStatus: [], comboDiscount: null, selectedIds: [], defaultPlan: '6m', selectedPlans: {} };
             modal.classList.remove('hidden');
-            if (candidate && !candidate.includes(' ') && !candidate.toUpperCase().startsWith('ORDER')) {
+            const looksLikeOrderCode = /^(?:ORDER|ALO[:.\s_-]*\d+)$/i.test(candidate) || candidate.toUpperCase().startsWith('ORDER');
+            if (candidate && !candidate.includes(' ') && !looksLikeOrderCode) {
                 checkAddonUpgradeAccount();
             } else if (inp) {
                 setTimeout(() => inp.focus(), 60);

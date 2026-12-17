@@ -3909,6 +3909,17 @@
         // ==========================================
         // 2. ORDERS MANAGEMENT
         // ==========================================
+        function formatAdminOrderCode(orderId, explicitMemo = '') {
+            if (explicitMemo && String(explicitMemo).trim()) {
+                return String(explicitMemo).trim().toUpperCase();
+            }
+            const raw = String(orderId || '').trim();
+            if (!raw) return '';
+            const cleaned = raw.replace(/^ORDER[:.\s_-]*/i, '').trim().toUpperCase();
+            if (/^ALO\d+$/i.test(cleaned)) return cleaned;
+            return 'ORDER' + cleaned;
+        }
+
         async function loadOrders(page = currentOrdersPage || 1) {
             const tbody = document.getElementById('ordersTableBody');
             currentOrdersPage = Math.max(1, Number(page) || 1);
@@ -3972,6 +3983,7 @@
             if (search) {
                 filtered = filtered.filter(o => {
                     return String(o.order_id || '').toLowerCase().includes(search) ||
+                        formatAdminOrderCode(o.order_id, o.memo).toLowerCase().includes(search) ||
                         String(o.username || '').toLowerCase().includes(search) ||
                         String(o.display_name || '').toLowerCase().includes(search) ||
                         String(o.uid || '').toLowerCase().includes(search);
@@ -4043,7 +4055,7 @@
 
                 return `
                     <tr class="hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-4 font-mono font-bold text-amber-400">ORDER${safeOid}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">${escapeAdminHtml(formatAdminOrderCode(o.order_id, o.memo))}</td>
                         <td class="py-3 px-4">
                             <div class="font-bold text-white">${safeDisp}</div>
                             <div class="text-[11px] text-slate-400 font-mono truncate max-w-[150px]">${safeUid}</div>
@@ -4065,9 +4077,10 @@
         }
 
         async function approveOrder(orderId, txId = '', paidAmount = 0) {
+            const dispOid = formatAdminOrderCode(orderId);
             const confirmMsg = txId
-                ? `Xác nhận gán giao dịch ${txId} và DUYỆT KÍCH HOẠT đơn ORDER${orderId}?`
-                : `Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ORDER${orderId}?`;
+                ? `Xác nhận gán giao dịch ${txId} và DUYỆT KÍCH HOẠT đơn ${dispOid}?`
+                : `Xác nhận DUYỆT & KÍCH HOẠT tự động cho đơn ${dispOid}?`;
             if (!confirm(confirmMsg)) return;
 
             try {
@@ -4109,7 +4122,7 @@
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    alert('Đã hủy đơn hàng ORDER' + orderId);
+                    alert('Đã hủy đơn hàng ' + formatAdminOrderCode(orderId));
                     loadOrders();
                     loadStats();
                     closeOrderModal();
@@ -4125,7 +4138,7 @@
             const order = cachedOrders.find(o => String(o.order_id) === String(orderId));
             if (!order) return;
 
-            document.getElementById('modalOrderId').textContent = `ORDER${order.order_id}`;
+            document.getElementById('modalOrderId').textContent = formatAdminOrderCode(order.order_id, order.memo);
             const isPending = ['pending', 'waiting_payment', 'pending_approval', 'paid_review'].includes(order.status);
             const isDone = order.status === 'done';
             const isCombo = order.product === 'combo' || order.product === 'locket_spotify';
@@ -4250,7 +4263,7 @@
                 alert('Vui lòng nhập Username hoặc UID mới!');
                 return;
             }
-            if (!confirm(`Cập nhật tài khoản đơn ORDER_${orderId} thành [${newAcc}] và kích hoạt ngay?`)) return;
+            if (!confirm(`Cập nhật tài khoản đơn ${formatAdminOrderCode(orderId)} thành [${newAcc}] và kích hoạt ngay?`)) return;
             try {
                 showAdminToast('⏳ Đang cập nhật & kích hoạt lại đơn...');
                 const res = await fetch('/api/admin/update_order_account', {
@@ -7560,16 +7573,16 @@
                                     ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">💳 ${escapeAdminHtml(t.wallet_name)}</span>`
                                     : '';
                                 const safeContent = escapeAdminHtml(t.content || '').replace(
-                                    /(ORDER[:.\s_-]*[A-Z0-9]{5,})/gi,
-                                    '<span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold">$1</span>'
+                                    /(^|[^A-Z0-9])(ORDER[:.\s_-]*[A-Z0-9]{5,}|ALO[:.\s_-]*\d+)(?![0-9])/gi,
+                                    '$1<span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold">$2</span>'
                                 );
                                 let statusHtml = '';
                                 if (t.reconciled) {
-                                    statusHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ORDER${escapeAdminHtml(t.order_id)} (${escapeAdminHtml(t.order_status)})</span>`;
+                                    statusHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ${escapeAdminHtml(formatAdminOrderCode(t.order_id))} (${escapeAdminHtml(t.order_status)})</span>`;
                                 } else if (isIn) {
                                     const reasonHint = (t.wallet_name && !t.has_order_code)
-                                        ? `<div class="text-[10px] text-slate-400 mt-1">Ví ${escapeAdminHtml(t.wallet_name)} chưa kèm mã ORDER</div>`
-                                        : (!t.has_order_code ? '<div class="text-[10px] text-slate-400 mt-1">Nội dung thiếu mã ORDER</div>' : '');
+                                        ? `<div class="text-[10px] text-slate-400 mt-1">Ví ${escapeAdminHtml(t.wallet_name)} chưa kèm mã ALO</div>`
+                                        : (!t.has_order_code ? '<div class="text-[10px] text-slate-400 mt-1">Nội dung thiếu mã ALO...</div>' : '');
                                     const suggList = Array.isArray(t.suggested_orders) ? t.suggested_orders : [];
                                     const suggHtml = suggList.length ? `
                                         <div class="mt-1.5 space-y-1">
@@ -7577,7 +7590,7 @@
                                                 const jsOid = escapeAdminJsAttr(s.order_id);
                                                 return `
                                                 <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[10px]">
-                                                    <span class="truncate"><b class="font-mono text-amber-400">ORDER${escapeAdminHtml(s.order_id)}</b> · ${escapeAdminHtml(s.user || 'khách')} · ${escapeAdminHtml(s.status)}</span>
+                                                    <span class="truncate"><b class="font-mono text-amber-400">${escapeAdminHtml(formatAdminOrderCode(s.order_id))}</b> · ${escapeAdminHtml(s.user || 'khách')} · ${escapeAdminHtml(s.status)}</span>
                                                     <button type="button" onclick="approveOrder('${jsOid}', '${jsTxId}', ${Number(t.amount_in || 0)})" class="px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black cursor-pointer shrink-0">✅ Duyệt</button>
                                                 </div>`;
                                             }).join('')}
@@ -7607,7 +7620,7 @@
         async function markOrderRefund(orderId) {
             const reason = (document.getElementById('refundReasonInput')?.value || '').trim();
             if (!reason) { alert('Vui lòng nhập lý do hoàn tiền!'); return; }
-            if (!confirm(`Xác nhận ghi nhận hoàn tiền cho đơn ORDER${orderId}?\nHệ thống sẽ giữ nguyên sổ gốc và lưu Audit Log.`)) return;
+            if (!confirm(`Xác nhận ghi nhận hoàn tiền cho đơn ${formatAdminOrderCode(orderId)}?\nHệ thống sẽ giữ nguyên sổ gốc và lưu Audit Log.`)) return;
             try {
                 const res = await fetch('/api/admin/orders/mark_refund', {
                     method: 'POST',
@@ -7662,7 +7675,7 @@
                             ${orders.length ? orders.map(o => `
                                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                                     <div>
-                                        <span class="font-mono font-bold text-amber-700">ORDER${escapeAdminHtml(o.order_id)}</span>
+                                        <span class="font-mono font-bold text-amber-700">${escapeAdminHtml(formatAdminOrderCode(o.order_id, o.memo))}</span>
                                         <span class="text-slate-600 ml-1">${escapeAdminHtml(o.product)} · ${escapeAdminHtml(o.plan_label || o.plan)}</span>
                                     </div>
                                     <div class="flex items-center gap-2">

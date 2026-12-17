@@ -366,6 +366,18 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
     raw_up = str(content or "").replace("Đ", "D").replace("đ", "d").upper()
     raw_up = "".join(ch for ch in unicodedata.normalize("NFKD", raw_up) if not unicodedata.combining(ch))
     norm_content = re.sub(r"\s+", " ", raw_up).strip()
+
+    # Mã đơn tuần tự mới (ALO1, ALO2, ALO3...): chặn khớp nhầm chuỗi con (ALO1 != ALO10, ZALO1 != ALO1)
+    m_alo = re.fullmatch(r"(?:ORDER[:.\s_-]*)?ALO(\d+)", raw_oid)
+    if m_alo:
+        alo_num = re.escape(m_alo.group(1))
+        return bool(
+            re.search(
+                rf"(?:(?<![A-Z0-9])|(?<![A-Z0-9])ORDER[:.\s_-]*|(?<![A-Z0-9])MOMO[:.\s_-]*)ALO[:.\s_-]*{alo_num}(?![0-9])",
+                norm_content,
+            )
+        )
+
     escaped_oid = re.escape(raw_oid)
     # Tương thích mọi định dạng ngân hàng/ví VN (kể cả MoMo dính thêm số/trace ngay sau mã đơn hoặc có :, ., _, -)
     if (
@@ -2016,7 +2028,10 @@ def get_bank_reconciliation_list() -> list[dict]:
             suggested_orders = [x[2] for x in cands[:3]]
 
         wallet_name = _detect_tx_wallet(tx_content) if amt_in > 0 else ""
-        has_order_code = bool(re.search(r"ORDER[:.\s_-]*[A-Z0-9]{5,}", tx_content.upper()))
+        has_order_code = bool(
+    re.search(r"ORDER[:.\s_-]*[A-Z0-9]{5,}", tx_content.upper())
+    or re.search(r"(?<![A-Z0-9])ALO[:.\s_-]*\d+(?![0-9])", tx_content.upper())
+)
         result.append({
             "tx_id": tx_id,
             "transaction_date": tx_date_str,

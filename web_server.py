@@ -2538,6 +2538,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "order_id": order_id,
+                "memo": utils.format_bank_memo(order_id),
                 "status": status,
                 "is_paid": is_done,
                 "expires_at_ms": int(deadline * 1000) if deadline is not None else None,
@@ -2677,6 +2678,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             q_clean = utils.clean_input(q).lower().lstrip("@")
             q_raw = q.lower().strip()
             q_no_order = q_raw.replace("order_", "").strip()
+            q_extracted = utils.extract_order_id(q).lower()
 
             for oid, od in orders.items():
                 oid_lower = oid.lower()
@@ -2689,6 +2691,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 match = (
                     oid_lower == q_raw or
                     oid_lower == q_no_order or
+                    (bool(q_extracted) and oid_lower == q_extracted) or
                     (bool(q_clean) and (
                         o_user == q_clean or
                         o_ident == q_clean or
@@ -2754,6 +2757,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
                     results.append({
                         "order_id": oid,
+                        "memo": utils.format_bank_memo(oid),
                         "product": prod_k,
                         "standalone_app": od.get("standalone_app") or "",
                         "standalone_app_name": od.get("standalone_app_name") or "",
@@ -4435,6 +4439,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 db.update_order(order_id, **upd_kw)
 
             from order_service import execute_order_activation
+            memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
             try:
                 if BOT_LOOP:
                     future = asyncio.run_coroutine_threadsafe(
@@ -4445,13 +4450,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 else:
                     ok, msg = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
-                self._audit_admin("approve_order", "orders", f"ORDER_{order_id}", {"ok": ok, "msg": msg}, result="ok" if ok else "error")
+                self._audit_admin("approve_order", "orders", memo_code, {"ok": ok, "msg": msg}, result="ok" if ok else "error")
                 if ok:
-                    self._send_json(200, {"ok": True, "message": f"Đã duyệt và kích hoạt thành công đơn ORDER_{order_id}!"})
+                    self._send_json(200, {"ok": True, "message": f"Đã duyệt và kích hoạt thành công đơn {memo_code}!"})
                 else:
                     self._send_json(400, {"ok": False, "error": f"Lỗi kích hoạt API: {msg}"})
             except Exception as e:
-                self._audit_admin("approve_order", "orders", f"ORDER_{order_id}", {"error": str(e)}, result="error")
+                self._audit_admin("approve_order", "orders", memo_code, {"error": str(e)}, result="error")
                 self._send_json(500, {"ok": False, "error": f"Lỗi xử lý duyệt đơn: {e}"})
             return
 
@@ -4459,7 +4464,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/admin/reject_order":
             if not self._require_permission("orders", params=params, body=body, require_csrf=True):
                 return
-            order_id = str(body.get("order_id", "")).strip()
+            raw_oid = str(body.get("order_id", "")).strip()
+            order_id = raw_oid if db.get_order(raw_oid) else utils.extract_order_id(raw_oid)
             reason = str(body.get("reason", "Admin hủy đơn thủ công")).strip()
             order = db.get_order(order_id)
             if not order:
@@ -4472,12 +4478,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
             ):
                 self._send_json(409, {"ok": False, "error": "Đơn không còn chờ thanh toán hoặc duyệt. Hãy kiểm tra lại giao dịch trước khi xử lý."})
                 return
-            self._audit_admin("reject_order", "orders", f"ORDER_{order_id}", {"reason": reason})
+            memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
+            self._audit_admin("reject_order", "orders", memo_code, {"reason": reason})
             try:
                 if BOT_INSTANCE and order.get("user_id"):
                     coro = BOT_INSTANCE.send_message(
                         chat_id=int(order["user_id"]),
-                        text=f"🚫 Đơn hàng <code>ORDER_{order_id}</code> đã bị từ chối/hủy bởi Quản trị viên.\nLý do: <i>{reason}</i>\nNếu bạn đã chuyển khoản, vui lòng liên hệ CSKH để được hỗ trợ.",
+                        text=f"🚫 Đơn hàng <code>{memo_code}</code> đã bị từ chối/hủy bởi Quản trị viên.\nLý do: <i>{reason}</i>\nNếu bạn đã chuyển khoản, vui lòng liên hệ CSKH để được hỗ trợ.",
                         parse_mode="HTML"
                     )
                     if BOT_LOOP:
@@ -4486,7 +4493,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         asyncio.run(coro)
             except Exception:
                 pass
-            self._send_json(200, {"ok": True, "message": f"Đã từ chối đơn hàng ORDER_{order_id}!"})
+            self._send_json(200, {"ok": True, "message": f"Đã từ chối đơn hàng {memo_code}!"})
             return
 
         # API Admin: Khóa / Mở khóa khách hàng
@@ -4551,10 +4558,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if approve_now and order.get("status") in ("failed", "rejected", "cancelled"):
                 upd["status"] = "pending_approval"
 
+            memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
             db.update_order(order_id, **upd)
             if not approve_now:
-                self._audit_admin("update_order_account", "orders", f"ORDER_{order_id}", {"new_account": clean_acc, "approve": False})
-                self._send_json(200, {"ok": True, "message": f"Đã cập nhật tài khoản đơn ORDER_{order_id} thành {clean_acc}!"})
+                self._audit_admin("update_order_account", "orders", memo_code, {"new_account": clean_acc, "approve": False})
+                self._send_json(200, {"ok": True, "message": f"Đã cập nhật tài khoản đơn {memo_code} thành {clean_acc}!"})
                 return
 
             from order_service import execute_order_activation
@@ -4569,16 +4577,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     ok_act, msg_act = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
                 self._audit_admin(
-                    "update_order_account", "orders", f"ORDER_{order_id}",
+                    "update_order_account", "orders", memo_code,
                     {"new_account": clean_acc, "approve": True, "ok": ok_act, "msg": str(msg_act)[:120]},
                     result="ok" if ok_act else "error",
                 )
                 if ok_act:
-                    self._send_json(200, {"ok": True, "message": f"Đã sửa thành [{clean_acc}] và kích hoạt thành công đơn ORDER_{order_id}!"})
+                    self._send_json(200, {"ok": True, "message": f"Đã sửa thành [{clean_acc}] và kích hoạt thành công đơn {memo_code}!"})
                 else:
                     self._send_json(400, {"ok": False, "error": f"Đã lưu [{clean_acc}] nhưng lỗi kích hoạt API: {msg_act}"})
             except Exception as e_act:
-                self._audit_admin("update_order_account", "orders", f"ORDER_{order_id}", {"new_account": clean_acc, "error": str(e_act)}, result="error")
+                self._audit_admin("update_order_account", "orders", memo_code, {"new_account": clean_acc, "error": str(e_act)}, result="error")
                 self._send_json(500, {"ok": False, "error": f"Đã lưu [{clean_acc}], lỗi kích hoạt: {e_act}"})
             return
 
