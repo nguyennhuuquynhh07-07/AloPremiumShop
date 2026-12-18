@@ -60,7 +60,7 @@ Hãy kiểm tra cấu trúc thực tế trước khi kết luận chức năng c
 3. Đề xuất phương án (nếu cần làm rõ yêu cầu mơ hồ).
 4. Thực hiện chỉnh sửa trong workspace.
 5. Chạy kiểm thử (Python, JavaScript, luồng chức năng & bảo mật).
-6. Tự động đồng bộ GitHub & Render: Sau khi sửa code và kiểm thử đạt, **luôn tự động `git add` (chỉ các file code liên quan, kiểm tra tuyệt đối không gồm `.env`, API key/token, hay dữ liệu thật `data/` chưa được phép), `git commit` và `git push origin main`**; nếu trong `.env` local có biến `RENDER_DEPLOY_HOOK`, gọi ngay HTTP request tới URL đó (tuyệt đối không in giá trị hook/key ra log hoặc đẩy lên GitHub) để kích hoạt Render build & deploy tức thì — **KHÔNG cần hỏi lại người dùng** có muốn đẩy lên GitHub/Render hay không.
+6. Tự động đồng bộ GitHub, Render & Cloudflare: Sau khi sửa code và kiểm thử đạt, **luôn tự động `git add` (chỉ các file code liên quan, kiểm tra tuyệt đối không gồm `.env`, API key/token, hay dữ liệu thật `data/` chưa được phép), `git commit` và `git push origin main`**; nếu trong `.env` local có biến `RENDER_DEPLOY_HOOK`, gọi ngay HTTP request tới URL đó (tuyệt đối không in giá trị hook/key ra log hoặc đẩy lên GitHub) để kích hoạt Render build & deploy tức thì; nếu trong `.env` local có `CLOUDFLARE_ZONE_ID` và `CLOUDFLARE_API_TOKEN`, chạy `python cloudflare_purge.py` để tự động xóa cache Cloudflare (tuyệt đối không in giá trị token/zone_id ra log) — **KHÔNG cần hỏi lại người dùng** có muốn đẩy lên GitHub/Render/Cloudflare hay không.
 7. Báo cáo kết quả (kèm thông tin commit đã đẩy lên GitHub/Render) và liệt kê các vấn đề còn tồn tại (nếu có).
 
 ## 9. Ngôn ngữ
