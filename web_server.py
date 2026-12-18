@@ -412,8 +412,8 @@ def _build_recent_purchases(orders: dict | None, limit: int = 16) -> list:
             "verified": True,
         })
 
-    # Bổ sung từ danh sách đơn thực tế đã kích hoạt trên CTV locket.2707226.xyz nếu chưa đủ limit
-    now_ms = int(time.time() * 1000)
+    # Bổ sung từ danh sách đơn thực tế đã kích hoạt trên CTV nếu chưa đủ limit (làm tròn theo phút để ổn định ETag/304)
+    now_ms = (int(time.time()) // 60) * 60 * 1000
     for seed in _REAL_CTV_RECENT_PURCHASES_SEED:
         if len(purchases) >= limit:
             break
@@ -478,7 +478,8 @@ def _encode_media_token(raw_url: str) -> str:
     raw = str(raw_url or "").strip().encode("utf-8")
     if not raw:
         return ""
-    nonce = os.urandom(8)
+    # Nonce cố định theo (_MEDIA_SECRET, URL) để trình duyệt/CDN cache được /api/media?m=... mà vẫn ẩn 100% domain gốc
+    nonce = hmac.new(_MEDIA_SECRET, b"media-nonce:" + raw, hashlib.sha256).digest()[:8]
     ks = hashlib.sha256(_MEDIA_SECRET + nonce).digest()
     enc = bytes(b ^ ks[i % len(ks)] for i, b in enumerate(raw))
     tag = hmac.new(_MEDIA_SECRET, nonce + enc, hashlib.sha256).digest()[:16]
@@ -666,7 +667,8 @@ def _protect_html_response(html_text: str) -> bytes:
                 out.append(part)
                 continue
             js_bytes = m.group(2).encode("utf-8")
-            key = os.urandom(16)
+            # Khóa cố định theo nội dung JS để tạo ETag ổn định và tái sử dụng cache RAM/304
+            key = hashlib.sha256(js_bytes).digest()[:16]
             xored = bytes(b ^ key[i % 16] for i, b in enumerate(js_bytes))
             b64_payload = base64.b64encode(xored).decode("ascii")
             key_arr = ",".join(str(b) for b in key)
@@ -699,6 +701,78 @@ def _maybe_gzip_bytes(body: bytes, accept_encoding: str | None) -> tuple[bytes, 
     except Exception:
         pass
     return body, False
+
+
+_HTML_PAGE_CACHE: dict[str, tuple[str, bytes, bytes]] = {}
+_HTML_CACHE_LOCK = threading.Lock()
+_SEO_CACHE_KEYS = (
+    "website_enabled", "maintenance_mode", "seo_title", "seo_description",
+    "footer_text", "hero_notice", "brand_logo_url", "og_image_url",
+    "og_title", "og_description",
+)
+
+
+def _rewrite_media_cdn(text: str) -> str:
+    """Chuyển link media/video nặng sang MEDIA_CDN_URL (vd Cloudflare Pages/R2) nếu được cấu hình."""
+    cdn_base = str(os.getenv("MEDIA_CDN_URL", "") or "").strip().rstrip("/")
+    if not cdn_base:
+        return text
+    text = text.replace('"/huong_dan_cai_dat.mp4"', f'"{cdn_base}/huong_dan_cai_dat.mp4"')
+    text = text.replace('"/huong%20dan%20image/', f'"{cdn_base}/huong%20dan%20image/')
+    return text
+
+
+def _get_cached_index_payload(index_path: str, sys_cfg: dict) -> tuple[str, bytes, bytes]:
+    """Cache bản HTML đã bảo vệ + gzip theo (mtime, SEO, MEDIA_CDN_URL) để tiết kiệm CPU và trả 304."""
+    try:
+        mtime = int(os.path.getmtime(index_path) * 1000)
+    except OSError:
+        mtime = 0
+    cdn_base = str(os.getenv("MEDIA_CDN_URL", "") or "").strip().rstrip("/")
+    seo_sig = json.dumps({k: sys_cfg.get(k) for k in _SEO_CACHE_KEYS}, sort_keys=True, ensure_ascii=False)
+    cache_key = f"idx:{mtime}:{cdn_base}:{hashlib.sha256(seo_sig.encode('utf-8')).hexdigest()[:16]}"
+    with _HTML_CACHE_LOCK:
+        hit = _HTML_PAGE_CACHE.get(cache_key)
+        if hit:
+            return hit
+    with open(index_path, "r", encoding="utf-8") as f:
+        raw_idx = admin_api.apply_website_seo_to_html(f.read(), sys_cfg)
+        raw_idx = _rewrite_media_cdn(raw_idx)
+        plain_bytes = _protect_html_response(raw_idx)
+    gzip_bytes = gzip.compress(plain_bytes, compresslevel=6)
+    etag = f'"idx-{hashlib.sha256(plain_bytes).hexdigest()[:16]}"'
+    entry = (etag, plain_bytes, gzip_bytes if len(gzip_bytes) < len(plain_bytes) else plain_bytes)
+    with _HTML_CACHE_LOCK:
+        if len(_HTML_PAGE_CACHE) >= 8:
+            _HTML_PAGE_CACHE.clear()
+        _HTML_PAGE_CACHE[cache_key] = entry
+    return entry
+
+
+def _get_cached_static_page(file_path: str, *, rewrite_cdn: bool = False) -> tuple[str, bytes, bytes]:
+    """Cache trang HTML/SEO tĩnh kèm bản nén gzip và ETag ổn định."""
+    try:
+        mtime = int(os.path.getmtime(file_path) * 1000)
+    except OSError:
+        mtime = 0
+    cdn_base = str(os.getenv("MEDIA_CDN_URL", "") or "").strip().rstrip("/") if rewrite_cdn else ""
+    cache_key = f"pg:{file_path}:{mtime}:{cdn_base}"
+    with _HTML_CACHE_LOCK:
+        hit = _HTML_PAGE_CACHE.get(cache_key)
+        if hit:
+            return hit
+    with open(file_path, "rb") as f:
+        plain_bytes = f.read()
+    if rewrite_cdn and cdn_base:
+        plain_bytes = _rewrite_media_cdn(plain_bytes.decode("utf-8", errors="replace")).encode("utf-8")
+    gzip_bytes = gzip.compress(plain_bytes, compresslevel=6) if len(plain_bytes) >= 1024 else plain_bytes
+    etag = f'"pg-{hashlib.sha256(plain_bytes).hexdigest()[:16]}"'
+    entry = (etag, plain_bytes, gzip_bytes if len(gzip_bytes) < len(plain_bytes) else plain_bytes)
+    with _HTML_CACHE_LOCK:
+        if len(_HTML_PAGE_CACHE) >= 16:
+            _HTML_PAGE_CACHE.clear()
+        _HTML_PAGE_CACHE[cache_key] = entry
+    return entry
 
 
 def _get_admin_pin() -> str:
@@ -1385,21 +1459,58 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_cors_headers()
         self.end_headers()
 
-    def _send_json(self, status_code: int, data: dict):
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        body, is_gzip = _maybe_gzip_bytes(body, self.headers.get("Accept-Encoding"))
+    def _write_body(self, payload: bytes) -> None:
+        if getattr(self, "command", "GET") != "HEAD" and payload:
+            self.wfile.write(payload)
+
+    def _matches_if_none_match(self, etag: str) -> bool:
+        inm = str(self.headers.get("If-None-Match") or "").strip()
+        if not inm or not etag:
+            return False
+        if inm == "*":
+            return True
+        norm_target = etag.removeprefix("W/").strip().strip('"')
+        for part in inm.split(","):
+            tok = part.strip().removeprefix("W/").strip().strip('"')
+            if tok == "*" or (tok and tok == norm_target):
+                return True
+        return False
+
+    def _send_not_modified(self, etag: str, cache_control: str, *, vary_encoding: bool = False) -> None:
+        self.send_response(304)
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", cache_control)
+        if vary_encoding:
+            self.send_header("Vary", "Accept-Encoding")
+        self._send_cors_headers()
+        self.end_headers()
+
+    def _send_json(self, status_code: int, data: dict, *, cache_control: str | None = None, support_etag: bool = False):
+        raw_body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        etag = ""
+        if support_etag and status_code == 200:
+            etag = f'"j-{hashlib.sha256(raw_body).hexdigest()[:16]}"'
+            if self._matches_if_none_match(etag):
+                self._send_not_modified(etag, cache_control or "public, max-age=30, must-revalidate", vary_encoding=True)
+                return
+        body, is_gzip = _maybe_gzip_bytes(raw_body, self.headers.get("Accept-Encoding"))
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         if is_gzip:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        self.send_header("Pragma", "no-cache")
-        self.send_header("Expires", "0")
+        if cache_control and status_code == 200:
+            if etag:
+                self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache_control)
+        else:
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
         self._send_cors_headers()
         self.end_headers()
-        self.wfile.write(body)
+        self._write_body(body)
 
     def _read_json_body(self) -> dict:
         try:
@@ -1716,9 +1827,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         }
 
     def do_HEAD(self):
-        self.send_response(200)
-        self._send_cors_headers()
-        self.end_headers()
+        self.do_GET()
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -1769,18 +1878,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
             now = time.time()
             with _MEDIA_CACHE_LOCK:
                 cached = _MEDIA_CACHE.get(target_url)
-                if cached and (now - cached[0]) < 1800:
+                if cached and (now - cached[0]) < 86400:
                     c_type, c_bytes = cached[1], cached[2]
+                    etag_m = f'"med-{hashlib.sha256(c_bytes).hexdigest()[:16]}"'
+                    if self._matches_if_none_match(etag_m):
+                        self._send_not_modified(etag_m, "public, max-age=86400")
+                        return
                     self.send_response(200)
                     self.send_header("Content-Type", c_type)
                     self.send_header("Content-Length", str(len(c_bytes)))
-                    self.send_header("Cache-Control", "public, max-age=1800")
+                    self.send_header("ETag", etag_m)
+                    self.send_header("Cache-Control", "public, max-age=86400")
                     self.send_header("X-Content-Type-Options", "nosniff")
                     if "svg" in c_type.lower():
                         self.send_header("Content-Security-Policy", "sandbox")
                     self._send_cors_headers()
                     self.end_headers()
-                    self.wfile.write(c_bytes)
+                    self._write_body(c_bytes)
                     return
 
             if not _is_safe_public_url(target_url):
@@ -1805,16 +1919,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if len(_MEDIA_CACHE) >= 300:
                         _MEDIA_CACHE.pop(next(iter(_MEDIA_CACHE)))
                     _MEDIA_CACHE[target_url] = (now, c_type, data)
+                etag_m = f'"med-{hashlib.sha256(data).hexdigest()[:16]}"'
                 self.send_response(200)
                 self.send_header("Content-Type", c_type)
                 self.send_header("Content-Length", str(len(data)))
-                self.send_header("Cache-Control", "public, max-age=1800")
+                self.send_header("ETag", etag_m)
+                self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 if "svg" in c_type.lower():
                     self.send_header("Content-Security-Policy", "sandbox")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(data)
+                self._write_body(data)
             except Exception as e_media:
                 self._send_json(502, {"ok": False, "error": f"Media unavailable: {e_media}"})
             return
@@ -1825,31 +1941,41 @@ class WebAppHandler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 amount_v = 0
             memo_v = utils.sanitize_vietqr_memo(params.get("des", [""])[0] or "", max_len=50)
+            etag_vqr = f'"vqr-{hashlib.sha256(f"{amount_v}:{memo_v}".encode("utf-8")).hexdigest()[:16]}"'
+            if self._matches_if_none_match(etag_vqr):
+                self._send_not_modified(etag_vqr, "public, max-age=3600")
+                return
             try:
                 png_bytes = utils.generate_vietqr_png(amount_v, memo_v).getvalue()
                 self.send_response(200)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Content-Length", str(len(png_bytes)))
-                self.send_header("Cache-Control", "public, max-age=300")
+                self.send_header("ETag", etag_vqr)
+                self.send_header("Cache-Control", "public, max-age=3600")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(png_bytes)
+                self._write_body(png_bytes)
             except Exception as e_qr:
                 self._send_json(500, {"ok": False, "error": f"VietQR error: {e_qr}"})
             return
 
         if path == "/api/donate_qr":
+            etag_dn = '"donate-qr-v1"'
+            if self._matches_if_none_match(etag_dn):
+                self._send_not_modified(etag_dn, "public, max-age=86400")
+                return
             try:
                 png_bytes = utils.generate_vietqr_png(0, "UNG HO SHOP").getvalue()
                 self.send_response(200)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Content-Length", str(len(png_bytes)))
-                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("ETag", etag_dn)
+                self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(png_bytes)
+                self._write_body(png_bytes)
             except Exception as e_dn:
                 self._send_json(500, {"ok": False, "error": f"Donate QR error: {e_dn}"})
             return
@@ -1866,15 +1992,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 cached = _MEDIA_CACHE.get(target_url)
                 if cached and (now - cached[0]) < 86400:
                     c_type, c_bytes = cached[1], cached[2]
+                    etag_sym = f'"sym-{hashlib.sha256(c_bytes).hexdigest()[:16]}"'
+                    if self._matches_if_none_match(etag_sym):
+                        self._send_not_modified(etag_sym, "public, max-age=86400")
+                        return
                     self.send_response(200)
                     self.send_header("Content-Type", c_type)
                     self.send_header("Content-Length", str(len(c_bytes)))
+                    self.send_header("ETag", etag_sym)
                     self.send_header("Cache-Control", "public, max-age=86400")
                     self.send_header("Content-Security-Policy", "sandbox")
                     self.send_header("X-Content-Type-Options", "nosniff")
                     self._send_cors_headers()
                     self.end_headers()
-                    self.wfile.write(c_bytes)
+                    self._write_body(c_bytes)
                     return
             try:
                 req = urllib.request.Request(target_url, headers={"User-Agent": "Mozilla/5.0"})
@@ -1883,26 +2014,31 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 c_type = "image/svg+xml; charset=utf-8"
                 with _MEDIA_CACHE_LOCK:
                     _MEDIA_CACHE[target_url] = (now, c_type, data)
+                etag_sym = f'"sym-{hashlib.sha256(data).hexdigest()[:16]}"'
                 self.send_response(200)
                 self.send_header("Content-Type", c_type)
                 self.send_header("Content-Length", str(len(data)))
+                self.send_header("ETag", etag_sym)
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("Content-Security-Policy", "sandbox")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(data)
+                self._write_body(data)
             except Exception:
                 self._send_json(404, {"ok": False, "error": "Symbol unavailable"})
             return
 
         # 1. Health check & Render keep-alive
         if path in ("/health", "/ping"):
+            hb = b"Bot Locket Gold + Spotify is running 24/7!"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(hb)))
+            self.send_header("Cache-Control", "no-store")
             self._send_cors_headers()
             self.end_headers()
-            self.wfile.write(b"Bot Locket Gold + Spotify is running 24/7!")
+            self._write_body(hb)
             return
 
         # 1.1 Phục vụ /Free.mobileconfig khi Admin bật gói Free; trả 410 Gone khi tạm đóng
@@ -1925,7 +2061,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(cfg_data)
+                self._write_body(cfg_data)
             else:
                 self._send_json(404, {"ok": False, "error": f"{cfg_name} not found"})
             return
@@ -1935,20 +2071,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
             seo_file = "robots.txt" if raw_path == "/robots.txt" else "sitemap.xml"
             seo_path = os.path.join(os.path.dirname(__file__), seo_file)
             if os.path.exists(seo_path) and os.path.isfile(seo_path):
-                with open(seo_path, "rb") as f_seo:
-                    seo_bytes = f_seo.read()
-                seo_bytes, is_gzip = _maybe_gzip_bytes(seo_bytes, self.headers.get("Accept-Encoding"))
+                etag_seo, plain_seo, gz_seo = _get_cached_static_page(seo_path)
+                if self._matches_if_none_match(etag_seo):
+                    self._send_not_modified(etag_seo, "public, max-age=86400", vary_encoding=True)
+                    return
+                use_gz = ("gzip" in str(self.headers.get("Accept-Encoding") or "").lower()) and (gz_seo is not plain_seo)
+                seo_bytes = gz_seo if use_gz else plain_seo
                 ctype_seo = "text/plain; charset=utf-8" if seo_file.endswith(".txt") else "application/xml; charset=utf-8"
                 self.send_response(200)
                 self.send_header("Content-Type", ctype_seo)
                 self.send_header("Content-Length", str(len(seo_bytes)))
-                if is_gzip:
+                self.send_header("ETag", etag_seo)
+                if use_gz:
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Vary", "Accept-Encoding")
-                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Cache-Control", "public, max-age=86400")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(seo_bytes)
+                self._write_body(seo_bytes)
                 return
             self._send_json(404, {"ok": False, "error": f"{seo_file} not found"})
             return
@@ -1959,19 +2099,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not os.path.exists(guide_path):
                 guide_path = os.path.join(os.path.dirname(__file__), "cai-dns.html")
             if os.path.exists(guide_path) and os.path.isfile(guide_path):
-                with open(guide_path, "rb") as f:
-                    guide_bytes = f.read()
-                guide_bytes, is_gzip = _maybe_gzip_bytes(guide_bytes, self.headers.get("Accept-Encoding"))
+                etag_hd, plain_hd, gz_hd = _get_cached_static_page(guide_path, rewrite_cdn=True)
+                if self._matches_if_none_match(etag_hd):
+                    self._send_not_modified(etag_hd, "public, max-age=3600, must-revalidate", vary_encoding=True)
+                    return
+                use_gz = ("gzip" in str(self.headers.get("Accept-Encoding") or "").lower()) and (gz_hd is not plain_hd)
+                guide_bytes = gz_hd if use_gz else plain_hd
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(guide_bytes)))
-                if is_gzip:
+                self.send_header("ETag", etag_hd)
+                if use_gz:
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Vary", "Accept-Encoding")
-                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Cache-Control", "public, max-age=3600, must-revalidate")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(guide_bytes)
+                self._write_body(guide_bytes)
                 return
             else:
                 self._send_json(404, {"ok": False, "error": "huong-dan.html not found"})
@@ -1993,15 +2137,21 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 ".gif": "image/gif",
             }.get(ext, "application/octet-stream")
             try:
+                st_sc = os.stat(fpath)
+                etag_sc = f'"sc-{st_sc.st_size:x}-{int(st_sc.st_mtime)}"'
+                if self._matches_if_none_match(etag_sc):
+                    self._send_not_modified(etag_sc, "public, max-age=604800")
+                    return
                 with open(fpath, "rb") as f_sc:
                     img_bytes = f_sc.read()
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(img_bytes)))
-                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("ETag", etag_sc)
+                self.send_header("Cache-Control", "public, max-age=604800")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(img_bytes)
+                self._write_body(img_bytes)
             except Exception as e_sc:
                 self._send_json(500, {"ok": False, "error": str(e_sc)})
             return
@@ -2066,8 +2216,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 }
                 mime = mime_map.get(ext, "application/octet-stream")
 
-                file_size = os.path.getsize(file_path)
+                st_f = os.stat(file_path)
+                file_size = st_f.st_size
+                etag_st = f'"st-{file_size:x}-{int(st_f.st_mtime)}"'
                 range_header = self.headers.get("Range")
+                if not range_header and self._matches_if_none_match(etag_st):
+                    self._send_not_modified(etag_st, "public, max-age=604800")
+                    return
                 if range_header and ext == "mp4":
                     try:
                         range_val = range_header.replace("bytes=", "").strip()
@@ -2080,26 +2235,35 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
                         self.send_header("Content-Length", str(length))
                         self.send_header("Accept-Ranges", "bytes")
-                        self.send_header("Cache-Control", "public, max-age=86400")
+                        self.send_header("ETag", etag_st)
+                        self.send_header("Cache-Control", "public, max-age=604800")
                         self._send_cors_headers()
                         self.end_headers()
-                        with open(file_path, "rb") as f:
-                            f.seek(start)
-                            self.wfile.write(f.read(length))
+                        if self.command != "HEAD":
+                            with open(file_path, "rb") as f:
+                                f.seek(start)
+                                self.wfile.write(f.read(length))
                         return
                     except Exception:
                         pass
 
                 with open(file_path, "rb") as f:
                     data = f.read()
+                is_gzip = False
+                if ext in ("js", "css", "svg", "webmanifest"):
+                    data, is_gzip = _maybe_gzip_bytes(data, self.headers.get("Accept-Encoding"))
                 self.send_response(200)
                 self.send_header("Content-Type", mime)
                 self.send_header("Content-Length", str(len(data)))
+                if is_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("ETag", etag_st)
+                self.send_header("Cache-Control", "public, max-age=604800")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(data)
+                self._write_body(data)
                 return
             else:
                 self._send_json(404, {"ok": False, "error": f"File not found: {clean_rel}"})
@@ -2249,7 +2413,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
                 "support_telegram": getattr(config, "SUPPORT_TELEGRAM", "https://t.me/nguyennhuquynh28"),
                 **_get_bank_public_info(),
-            })
+            }, cache_control="public, max-age=15, must-revalidate", support_etag=True)
             return
 
         # 3.0 API Đồng bộ đơn hàng từ máy chủ CTV (Chỉ Admin có quyền api_ops)
@@ -2460,7 +2624,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "total_activated": max(146, done_cnt),
                     "avg_speed_sec": 15,
                     "purchases": purchases,
-                })
+                }, cache_control="public, max-age=30, must-revalidate", support_etag=True)
             except Exception:
                 self._send_json(200, {"ok": True, "total_activated": 146, "avg_speed_sec": 15, "purchases": []})
             return
@@ -2657,7 +2821,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
                     self._send_cors_headers()
                     self.end_headers()
-                    self.wfile.write(profile_bytes)
+                    self._write_body(profile_bytes)
                     return
 
             self.send_response(302)
@@ -2893,7 +3057,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(qr_bytes)
+                self._write_body(qr_bytes)
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": f"Lỗi tạo mã QR: {e}"})
             return
@@ -2914,7 +3078,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("X-Frame-Options", "SAMEORIGIN")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(html_bytes)
+                self._write_body(html_bytes)
                 return
             else:
                 self._send_json(404, {"ok": False, "error": "admin.html not found"})
@@ -3557,34 +3721,37 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(maint_bytes)
+                self._write_body(maint_bytes)
                 return
             index_path = os.path.join(os.path.dirname(__file__), "index.html")
             if os.path.exists(index_path):
-                with open(index_path, "r", encoding="utf-8") as f:
-                    raw_idx = admin_api.apply_website_seo_to_html(f.read(), sys_cfg)
-                    html_bytes = _protect_html_response(raw_idx)
-                html_bytes, is_gzip = _maybe_gzip_bytes(html_bytes, self.headers.get("Accept-Encoding"))
+                etag_idx, plain_idx, gz_idx = _get_cached_index_payload(index_path, sys_cfg)
+                if self._matches_if_none_match(etag_idx):
+                    self._send_not_modified(etag_idx, "public, max-age=0, must-revalidate", vary_encoding=True)
+                    return
+                is_gzip = ("gzip" in str(self.headers.get("Accept-Encoding") or "").lower()) and (gz_idx is not plain_idx)
+                html_bytes = gz_idx if is_gzip else plain_idx
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("ETag", etag_idx)
                 if is_gzip:
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Vary", "Accept-Encoding")
-                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-                self.send_header("Pragma", "no-cache")
-                self.send_header("Expires", "0")
+                self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("X-Frame-Options", "SAMEORIGIN")
                 self._send_cors_headers()
                 self.end_headers()
-                self.wfile.write(html_bytes)
+                self._write_body(html_bytes)
                 return
             else:
+                fallback_msg = b"AloPremium.shop Web Storefront is ready."
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(fallback_msg)))
                 self.end_headers()
-                self.wfile.write(b"AloPremium.shop Web Storefront is ready.")
+                self._write_body(fallback_msg)
                 return
 
         # Mặc định 404
