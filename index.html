@@ -687,22 +687,22 @@
                     <button type="button" onclick="scrollToProductCard('locket', true)" id="quickTab_locket" class="p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-[#FFB800] flex items-center justify-center text-base shrink-0">💛</span>
                         <div class="min-w-0">
-                            <div class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Locket Gold</div>
-                            <div class="text-[10px] font-bold text-[#D97706] truncate">Bán chạy nhất</div>
+                            <div id="quickTabTitle_locket" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Locket Gold</div>
+                            <div id="quickTabSub_locket" class="text-[10px] font-bold text-[#D97706] truncate">Bán chạy nhất</div>
                         </div>
                     </button>
                     <button type="button" onclick="scrollToProductCard('spotify', true)" id="quickTab_spotify" class="p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-base shrink-0">🎵</span>
                         <div class="min-w-0">
-                            <div class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Spotify VIP</div>
-                            <div class="text-[10px] font-bold text-emerald-700 truncate">Nhạc Lossless</div>
+                            <div id="quickTabTitle_spotify" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Spotify VIP</div>
+                            <div id="quickTabSub_spotify" class="text-[10px] font-bold text-emerald-700 truncate">Nhạc Lossless</div>
                         </div>
                     </button>
                     <button type="button" onclick="scrollToProductCard('locket_spotify', true)" id="quickTab_locket_spotify" class="col-span-2 p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-base shrink-0">👑</span>
                         <div class="min-w-0">
-                            <div class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Combo Duo VIP (Locket + Spotify)</div>
-                            <div class="text-[10px] font-bold text-[#D97706] truncate">Tiết kiệm hơn mua lẻ · Kích hoạt tự động</div>
+                            <div id="quickTabTitle_locket_spotify" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Combo Duo VIP (Locket + Spotify)</div>
+                            <div id="quickTabSub_locket_spotify" class="text-[10px] font-bold text-[#D97706] truncate">Tiết kiệm hơn mua lẻ · Kích hoạt tự động</div>
                         </div>
                     </button>
                 </div>
@@ -729,14 +729,14 @@
                     <div onclick="selectProduct('locket')" id="card_locket" 
                          class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white border-2 border-[#FFB800] cursor-pointer shadow-2xl locket-gold-glow locket-card-interactive">
                         <div>
-                        <div class="absolute -top-3.5 right-6 bg-[#FFB800] text-[#1E1B18] text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
+                        <div id="cardBadge_locket" class="absolute -top-3.5 right-6 bg-[#FFB800] text-[#1E1B18] text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
                             🌟 Bán chạy nhất
                         </div>
                         <div class="flex items-center gap-3.5 mb-4">
                             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFD24C] to-[#FF9B00] flex items-center justify-center text-2xl shadow-md border-2 border-[#FFB800]/50 shrink-0">💛</div>
                             <div>
-                                <h3 class="font-fredoka text-2xl font-black text-[#1E1B18]">Locket Gold VIP</h3>
-                                <p class="text-xs text-[#D97706] font-bold">Mở khóa full tính năng VIP</p>
+                                <h3 id="cardTitle_locket" class="font-fredoka text-2xl font-black text-[#1E1B18]">Locket Gold VIP</h3>
+                                <p id="cardSubtitle_locket" class="text-xs text-[#D97706] font-bold">Mở khóa full tính năng VIP</p>
                             </div>
                         </div>
                         <div class="my-4 pb-4 border-b border-[#F0E4C8]">
@@ -745,7 +745,7 @@
                         </div>
                         
                         <!-- TÍNH NĂNG NỔI BẬT LOCKET GOLD VIP -->
-                        <ul class="space-y-2 text-xs text-[#1E1B18]">
+                        <ul id="cardFeatures_locket" class="space-y-2 text-xs text-[#1E1B18]">
                             <li class="flex items-center gap-2.5">
                                 <span class="w-4 h-4 rounded-full bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                 <span class="font-semibold text-[#1E1B18]">Bộ Lọc DazzCam</span>
@@ -794,20 +794,21 @@
 
                     <!-- CARD 2: SPOTIFY PREMIUM -->
                     <div onclick="selectProduct('spotify')" id="card_spotify" 
-                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-emerald-500 cursor-pointer shadow-lg locket-card-interactive">
+                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-emerald-500 cursor-pointer shadow-lg locket-card-interactive">
                         <div>
+                            <div id="cardBadge_spotify" class="hidden absolute -top-3.5 right-6 bg-emerald-600 text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md"></div>
                             <div class="flex items-center gap-3.5 mb-4">
                                 <img src="/spotify-icon.png" alt="Spotify Premium" class="w-12 h-12 rounded-2xl object-cover shadow-md shrink-0">
                                 <div>
-                                    <h3 class="font-fredoka text-2xl font-black text-[#1E1B18]">Spotify Premium</h3>
-                                    <p class="text-xs text-emerald-700 font-bold">Nâng qua UserLocket</p>
+                                    <h3 id="cardTitle_spotify" class="font-fredoka text-2xl font-black text-[#1E1B18]">Spotify Premium</h3>
+                                    <p id="cardSubtitle_spotify" class="text-xs text-emerald-700 font-bold">Nâng qua UserLocket</p>
                                 </div>
                             </div>
                             <div class="my-4 pb-4 border-b border-[#F0E4C8]">
                                 <div class="font-fredoka text-3xl font-black text-emerald-700" id="price_display_spotify">5.000đ - 180.000đ</div>
                                 <div class="text-xs text-[#6E6659] font-medium mt-1" id="duration_range_spotify">Mua Spotify bên gói Locket 3day</div>
                             </div>
-                            <ul class="space-y-2 text-xs text-[#1E1B18]">
+                            <ul id="cardFeatures_spotify" class="space-y-2 text-xs text-[#1E1B18]">
                                 <li class="flex items-center gap-2.5">
                                     <span class="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                     <span class="font-bold text-[#1E1B18]">Mua Spotify bên gói Locket 3day</span>
@@ -837,22 +838,22 @@
                     <div onclick="selectProduct('locket_spotify')" id="card_locket_spotify" 
                          class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-amber-500 cursor-pointer shadow-lg locket-card-interactive">
                         <div>
-                            <div class="absolute -top-3.5 right-6 bg-gradient-to-r from-[#FFB800] to-[#E11D48] text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
+                            <div id="cardBadge_locket_spotify" class="absolute -top-3.5 right-6 bg-gradient-to-r from-[#FFB800] to-[#E11D48] text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
                                 🔥 Tiết Kiệm Đến 81K
                             </div>
                             <div class="flex items-center gap-3.5 mb-4">
                                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFB800] via-[#F59E0B] to-[#10B981] flex items-center justify-center text-2xl shadow-md border-2 border-amber-300 shrink-0">👑</div>
                                 <div>
-                                    <h3 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Combo Duo VIP</h3>
-                                    <p class="text-xs text-[#D97706] font-bold">Locket Gold + Spotify Premium</p>
+                                    <h3 id="cardTitle_locket_spotify" class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Combo Duo VIP</h3>
+                                    <p id="cardSubtitle_locket_spotify" class="text-xs text-[#D97706] font-bold">Locket Gold + Spotify Premium</p>
                                 </div>
                             </div>
 
                             <div class="my-4 pb-4 border-b border-[#F0E4C8]">
                                 <div class="font-fredoka text-3xl font-black text-[#D97706]" id="price_display_locket_spotify">65.000đ - 259.000đ</div>
-                                <div class="text-xs text-[#6E6659] font-medium mt-1">Tiết kiệm tới 81.000đ</div>
+                                <div id="duration_range_locket_spotify" class="text-xs text-[#6E6659] font-medium mt-1">Tiết kiệm tới 81.000đ</div>
                             </div>
-                            <ul class="space-y-2 text-xs text-[#1E1B18]">
+                            <ul id="cardFeatures_locket_spotify" class="space-y-2 text-xs text-[#1E1B18]">
                                 <li class="flex items-center gap-2.5">
                                     <span class="w-4 h-4 rounded-full bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">Full tính năng Locket Gold VIP (4K, 60s)</span>
@@ -5361,7 +5362,7 @@
                                     el.textContent = minP === maxP ? `${minP.toLocaleString('vi-VN')}đ` : `${minP.toLocaleString('vi-VN')}đ - ${maxP.toLocaleString('vi-VN')}đ`;
                                 }
                             }
-                            if ((pk === 'locket' || pk === 'spotify') && p.plans.test) {
+                            if (!data.product_cards && (pk === 'locket' || pk === 'spotify') && p.plans.test) {
                                 const rangeEl = document.getElementById('duration_range_' + pk);
                                 if (rangeEl) {
                                     rangeEl.textContent = pk === 'locket'
@@ -5556,6 +5557,10 @@
                     }
                     if (Number(data.apps_addon_price) > 0) {
                         window.appsAddonPrice = Number(data.apps_addon_price);
+                    }
+                    if (data.product_cards && typeof data.product_cards === 'object') {
+                        window.productCardsContent = data.product_cards;
+                        applyProductCardsContent(data.product_cards);
                     }
                     if (typeof renderAppsAddonUI === 'function') renderAppsAddonUI();
                     if (typeof renderVipInfoPackages === 'function') renderVipInfoPackages();
@@ -7065,6 +7070,59 @@
                     showToast(`💛 Đã chuyển sang gói Locket Gold — xem mục App đi kèm hoặc nhắn Admin để thêm ${pkg.name}!`);
                 }
             }
+        }
+
+        function applyProductCardsContent(productCards) {
+            if (!productCards || typeof productCards !== 'object') return;
+            const checkStyles = {
+                locket: 'bg-[#FFB800] text-[#1E1B18]',
+                spotify: 'bg-emerald-600 text-white',
+                locket_spotify: 'bg-amber-500 text-white',
+            };
+            ['locket', 'spotify', 'locket_spotify'].forEach(pk => {
+                const cfg = productCards[pk];
+                if (!cfg || typeof cfg !== 'object') return;
+                const titleEl = document.getElementById('cardTitle_' + pk);
+                if (titleEl && cfg.title) titleEl.textContent = String(cfg.title);
+
+                const subEl = document.getElementById('cardSubtitle_' + pk);
+                if (subEl && typeof cfg.subtitle === 'string') {
+                    subEl.textContent = cfg.subtitle;
+                    subEl.classList.toggle('hidden', !cfg.subtitle.trim());
+                }
+
+                const badgeEl = document.getElementById('cardBadge_' + pk);
+                if (badgeEl && typeof cfg.badge === 'string') {
+                    const badgeTxt = cfg.badge.trim();
+                    badgeEl.textContent = badgeTxt;
+                    badgeEl.classList.toggle('hidden', !badgeTxt);
+                }
+
+                const durEl = document.getElementById('duration_range_' + pk);
+                if (durEl && typeof cfg.duration_note === 'string') {
+                    durEl.textContent = cfg.duration_note;
+                    durEl.classList.toggle('hidden', !cfg.duration_note.trim());
+                }
+
+                const featUl = document.getElementById('cardFeatures_' + pk);
+                if (featUl && Array.isArray(cfg.features)) {
+                    const cls = checkStyles[pk] || 'bg-[#FFB800] text-[#1E1B18]';
+                    featUl.innerHTML = cfg.features.map(item => `
+                        <li class="flex items-center gap-2.5">
+                            <span class="w-4 h-4 rounded-full ${cls} flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
+                            <span class="font-semibold text-[#1E1B18]">${escapeFeatureHtml(String(item || ''))}</span>
+                        </li>
+                    `).join('');
+                }
+
+                const qtTitle = document.getElementById('quickTabTitle_' + pk);
+                if (qtTitle && cfg.title) qtTitle.textContent = String(cfg.title);
+                const qtSub = document.getElementById('quickTabSub_' + pk);
+                if (qtSub) {
+                    const quickNote = String(cfg.badge || cfg.subtitle || cfg.duration_note || '').trim();
+                    if (quickNote) qtSub.textContent = quickNote;
+                }
+            });
         }
 
         function renderVipInfoPackages() {

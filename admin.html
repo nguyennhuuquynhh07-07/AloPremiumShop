@@ -1718,6 +1718,26 @@
             <div id="adminPricesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="p-8 text-center text-slate-500 col-span-3">Đang tải danh sách bảng giá...</div>
             </div>
+
+            <!-- TÙY CHỈNH NỘI DUNG HIỂN THỊ CÁC GÓI TRÊN WEBSITE -->
+            <div class="mt-8 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-amber-300 flex items-center gap-2">
+                            <span>📝 Tùy Chỉnh Nội Dung Các Gói Trên Website</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Chỉnh sửa tiêu đề, mô tả ngắn, nhãn nổi bật (badge), ghi chú thời hạn và danh sách quyền lợi hiển thị trên trang chủ. Mỗi dòng trong ô Tính năng tương ứng 1 dấu ✓.
+                        </p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold shrink-0">
+                        ⚡ Lưu &amp; đồng bộ ngay ra Website
+                    </span>
+                </div>
+                <div id="adminCardContentGrid" class="space-y-6">
+                    <div class="p-6 text-center text-slate-500 text-xs">Đang tải cấu hình nội dung các gói...</div>
+                </div>
+            </div>
         </div>
 
         <!-- ============================================================ -->
@@ -4839,6 +4859,7 @@
                 cachedAdminProducts = data.products;
                 syncUidAppMetaFromProducts(data.products);
                 renderAdminPrices(data.products);
+                renderAdminCardContentEditor(data.product_cards || {}, data.vip_info_packages || []);
 
                 if (data.locket_pair_bundle_prices) {
                     applyLocketPairConfigToUI(data.locket_pair_bundle_prices);
@@ -5443,6 +5464,201 @@
                 }
             } catch (err) {
                 alert('Lỗi kết nối: ' + err.message);
+            }
+        }
+
+        function buildAdminCardEditorCard(cardGroup, item, includeDurationNote) {
+            const cardId = String(item.id || '');
+            const safeGroup = escapeAdminHtml(cardGroup);
+            const safeId = escapeAdminHtml(cardId);
+            const iconMap = { locket: '💛', spotify: '🎵', locket_spotify: '👑' };
+            const emoji = escapeAdminHtml(item.emoji || iconMap[cardId] || '✨');
+            const titleVal = escapeAdminHtml(item.title || item.name || cardId);
+            const badgeVal = escapeAdminHtml(item.badge || '');
+            const subVal = escapeAdminHtml(item.subtitle || '');
+            const durVal = escapeAdminHtml(item.duration_note || '');
+            const featsText = Array.isArray(item.features) ? item.features.join('\n') : '';
+
+            return `
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xl shrink-0">${emoji}</span>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-black text-white truncate">${titleVal}</div>
+                                    <div class="text-[11px] font-mono text-slate-400">${safeGroup}:${safeId}</div>
+                                </div>
+                            </div>
+                            <button type="button" id="btnResetCardContent_${safeGroup}_${safeId}" onclick="resetAdminCardContent('${safeGroup}', '${safeId}')"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-bold transition-colors shrink-0 cursor-pointer">
+                                ↺ Mặc định
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-300 mb-1">Tiêu đề gói:</label>
+                                <input type="text" id="cardEditTitle_${safeGroup}_${safeId}" value="${titleVal}" maxlength="80"
+                                    class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-300 mb-1">Nhãn nổi bật (Badge):</label>
+                                <input type="text" id="cardEditBadge_${safeGroup}_${safeId}" value="${badgeVal}" maxlength="60" placeholder="Để trống nếu ẩn nhãn"
+                                    class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Mô tả ngắn (dưới tiêu đề):</label>
+                            <input type="text" id="cardEditSub_${safeGroup}_${safeId}" value="${subVal}" maxlength="140"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        ${includeDurationNote ? `
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Ghi chú dưới giá tiền:</label>
+                            <input type="text" id="cardEditDur_${safeGroup}_${safeId}" value="${durVal}" maxlength="140"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                        ` : ''}
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-300 mb-1">Danh sách tính năng (mỗi dòng 1 mục):</label>
+                            <textarea id="cardEditFeats_${safeGroup}_${safeId}" rows="${includeDurationNote ? 5 : 4}"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-amber-500">${escapeAdminHtml(featsText)}</textarea>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnSaveCardContent_${safeGroup}_${safeId}" onclick="saveAdminCardContent('${safeGroup}', '${safeId}')"
+                        class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
+                        💾 Lưu Nội Dung Gói Này
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderAdminCardContentEditor(productCards, vipPackages) {
+            const container = document.getElementById('adminCardContentGrid');
+            if (!container) return;
+
+            const mainOrder = ['locket', 'spotify', 'locket_spotify'];
+            const mainItems = mainOrder
+                .map(k => (productCards && productCards[k]) ? Object.assign({ id: k }, productCards[k]) : null)
+                .filter(Boolean);
+            const vipItems = Array.isArray(vipPackages) ? vipPackages : [];
+
+            const mainHtml = mainItems.length
+                ? `<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${mainItems.map(it => buildAdminCardEditorCard('main', it, true)).join('')}</div>`
+                : '<div class="text-xs text-slate-500">Chưa có dữ liệu thẻ gói chính.</div>';
+
+            const vipHtml = vipItems.length
+                ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${vipItems.map(it => buildAdminCardEditorCard('vip_info', it, false)).join('')}</div>`
+                : '<div class="text-xs text-slate-500">Chưa có dữ liệu thẻ VIP bổ sung.</div>';
+
+            container.innerHTML = `
+                <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-3">
+                        ✨ 3 Thẻ Gói Chính Đầu Trang (Locket / Spotify / Combo Duo)
+                    </div>
+                    ${mainHtml}
+                </div>
+                <div class="pt-4 border-t border-slate-800">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 mb-3">
+                        🎁 4 Thẻ Gói VIP Bổ Sung (Meitu / Wink / CapCut / YouTube)
+                    </div>
+                    ${vipHtml}
+                </div>
+            `;
+        }
+
+        async function saveAdminCardContent(cardGroup, cardId) {
+            const titleEl = document.getElementById(`cardEditTitle_${cardGroup}_${cardId}`);
+            const badgeEl = document.getElementById(`cardEditBadge_${cardGroup}_${cardId}`);
+            const subEl = document.getElementById(`cardEditSub_${cardGroup}_${cardId}`);
+            const durEl = document.getElementById(`cardEditDur_${cardGroup}_${cardId}`);
+            const featsEl = document.getElementById(`cardEditFeats_${cardGroup}_${cardId}`);
+            const btn = document.getElementById(`btnSaveCardContent_${cardGroup}_${cardId}`);
+
+            const title = (titleEl?.value || '').trim();
+            if (!title) {
+                alert('Vui lòng nhập tiêu đề gói!');
+                if (titleEl) titleEl.focus();
+                return;
+            }
+            const features = (featsEl?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const payload = {
+                card_group: cardGroup,
+                card_id: cardId,
+                title,
+                badge: (badgeEl?.value || '').trim(),
+                subtitle: (subEl?.value || '').trim(),
+                features,
+            };
+            if (cardGroup === 'main' && durEl) {
+                payload.duration_note = durEl.value.trim();
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Đang lưu...';
+            }
+            try {
+                const res = await fetch('/api/admin/update_card_content', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showAdminToast('✅ ' + (data.message || 'Đã cập nhật nội dung gói thành công!'));
+                    renderAdminCardContentEditor(data.product_cards || {}, data.vip_info_packages || []);
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Không thể lưu nội dung gói'));
+                }
+            } catch (err) {
+                alert('Lỗi kết nối: ' + err.message);
+            } finally {
+                if (btn && btn.isConnected) {
+                    btn.disabled = false;
+                    btn.textContent = '💾 Lưu Nội Dung Gói Này';
+                }
+            }
+        }
+
+        async function resetAdminCardContent(cardGroup, cardId) {
+            if (!confirm('Bạn có chắc muốn khôi phục nội dung mặc định cho gói này không?')) {
+                return;
+            }
+            const btn = document.getElementById(`btnResetCardContent_${cardGroup}_${cardId}`);
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳...';
+            }
+            try {
+                const res = await fetch('/api/admin/update_card_content', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        card_group: cardGroup,
+                        card_id: cardId,
+                        reset_default: true,
+                    }),
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showAdminToast('↺ ' + (data.message || 'Đã khôi phục nội dung mặc định!'));
+                    renderAdminCardContentEditor(data.product_cards || {}, data.vip_info_packages || []);
+                } else {
+                    alert('Lỗi: ' + (data.error || 'Không thể khôi phục mặc định'));
+                }
+            } catch (err) {
+                alert('Lỗi kết nối: ' + err.message);
+            } finally {
+                if (btn && btn.isConnected) {
+                    btn.disabled = false;
+                    btn.textContent = '↺ Mặc định';
+                }
             }
         }
 

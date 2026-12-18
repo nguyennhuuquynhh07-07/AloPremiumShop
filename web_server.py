@@ -2364,6 +2364,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if db.is_product_enabled(f"locket_bundle_{bid}")
                     and any(db.is_plan_enabled(f"locket_bundle_{bid}", plk) for plk in (bdata.get("plans") or {}))
                 },
+                "product_cards": db.get_product_cards_content(),
                 "vip_info_packages": [
                     {
                         "id": item["id"],
@@ -2380,7 +2381,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             and db.is_plan_enabled("apps_addon", str(item.get("addon_id") or ""))
                         ),
                     }
-                    for item in getattr(config, "VIP_INFO_PACKAGES", ())
+                    for item in db.get_vip_info_packages_merged()
                 ],
                 "apps_addon_price": int(getattr(config, "APPS_ADDON_PRICE", 20000) or 20000),
                 "apps_addon_label": getattr(config, "APPS_ADDON_LABEL", "Wink VIP + Duolingo + Spotify"),
@@ -3411,6 +3412,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "disabled_products": sys_cfg.get("disabled_products", []),
                 "banner": db.get_banner_config(),
                 "free_enabled": db.is_free_tier_enabled(),
+                "product_cards": db.get_product_cards_content(),
+                "vip_info_packages": db.get_vip_info_packages_merged(),
             })
             return
 
@@ -3991,6 +3994,37 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "disabled_products": new_cfg.get("disabled_products", []),
                 "products": db.get_all_admin_pricing(),
                 "message": f"Đã {'hiển thị' if enabled_v else 'ẩn'} nhóm dịch vụ {product}!",
+            })
+            return
+
+        # API Admin: Tùy chỉnh nội dung hiển thị các thẻ gói trên website
+        if path == "/api/admin/update_card_content":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            card_group = str(body.get("card_group") or "").strip().lower()
+            card_id = str(body.get("card_id") or "").strip().lower()
+            reset_default = bool(body.get("reset_default"))
+            payload = {
+                k: body[k]
+                for k in ("title", "name", "subtitle", "badge", "duration_note", "features")
+                if k in body
+            }
+            if isinstance(payload.get("features"), str):
+                payload["features"] = payload["features"].splitlines()
+            if not db.save_card_content_override(card_group, card_id, payload, reset_default=reset_default):
+                self._send_json(400, {"ok": False, "error": "Mã gói hoặc nhóm thẻ không hợp lệ"})
+                return
+            self._audit_admin(
+                "update_card_content",
+                "prices",
+                f"{card_group}:{card_id}",
+                {"reset_default": reset_default, "fields": sorted(payload.keys())},
+            )
+            self._send_json(200, {
+                "ok": True,
+                "message": "Đã khôi phục nội dung mặc định!" if reset_default else "Đã cập nhật nội dung gói thành công!",
+                "product_cards": db.get_product_cards_content(),
+                "vip_info_packages": db.get_vip_info_packages_merged(),
             })
             return
 

@@ -1440,6 +1440,55 @@ DEFAULT_SETTINGS = {
         "maintenance": "🔧 Bot đang tạm bảo trì để nâng cấp. Vui lòng quay lại sau ít phút hoặc liên hệ Admin!",
         "support_footer": "Hotline / Zalo CSKH: 0345.222.802 (@nguyennhuquynh28)",
     },
+    "product_cards_content": {},
+    "vip_info_cards_content": {},
+}
+
+DEFAULT_PRODUCT_CARDS_CONTENT = {
+    "locket": {
+        "id": "locket",
+        "title": "Locket Gold VIP",
+        "subtitle": "Mở khóa full tính năng VIP",
+        "badge": "🌟 Bán chạy nhất",
+        "duration_note": "Kích hoạt tự động 24/7",
+        "features": [
+            "Bộ Lọc DazzCam",
+            "Quay có âm thanh",
+            "Chụp với Idol và Cosplay",
+            "Bói toán Bài Tarot",
+            "Mini Game Hôm nay ăn gì",
+            "Giải bài tập",
+            "Meme Chụp 2 chiều",
+            "Kho Filter & Khung Photobooth",
+            "Tùy chỉnh Khung Widget & Caption",
+        ],
+    },
+    "spotify": {
+        "id": "spotify",
+        "title": "Spotify Premium",
+        "subtitle": "Nâng qua UserLocket",
+        "badge": "",
+        "duration_note": "Mua Spotify bên gói Locket 3day",
+        "features": [
+            "Mua Spotify bên gói Locket 3day",
+            "Nâng qua UserLocket",
+            "Chặn 100% quảng cáo âm thanh & banner",
+            "Chuyển bài vô hạn, phát nhạc nền",
+        ],
+    },
+    "locket_spotify": {
+        "id": "locket_spotify",
+        "title": "Combo Duo VIP",
+        "subtitle": "Locket Gold + Spotify Premium",
+        "badge": "🔥 Tiết Kiệm Đến 81K",
+        "duration_note": "Tiết kiệm tới 81.000đ",
+        "features": [
+            "Full tính năng Locket Gold VIP (4K, 60s)",
+            "Full Spotify Premium Lossless 0 quảng cáo",
+            "Kho Khung Widget, Filter & Caption VIP",
+            "Cài 1 cấu hình dùng chung cả 2 app",
+        ],
+    },
 }
 
 
@@ -1450,11 +1499,105 @@ def get_system_settings() -> dict:
         merged[k] = list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)
     if isinstance(cfg, dict):
         for k, v in cfg.items():
-            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift", "addon_combo_discount") and isinstance(v, dict):
+            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift", "addon_combo_discount", "product_cards_content", "vip_info_cards_content") and isinstance(v, dict):
                 merged[k].update(v)
             else:
                 merged[k] = v
     return merged
+
+
+def _sanitize_card_override_dict(raw: dict, default_item: dict, *, include_duration_note: bool) -> dict:
+    out: dict = {}
+    if "title" in raw or "name" in raw:
+        val = str(raw.get("title") if "title" in raw else raw.get("name") or "").strip()[:80]
+        if val:
+            out["title"] = val
+    if "subtitle" in raw:
+        out["subtitle"] = str(raw.get("subtitle") or "").strip()[:140]
+    if "badge" in raw:
+        out["badge"] = str(raw.get("badge") or "").strip()[:60]
+    if include_duration_note and "duration_note" in raw:
+        out["duration_note"] = str(raw.get("duration_note") or "").strip()[:140]
+    if isinstance(raw.get("features"), list):
+        out["features"] = [str(x).strip()[:200] for x in raw["features"] if str(x or "").strip()][:20]
+    return out
+
+
+def get_product_cards_content() -> dict[str, dict]:
+    """Lấy nội dung hiển thị 3 thẻ gói chính (Locket, Spotify, Combo Duo) đã hợp nhất cấu hình Admin."""
+    cfg_map = get_system_settings().get("product_cards_content")
+    if not isinstance(cfg_map, dict):
+        cfg_map = {}
+    out: dict[str, dict] = {}
+    for cid, dft in DEFAULT_PRODUCT_CARDS_CONTENT.items():
+        ov = cfg_map.get(cid) if isinstance(cfg_map.get(cid), dict) else {}
+        out[cid] = {
+            "id": cid,
+            "title": str(ov.get("title") or dft["title"]).strip()[:80] or dft["title"],
+            "subtitle": str(ov["subtitle"]).strip()[:140] if "subtitle" in ov else dft["subtitle"],
+            "badge": str(ov["badge"]).strip()[:60] if "badge" in ov else dft["badge"],
+            "duration_note": str(ov["duration_note"]).strip()[:140] if "duration_note" in ov else dft["duration_note"],
+            "features": list(ov["features"]) if isinstance(ov.get("features"), list) else list(dft["features"]),
+        }
+    return out
+
+
+def get_vip_info_packages_merged() -> list[dict]:
+    """Lấy danh sách 4 thẻ gói VIP bổ sung (Meitu, Wink, CapCut, YouTube) đã hợp nhất cấu hình Admin."""
+    import config
+    cfg_map = get_system_settings().get("vip_info_cards_content")
+    if not isinstance(cfg_map, dict):
+        cfg_map = {}
+    out: list[dict] = []
+    for base in getattr(config, "VIP_INFO_PACKAGES", ()):
+        cid = str(base.get("id") or "")
+        ov = cfg_map.get(cid) if isinstance(cfg_map.get(cid), dict) else {}
+        out.append({
+            "id": cid,
+            "name": str(ov.get("title") or base.get("name") or cid).strip()[:80] or base.get("name"),
+            "subtitle": str(ov["subtitle"]).strip()[:140] if "subtitle" in ov else str(base.get("subtitle") or ""),
+            "emoji": base.get("emoji", "✨"),
+            "badge": str(ov["badge"]).strip()[:60] if "badge" in ov else str(base.get("badge") or ""),
+            "accent": base.get("accent", "amber"),
+            "addon_id": base.get("addon_id", cid),
+            "features": list(ov["features"]) if isinstance(ov.get("features"), list) else list(base.get("features") or ()),
+        })
+    return out
+
+
+def save_card_content_override(card_group: str, card_id: str, payload: dict | None = None, *, reset_default: bool = False) -> bool:
+    """Lưu hoặc khôi phục nội dung hiển thị cho thẻ gói chính hoặc thẻ gói VIP bổ sung."""
+    import config
+    grp = str(card_group or "").strip().lower()
+    cid = str(card_id or "").strip().lower()
+    if grp == "main":
+        if cid not in DEFAULT_PRODUCT_CARDS_CONTENT:
+            return False
+        setting_key = "product_cards_content"
+        base_item = DEFAULT_PRODUCT_CARDS_CONTENT[cid]
+        include_dur = True
+    elif grp == "vip_info":
+        vip_map = getattr(config, "VIP_INFO_PACKAGES_MAP", {})
+        if cid not in vip_map:
+            return False
+        setting_key = "vip_info_cards_content"
+        base_item = vip_map[cid]
+        include_dur = False
+    else:
+        return False
+
+    with _db_lock:
+        cfg = get_system_settings()
+        cur_map = dict(cfg.get(setting_key) or {})
+        if reset_default:
+            cur_map.pop(cid, None)
+        else:
+            clean = _sanitize_card_override_dict(payload or {}, base_item, include_duration_note=include_dur)
+            cur_map[cid] = clean
+        cfg[setting_key] = cur_map
+        cfg["updated_at"] = datetime.now().isoformat()
+        _save(DB_SETTINGS, cfg)
+        return True
 
 
 def get_addon_combo_config() -> dict:
