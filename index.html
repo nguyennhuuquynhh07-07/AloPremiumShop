@@ -100,25 +100,27 @@
     <script src="https://cdn.tailwindcss.com"></script>
     
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'sans-serif'],
-                        fredoka: ['Fredoka', 'Plus Jakarta Sans', 'sans-serif']
-                    },
-                    colors: {
-                        locket: {
-                            yellow: '#FFB800',
-                            yellowLight: '#FFE599',
-                            yellowDark: '#E59B00',
-                            cream: '#FFF9ED',
-                            darkText: '#1E1B18',
-                            mutedText: '#6E6659'
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Plus Jakarta Sans', 'sans-serif'],
+                            fredoka: ['Fredoka', 'Plus Jakarta Sans', 'sans-serif']
+                        },
+                        colors: {
+                            locket: {
+                                yellow: '#FFB800',
+                                yellowLight: '#FFE599',
+                                yellowDark: '#E59B00',
+                                cream: '#FFF9ED',
+                                darkText: '#1E1B18',
+                                mutedText: '#6E6659'
+                            }
                         }
                     }
                 }
-            }
+            };
         }
     </script>
     <style>
@@ -2194,21 +2196,21 @@
                                 ⚠️ Bạn đã dùng hết hạn mức Caption hiện tại! Hãy mua thêm gói bên dưới để tạo tiếp Caption riêng tư trên hệ thống VIP:
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <button type="button" onclick="buyCaptionTopupPack('10')" id="btnBuyCap10"
+                                <button type="button" onclick="buyCaptionTopupPack('10', this)" id="btnBuyCapCard10"
                                         class="p-2.5 rounded-xl bg-white hover:bg-[#FFF5D6] border-2 border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] flex items-center justify-between cursor-pointer transition-all">
                                     <div class="text-left">
                                         <div class="font-black text-[#1E1B18]">➕ Thêm 10 Caption</div>
                                         <div class="text-[10px] text-[#6E6659]">Cộng ngay sau khi TT</div>
                                     </div>
-                                    <span class="px-2 py-0.5 rounded bg-[#FFD84D] border border-[#1E1B18] font-black text-amber-950">5.000đ</span>
+                                    <span id="capPackCardPrice_10" class="px-2 py-0.5 rounded bg-[#FFD84D] border border-[#1E1B18] font-black text-amber-950">5.000đ</span>
                                 </button>
-                                <button type="button" onclick="buyCaptionTopupPack('30')" id="btnBuyCap30"
+                                <button type="button" onclick="buyCaptionTopupPack('30', this)" id="btnBuyCapCard30"
                                         class="p-2.5 rounded-xl bg-[#FFF8DC] hover:bg-[#FFD84D] border-2 border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] flex items-center justify-between cursor-pointer transition-all">
                                     <div class="text-left">
                                         <div class="font-black text-[#1E1B18]">🔥 Thêm 30 Caption</div>
                                         <div class="text-[10px] text-[#6E6659]">Tiết kiệm hơn</div>
                                     </div>
-                                    <span class="px-2 py-0.5 rounded bg-emerald-300 border border-[#1E1B18] font-black text-emerald-950">10.000đ</span>
+                                    <span id="capPackCardPrice_30" class="px-2 py-0.5 rounded bg-emerald-300 border border-[#1E1B18] font-black text-emerald-950">10.000đ</span>
                                 </button>
                             </div>
                         </div>
@@ -2359,10 +2361,10 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" id="btnBuyCap10" onclick="buyCaptionTopupPack('10')" class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-[#FFF5D6] border-2 border-[#1E1B18] text-xs font-black text-[#1E1B18] cursor-pointer">
+                        <button type="button" id="btnBuyCap10" onclick="buyCaptionTopupPack('10', this)" class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-[#FFF5D6] border-2 border-[#1E1B18] text-xs font-black text-[#1E1B18] cursor-pointer">
                             +10 Caption (5K)
                         </button>
-                        <button type="button" id="btnBuyCap30" onclick="buyCaptionTopupPack('30')" class="flex-1 py-2 px-3 rounded-xl bg-[#FCE176] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] text-xs font-black text-[#1E1B18] cursor-pointer">
+                        <button type="button" id="btnBuyCap30" onclick="buyCaptionTopupPack('30', this)" class="flex-1 py-2 px-3 rounded-xl bg-[#FCE176] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0px_#1E1B18] text-xs font-black text-[#1E1B18] cursor-pointer">
                             +30 Caption (10K)
                         </button>
                         <button type="button" onclick="switchFeatureSubTab('captions')" class="py-2 px-3 rounded-xl bg-white hover:bg-[#FFF5D6] border-2 border-[#1E1B18] text-xs font-bold text-[#1E1B18] cursor-pointer">
@@ -3551,6 +3553,7 @@
         }
 
         // Global State
+        window.websiteMetaConfig = window.websiteMetaConfig || {};
         let systemProducts = {};
         let selectedProduct = 'locket';
         let selectedPlan = '6m';
@@ -4684,14 +4687,18 @@
             }
         }
 
-        async function buyCaptionTopupPack(packKey) {
+        async function buyCaptionTopupPack(packKey, clickedBtn = null) {
             if (!connectedAccount || !connectedAccount.is_vip) {
                 alert('🔒 Bạn cần mua gói Locket Gold VIP và kết nối tài khoản ở thanh trên trước!');
                 return;
             }
-            const btn = document.getElementById('btnBuyCap' + packKey);
-            const origHtml = btn ? btn.innerHTML : '';
-            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="font-bold">⏳ Đang tạo mã QR...</span>'; }
+            const targetBtn = clickedBtn || document.getElementById('btnBuyCap' + packKey);
+            const allBtns = ['btnBuyCap' + packKey, 'btnBuyCapCard' + packKey]
+                .map(id => document.getElementById(id))
+                .filter(Boolean);
+            const origHtml = targetBtn ? targetBtn.innerHTML : '';
+            allBtns.forEach(b => { b.disabled = true; });
+            if (targetBtn) targetBtn.innerHTML = '<span class="font-bold">⏳ Đang tạo mã QR...</span>';
             try {
                 const res = await fetch('/api/create_caption_order', {
                     method: 'POST',
@@ -4704,7 +4711,8 @@
             } catch (err) {
                 alert('❌ ' + err.message);
             } finally {
-                if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+                if (targetBtn) targetBtn.innerHTML = origHtml;
+                allBtns.forEach(b => { b.disabled = false; });
             }
         }
 
@@ -5394,12 +5402,17 @@
                         window.dynamicCaptionTopupPacks = data.caption_topup_packs;
                         ['10', '30'].forEach(k => {
                             const ckObj = data.caption_topup_packs[k];
+                            if (!ckObj || typeof ckObj.price !== 'number') return;
                             const bEl = document.getElementById('btnBuyCap' + k);
-                            if (ckObj && typeof ckObj.price === 'number' && bEl) {
+                            if (bEl) {
                                 const shortP = ckObj.price >= 1000 && ckObj.price % 1000 === 0
                                     ? `${ckObj.price / 1000}K`
                                     : `${ckObj.price.toLocaleString('vi-VN')}đ`;
                                 bEl.textContent = `+${k} Caption (${shortP})`;
+                            }
+                            const cPriceEl = document.getElementById('capPackCardPrice_' + k);
+                            if (cPriceEl) {
+                                cPriceEl.textContent = `${ckObj.price.toLocaleString('vi-VN')}đ`;
                             }
                         });
                     }
@@ -5964,7 +5977,7 @@
                     const isFeaturedPlan = isBest6m || isBest1y;
                     const monthsCount = isBest6m ? 6 : (isBest1y ? 12 : 0);
                     const spPlansMap = systemProducts?.spotify?.plans || {};
-                    const hasSpotifyOpt = !(Array.isArray(websiteMetaConfig?.disabled_products) && websiteMetaConfig.disabled_products.includes('spotify'))
+                    const hasSpotifyOpt = !(Array.isArray(window.websiteMetaConfig?.disabled_products) && window.websiteMetaConfig.disabled_products.includes('spotify'))
                         && ['6m', '1y', 'ltm'].some(dk => spPlansMap[dk] && spPlansMap[dk].enabled !== false);
                     const subHintHtml = monthsCount > 0 && pl.price > 0
                         ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / monthsCount).toLocaleString('vi-VN')}đ/tháng</div>`
@@ -6345,7 +6358,7 @@
 
         function goToLocket3DayForSpotify(prefDuration = '') {
             const spPlans = systemProducts?.spotify?.plans || {};
-            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            const disabledProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
             const candDur = String(prefDuration || selectedPlan || '').trim().toLowerCase();
             const chosenDur = (!disabledProds.includes('spotify') && ['6m', '1y', 'ltm'].includes(candDur) && spPlans[candDur] && spPlans[candDur].enabled !== false)
                 ? candDur
@@ -6366,7 +6379,7 @@
 
         function selectSpotifyFromLocketTest(durKey = '') {
             const cleanDur = String(durKey || '').trim().toLowerCase();
-            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            const disabledProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
             if (disabledProds.includes('spotify')) return;
             const spObj = systemProducts?.spotify;
             const pObj = spObj?.plans?.[cleanDur];
@@ -6402,7 +6415,7 @@
             const isTestMode = (selectedProduct === 'locket' && selectedPlan === 'test');
             const isMultiMode = isLocketBundleMultiAddonMode();
             const hasBundles = Boolean(window.locketBundles && Object.keys(window.locketBundles).length > 0);
-            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            const disabledProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
             const spotifyPlans = systemProducts?.spotify?.plans || {};
             const spotifyDurs = (!disabledProds.includes('spotify'))
                 ? ['6m', '1y', 'ltm'].filter(dk => spotifyPlans[dk] && spotifyPlans[dk].enabled !== false)
