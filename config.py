@@ -417,14 +417,31 @@ def normalize_addon_apps(
 
 
 def resolve_locket_bundle(bundle_id: str, plan: str = "", package_code: str = "") -> tuple[str, dict | None, dict | None]:
-    """Trả về (bundle_id, bundle_meta, plan_meta) nếu chọn gói Locket trọn bộ hợp lệ."""
+    """Trả về (bundle_id, bundle_meta, plan_meta) nếu chọn gói Locket trọn bộ hoặc Spotify qua UserLocket hợp lệ."""
     bid = str(bundle_id or "").strip().lower()
     if not bid or is_test_trial_plan(plan, package_code):
         return "", None, None
+    pl_key = str(plan or "").strip().lower()
+    if bid == "spotify":
+        sp_prod = PRODUCTS.get("spotify")
+        if not isinstance(sp_prod, dict):
+            return "", None, None
+        sp_plans = sp_prod.get("plans") or {}
+        pl_obj = sp_plans.get(pl_key)
+        if not isinstance(pl_obj, dict) or is_test_trial_plan(pl_key, str(pl_obj.get("packageCode") or "")):
+            return "", None, None
+        sp_meta = {
+            "id": "spotify",
+            "name": "Spotify Premium",
+            "full_name": "Spotify Premium (Mua riêng)",
+            "emoji": "🎵",
+            "badge": "Chỉ bật Spotify",
+            "plans": {k: v for k, v in sp_plans.items() if k != "test"},
+        }
+        return "spotify", sp_meta, pl_obj
     b_obj = LOCKET_BUNDLE_PLANS.get(bid)
     if not isinstance(b_obj, dict):
         return "", None, None
-    pl_key = str(plan or "").strip().lower()
     pl_obj = (b_obj.get("plans") or {}).get(pl_key)
     if not isinstance(pl_obj, dict):
         return "", None, None

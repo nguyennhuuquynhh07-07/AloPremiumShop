@@ -1065,7 +1065,7 @@
                 <!-- Nhập Username / Link tài khoản -->
                 <div class="space-y-4">
                     <div class="space-y-3">
-                        <div>
+                        <div id="accountInputBox">
                             <label id="accountInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
                                 Nhập Username Locket:
                             </label>
@@ -1081,29 +1081,32 @@
                             </div>
                         </div>
 
-                        <!-- DÒNG 2 DÀNH RIÊNG CHO GÓI COMBO (LINK PROFILE SPOTIFY) -->
-                        <div id="comboSpotifyInputContainer" class="hidden pt-1">
-                            <label class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
-                                2️⃣ Dán Link Profile Spotify:
-                            </label>
-                            <div class="relative">
-                                <input type="text" id="spotifyAccountInput" oninput="invalidateAccountCheck()"
-                                       onkeydown="if(event.key === 'Enter') checkAccount();"
-                                       placeholder="VD: https://open.spotify.com/user/31xxxxxxxxxx..."
-                                       class="w-full px-4 py-3.5 pr-20 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/30 transition-all placeholder-[#A09685]">
-                                <button type="button" onclick="pasteSpotifyAccountInput()" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
-                                    📋 Dán Link
-                                </button>
-                            </div>
-                            <p class="text-[11px] text-[#6E6659] mt-1.5">
-                                💡 <i>Mở Spotify ➔ Avatar ➔ Hồ sơ ➔ Chia sẻ ➔ Sao chép liên kết.</i>
-                            </p>
+                        <!-- ĐÃ TẮT Ô LINK SPOTIFY TRONG GÓI COMBO (CHỈ DÙNG USERNAME LOCKET) -->
+                        <div id="comboSpotifyInputContainer" class="hidden">
+                            <input type="hidden" id="spotifyAccountInput" value="">
                         </div>
 
-                        <div>
+                        <div id="btnCheckAccountBox">
                             <button type="button" onclick="checkAccount()" id="btnCheckAccount"
                                     class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm locket-btn-glow locket-btn-interactive cursor-pointer">
                                 <span id="btnCheckAccountText">⚡ Kiểm Tra Tài Khoản</span>
+                            </button>
+                        </div>
+
+                        <!-- THÔNG BÁO CHUYỂN QUA GÓI LOCKET 3 NGÀY KHI CHỌN THẺ SPOTIFY -->
+                        <div id="spotifyRedirectBox" class="hidden p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-[#FFFDF5] to-amber-50 border-2 border-emerald-400/70 shadow-sm space-y-3">
+                            <div class="flex items-start gap-3">
+                                <span class="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-xl shrink-0">🎵</span>
+                                <div>
+                                    <h4 class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18]">Gói Spotify Premium nâng qua UserLocket</h4>
+                                    <p class="text-xs text-[#4B443B] mt-1 leading-relaxed">
+                                        Phần điền Link Spotify trực tiếp đã được tắt. Quý khách vui lòng chuyển sang mục <b>Gói Locket 3 Ngày</b> để chọn thời hạn <b>Spotify Premium</b> và kích hoạt trực tiếp qua <b>Username Locket</b>.
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" id="btnGoToLocket3DayFromSpotify" onclick="goToLocket3DayForSpotify()"
+                                    class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm locket-btn-glow locket-btn-interactive cursor-pointer">
+                                💛 Chuyển qua Gói Locket 3 Ngày để mua →
                             </button>
                         </div>
                     </div>
@@ -5905,21 +5908,29 @@
             if (typeof renderPublicCouponsBar === 'function') renderPublicCouponsBar();
 
             const comboSpContainer = document.getElementById('comboSpotifyInputContainer');
+            const accountInputBox = document.getElementById('accountInputBox');
+            const btnCheckBox = document.getElementById('btnCheckAccountBox');
+            const spRedirectBox = document.getElementById('spotifyRedirectBox');
+            const couponWrap = document.getElementById('couponBoxWrapper');
+            const isSpOnly = (prodKey === 'spotify');
+            const couponDisabled = Array.isArray(window.websiteMetaConfig?.disabled_features)
+                && window.websiteMetaConfig.disabled_features.includes('coupon');
 
-            if (prodKey === 'spotify') {
-                if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (btnPasteAcc) btnPasteAcc.classList.remove('hidden');
-                if (inputLabel) inputLabel.textContent = 'Dán Link Profile Spotify:';
-                if (inputEl) inputEl.placeholder = 'VD: https://open.spotify.com/user/31xxxxxxxxxx...';
+            if (comboSpContainer) comboSpContainer.classList.add('hidden');
+            if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
+            if (accountInputBox) accountInputBox.classList.toggle('hidden', isSpOnly);
+            if (btnCheckBox) btnCheckBox.classList.toggle('hidden', isSpOnly);
+            if (spRedirectBox) spRedirectBox.classList.toggle('hidden', !isSpOnly);
+            if (couponWrap) couponWrap.classList.toggle('hidden', isSpOnly || couponDisabled);
+
+            if (isSpOnly) {
+                if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
+                if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else if (prodKey === 'locket_spotify' || prodKey === 'combo') {
-                // GÓI COMBO DUO VIP: Hiển thị 2 ô nhập: Dòng 1 Locket User, Dòng 2 Spotify Link
-                if (comboSpContainer) comboSpContainer.classList.remove('hidden');
-                if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
-                if (inputLabel) inputLabel.textContent = '1️⃣ Nhập Username Locket:';
+                // GÓI COMBO DUO VIP: Tắt ô Link Spotify, chỉ dùng Username Locket
+                if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else {
-                if (comboSpContainer) comboSpContainer.classList.add('hidden');
-                if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
                 if (inputLabel) {
                     inputLabel.textContent = activeStandalone
                         ? `Nhập Username Locket (để tạo DNS cài ${activeStandalone.appObj.name}):`
@@ -6239,6 +6250,26 @@
             const appId = String(selectedStandaloneApp || '').trim().toLowerCase();
             const durKey = String(selectedStandaloneDuration || '').trim().toLowerCase();
             if (!appId || !durKey) return null;
+            if (appId === 'spotify') {
+                const disabledProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
+                if (disabledProds.includes('spotify')) return null;
+                const spPlans = systemProducts?.spotify?.plans || {};
+                const pObj = spPlans[durKey];
+                if (!pObj || pObj.enabled === false || durKey === 'test') return null;
+                return {
+                    appId: 'spotify',
+                    durKey,
+                    appObj: {
+                        id: 'spotify',
+                        name: 'Spotify Premium',
+                        full_name: 'Spotify Premium (Qua UserLocket)',
+                        emoji: '🎵',
+                        badge: 'Chỉ bật Spotify',
+                        plans: spPlans,
+                    },
+                    planObj: pObj,
+                };
+            }
             const appObj = window.locketBundles?.[appId];
             const planObj = appObj?.plans?.[durKey];
             if (!appObj || !planObj) return null;
@@ -6312,18 +6343,39 @@
             }
         }
 
+        function goToLocket3DayForSpotify(prefDuration = '') {
+            const spPlans = systemProducts?.spotify?.plans || {};
+            const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
+            const candDur = String(prefDuration || selectedPlan || '').trim().toLowerCase();
+            const chosenDur = (!disabledProds.includes('spotify') && ['6m', '1y', 'ltm'].includes(candDur) && spPlans[candDur] && spPlans[candDur].enabled !== false)
+                ? candDur
+                : '';
+
+            selectedStandaloneApp = chosenDur ? 'spotify' : '';
+            selectedStandaloneDuration = chosenDur;
+            selectedPlan = 'test';
+            selectProduct('locket', true);
+            if (appliedCouponData && appliedCouponData.code) recheckCouponSilently();
+            else updatePayAmount();
+
+            setTimeout(() => {
+                const targetEl = document.getElementById('locketTestStandaloneCard') || document.getElementById('step2Section');
+                targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
         function selectSpotifyFromLocketTest(durKey = '') {
             const cleanDur = String(durKey || '').trim().toLowerCase();
             const disabledProds = Array.isArray(websiteMetaConfig?.disabled_products) ? websiteMetaConfig.disabled_products : [];
             if (disabledProds.includes('spotify')) return;
             const spObj = systemProducts?.spotify;
             const pObj = spObj?.plans?.[cleanDur];
-            if (!spObj || !pObj || pObj.enabled === false) return;
+            if (!spObj || !pObj || pObj.enabled === false || cleanDur === 'test') return;
 
-            selectedStandaloneApp = '';
-            selectedStandaloneDuration = '';
-            selectedPlan = cleanDur;
-            selectProduct('spotify', true);
+            selectedStandaloneApp = 'spotify';
+            selectedStandaloneDuration = cleanDur;
+            selectedPlan = 'test';
+            selectProduct('locket', true);
             if (appliedCouponData && appliedCouponData.code) recheckCouponSilently();
             else updatePayAmount();
 
@@ -6332,7 +6384,7 @@
                 try { accInp.focus({ preventScroll: true }); } catch (_) {}
             }
             if (typeof showToast === 'function') {
-                showToast(`🎵 Đã chọn Spotify Premium (${pObj.label || cleanDur} · ${Number(pObj.price || 0).toLocaleString('vi-VN')}đ) — Dán Link Profile Spotify bên dưới!`);
+                showToast(`🎵 Đã chọn Spotify Premium (${pObj.label || cleanDur} · ${Number(pObj.price || 0).toLocaleString('vi-VN')}đ) — Nhập Username Locket bên dưới!`);
             }
         }
 
@@ -6415,21 +6467,28 @@
                             </div>
                         </div>
                     `;
-                }).join('') + (hasSpotifyTestRow ? `
-                    <div class="p-3 rounded-xl border-2 border-[#E8D8B0] bg-white transition-all">
+                }).join('') + (hasSpotifyTestRow ? (() => {
+                    const isSpRowActive = Boolean(activeSt && activeSt.appId === 'spotify');
+                    return `
+                    <div class="p-3 rounded-xl border-2 transition-all ${isSpRowActive ? 'border-[#FFB800] bg-[#FFF8E5] shadow-2xs' : 'border-[#E8D8B0] bg-white'}">
                         <div class="flex items-center justify-between gap-2 mb-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 <span class="w-7 h-7 rounded-lg bg-[#DCFCE7] border border-[#86EFAC] flex items-center justify-center text-sm shrink-0">🎵</span>
                                 <span class="font-fredoka font-black text-xs sm:text-sm text-[#1E1B18]">Spotify Premium</span>
                                 <span class="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[10px] font-bold text-[#15803D]">Chỉ bật Spotify</span>
                             </div>
+                            ${isSpRowActive ? '<span class="text-[10px] font-fredoka font-black text-[#D97706] shrink-0">✓ Đang chọn</span>' : ''}
                         </div>
                         <div class="grid grid-cols-3 gap-1.5">
                             ${spotifyDurs.map(dk => {
                                 const pObj = spotifyPlans[dk];
+                                const isSpPicked = isSpRowActive && activeSt.durKey === dk;
+                                const spBtnCls = isSpPicked
+                                    ? 'border-[#FFB800] bg-[#FFB800]/20 text-[#1E1B18] ring-1 ring-[#FFB800] shadow-2xs font-black'
+                                    : 'border-[#E8D8B0] bg-[#FFFDF8] hover:border-[#FFB800] text-[#1E1B18] font-bold';
                                 return `
                                     <button type="button" onclick="selectSpotifyFromLocketTest('${escapeFeatureHtml(dk)}')"
-                                            class="py-2 px-1.5 rounded-xl border border-[#E8D8B0] bg-white hover:border-[#FFB800] hover:bg-[#FFFDF7] text-center cursor-pointer transition-all">
+                                            class="py-2 px-1.5 rounded-xl border text-center cursor-pointer transition-all ${spBtnCls}">
                                         <span class="block text-[10px] text-[#6E6659] leading-tight">${escapeFeatureHtml(pObj.label || dk)}</span>
                                         <span class="block font-fredoka font-black text-xs sm:text-sm text-[#D97706] mt-0.5">${escapeFeatureHtml(formatShortKPrice(pObj.price))}</span>
                                     </button>
@@ -6437,7 +6496,8 @@
                             }).join('')}
                         </div>
                     </div>
-                ` : '');
+                `;
+                })() : '');
                 return;
             }
 
@@ -7767,9 +7827,12 @@
             invalidateAccountCheck();
             const version = accountCheckVersion;
             const product = selectedProduct;
+            if (product === 'spotify') {
+                goToLocket3DayForSpotify();
+                return;
+            }
             const isComboProd = (product === 'combo' || product === 'locket_spotify');
             const rawId = document.getElementById('accountInput').value.trim();
-            const rawSpId = (document.getElementById('spotifyAccountInput')?.value || '').trim();
             const btnText = document.getElementById('btnCheckAccountText');
             const errBox = document.getElementById('accountErrorMsg');
             const profileCard = document.getElementById('accountProfileCard');
@@ -7778,43 +7841,16 @@
             profileCard.classList.add('hidden');
 
             if (!rawId) {
-                const msgEmpty = product === 'spotify'
-                    ? 'Vui lòng dán Link Profile Spotify của bạn!'
-                    : (isComboProd ? 'Vui lòng nhập Dòng 1: Username Locket của bạn!' : 'Vui lòng nhập Username Locket của bạn!');
-                errBox.textContent = '❌ ' + msgEmpty;
+                errBox.textContent = '❌ Vui lòng nhập Username Locket của bạn!';
                 errBox.classList.remove('hidden');
                 return;
             }
 
-            // Kiểm tra tách biệt nghiêm ngặt giữa Locket và Spotify
-            if (product === 'spotify') {
-                if (!/spotify\.com\/user\/[a-zA-Z0-9._-]+/i.test(rawId)) {
-                    errBox.textContent = '❌ Phần Spotify chỉ được dán Link Profile Spotify (VD: https://open.spotify.com/user/...), không điền Username!';
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-            } else {
-                // Gói Locket / VIP All-in-One / Combo Dòng 1: Chỉ được nhập Username, cấm dán link
-                if (/https?:\/\/|\/|spotify\.com|locket\.cam/i.test(rawId)) {
-                    errBox.textContent = '❌ Phần Locket chỉ được điền Username Locket (VD: conlaigii), tuyệt đối không dán đường link!';
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-            }
-
-            if (isComboProd) {
-                if (!rawSpId) {
-                    errBox.textContent = '❌ Vui lòng dán thêm Dòng 2: Link Profile Spotify của bạn!';
-                    errBox.classList.remove('hidden');
-                    document.getElementById('spotifyAccountInput')?.focus();
-                    return;
-                }
-                if (!/spotify\.com\/user\/[a-zA-Z0-9._-]+/i.test(rawSpId)) {
-                    errBox.textContent = '❌ Dòng 2 (Spotify) bắt buộc phải dán đúng Link Profile Spotify (VD: https://open.spotify.com/user/...)!';
-                    errBox.classList.remove('hidden');
-                    document.getElementById('spotifyAccountInput')?.focus();
-                    return;
-                }
+            // Gói Locket / Combo / Standalone đều dùng Username Locket, cấm dán đường link
+            if (/https?:\/\/|\/|spotify\.com|locket\.cam/i.test(rawId)) {
+                errBox.textContent = '❌ Phần Locket chỉ được điền Username Locket (VD: conlaigii), tuyệt đối không dán đường link!';
+                errBox.classList.remove('hidden');
+                return;
             }
 
             btnText.textContent = '⏳ Đang kiểm tra...';
@@ -7834,26 +7870,6 @@
                     throw new Error(data.error || 'Không tìm thấy tài khoản Locket. Vui lòng kiểm tra lại!');
                 }
 
-                // Nếu là gói Combo, kiểm tra luôn dòng 2 (Spotify Link / UID)
-                if (isComboProd) {
-                    const resSp = await fetch('/api/check_account', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            service: 'spotify',
-                            identifier: rawSpId
-                        })
-                    });
-                    const dataSp = await resSp.json();
-                    if (!resSp.ok || !dataSp.ok) {
-                        throw new Error(dataSp.error || 'Không tìm thấy tài khoản Spotify ở dòng 2. Vui lòng kiểm tra lại Link/UID Spotify!');
-                    }
-                    data.spotify_uid = dataSp.uid || rawSpId;
-                    data.spotify_display = dataSp.display_name || dataSp.uid || rawSpId;
-                    data.spotify_status_text = dataSp.status_text || '';
-                    data.spotify_plan = dataSp.plan || '';
-                }
-
                 if (version !== accountCheckVersion) return;
                 if (getEffectiveOrderSpec().plan === 'test' && data.used_test_trial) {
                     throw new Error('Mỗi tài khoản chỉ được dùng thử gói Test 3 Ngày 1 lần! Tài khoản này đã dùng thử trước đó, vui lòng chọn gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn để tiếp tục.');
@@ -7864,11 +7880,14 @@
                 document.getElementById('profileAvatar').src = data.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.display_name || 'VIP')}&background=FFB800&color=1E1B18`;
                 document.getElementById('profileDisplayName').textContent = '@' + String(data.display_name || data.uid).replace(/^@/, '');
                 
+                const activeSt = (typeof getActiveStandaloneSelection === 'function') ? getActiveStandaloneSelection() : null;
                 let detailTxt = `UID: ${data.uid}`;
-                if (isComboProd && data.spotify_uid) {
-                    const lkStatus = data.active && data.expires_label ? ` (${data.plan || 'VIP'} • ${data.expires_label})` : '';
-                    const spStatus = data.spotify_status_text ? ` • ${data.spotify_status_text}` : '';
-                    detailTxt = `💛 Locket: @${String(data.display_name || data.uid).replace(/^@/, '')}${lkStatus} • 🎵 Spotify: ${data.spotify_display} (${data.spotify_uid}${spStatus})`;
+                if (isComboProd) {
+                    if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
+                    detailTxt += ' • Bao gồm Locket Gold + Spotify (UserLocket)';
+                } else if (activeSt && activeSt.appId === 'spotify') {
+                    if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
+                    detailTxt += ' • Chỉ bật Spotify Premium (UserLocket)';
                 } else {
                     if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
                     if (data.status_text) detailTxt += ` • ${data.status_text}`;
@@ -7890,6 +7909,10 @@
         async function openPaymentModal() {
             if (window.websiteMetaConfig?.payments_enabled === false) {
                 alert('⏸ Hệ thống đang tạm ngưng nhận thanh toán mới. Vui lòng thử lại sau!');
+                return;
+            }
+            if (selectedProduct === 'spotify') {
+                goToLocket3DayForSpotify();
                 return;
             }
             if (!verifiedAccountData) {

@@ -1058,7 +1058,10 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
         )
         if not standalone_app or not standalone_obj or not standalone_plan_obj:
             return None, "Gói ứng dụng riêng này không hợp lệ."
-        if not db.is_plan_enabled(f"locket_bundle_{standalone_app}", plan):
+        if standalone_app == "spotify":
+            if not db.is_product_enabled("spotify") or not db.is_plan_enabled("spotify", plan):
+                return None, "Gói ứng dụng riêng này hiện đang tạm ngưng phục vụ."
+        elif not db.is_plan_enabled(f"locket_bundle_{standalone_app}", plan):
             return None, "Gói ứng dụng riêng này hiện đang tạm ngưng phục vụ."
 
     if standalone_app and standalone_plan_obj and standalone_obj:
@@ -6051,7 +6054,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if lk_conflict:
                         self._send_json(409, {"ok": False, "conflict": True, "error": lk_conflict})
                         return
-                if product in ("spotify", "combo", "locket_spotify"):
+                if product == "spotify" or (product in ("combo", "locket_spotify") and spotify_uid):
                     sp_chk_target = spotify_uid or identifier
                     sp_conflict, _ = _inspect_upstream_uid_status(sp_chk_target, "spotify")
                     if sp_conflict:

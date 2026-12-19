@@ -905,7 +905,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     last_lk_err = e_lk
                     logger.warning(f"Combo Locket API ({acc}): {e_lk}")
 
-            # 2. Kích hoạt Spotify trên web chính (ưu tiên spotify_uid khách điền ở dòng 2)
+            # 2. Chỉ gọi API Spotify riêng khi đơn có kèm spotify_uid rõ ràng; Combo nâng qua UserLocket sẽ bật spotify trên DNS V2
             sp_raw = str(order.get("spotify_uid") or "").strip()
             sp_candidates = []
             if sp_raw:
@@ -917,9 +917,6 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     sp_candidates.append(clean_sp)
                 if sp_raw not in sp_candidates:
                     sp_candidates.append(sp_raw)
-            for c in candidate_accounts:
-                if c not in sp_candidates:
-                    sp_candidates.append(c)
 
             spotify_ok = False
             last_sp_err = None
@@ -941,7 +938,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     last_sp_err = e_sp
                     logger.warning(f"Combo Spotify API ({sp_acc}): {e_sp}")
 
-            if not locket_ok and last_lk_err:
+            if not locket_ok:
                 logger.error(f"Combo Locket activation failed: {last_lk_err}")
                 if not spotify_ok:
                     return False, str(last_lk_err or "Kích hoạt Combo thất bại")
