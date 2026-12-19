@@ -92,10 +92,10 @@
     }
     </script>
     
-    <!-- Google Fonts: Fredoka (Locket chunky branding) + Plus Jakarta Sans (Clean modern UI) -->
+    <!-- Google Fonts: Nunito (Vietnamese rounded display) + Plus Jakarta Sans (Clean modern UI) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <script src="https://cdn.tailwindcss.com"></script>
     
@@ -105,8 +105,8 @@
                 theme: {
                     extend: {
                         fontFamily: {
-                            sans: ['Plus Jakarta Sans', 'sans-serif'],
-                            fredoka: ['Fredoka', 'Plus Jakarta Sans', 'sans-serif']
+                            sans: ['Plus Jakarta Sans', 'Nunito', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                            fredoka: ['Nunito', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
                         },
                         colors: {
                             locket: {
@@ -139,7 +139,10 @@
             -webkit-user-drag: none;
         }
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
             background-color: #FFF9ED;
             color: #1E1B18;
             background-image: 
@@ -148,7 +151,17 @@
             min-height: 100vh;
         }
         .font-fredoka {
-            font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+            font-family: 'Nunito', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .font-black:not(.font-fredoka):not(.font-mono) {
+            font-weight: 800;
+        }
+        @media (max-width: 639px) {
+            input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+            select,
+            textarea {
+                font-size: 16px !important;
+            }
         }
         .locket-gradient-text {
             background: linear-gradient(135deg, #1E1B18 0%, #B47200 60%, #E59B00 100%);
@@ -255,7 +268,7 @@
         .tab-btn.active {
             background: #1E1B18;
             color: #FFFFFF;
-            font-family: 'Fredoka', sans-serif;
+            font-family: 'Nunito', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             font-weight: 700;
             box-shadow: 0 4px 15px rgba(30, 27, 24, 0.25);
         }
@@ -556,7 +569,7 @@
             </button>
             <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
                 <span>🎨 Tính Năng VIP</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1E1B18] text-[8px] sm:text-[9px] font-black uppercase tracking-wider shadow-xs">Mới</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1E1B18] text-[10px] font-black uppercase tracking-wider shadow-xs">Mới</span>
             </button>
             <button onclick="switchMainTab('lookup')" id="tabBtn_lookup" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
                 🔍 Tra Cứu
@@ -569,7 +582,7 @@
             </button>
             <button onclick="switchMainTab('zalo_group')" id="tabBtn_zalo_group" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
                 <span>👥 Nhóm Hỗ Trợ Zalo</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[8px] sm:text-[9px] font-black uppercase tracking-wider">Mới</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider">Mới</span>
             </button>
             <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
                 🚫 Gói Free (Tạm đóng)
@@ -1183,7 +1196,7 @@
                         <div class="flex gap-2 max-w-md">
                             <div class="relative flex-1">
                                 <input type="text" id="couponInput" placeholder="Nhập mã giảm giá..."
-                                       class="w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-sm font-semibold uppercase focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
+                                       class="w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold uppercase focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                                 <button type="button" onclick="clearCoupon()" id="btnClearCoupon" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-red-500 font-bold text-xs p-1">
                                     ✕
                                 </button>
@@ -1498,7 +1511,7 @@
                 <div class="flex items-center gap-4 shrink-0 z-10">
                     <div class="bg-white p-2 rounded-2xl shadow-lg border border-white/30 hidden sm:block cursor-pointer hover:scale-105 transition-all text-center" onclick="switchMainTab('zalo_group')" title="Bấm để xem mã QR phóng to">
                         <img src="/zalo_group_qr.png?v=2" loading="lazy" alt="Mã QR Nhóm Zalo" class="w-20 h-20 object-contain rounded-xl select-none" />
-                        <span class="text-[9px] font-bold text-blue-800 block mt-0.5">Quét bằng Zalo</span>
+                        <span class="text-[10px] font-bold text-blue-800 block mt-0.5">Quét bằng Zalo</span>
                     </div>
                     <div class="flex flex-col gap-2">
                         <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive px-5 py-2.5 rounded-2xl bg-white text-blue-700 hover:bg-blue-50 font-fredoka font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5">
@@ -2547,7 +2560,7 @@
                 <div class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
                     <input type="text" id="lookupQueryInput" placeholder="Nhập Username Locket, Spotify hoặc Mã đơn (VD: ALO1)..."
                            onkeydown="if(event.key === 'Enter') performLookup();"
-                           class="flex-1 px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
+                           class="flex-1 px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                     <button type="button" onclick="performLookup()" class="px-7 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm locket-btn-glow locket-btn-interactive cursor-pointer shrink-0">
                         🔍 Tra Cứu Ngay
                     </button>
@@ -2609,7 +2622,7 @@
                     <div class="flex flex-col sm:flex-row gap-2.5">
                         <div class="relative flex-1">
                             <input type="text" id="resetAccountInput" placeholder="VD: conlaigii hoặc https://locket.cam/conlaigii"
-                                   class="w-full px-4 py-3.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
+                                   class="w-full px-4 py-3.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                             <button type="button" onclick="pasteResetInput()" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
                                 📋 Dán
                             </button>
@@ -3370,7 +3383,7 @@
                     <input type="text" id="addonUpgradeIdentInput"
                            onkeydown="if(event.key==='Enter') checkAddonUpgradeAccount();"
                            placeholder="VD: conlaigii"
-                           class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#E8D8B0] text-sm font-semibold text-[#1E1B18] focus:outline-none focus:border-[#FFB800]">
+                           class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#E8D8B0] text-base sm:text-sm font-semibold text-[#1E1B18] focus:outline-none focus:border-[#FFB800]">
                     <button type="button" id="btnCheckAddonUpgrade" onclick="checkAddonUpgradeAccount()"
                             class="px-4 py-2.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs cursor-pointer shrink-0 shadow-sm">
                         Kiểm tra
