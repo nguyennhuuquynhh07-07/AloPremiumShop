@@ -2682,6 +2682,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             is_filter_topup = (prod_key == "filter_topup")
             is_caption_pack = (prod_key == "caption_pack")
             is_apps_upgrade = (prod_key == "apps_upgrade")
+            is_jayteam_ext = (prod_key == "jayteam_ext")
             is_combo = prod_key in ("combo", "locket_spotify")
             has_studio = order.get("has_studio", False) or (prod_key == "studio_caption")
             studio_url = "/#section_features" if has_studio else None
@@ -2690,6 +2691,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 download_url = None
                 safari_url = None
                 v2_url = None
+            elif is_jayteam_ext:
+                jt_raw_url = str(order.get("dns_link") or order.get("apk_download_url") or "").strip()
+                safari_url = jt_raw_url if (is_done and jt_raw_url) else None
+                download_url = jt_raw_url if (is_done and jt_raw_url) else None
+                v2_url = jt_raw_url if (is_done and jt_raw_url) else None
             else:
                 safari_url = f"/api/download_profile?order_id={order_id}" if is_done else None
                 download_url = f"/api/download_profile?order_id={order_id}&mode=file" if is_done else None
@@ -2728,6 +2734,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "is_locket_ai": is_locket_ai,
                 "is_caption_pack": is_caption_pack,
                 "is_apps_upgrade": is_apps_upgrade,
+                "is_jayteam_ext": is_jayteam_ext,
+                "is_android": bool(order.get("is_android") or order.get("jayteam_platform") == "android") if is_jayteam_ext else False,
+                "jayteam_platform": str(order.get("jayteam_platform") or "ios") if is_jayteam_ext else "",
+                "apk_download_url": (str(order.get("apk_download_url") or "") if is_done else "") if is_jayteam_ext else "",
+                "jayteam_apps": list(order.get("jayteam_apps") or []) if is_jayteam_ext else [],
+                "jayteam_expires_at": (str(order.get("jayteam_expires_at") or "") if is_done else "") if is_jayteam_ext else "",
                 "contact_admin": is_locket_ai or is_filter_topup,
                 "has_studio": has_studio,
                 "has_apps_addon": bool(order.get("has_apps_addon", False) or order.get("apps_addon_apps")),
@@ -2798,6 +2810,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             product_key = order.get("product", "locket")
+            if product_key == "jayteam_ext":
+                jt_target = str(order.get("dns_link") or order.get("apk_download_url") or "").strip()
+                if jt_target.startswith(("http://", "https://")):
+                    self.send_response(302)
+                    self.send_header("Location", jt_target)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                self._send_json(404, {"ok": False, "error": "Chưa có link cài DNS / APK cho đơn hàng này. Vui lòng liên hệ Admin hỗ trợ!"})
+                return
             if product_key in ("locket_ai", "filter_topup", "caption_pack", "studio_caption"):
                 self._send_json(403, {
                     "ok": False,

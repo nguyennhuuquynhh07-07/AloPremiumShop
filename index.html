@@ -8527,6 +8527,7 @@
             if (['filter_topup', 'caption_pack', 'studio_caption'].includes(prod)) return false;
             if (plan === 'test') return false;
             if (prod === 'locket_ai') return true;
+            if (prod === 'jayteam_ext') return plan !== '7d';
             return ['6m', '1y', 'ltm'].includes(plan);
         }
 
@@ -8579,6 +8580,7 @@
             const isFilterTopup = prod === 'filter_topup';
             const isCaptionPack = prod === 'caption_pack';
             const isAppsUpgrade = prod === 'apps_upgrade';
+            const isJayteamExt = prod === 'jayteam_ext';
             const isStudioOnly = prod === 'studio_caption';
 
             const singleBox = document.getElementById('singleDownloadActions');
@@ -8714,6 +8716,39 @@
                             <li>Vào Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → Bật tin cậy chứng chỉ.</li>
                             <li>Mở app Spotify và nghe nhạc Lossless không giới hạn! 🎉</li>
                         `;
+                    }
+                } else if (isJayteamExt) {
+                    const isAnd = Boolean(currentOrderData && (currentOrderData.is_android || currentOrderData.jayteam_platform === 'android'));
+                    if (isAnd) {
+                        const apkUrl = (currentOrderData && (currentOrderData.apk_download_url || currentOrderData.dns_link || currentOrderData.download_url)) || safariDnsUrl;
+                        safariDnsUrl = apkUrl;
+                        if (safariBtn) { safariBtn.href = apkUrl; safariBtn.innerHTML = '🤖 TẢI FILE APK LOCKET ANDROID'; }
+                        if (btnDl) btnDl.href = apkUrl;
+                        if (modalSubtitle) modalSubtitle.textContent = 'Gói Locket Gold Android đã kích hoạt thành công! Hãy tải APK để cài.';
+                        if (guideTitle) guideTitle.innerHTML = '<span>🤖</span> 3 Bước Cài Locket Gold Android (APK):';
+                        if (guideList) {
+                            guideList.innerHTML = `
+                                <li><b>Bước 1:</b> Bấm nút <b>TẢI FILE APK LOCKET ANDROID</b> ở trên (hoặc quét mã QR bằng điện thoại Android).</li>
+                                <li><b>Bước 2:</b> Cài đặt file APK vừa tải (bật cho phép cài ứng dụng từ nguồn này nếu máy hỏi).</li>
+                                <li><b>Bước 3:</b> Mở app và đăng nhập đúng username đã kích hoạt để dùng Full Gold ngay! 🎉</li>
+                            `;
+                        }
+                    } else {
+                        const jtDnsUrl = (currentOrderData && (currentOrderData.dns_link || currentOrderData.download_url || currentOrderData.direct_safari_url)) || safariDnsUrl;
+                        safariDnsUrl = jtDnsUrl;
+                        if (safariBtn) { safariBtn.href = jtDnsUrl; safariBtn.innerHTML = '🌐 CÀI ĐẶT DNS iOS QUA SAFARI'; }
+                        if (btnDl) btnDl.href = jtDnsUrl;
+                        if (modalSubtitle) modalSubtitle.textContent = 'Gói Mở Rộng iOS đã kích hoạt tự động! Hãy cài hồ sơ DNS để dùng ngay.';
+                        if (guideTitle) guideTitle.innerHTML = '<span>🚀</span> 4 Bước Cài Đặt Hồ Sơ DNS iOS (30 giây):';
+                        if (guideList) {
+                            guideList.innerHTML = `
+                                <li><b>Bước 1:</b> Bấm nút <b>CÀI ĐẶT DNS iOS QUA SAFARI</b> (hoặc quét mã QR bằng Camera iPhone).</li>
+                                <li><b>Bước 2:</b> Bấm <b>"Cho phép" (Allow)</b> khi Safari hiện thông báo tải hồ sơ.</li>
+                                <li><b>Bước 3:</b> Mở <b>Cài đặt (Settings) iPhone</b> → <b>Đã tải về hồ sơ</b> → Bấm <b>Cài đặt</b>.</li>
+                                <li><b>Bước 4:</b> Vào Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → Bật tin cậy chứng chỉ.</li>
+                                <li>Mở các ứng dụng đã chọn lên và tận hưởng tính năng VIP ngay! 🎉</li>
+                            `;
+                        }
                     }
                 } else if (isAppsUpgrade) {
                     if (safariBtn) safariBtn.innerHTML = '🌐 CÀI LẠI HỒ SƠ DNS QUA SAFARI';
