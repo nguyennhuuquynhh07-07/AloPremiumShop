@@ -924,6 +924,14 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             jt_dns = str(act_res.get("dns_link") or "").strip()
             jt_apk = str(act_res.get("apk_download_url") or "").strip()
             jt_is_android = bool(act_res.get("is_android") or jt_platform == "android")
+            if not jt_dns and not jt_apk and jt_user:
+                lk_res = await asyncio.to_thread(jayteam_client.lookup_customer, jt_user)
+                if lk_res.get("ok") and isinstance(lk_res.get("data"), dict):
+                    lk_data = lk_res["data"]
+                    jt_dns = jayteam_client._extract_dns_link(lk_data)
+                    inner_lk = lk_data.get("data") if isinstance(lk_data.get("data"), dict) else lk_data
+                    if not jt_apk and isinstance(inner_lk, dict):
+                        jt_apk = str(inner_lk.get("apk_download_url") or lk_data.get("apk_download_url") or "").strip()
             dns_link = jt_apk if (jt_is_android and jt_apk) else jt_dns
             db.update_order(
                 order_id,
