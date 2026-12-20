@@ -212,6 +212,101 @@ def get_activation_quote(
     return {"ok": True, "status": code, "data": data}
 
 
+def _extract_dns_link(obj) -> str:
+    """Tìm URL cài DNS / profile từ phản hồi kích hoạt của Jayteam."""
+    if not isinstance(obj, dict):
+        return ""
+    candidate_keys = (
+        "dns_url",
+        "profile_url",
+        "download_url",
+        "mobileconfig_url",
+        "install_url",
+        "dns_link",
+        "profile_link",
+        "link",
+        "url",
+    )
+    for scope in (obj, obj.get("data") if isinstance(obj.get("data"), dict) else None):
+        if not isinstance(scope, dict):
+            continue
+        for k in candidate_keys:
+            val = scope.get(k)
+            if isinstance(val, str) and val.strip().startswith(("http://", "https://")):
+                return val.strip()
+    return ""
+
+
+def activate_customer(
+    username: str,
+    apps: list[str] | None = None,
+    package: str = "30d",
+    service_tier: str = "4in1",
+    merge_apps: bool = True,
+    timeout: int = 20,
+) -> dict:
+    """Kích hoạt gói VIP cho khách qua Partner API POST /api/v1/dns/activate."""
+    key = _get_api_key()
+    if not key:
+        return {"ok": False, "status": 0, "error": "Chưa cấu hình JAYTEAM_API_KEY"}
+    clean_user = str(username or "").strip().lstrip("@")
+    if not clean_user:
+        return {"ok": False, "status": 0, "error": "Thiếu username Locket của khách"}
+    base = _get_base_url()
+    selected = [str(a).strip().lower() for a in (apps or []) if str(a or "").strip()]
+    body_obj = {
+        "username": clean_user,
+        "package": str(package or "30d").strip(),
+        "service_tier": str(service_tier or "4in1").strip(),
+        "merge_apps": bool(merge_apps),
+    }
+    if selected:
+        body_obj["apps"] = selected
+    req = urllib.request.Request(
+        f"{base}/api/v1/dns/activate",
+        data=json.dumps(body_obj).encode("utf-8"),
+        headers={
+            "X-API-Key": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "AloPremiumShop-Backend/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            data = json.loads(raw) if raw else {}
+            safe = sanitize_sensitive(data, key)
+            ok_flag = True
+            if isinstance(safe, dict) and (safe.get("ok") is False or safe.get("success") is False):
+                ok_flag = False
+            dns_link = _extract_dns_link(safe)
+            err_msg = ""
+            if not ok_flag and isinstance(safe, dict):
+                err_msg = str(safe.get("message") or safe.get("error") or "Jayteam từ chối kích hoạt")[:220]
+            return {
+                "ok": ok_flag,
+                "status": int(resp.status),
+                "dns_link": dns_link,
+                "data": safe,
+                "error": err_msg,
+            }
+    except urllib.error.HTTPError as e:
+        err_msg = f"HTTP {e.code}"
+        try:
+            body = e.read().decode("utf-8", errors="ignore")
+            parsed = json.loads(body) if body else {}
+            if isinstance(parsed, dict) and (parsed.get("message") or parsed.get("error")):
+                err_msg = f"HTTP {e.code}: {str(parsed.get('message') or parsed.get('error'))[:200]}"
+        except Exception:
+            pass
+        return {"ok": False, "status": int(e.code), "dns_link": "", "error": err_msg}
+    except Exception as e:
+        return {"ok": False, "status": 0, "dns_link": "", "error": f"Lỗi kết nối ({type(e).__name__})"}
+
+
 def get_full_overview(force_refresh: bool = False) -> dict:
     global _cached_overview, _cached_at
     key = _get_api_key()

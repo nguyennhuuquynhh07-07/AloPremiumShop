@@ -567,6 +567,10 @@
             <button onclick="switchMainTab('store')" id="tabBtn_store" class="tab-btn active locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer">
                 👑 Mua Gói VIP
             </button>
+            <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
+                <span>🚀 <span id="tabLabel_ext">Gói Mở Rộng</span></span>
+                <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">10 App</span>
+            </button>
             <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
                 <span>🎨 Tính Năng VIP</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1E1B18] text-[10px] font-black uppercase tracking-wider shadow-xs">Mới</span>
@@ -1590,6 +1594,67 @@
         <!-- ============================================================ -->
         <!-- TAB FREE: GÓI LOCKET GOLD FREE (MIỄN PHÍ 100%)              -->
         <!-- ============================================================ -->
+        <!-- ============================================================ -->
+        <!-- TAB: GÓI MỞ RỘNG (JAYTEAM 10 APP - TỰ CHỌN & TỰ DUYỆT DNS)  -->
+        <!-- ============================================================ -->
+        <div id="section_ext" class="hidden space-y-6">
+            <div class="bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#F0E4C8]">
+                    <div>
+                        <span id="jtExtBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold mb-2">Mới · Tự chọn App</span>
+                        <h2 id="jtExtTitle" class="font-display text-2xl sm:text-3xl font-extrabold text-[#1E1B18]">VIP Đa Ứng Dụng (10 App)</h2>
+                        <p id="jtExtSubtitle" class="text-xs sm:text-sm text-[#6E6659] mt-1">Tự chọn App + Thời hạn · Quét QR tự duyệt &amp; cấp DNS riêng</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <div class="text-[11px] font-bold text-[#6E6659]">Tự duyệt sau khi chuyển khoản</div>
+                        <div class="text-xs font-semibold text-emerald-700 mt-0.5">⚡ Cấp link cài DNS trực tiếp</div>
+                    </div>
+                </div>
+
+                <!-- BƯỚC 1: CHỌN APP -->
+                <div class="mt-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18]">1. Chọn ứng dụng muốn mở khoá</h3>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="selectAllJtExtApps(true)" class="px-2.5 py-1 rounded-lg bg-[#FFF8E7] hover:bg-[#FFE29A] border border-[#F0E0B8] text-[11px] font-bold text-[#1E1B18] cursor-pointer">Chọn tất cả</button>
+                            <button type="button" onclick="selectAllJtExtApps(false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-[#6E6659] cursor-pointer">Bỏ chọn</button>
+                        </div>
+                    </div>
+                    <div id="jtExtAppsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                        <div class="col-span-full text-xs text-[#6E6659] py-4 text-center">Đang tải danh sách ứng dụng...</div>
+                    </div>
+                </div>
+
+                <!-- BƯỚC 2: CHỌN THỜI HẠN -->
+                <div class="mt-6">
+                    <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-3">2. Chọn thời hạn sử dụng</h3>
+                    <div id="jtExtDurationsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+                </div>
+
+                <!-- BƯỚC 3: NHẬP USERNAME & TẠO QR -->
+                <div class="mt-6 pt-5 border-t border-[#F0E4C8] grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                    <div class="lg:col-span-6">
+                        <label for="jtExtUsernameInput" class="block text-xs sm:text-sm font-bold text-[#1E1B18] mb-1.5">3. Nhập Username Locket của bạn</label>
+                        <input id="jtExtUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                               placeholder="VD: nguyennhuquynh (không dán link)"
+                               class="w-full px-4 py-3 rounded-2xl border-2 border-[#E6D5B0] bg-[#FFFDF7] focus:border-[#FFB800] focus:outline-none text-base font-semibold text-[#1E1B18]">
+                        <p class="text-[11px] text-[#6E6659] mt-1">Sau khi chuyển khoản đúng nội dung QR, hệ thống tự duyệt và hiển thị link cài DNS ngay trên màn hình.</p>
+                    </div>
+                    <div class="lg:col-span-3 bg-[#FFF8E7] border border-[#F0E0B8] rounded-2xl px-4 py-3">
+                        <div class="text-[11px] font-bold text-[#6E6659] uppercase">Tạm tính thanh toán</div>
+                        <div id="jtExtTotalPrice" class="font-display text-2xl font-extrabold text-[#B45309] mt-0.5">0đ</div>
+                        <div id="jtExtPriceNote" class="text-[11px] text-[#6E6659] mt-0.5">Chưa chọn ứng dụng</div>
+                    </div>
+                    <div class="lg:col-span-3">
+                        <button type="button" id="jtExtBuyBtn" onclick="submitJayteamExtOrder()"
+                                class="w-full py-3.5 px-5 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-display font-extrabold text-sm sm:text-base shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                            💳 Tạo Mã QR Thanh Toán
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div id="section_free" class="hidden space-y-6">
             <div class="bg-white rounded-[32px] p-6 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
                 <div class="text-center max-w-xl mx-auto mb-8">
@@ -3583,9 +3648,175 @@
         let activeDownloadUrl = '';
         let appliedCouponData = null;
 
+        // ══════════════════════════════════════════════════════════════
+        // GÓI MỞ RỘNG (JAYTEAM 10 APP) - TỰ CHỌN APP & THỜI HẠN
+        // ══════════════════════════════════════════════════════════════
+        let jtExtConfig = null;
+        let jtExtSelectedApps = new Set(['locket']);
+        let jtExtSelectedDuration = '30d';
+
+        function formatJtVnd(v) {
+            return (Math.max(0, Math.round(Number(v) || 0))).toLocaleString('vi-VN') + 'đ';
+        }
+
+        function renderJayteamExtFromPackages(cfg) {
+            const tabBtn = document.getElementById('tabBtn_ext');
+            if (!cfg || cfg.enabled === false) {
+                if (tabBtn) tabBtn.classList.add('hidden');
+                return;
+            }
+            jtExtConfig = cfg;
+            if (tabBtn) tabBtn.classList.remove('hidden');
+            const tabLbl = document.getElementById('tabLabel_ext');
+            if (tabLbl && cfg.tab_label) tabLbl.textContent = cfg.tab_label;
+            const badgeEl = document.getElementById('jtExtBadge');
+            if (badgeEl && cfg.badge) badgeEl.textContent = cfg.badge;
+            const titleEl = document.getElementById('jtExtTitle');
+            if (titleEl && cfg.title) titleEl.textContent = cfg.title;
+            const subEl = document.getElementById('jtExtSubtitle');
+            if (subEl && cfg.subtitle) subEl.textContent = cfg.subtitle;
+
+            const durs = cfg.durations || {};
+            const durKeys = Object.keys(durs).filter(k => durs[k] && durs[k].enabled !== false);
+            if (!durKeys.includes(jtExtSelectedDuration) && durKeys.length) {
+                jtExtSelectedDuration = durKeys.includes('30d') ? '30d' : durKeys[0];
+            }
+            renderJtExtApps();
+            renderJtExtDurations();
+            updateJtExtPrice();
+        }
+
+        function renderJtExtApps() {
+            const grid = document.getElementById('jtExtAppsGrid');
+            if (!grid || !jtExtConfig) return;
+            const apps = Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps : [];
+            grid.innerHTML = apps.map(app => {
+                const active = jtExtSelectedApps.has(app.id);
+                const cls = active
+                    ? 'border-[#FFB800] bg-[#FFF8E7] shadow-sm'
+                    : 'border-[#E6D5B0] bg-white hover:bg-[#FFFDF7]';
+                const check = active ? '✅' : '➕';
+                return `<button type="button" onclick="toggleJtExtApp('${escapeJsAttr(app.id)}')" class="p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${cls}">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-lg">${escapeFeatureHtml(app.emoji || '📱')}</span>
+                        <span class="text-xs">${check}</span>
+                    </div>
+                    <div class="font-display font-bold text-xs sm:text-sm text-[#1E1B18] mt-1.5 leading-snug">${escapeFeatureHtml(app.label || app.id)}</div>
+                    <div class="text-[11px] font-semibold text-[#B45309] mt-0.5">${formatJtVnd(app.price_30d || 0)}/tháng</div>
+                </button>`;
+            }).join('');
+        }
+
+        function renderJtExtDurations() {
+            const grid = document.getElementById('jtExtDurationsGrid');
+            if (!grid || !jtExtConfig) return;
+            const durs = jtExtConfig.durations || {};
+            const order = ['7d', '30d', '90d', '180d', '365d', 'lifetime'];
+            grid.innerHTML = order
+                .filter(k => durs[k] && durs[k].enabled !== false)
+                .map(k => {
+                    const d = durs[k];
+                    const active = jtExtSelectedDuration === k;
+                    const cls = active
+                        ? 'border-[#FFB800] bg-[#FFB800] text-[#1E1B18] shadow-sm'
+                        : 'border-[#E6D5B0] bg-white text-[#1E1B18] hover:bg-[#FFF8E7]';
+                    return `<button type="button" onclick="selectJtExtDuration('${escapeJsAttr(k)}')" class="py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-xs sm:text-sm transition-all cursor-pointer ${cls}">
+                        ${escapeFeatureHtml(d.label || k)}
+                    </button>`;
+                }).join('');
+        }
+
+        function toggleJtExtApp(appId) {
+            if (jtExtSelectedApps.has(appId)) {
+                jtExtSelectedApps.delete(appId);
+            } else {
+                jtExtSelectedApps.add(appId);
+            }
+            renderJtExtApps();
+            updateJtExtPrice();
+        }
+
+        function selectAllJtExtApps(selectAll) {
+            jtExtSelectedApps = new Set();
+            if (selectAll && jtExtConfig && Array.isArray(jtExtConfig.apps)) {
+                jtExtConfig.apps.forEach(a => jtExtSelectedApps.add(a.id));
+            }
+            renderJtExtApps();
+            updateJtExtPrice();
+        }
+
+        function selectJtExtDuration(dk) {
+            jtExtSelectedDuration = dk;
+            renderJtExtDurations();
+            updateJtExtPrice();
+        }
+
+        function updateJtExtPrice() {
+            const totalEl = document.getElementById('jtExtTotalPrice');
+            const noteEl = document.getElementById('jtExtPriceNote');
+            const btnEl = document.getElementById('jtExtBuyBtn');
+            if (!totalEl || !noteEl || !jtExtConfig) return;
+            const apps = Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps : [];
+            const chosen = apps.filter(a => jtExtSelectedApps.has(a.id));
+            if (!chosen.length) {
+                totalEl.textContent = '0đ';
+                noteEl.textContent = 'Vui lòng chọn ít nhất 1 ứng dụng';
+                if (btnEl) btnEl.disabled = true;
+                return;
+            }
+            const sum30 = chosen.reduce((acc, a) => acc + Math.max(0, Number(a.price_30d) || 0), 0);
+            const cap30 = Math.max(0, Number(jtExtConfig.combo_cap_30d) || 0);
+            const capApplied = cap30 > 0 && sum30 > cap30;
+            const base30 = capApplied ? cap30 : sum30;
+            const dur = (jtExtConfig.durations || {})[jtExtSelectedDuration] || { label: jtExtSelectedDuration, multiplier: 1 };
+            const mult = Number(dur.multiplier) || 1;
+            const rounded = Math.round((base30 * mult) / 1000) * 1000;
+            const minP = Math.max(1000, Number(jtExtConfig.min_order_price) || 10000);
+            const finalP = Math.max(minP, rounded);
+            totalEl.textContent = formatJtVnd(finalP);
+            noteEl.textContent = `${chosen.length} app · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (đã áp trần combo)' : ''}`;
+            if (btnEl) btnEl.disabled = false;
+        }
+
+        async function submitJayteamExtOrder() {
+            const userInput = document.getElementById('jtExtUsernameInput');
+            const btnEl = document.getElementById('jtExtBuyBtn');
+            const username = (userInput ? userInput.value : '').trim().replace(/^@+/, '');
+            const apps = Array.from(jtExtSelectedApps);
+            if (!apps.length) {
+                alert('Vui lòng chọn ít nhất 1 ứng dụng!');
+                return;
+            }
+            if (!username) {
+                alert('Vui lòng nhập Username Locket của bạn!');
+                if (userInput) userInput.focus();
+                return;
+            }
+            const orig = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '⏳ Đang tạo mã QR...'; }
+            try {
+                const res = await fetch('/api/create_jayteam_order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apps,
+                        duration: jtExtSelectedDuration,
+                        username,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tạo được đơn hàng');
+                showCheckout(data);
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+            }
+        }
+
         // Switch main tabs
         function switchMainTab(tabKey) {
-            ['store', 'free', 'features', 'lookup', 'spotify_reset', 'guide', 'zalo_group'].forEach(k => {
+            ['store', 'ext', 'free', 'features', 'lookup', 'spotify_reset', 'guide', 'zalo_group'].forEach(k => {
                 const sec = document.getElementById('section_' + k);
                 const btn = document.getElementById('tabBtn_' + k);
                 if (sec) sec.classList.toggle('hidden', k !== tabKey);
@@ -5356,6 +5587,7 @@
                 if (res.ok) {
                     const data = await res.json();
                     systemProducts = data.products || {};
+                    if (typeof renderJayteamExtFromPackages === 'function') { renderJayteamExtFromPackages(data.jayteam_ext || null); }
 
                     // Cập nhật Banner ưu đãi từ máy chủ (nếu có)
                     if (data.banner) {

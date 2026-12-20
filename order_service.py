@@ -329,6 +329,13 @@ def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
             {"name": "Nâng Cấp Thêm App Đi Kèm", "emoji": "📱", "service": "apps_upgrade"},
             {"label": label, "packageCode": "APPS_UPGRADE", "price": order.get("price", 0)},
         )
+    if product_key == "jayteam_ext":
+        jt_cfg = db.get_jayteam_ext_config(public_only=True)
+        dur_label = order.get("plan_label") or ((jt_cfg.get("durations") or {}).get(str(plan_key)) or {}).get("label") or str(plan_key)
+        return (
+            {"name": jt_cfg.get("title") or "VIP Đa Ứng Dụng (10 App)", "emoji": "🚀", "service": "jayteam_ext"},
+            {"label": dur_label, "packageCode": f"JT_{str(plan_key).upper()}", "price": order.get("price", 0)},
+        )
     pv = PRODUCTS.get(product_key, {"name": str(product_key or "Dịch vụ VIP"), "emoji": "📦", "plans": {}})
     plnv = pv.get("plans", {}).get(plan_key, {"label": order.get("plan_label") or str(plan_key or "VIP"), "price": order.get("price", 0)})
     return pv, plnv
@@ -733,7 +740,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
     product_key = order["product"]
     plan_key = order["plan"]
-    if product_key in ("studio_caption", "filter_topup", "caption_pack", "apps_upgrade"):
+    if product_key in ("studio_caption", "filter_topup", "caption_pack", "apps_upgrade", "jayteam_ext"):
         pv, plnv = resolve_order_product_meta(order)
     else:
         pv = PRODUCTS.get(product_key)
@@ -869,6 +876,53 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 db.update_order(order_id, **apps_sync_res)
                 if not apps_sync_res.get("apps_addon_synced") and apps_sync_res.get("apps_sync_error"):
                     logger.warning("Upgrade apps_sync_error for %s: %s", order_id, apps_sync_res.get("apps_sync_error"))
+        elif product_key == "jayteam_ext":
+            # Gói Mở Rộng (Jayteam 10 App): gọi API Jayteam kích hoạt tự động và trả link DNS cho khách
+            import jayteam_client
+            jt_cfg = db.get_jayteam_ext_config(public_only=False)
+            jt_apps = order.get("jayteam_apps") or []
+            if isinstance(jt_apps, str):
+                jt_apps = [x.strip().lower() for x in jt_apps.split(",") if x.strip()]
+            jt_user = str(
+                order.get("locket_username")
+                or order.get("account_target")
+                or order.get("display_name")
+                or order.get("uid")
+                or ""
+            ).strip().lstrip("@")
+            if not jt_cfg.get("auto_activate_enabled", True):
+                db.update_order(
+                    order_id,
+                    jayteam_pending_manual=True,
+                    jayteam_error="Tự động kích hoạt đang tắt trong Admin — chờ Admin kích hoạt trên Jayteam.",
+                )
+                return False, "Đơn đã nhận thanh toán nhưng chế độ tự kích hoạt Jayteam đang tắt. Vui lòng chờ Admin duyệt và cấp DNS."
+            act_res = await asyncio.to_thread(
+                jayteam_client.activate_customer,
+                username=jt_user,
+                apps=jt_apps,
+                package=str(plan_key or "30d"),
+                service_tier="4in1",
+                merge_apps=True,
+            )
+            if not act_res.get("ok"):
+                err_txt = str(act_res.get("error") or "Không kích hoạt được qua Jayteam API")[:240]
+                db.update_order(
+                    order_id,
+                    jayteam_activated=False,
+                    jayteam_error=err_txt,
+                )
+                return False, f"Lỗi kích hoạt Jayteam: {err_txt}"
+            jt_dns = str(act_res.get("dns_link") or "").strip()
+            dns_link = jt_dns or ""
+            db.update_order(
+                order_id,
+                status="done",
+                done_at=datetime.now().isoformat(),
+                dns_link=jt_dns,
+                jayteam_activated=True,
+                jayteam_error="",
+            )
         elif product_key in ("combo", "locket_spotify"):
             # GÓI COMBO DUO CHÍNH CHỦ (LOCKET + SPOTIFY QUA API CTV locket.2707226.xyz)
             dns_base = _resolve_dns_url()

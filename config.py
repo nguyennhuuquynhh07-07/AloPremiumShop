@@ -140,6 +140,38 @@ STUDIO_CAPTION_BASE_URL = "https://locket.jayteam.click/caption.html?u="
 STUDIO_CAPTION_PRICE = 10000
 JAYTEAM_API_BASE_URL = (os.getenv("JAYTEAM_API_BASE_URL", "https://locket.jayteam.click") or "https://locket.jayteam.click").strip().rstrip("/")
 JAYTEAM_API_KEY = (os.getenv("JAYTEAM_API_KEY", "") or "").strip()
+JAYTEAM_EXT_APPS = (
+    {"id": "locket", "label": "Locket Gold", "emoji": "💛", "default_price": 28000},
+    {"id": "youtube", "label": "YouTube Premium", "emoji": "▶️", "default_price": 15000},
+    {"id": "spotify", "label": "Spotify Premium", "emoji": "🎵", "default_price": 15000},
+    {"id": "soundcloud", "label": "SoundCloud Go+", "emoji": "🎧", "default_price": 10000},
+    {"id": "duolingo", "label": "Duolingo Super", "emoji": "🦉", "default_price": 15000},
+    {"id": "wink", "label": "Wink VIP", "emoji": "✨", "default_price": 15000},
+    {"id": "camscanner", "label": "CamScanner Pro", "emoji": "📄", "default_price": 15000},
+    {"id": "elsa", "label": "ELSA Speak Pro", "emoji": "🗣️", "default_price": 15000},
+    {"id": "alightmotion", "label": "Alight Motion", "emoji": "🎬", "default_price": 15000},
+    {"id": "meitu", "label": "Meitu VIP", "emoji": "🪄", "default_price": 15000},
+)
+JAYTEAM_EXT_APP_MAP = {item["id"]: item for item in JAYTEAM_EXT_APPS}
+JAYTEAM_EXT_DEFAULT_CONFIG = {
+    "enabled": True,
+    "auto_activate_enabled": True,
+    "tab_label": "Gói Mở Rộng",
+    "title": "VIP Đa Ứng Dụng (10 App)",
+    "subtitle": "Tự chọn App + Thời hạn · Quét QR tự duyệt & cấp DNS riêng",
+    "badge": "Mới · Tự chọn App",
+    "min_order_price": 10000,
+    "combo_cap_30d": 60000,
+    "app_prices": {item["id"]: int(item["default_price"]) for item in JAYTEAM_EXT_APPS},
+    "durations": {
+        "7d": {"label": "7 Ngày", "days": 7, "enabled": True, "multiplier": 0.4},
+        "30d": {"label": "1 Tháng", "days": 30, "enabled": True, "multiplier": 1.0},
+        "90d": {"label": "3 Tháng", "days": 90, "enabled": True, "multiplier": 2.5},
+        "180d": {"label": "6 Tháng", "days": 180, "enabled": True, "multiplier": 4.5},
+        "365d": {"label": "1 Năm", "days": 365, "enabled": True, "multiplier": 8.0},
+        "lifetime": {"label": "Vĩnh Viễn", "days": 0, "enabled": True, "multiplier": 15.0},
+    },
+}
 _DEFAULT_APPS_ADDON_CATALOG = (
     {
         "id": "youtube",

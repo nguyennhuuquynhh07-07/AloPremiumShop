@@ -1682,6 +1682,179 @@ def save_locket_pair_bundle_config(enabled: bool, prices: dict | None = None) ->
     return get_locket_pair_bundle_config()
 
 
+def get_jayteam_ext_config(public_only: bool = False) -> dict:
+    """Lấy cấu hình gói Mở Rộng (Jayteam 10 App) từ settings.json đã hợp nhất mặc định."""
+    import config
+    dft = getattr(config, "JAYTEAM_EXT_DEFAULT_CONFIG", {}) or {}
+    apps_meta = getattr(config, "JAYTEAM_EXT_APPS", ()) or ()
+    raw = get_system_settings().get("jayteam_ext_package")
+    ov = raw if isinstance(raw, dict) else {}
+
+    dft_app_prices = dict(dft.get("app_prices") or {})
+    ov_app_prices = ov.get("app_prices") if isinstance(ov.get("app_prices"), dict) else {}
+    app_prices: dict[str, int] = {}
+    for item in apps_meta:
+        aid = item["id"]
+        val = ov_app_prices.get(aid, dft_app_prices.get(aid, item.get("default_price", 15000)))
+        try:
+            app_prices[aid] = max(0, int(round(float(val))))
+        except (ValueError, TypeError):
+            app_prices[aid] = max(0, int(item.get("default_price", 15000)))
+
+    dft_durs = dft.get("durations") or {}
+    ov_durs = ov.get("durations") if isinstance(ov.get("durations"), dict) else {}
+    durations: dict[str, dict] = {}
+    for dk in ("7d", "30d", "90d", "180d", "365d", "lifetime"):
+        base_d = dft_durs.get(dk) or {"label": dk, "days": 30, "enabled": True, "multiplier": 1.0}
+        od = ov_durs.get(dk) if isinstance(ov_durs.get(dk), dict) else {}
+        try:
+            mult = max(0.05, float(od.get("multiplier", base_d.get("multiplier", 1.0))))
+        except (ValueError, TypeError):
+            mult = float(base_d.get("multiplier", 1.0))
+        durations[dk] = {
+            "id": dk,
+            "label": str(od.get("label") or base_d.get("label") or dk).strip()[:40],
+            "days": int(base_d.get("days", 30)),
+            "enabled": bool(od.get("enabled", base_d.get("enabled", True))),
+            "multiplier": round(mult, 2),
+        }
+
+    try:
+        min_price = max(1000, int(round(float(ov.get("min_order_price", dft.get("min_order_price", 10000))))))
+    except (ValueError, TypeError):
+        min_price = int(dft.get("min_order_price", 10000))
+    try:
+        combo_cap = max(0, int(round(float(ov.get("combo_cap_30d", dft.get("combo_cap_30d", 60000))))))
+    except (ValueError, TypeError):
+        combo_cap = int(dft.get("combo_cap_30d", 60000))
+
+    out = {
+        "enabled": bool(ov.get("enabled", dft.get("enabled", True))),
+        "tab_label": str(ov.get("tab_label") or dft.get("tab_label") or "Gói Mở Rộng").strip()[:40],
+        "title": str(ov.get("title") or dft.get("title") or "VIP Đa Ứng Dụng (10 App)").strip()[:80],
+        "subtitle": str(ov.get("subtitle") or dft.get("subtitle") or "").strip()[:160],
+        "badge": str(ov.get("badge") or dft.get("badge") or "Mới · Tự chọn App").strip()[:40],
+        "min_order_price": min_price,
+        "combo_cap_30d": combo_cap,
+        "app_prices": app_prices,
+        "durations": durations,
+        "apps": [
+            {
+                "id": it["id"],
+                "label": it["label"],
+                "emoji": it["emoji"],
+                "price_30d": app_prices[it["id"]],
+            }
+            for it in apps_meta
+        ],
+    }
+    if not public_only:
+        out["auto_activate_enabled"] = bool(ov.get("auto_activate_enabled", dft.get("auto_activate_enabled", True)))
+    return out
+
+
+def save_jayteam_ext_config(payload: dict) -> dict:
+    """Lưu cấu hình gói Mở Rộng (giá bán lẻ từng app, hệ số thời hạn, bật/tắt tự kích hoạt) vào settings.json."""
+    cur = get_jayteam_ext_config(public_only=False)
+    raw = payload if isinstance(payload, dict) else {}
+    merged = {
+        "enabled": bool(raw.get("enabled", cur["enabled"])),
+        "auto_activate_enabled": bool(raw.get("auto_activate_enabled", cur.get("auto_activate_enabled", True))),
+        "tab_label": str(raw.get("tab_label", cur["tab_label"]) or cur["tab_label"]).strip()[:40],
+        "title": str(raw.get("title", cur["title"]) or cur["title"]).strip()[:80],
+        "subtitle": str(raw.get("subtitle", cur["subtitle"]) or "").strip()[:160],
+        "badge": str(raw.get("badge", cur["badge"]) or "").strip()[:40],
+        "min_order_price": cur["min_order_price"],
+        "combo_cap_30d": cur["combo_cap_30d"],
+        "app_prices": dict(cur["app_prices"]),
+        "durations": {dk: dict(dv) for dk, dv in cur["durations"].items()},
+    }
+    if "min_order_price" in raw and str(raw.get("min_order_price")).strip() != "":
+        try:
+            merged["min_order_price"] = max(1000, int(round(float(raw["min_order_price"]))))
+        except (ValueError, TypeError):
+            pass
+    if "combo_cap_30d" in raw and str(raw.get("combo_cap_30d")).strip() != "":
+        try:
+            merged["combo_cap_30d"] = max(0, int(round(float(raw["combo_cap_30d"]))))
+        except (ValueError, TypeError):
+            pass
+    if isinstance(raw.get("app_prices"), dict):
+        for aid in list(merged["app_prices"].keys()):
+            if aid in raw["app_prices"] and str(raw["app_prices"][aid]).strip() != "":
+                try:
+                    merged["app_prices"][aid] = max(0, int(round(float(raw["app_prices"][aid]))))
+                except (ValueError, TypeError):
+                    pass
+    if isinstance(raw.get("durations"), dict):
+        for dk in list(merged["durations"].keys()):
+            od = raw["durations"].get(dk)
+            if isinstance(od, dict):
+                if "enabled" in od:
+                    merged["durations"][dk]["enabled"] = bool(od["enabled"])
+                if "label" in od and str(od["label"]).strip():
+                    merged["durations"][dk]["label"] = str(od["label"]).strip()[:40]
+                if "multiplier" in od and str(od["multiplier"]).strip() != "":
+                    try:
+                        merged["durations"][dk]["multiplier"] = round(max(0.05, float(od["multiplier"])), 2)
+                    except (ValueError, TypeError):
+                        pass
+    update_system_settings({"jayteam_ext_package": merged})
+    return get_jayteam_ext_config(public_only=False)
+
+
+def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None) -> dict:
+    """Tính giá bán lẻ chuẩn phía server cho gói Mở Rộng (Jayteam 10 App)."""
+    import config
+    c = cfg if isinstance(cfg, dict) else get_jayteam_ext_config(public_only=False)
+    valid_map = getattr(config, "JAYTEAM_EXT_APP_MAP", {}) or {}
+    if isinstance(selected_apps, str):
+        raw_list = [x.strip().lower() for x in selected_apps.split(",") if x.strip()]
+    elif isinstance(selected_apps, (list, tuple, set)):
+        raw_list = [str(x or "").strip().lower() for x in selected_apps if str(x or "").strip()]
+    else:
+        raw_list = []
+    apps = [it["id"] for it in getattr(config, "JAYTEAM_EXT_APPS", ()) if it["id"] in raw_list and it["id"] in valid_map]
+
+    dk = str(duration or "30d").strip().lower()
+    dur_obj = (c.get("durations") or {}).get(dk)
+    if not apps:
+        return {"ok": False, "error": "Vui lòng chọn ít nhất 1 ứng dụng."}
+    if not isinstance(dur_obj, dict) or not dur_obj.get("enabled", True):
+        return {"ok": False, "error": "Thời hạn đã chọn không khả dụng."}
+
+    prices_map = c.get("app_prices") or {}
+    sum_30d = sum(max(0, int(prices_map.get(aid, 0))) for aid in apps)
+    combo_cap_30d = max(0, int(c.get("combo_cap_30d") or 0))
+    cap_applied = False
+    base_30d = sum_30d
+    if combo_cap_30d > 0 and sum_30d > combo_cap_30d:
+        base_30d = combo_cap_30d
+        cap_applied = True
+
+    mult = float(dur_obj.get("multiplier", 1.0) or 1.0)
+    raw_total = base_30d * mult
+    rounded_total = int(round(raw_total / 1000.0) * 1000)
+    min_price = max(1000, int(c.get("min_order_price") or 10000))
+    final_price = max(min_price, rounded_total)
+    labels = [valid_map[aid]["label"] for aid in apps]
+
+    return {
+        "ok": True,
+        "apps": apps,
+        "app_labels": labels,
+        "duration": dk,
+        "duration_label": dur_obj.get("label") or dk,
+        "duration_days": int(dur_obj.get("days", 30)),
+        "multiplier": mult,
+        "sum_30d": sum_30d,
+        "base_30d": base_30d,
+        "combo_cap_applied": cap_applied,
+        "min_order_price": min_price,
+        "price": final_price,
+    }
+
+
 def update_system_settings(updates: dict) -> dict:
     if not isinstance(updates, dict):
         return get_system_settings()
@@ -1854,6 +2027,9 @@ def update_system_settings(updates: dict) -> dict:
                     except (ValueError, TypeError):
                         pass
             cfg["locket_pair_bundle_prices"] = cur_lp
+
+        if "jayteam_ext_package" in updates and isinstance(updates["jayteam_ext_package"], dict):
+            cfg["jayteam_ext_package"] = dict(updates["jayteam_ext_package"])
 
         if "bot_auto_replies" in updates and isinstance(updates["bot_auto_replies"], dict):
             ar = dict(cfg.get("bot_auto_replies") or {})

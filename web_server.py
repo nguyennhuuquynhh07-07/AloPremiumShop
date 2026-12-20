@@ -2368,6 +2368,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     and any(db.is_plan_enabled(f"locket_bundle_{bid}", plk) for plk in (bdata.get("plans") or {}))
                 },
                 "product_cards": db.get_product_cards_content(),
+                "jayteam_ext": db.get_jayteam_ext_config(public_only=True),
                 "vip_info_packages": [
                     {
                         "id": item["id"],
@@ -3240,6 +3241,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, jayteam_client.lookup_customer(uname))
             return
 
+        if path == "/api/jayteam/ext-quote":
+            raw_apps = str(params.get("apps", [""])[0] or "").strip()
+            dur = str(params.get("duration", ["30d"])[0] or "30d").strip()
+            res_q = db.calc_jayteam_ext_price(raw_apps, dur)
+            self._send_json(200 if res_q.get("ok") else 400, res_q)
+            return
+
+        if path == "/api/admin/jayteam/ext-config":
+            if not self._require_permission("prices", params=params):
+                return
+            self._send_json(200, {"ok": True, "config": db.get_jayteam_ext_config(public_only=False)})
+            return
+
         if path == "/api/admin/jayteam/quote":
             if not self._require_permission("api_ops", params=params):
                 return
@@ -3941,6 +3955,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "message": f"Đã cập nhật giá gói thành công!",
                 "products": db.get_all_admin_pricing()
             })
+            return
+
+        if path == "/api/admin/jayteam/ext-config":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            saved = db.save_jayteam_ext_config(body.get("config") if isinstance(body.get("config"), dict) else body)
+            self._audit_admin("save_jayteam_ext_config", "prices", "jayteam_ext", {"enabled": saved.get("enabled"), "auto_activate_enabled": saved.get("auto_activate_enabled")})
+            self._send_json(200, {"ok": True, "message": "Đã lưu cấu hình giá Gói Mở Rộng (10 App)!", "config": saved})
             return
 
         # API Admin: Cập nhật toàn bộ bảng giá cùng lúc
@@ -6916,6 +6938,124 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "plan_label": pack_cfg["label"],
                 "display_name": locket_username,
                 "expires_at_ms": int(payment_deadline(order) * 1000)
+            })
+            return
+
+        # 2.4 API Tạo đơn Gói Mở Rộng (Jayteam 10 App: tự chọn App + Thời hạn, tự duyệt & trả DNS)
+        if path == "/api/create_jayteam_order":
+            sys_cfg = db.get_system_settings()
+            if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
+                self._send_json(503, {"ok": False, "error": "Thanh toán hoặc hệ thống đang tạm ngưng bảo trì."})
+                return
+            jt_cfg = db.get_jayteam_ext_config(public_only=False)
+            if not jt_cfg.get("enabled", True):
+                self._send_json(403, {"ok": False, "error": "Gói Mở Rộng hiện đang tạm tắt bởi Quản trị viên."})
+                return
+            raw_apps = body.get("apps") or body.get("selected_apps") or []
+            duration = str(body.get("duration") or body.get("plan") or "30d").strip().lower()
+            raw_ident = str(body.get("username") or body.get("identifier") or body.get("account_target") or "").strip().lstrip("@")
+            if not raw_ident or len(raw_ident) < 2:
+                self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket hợp lệ!"})
+                return
+            if re.search(r"(https?://|/|spotify\.com|locket\.cam|\s)", raw_ident, re.I):
+                self._send_json(400, {"ok": False, "error": "Chỉ nhập Username Locket viết liền, không dán link hoặc khoảng trắng!"})
+                return
+            quote = db.calc_jayteam_ext_price(raw_apps, duration, cfg=jt_cfg)
+            if not quote.get("ok"):
+                self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
+                return
+
+            from order_service import payment_deadline
+            clean_ident = raw_ident.lower()
+            existing_orders = db.get_orders()
+            pending_same = None
+            pending_count_user = 0
+            apps_sorted = sorted(quote["apps"])
+            for od in existing_orders.values():
+                deadline = payment_deadline(od)
+                if od.get("status") in ("waiting_payment", "pending") and deadline is not None and time.time() < deadline:
+                    od_ident = str(od.get("uid", "")).lower().lstrip("@")
+                    od_target = str(od.get("account_target", "")).lower().lstrip("@")
+                    if clean_ident in (od_ident, od_target):
+                        pending_count_user += 1
+                        od_apps = sorted([str(x).lower() for x in (od.get("jayteam_apps") or [])])
+                        if od.get("product") == "jayteam_ext" and od.get("plan") == quote["duration"] and od_apps == apps_sorted:
+                            pending_same = od
+            if pending_count_user >= 5 and not pending_same:
+                self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
+                return
+
+            price = int(quote["price"])
+            plan_label = f"{quote['duration_label']} · {len(quote['apps'])} App"
+            prod_title = jt_cfg.get("title") or "VIP Đa Ứng Dụng (10 App)"
+            if pending_same:
+                p_id = pending_same["order_id"]
+                p_price = int(pending_same.get("price") or price)
+                p_memo = utils.format_bank_memo(p_id)
+                qr_url = _get_masked_vietqr_url(amount=p_price, add_info=p_memo)
+                self._send_json(200, {
+                    "ok": True,
+                    "order_id": p_id,
+                    "memo": p_memo,
+                    "price": p_price,
+                    "qr_url": qr_url,
+                    **_get_bank_public_info(),
+                    "product": "jayteam_ext",
+                    "plan": quote["duration"],
+                    "product_name": prod_title,
+                    "plan_label": plan_label,
+                    "display_name": raw_ident,
+                    "apps": quote["apps"],
+                    "app_labels": quote["app_labels"],
+                    "is_reused": True,
+                    "expires_at_ms": int(payment_deadline(pending_same) * 1000),
+                })
+                return
+
+            jt_order_id = utils.gen_order_id()
+            order = db.create_order(
+                order_id=jt_order_id,
+                user_id=0,
+                username=f"web_{raw_ident[:15]}",
+                product="jayteam_ext",
+                plan=quote["duration"],
+                plan_label=plan_label,
+                price=price,
+                uid=raw_ident,
+                display_name=raw_ident,
+                account_target=raw_ident,
+                locket_username=raw_ident,
+                jayteam_apps=quote["apps"],
+                jayteam_app_labels=quote["app_labels"],
+                source="web",
+                status="waiting_payment",
+            )
+            dispatch_admin_order_alert(
+                jt_order_id,
+                {"name": prod_title},
+                {"label": f"{plan_label} ({', '.join(quote['app_labels'])})"},
+                raw_ident,
+                raw_ident,
+                price,
+                price,
+            )
+            jt_memo = utils.format_bank_memo(jt_order_id)
+            qr_url = _get_masked_vietqr_url(amount=price, add_info=jt_memo)
+            self._send_json(200, {
+                "ok": True,
+                "order_id": jt_order_id,
+                "memo": jt_memo,
+                "price": price,
+                "qr_url": qr_url,
+                **_get_bank_public_info(),
+                "product": "jayteam_ext",
+                "plan": quote["duration"],
+                "product_name": prod_title,
+                "plan_label": plan_label,
+                "display_name": raw_ident,
+                "apps": quote["apps"],
+                "app_labels": quote["app_labels"],
+                "expires_at_ms": int(payment_deadline(order) * 1000),
             })
             return
 
