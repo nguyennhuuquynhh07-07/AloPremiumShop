@@ -36,8 +36,20 @@ _OVERVIEW_ENDPOINTS = (
     ("wallet", "/api/ctv/wallet-summary"),
     ("app_pricing", "/api/ctv/app-pricing"),
     ("daily_report", "/api/ctv/daily-report"),
+    ("daily_settlements", "/api/ctv/daily-settlements?days=14"),
     ("monthly_billing", "/api/ctv/monthly-billing"),
     ("studio_catalog", "/api/ctv/studio/catalog"),
+)
+
+_PORTAL_MODULES = (
+    {"id": "quick_activate", "name": "Kích hoạt nhanh & Báo giá", "via_api": True, "note": "Có API báo giá (activation-quote) & kích hoạt (activate). Khung này chỉ xem trước báo giá, chưa tự kích hoạt."},
+    {"id": "lookup_customer", "name": "Tra cứu hồ sơ khách DNS", "via_api": True, "note": "Tra cứu từng khách cụ thể qua /api/v1/dns/lookup?username=... (API không cho tải hàng loạt)."},
+    {"id": "packages_pricing", "name": "Gói cước & Bảng giá 10 App", "via_api": True, "note": "Đang hiển thị đầy đủ giá sỉ, giá lẻ, trần combo & hệ số thời hạn."},
+    {"id": "billing_reports", "name": "Báo cáo & Đối soát 14 ngày / tháng", "via_api": True, "note": "Đang hiển thị từ daily-report, daily-settlements & monthly-billing."},
+    {"id": "studio_catalog", "name": "Kho Khung Studio (Widget & Photobooth)", "via_api": True, "note": "Đang hiển thị danh sách khung Widget & Photobooth từ studio/catalog."},
+    {"id": "sub_keys", "name": "Key phụ / Sub-keys", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
+    {"id": "ctv2", "name": "Hóa đơn & Quản lý CTV2 cấp dưới", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
+    {"id": "whitelabel", "name": "White-label / Tên miền phụ / Bank / PayOS", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
 )
 
 
@@ -116,39 +128,88 @@ def fetch_json(path: str, timeout: int = 12) -> tuple[bool, int, dict | list | N
 
 def _build_studio_summary(raw_catalog) -> dict:
     if not isinstance(raw_catalog, dict):
-        return {"frames_count": 0, "frames_preview": [], "categories": {}}
+        return {
+            "frames_count": 0,
+            "photobooth_count": 0,
+            "total_frames": 0,
+            "categories": {},
+            "frames_preview": [],
+            "photobooth_preview": [],
+            "extra_counts": {},
+        }
     frames = raw_catalog.get("frames") if isinstance(raw_catalog.get("frames"), list) else []
+    pb_frames = raw_catalog.get("photobooth_frames") if isinstance(raw_catalog.get("photobooth_frames"), list) else []
     cat_counts: dict[str, int] = {}
     for fr in frames:
         if isinstance(fr, dict):
             cat = str(fr.get("category") or "other").strip().lower()
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
-    preview = [
-        {
-            "id": fr.get("id"),
-            "uid": fr.get("uid"),
-            "name": fr.get("name"),
-            "tag": fr.get("tag"),
-            "category": fr.get("category"),
-            "url": fr.get("url"),
-        }
-        for fr in frames[:12]
-        if isinstance(fr, dict)
-    ]
+    pb_cat_counts: dict[str, int] = {}
+    for fr in pb_frames:
+        if isinstance(fr, dict):
+            cat = str(fr.get("category") or "photobooth").strip().lower()
+            pb_cat_counts[cat] = pb_cat_counts.get(cat, 0) + 1
+
+    def _slim(items: list, limit: int = 18) -> list[dict]:
+        return [
+            {
+                "id": fr.get("id"),
+                "uid": fr.get("uid"),
+                "name": fr.get("name"),
+                "tag": fr.get("tag"),
+                "category": fr.get("category"),
+                "url": fr.get("url"),
+            }
+            for fr in items[:limit]
+            if isinstance(fr, dict)
+        ]
+
     extra_counts = {}
     for k, v in raw_catalog.items():
-        if k in ("ok", "success", "frames"):
+        if k in ("ok", "success", "frames", "photobooth_frames"):
             continue
-        if isinstance(v, list):
-            extra_counts[k] = len(v)
-        elif isinstance(v, dict):
+        if isinstance(v, (list, dict)):
             extra_counts[k] = len(v)
     return {
         "frames_count": len(frames),
+        "photobooth_count": len(pb_frames),
+        "total_frames": len(frames) + len(pb_frames),
         "categories": cat_counts,
-        "frames_preview": preview,
+        "photobooth_categories": pb_cat_counts,
+        "frames_preview": _slim(frames, 18),
+        "photobooth_preview": _slim(pb_frames, 18),
         "extra_counts": extra_counts,
     }
+
+
+def lookup_customer(username: str) -> dict:
+    from urllib.parse import quote
+    clean = str(username or "").strip().lstrip("@")
+    if not clean:
+        return {"ok": False, "error": "Vui lòng nhập username cần tra cứu"}
+    ok, code, data, err = fetch_json(f"/api/v1/dns/lookup?username={quote(clean)}")
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không tìm thấy khách hàng"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def get_activation_quote(
+    username: str = "",
+    package: str = "30d",
+    service_tier: str = "4in1",
+    merge_apps: bool = True,
+) -> dict:
+    from urllib.parse import urlencode
+    qs = urlencode({
+        "username": str(username or "").strip().lstrip("@"),
+        "package": str(package or "30d").strip(),
+        "service_tier": str(service_tier or "4in1").strip(),
+        "merge_apps": "true" if merge_apps else "false",
+    })
+    ok, code, data, err = fetch_json(f"/api/ctv/activation-quote?{qs}")
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không lấy được báo giá"}
+    return {"ok": True, "status": code, "data": data}
 
 
 def get_full_overview(force_refresh: bool = False) -> dict:
@@ -176,7 +237,7 @@ def get_full_overview(force_refresh: bool = False) -> dict:
     errors: dict[str, str] = {}
     statuses: dict[str, int] = {}
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=7) as pool:
         futs = {pool.submit(fetch_json, path): (name, path) for name, path in _OVERVIEW_ENDPOINTS}
         for fut in as_completed(futs):
             name, path = futs[fut]
@@ -199,6 +260,7 @@ def get_full_overview(force_refresh: bool = False) -> dict:
     daily_billing = daily.get("billing") if isinstance(daily.get("billing"), dict) else {}
     monthly = results.get("monthly_billing") or {}
     monthly_partner = monthly.get("partner") if isinstance(monthly.get("partner"), dict) else {}
+    settlements = results.get("daily_settlements") or {}
     studio_summary = _build_studio_summary(results.get("studio_catalog"))
 
     # Loại bỏ mảng frames lớn trong bản raw JSON trả về trình duyệt cho nhẹ băng thông
@@ -207,6 +269,8 @@ def get_full_overview(force_refresh: bool = False) -> dict:
         sc_copy = dict(raw_trimmed["studio_catalog"])
         if isinstance(sc_copy.get("frames"), list):
             sc_copy["frames"] = f"[{len(sc_copy['frames'])} frames - xem tóm tắt ở thẻ Studio]"
+        if isinstance(sc_copy.get("photobooth_frames"), list):
+            sc_copy["photobooth_frames"] = f"[{len(sc_copy['photobooth_frames'])} photobooth_frames - xem tóm tắt ở thẻ Studio]"
         raw_trimmed["studio_catalog"] = sc_copy
 
     payload = {
@@ -254,7 +318,12 @@ def get_full_overview(force_refresh: bool = False) -> dict:
             "domain_status": daily_billing.get("domain_status") or monthly_partner.get("domain_status") or "NONE",
             "pricing_rules": daily.get("pricing_rules") or monthly.get("pricing_rules") or {},
             "app_pricing": pricing,
+            "settlements": {
+                "items": settlements.get("items") if isinstance(settlements.get("items"), list) else [],
+                "totals": settlements.get("totals") if isinstance(settlements.get("totals"), dict) else {},
+            },
             "studio": studio_summary,
+            "portal_modules": list(_PORTAL_MODULES),
         },
         "raw": raw_trimmed,
     }

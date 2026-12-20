@@ -3232,6 +3232,27 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, jayteam_client.get_full_overview(force_refresh=force_ref))
             return
 
+        if path == "/api/admin/jayteam/lookup":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            uname = str(params.get("username", [""])[0] or "").strip()
+            self._send_json(200, jayteam_client.lookup_customer(uname))
+            return
+
+        if path == "/api/admin/jayteam/quote":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            uname = str(params.get("username", [""])[0] or "").strip()
+            pkg = str(params.get("package", ["30d"])[0] or "30d").strip()
+            tier = str(params.get("service_tier", ["4in1"])[0] or "4in1").strip()
+            merge = str(params.get("merge_apps", ["true"])[0] or "true").strip().lower() not in ("0", "false", "no")
+            self._send_json(200, jayteam_client.get_activation_quote(
+                username=uname, package=pkg, service_tier=tier, merge_apps=merge
+            ))
+            return
+
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
         if path == "/api/admin/ctv/overview":
             if not self._require_permission("api_ops", params=params):
