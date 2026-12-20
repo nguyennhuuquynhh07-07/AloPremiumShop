@@ -877,12 +877,16 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 if not apps_sync_res.get("apps_addon_synced") and apps_sync_res.get("apps_sync_error"):
                     logger.warning("Upgrade apps_sync_error for %s: %s", order_id, apps_sync_res.get("apps_sync_error"))
         elif product_key == "jayteam_ext":
-            # Gói Mở Rộng (Jayteam 10 App): gọi API Jayteam kích hoạt tự động và trả link DNS cho khách
+            # Gói Mở Rộng JayTeam API v2.0 (iOS 9-App DNS / Locket Android APK)
             import jayteam_client
             jt_cfg = db.get_jayteam_ext_config(public_only=False)
             jt_apps = order.get("jayteam_apps") or []
             if isinstance(jt_apps, str):
                 jt_apps = [x.strip().lower() for x in jt_apps.split(",") if x.strip()]
+            jt_platform = str(order.get("jayteam_platform") or "ios").strip().lower()
+            jt_pkg_code = str(order.get("jayteam_package_code") or plan_key or "VIP_1MONTH").strip()
+            if jt_pkg_code.upper().startswith("ANDROID_"):
+                jt_platform = "android"
             jt_user = str(
                 order.get("locket_username")
                 or order.get("account_target")
@@ -896,17 +900,21 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     jayteam_pending_manual=True,
                     jayteam_error="Tự động kích hoạt đang tắt trong Admin — chờ Admin kích hoạt trên Jayteam.",
                 )
-                return False, "Đơn đã nhận thanh toán nhưng chế độ tự kích hoạt Jayteam đang tắt. Vui lòng chờ Admin duyệt và cấp DNS."
+                return False, "Đơn đã nhận thanh toán nhưng chế độ tự kích hoạt Jayteam đang tắt. Vui lòng chờ Admin duyệt và cấp link cài."
             act_res = await asyncio.to_thread(
                 jayteam_client.activate_customer,
                 username=jt_user,
                 apps=jt_apps,
-                package=str(plan_key or "30d"),
-                service_tier="4in1",
-                merge_apps=True,
+                package=jt_pkg_code,
+                service_tier=("locket" if jt_platform == "android" else ""),
+                merge_apps=bool(jt_cfg.get("merge_apps_default", True)),
+                platform=jt_platform,
+                allow_ai=bool(jt_cfg.get("allow_ai_default", True)),
+                action_mode="auto",
+                idempotency_key=order_id,
             )
             if not act_res.get("ok"):
-                err_txt = str(act_res.get("error") or "Không kích hoạt được qua Jayteam API")[:240]
+                err_txt = str(act_res.get("error") or "Không kích hoạt được qua Jayteam API v2.0")[:240]
                 db.update_order(
                     order_id,
                     jayteam_activated=False,
@@ -914,13 +922,21 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 )
                 return False, f"Lỗi kích hoạt Jayteam: {err_txt}"
             jt_dns = str(act_res.get("dns_link") or "").strip()
-            dns_link = jt_dns or ""
+            jt_apk = str(act_res.get("apk_download_url") or "").strip()
+            jt_is_android = bool(act_res.get("is_android") or jt_platform == "android")
+            dns_link = jt_apk if (jt_is_android and jt_apk) else jt_dns
             db.update_order(
                 order_id,
                 status="done",
                 done_at=datetime.now().isoformat(),
-                dns_link=jt_dns,
+                dns_link=dns_link,
+                apk_download_url=jt_apk,
+                jayteam_platform=("android" if jt_is_android else "ios"),
+                is_android=jt_is_android,
                 jayteam_activated=True,
+                jayteam_expires_at=str(act_res.get("expires_at") or ""),
+                jayteam_charge_mode=str(act_res.get("charge_mode") or ""),
+                requires_profile_reinstall=bool(act_res.get("requires_profile_reinstall")),
                 jayteam_error="",
             )
         elif product_key in ("combo", "locket_spotify"):

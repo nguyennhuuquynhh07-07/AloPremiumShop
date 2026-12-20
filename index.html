@@ -569,7 +569,7 @@
             </button>
             <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
                 <span>🚀 <span id="tabLabel_ext">Gói Mở Rộng</span></span>
-                <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">10 App</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">iOS/APK</span>
             </button>
             <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
                 <span>🎨 Tính Năng VIP</span>
@@ -1601,49 +1601,62 @@
             <div class="bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#F0E4C8]">
                     <div>
-                        <span id="jtExtBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold mb-2">Mới · Tự chọn App</span>
-                        <h2 id="jtExtTitle" class="font-display text-2xl sm:text-3xl font-extrabold text-[#1E1B18]">VIP Đa Ứng Dụng (10 App)</h2>
-                        <p id="jtExtSubtitle" class="text-xs sm:text-sm text-[#6E6659] mt-1">Tự chọn App + Thời hạn · Quét QR tự duyệt &amp; cấp DNS riêng</p>
+                        <span id="jtExtBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold mb-2">API v2.0 · iOS &amp; Android</span>
+                        <h2 id="jtExtTitle" class="font-display text-2xl sm:text-3xl font-extrabold text-[#1E1B18]">VIP Đa Ứng Dụng iOS &amp; Locket Android</h2>
+                        <p id="jtExtSubtitle" class="text-xs sm:text-sm text-[#6E6659] mt-1">iOS 4in1 nền + 5 App chọn thêm (DNS) · Locket Gold Android (APK) · Quét QR tự duyệt</p>
                     </div>
-                    <div class="text-left sm:text-right">
-                        <div class="text-[11px] font-bold text-[#6E6659]">Tự duyệt sau khi chuyển khoản</div>
-                        <div class="text-xs font-semibold text-emerald-700 mt-0.5">⚡ Cấp link cài DNS trực tiếp</div>
+                    <div class="inline-flex p-1 rounded-2xl bg-[#FFF8E7] border border-[#F0E0B8] gap-1">
+                        <button type="button" id="jtPlatBtn_ios" onclick="selectJtExtPlatform('ios')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold bg-[#FFB800] text-[#1E1B18] shadow-xs cursor-pointer transition-all">🍎 iOS (DNS)</button>
+                        <button type="button" id="jtPlatBtn_android" onclick="selectJtExtPlatform('android')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold text-[#6E6659] hover:text-[#1E1B18] cursor-pointer transition-all">🤖 Android (APK)</button>
                     </div>
                 </div>
 
-                <!-- BƯỚC 1: CHỌN APP -->
-                <div class="mt-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18]">1. Chọn ứng dụng muốn mở khoá</h3>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="selectAllJtExtApps(true)" class="px-2.5 py-1 rounded-lg bg-[#FFF8E7] hover:bg-[#FFE29A] border border-[#F0E0B8] text-[11px] font-bold text-[#1E1B18] cursor-pointer">Chọn tất cả</button>
-                            <button type="button" onclick="selectAllJtExtApps(false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-[#6E6659] cursor-pointer">Bỏ chọn</button>
+                <!-- KHỐI iOS: 4 APP NỀN + 5 APP CHỌN THÊM -->
+                <div id="jtExtIosBlock" class="mt-5 space-y-5">
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-2.5">1. Gói nền 4in1 có sẵn</h3>
+                        <div id="jtExtBaseAppsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18]">2. Chọn thêm App mở rộng <span id="jtExtAddonPriceBadge" class="text-xs font-bold text-[#B45309]">(+5.000đ/app)</span></h3>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="selectAllJtExtAddons(true)" class="px-2.5 py-1 rounded-lg bg-[#FFF8E7] hover:bg-[#FFE29A] border border-[#F0E0B8] text-[11px] font-bold text-[#1E1B18] cursor-pointer">Chọn hết 5 App</button>
+                                <button type="button" onclick="selectAllJtExtAddons(false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-[#6E6659] cursor-pointer">Bỏ chọn</button>
+                            </div>
                         </div>
+                        <div id="jtExtAddonAppsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
                     </div>
-                    <div id="jtExtAppsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                        <div class="col-span-full text-xs text-[#6E6659] py-4 text-center">Đang tải danh sách ứng dụng...</div>
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-2.5">3. Chọn thời hạn sử dụng</h3>
+                        <div id="jtExtDurationsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
                     </div>
                 </div>
 
-                <!-- BƯỚC 2: CHỌN THỜI HẠN -->
-                <div class="mt-6">
-                    <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-3">2. Chọn thời hạn sử dụng</h3>
-                    <div id="jtExtDurationsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+                <!-- KHỐI ANDROID: CHỈ LOCKET GOLD APK -->
+                <div id="jtExtAndroidBlock" class="hidden mt-5 space-y-4">
+                    <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs sm:text-sm text-emerald-900 font-semibold">
+                        🤖 <strong>Chỉ Locket Gold Android</strong> (Full Gold, AI Filter, Khung ảnh, Caption VIP, Video 60s). Sau khi chuyển khoản, hệ thống tự kích hoạt và trả <strong>link tải file APK</strong> cài trực tiếp — không cần DNS!
+                    </div>
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-2.5">1. Chọn gói Locket Android</h3>
+                        <div id="jtExtAndroidGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+                    </div>
                 </div>
 
-                <!-- BƯỚC 3: NHẬP USERNAME & TẠO QR -->
+                <!-- BƯỚC CUỐI: USERNAME & TẠO QR -->
                 <div class="mt-6 pt-5 border-t border-[#F0E4C8] grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
                     <div class="lg:col-span-6">
-                        <label for="jtExtUsernameInput" class="block text-xs sm:text-sm font-bold text-[#1E1B18] mb-1.5">3. Nhập Username Locket của bạn</label>
+                        <label for="jtExtUsernameInput" class="block text-xs sm:text-sm font-bold text-[#1E1B18] mb-1.5">Nhập Username Locket của bạn</label>
                         <input id="jtExtUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
                                placeholder="VD: nguyennhuquynh (không dán link)"
                                class="w-full px-4 py-3 rounded-2xl border-2 border-[#E6D5B0] bg-[#FFFDF7] focus:border-[#FFB800] focus:outline-none text-base font-semibold text-[#1E1B18]">
-                        <p class="text-[11px] text-[#6E6659] mt-1">Sau khi chuyển khoản đúng nội dung QR, hệ thống tự duyệt và hiển thị link cài DNS ngay trên màn hình.</p>
+                        <p id="jtExtDeliveryNote" class="text-[11px] text-[#6E6659] mt-1">Chuyển khoản đúng nội dung QR → tự duyệt &amp; nhận link cài DNS iOS ngay.</p>
                     </div>
                     <div class="lg:col-span-3 bg-[#FFF8E7] border border-[#F0E0B8] rounded-2xl px-4 py-3">
                         <div class="text-[11px] font-bold text-[#6E6659] uppercase">Tạm tính thanh toán</div>
                         <div id="jtExtTotalPrice" class="font-display text-2xl font-extrabold text-[#B45309] mt-0.5">0đ</div>
-                        <div id="jtExtPriceNote" class="text-[11px] text-[#6E6659] mt-0.5">Chưa chọn ứng dụng</div>
+                        <div id="jtExtPriceNote" class="text-[11px] text-[#6E6659] mt-0.5">Đang tải...</div>
                     </div>
                     <div class="lg:col-span-3">
                         <button type="button" id="jtExtBuyBtn" onclick="submitJayteamExtOrder()"
@@ -3649,11 +3662,13 @@
         let appliedCouponData = null;
 
         // ══════════════════════════════════════════════════════════════
-        // GÓI MỞ RỘNG (JAYTEAM 10 APP) - TỰ CHỌN APP & THỜI HẠN
+        // GÓI MỞ RỘNG (JAYTEAM API v2.0 - iOS 4in1 + 5 App & ANDROID APK)
         // ══════════════════════════════════════════════════════════════
         let jtExtConfig = null;
-        let jtExtSelectedApps = new Set(['locket']);
+        let jtExtPlatform = 'ios';
+        let jtExtSelectedAddons = new Set();
         let jtExtSelectedDuration = '30d';
+        let jtExtSelectedAndroidPkg = 'ANDROID_1YEAR';
 
         function formatJtVnd(v) {
             return (Math.max(0, Math.round(Number(v) || 0))).toLocaleString('vi-VN') + 'đ';
@@ -3675,36 +3690,80 @@
             if (titleEl && cfg.title) titleEl.textContent = cfg.title;
             const subEl = document.getElementById('jtExtSubtitle');
             if (subEl && cfg.subtitle) subEl.textContent = cfg.subtitle;
+            const addonBadge = document.getElementById('jtExtAddonPriceBadge');
+            if (addonBadge) addonBadge.textContent = `(+${formatJtVnd(cfg.ios_addon_price || 5000)}/app)`;
+
+            const andBtn = document.getElementById('jtPlatBtn_android');
+            if (andBtn) andBtn.classList.toggle('hidden', cfg.android_enabled === false);
+            if (cfg.android_enabled === false && jtExtPlatform === 'android') jtExtPlatform = 'ios';
 
             const durs = cfg.durations || {};
             const durKeys = Object.keys(durs).filter(k => durs[k] && durs[k].enabled !== false);
             if (!durKeys.includes(jtExtSelectedDuration) && durKeys.length) {
                 jtExtSelectedDuration = durKeys.includes('30d') ? '30d' : durKeys[0];
             }
+            const andPkgs = cfg.android_packages || {};
+            const andKeys = Object.keys(andPkgs).filter(k => andPkgs[k] && andPkgs[k].enabled !== false);
+            if (!andKeys.includes(jtExtSelectedAndroidPkg) && andKeys.length) {
+                jtExtSelectedAndroidPkg = andKeys[0];
+            }
             renderJtExtApps();
             renderJtExtDurations();
+            renderJtExtAndroid();
+            selectJtExtPlatform(jtExtPlatform);
+        }
+
+        function selectJtExtPlatform(plat) {
+            jtExtPlatform = (plat === 'android' && jtExtConfig && jtExtConfig.android_enabled !== false) ? 'android' : 'ios';
+            const iosBlk = document.getElementById('jtExtIosBlock');
+            const andBlk = document.getElementById('jtExtAndroidBlock');
+            const btnIos = document.getElementById('jtPlatBtn_ios');
+            const btnAnd = document.getElementById('jtPlatBtn_android');
+            const note = document.getElementById('jtExtDeliveryNote');
+            if (iosBlk) iosBlk.classList.toggle('hidden', jtExtPlatform !== 'ios');
+            if (andBlk) andBlk.classList.toggle('hidden', jtExtPlatform !== 'android');
+            if (btnIos) btnIos.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold cursor-pointer transition-all ' + (jtExtPlatform === 'ios' ? 'bg-[#FFB800] text-[#1E1B18] shadow-xs' : 'text-[#6E6659] hover:text-[#1E1B18]');
+            if (btnAnd) btnAnd.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold cursor-pointer transition-all ' + (jtExtPlatform === 'android' ? 'bg-emerald-600 text-white shadow-xs' : 'text-[#6E6659] hover:text-[#1E1B18]');
+            if (note) {
+                note.textContent = jtExtPlatform === 'android'
+                    ? 'Chuyển khoản đúng nội dung QR → tự kích hoạt & trả link tải APK Locket Android ngay.'
+                    : 'Chuyển khoản đúng nội dung QR → tự duyệt & nhận link cài DNS iOS ngay.';
+            }
             updateJtExtPrice();
         }
 
         function renderJtExtApps() {
-            const grid = document.getElementById('jtExtAppsGrid');
-            if (!grid || !jtExtConfig) return;
+            const baseGrid = document.getElementById('jtExtBaseAppsGrid');
+            const addonGrid = document.getElementById('jtExtAddonAppsGrid');
+            if (!jtExtConfig) return;
             const apps = Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps : [];
-            grid.innerHTML = apps.map(app => {
-                const active = jtExtSelectedApps.has(app.id);
-                const cls = active
-                    ? 'border-[#FFB800] bg-[#FFF8E7] shadow-sm'
-                    : 'border-[#E6D5B0] bg-white hover:bg-[#FFFDF7]';
-                const check = active ? '✅' : '➕';
-                return `<button type="button" onclick="toggleJtExtApp('${escapeJsAttr(app.id)}')" class="p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${cls}">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-lg">${escapeFeatureHtml(app.emoji || '📱')}</span>
-                        <span class="text-xs">${check}</span>
-                    </div>
-                    <div class="font-display font-bold text-xs sm:text-sm text-[#1E1B18] mt-1.5 leading-snug">${escapeFeatureHtml(app.label || app.id)}</div>
-                    <div class="text-[11px] font-semibold text-[#B45309] mt-0.5">${formatJtVnd(app.price_30d || 0)}/tháng</div>
-                </button>`;
-            }).join('');
+            const baseApps = apps.filter(a => a.group === 'base');
+            const addonApps = apps.filter(a => a.group !== 'base');
+            const addonUnit = Number(jtExtConfig.ios_addon_price || 5000);
+            if (baseGrid) {
+                baseGrid.innerHTML = baseApps.map(app => `
+                    <div class="p-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70">
+                        <div class="flex items-center justify-between">
+                            <span class="text-lg">${escapeFeatureHtml(app.emoji || '📱')}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">Có sẵn</span>
+                        </div>
+                        <div class="font-display font-bold text-xs sm:text-sm text-[#1E1B18] mt-1.5 leading-snug">${escapeFeatureHtml(app.label || app.id)}</div>
+                    </div>`).join('');
+            }
+            if (addonGrid) {
+                addonGrid.innerHTML = addonApps.map(app => {
+                    const active = jtExtSelectedAddons.has(app.id);
+                    const cls = active ? 'border-[#FFB800] bg-[#FFF8E7] shadow-sm' : 'border-[#E6D5B0] bg-white hover:bg-[#FFFDF7]';
+                    return `<button type="button" onclick="toggleJtExtAddon('${escapeJsAttr(app.id)}')" class="p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${cls}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-lg">${escapeFeatureHtml(app.emoji || '📱')}</span>
+                            <span class="text-xs">${active ? '✅' : '➕'}</span>
+                        </div>
+                        <div class="font-display font-bold text-xs sm:text-sm text-[#1E1B18] mt-1.5 leading-snug">${escapeFeatureHtml(app.label || app.id)}</div>
+                        <div class="text-[11px] font-semibold text-[#B45309] mt-0.5">+${formatJtVnd(addonUnit)}</div>
+                    </button>`;
+                }).join('');
+            }
         }
 
         function renderJtExtDurations() {
@@ -3717,29 +3776,44 @@
                 .map(k => {
                     const d = durs[k];
                     const active = jtExtSelectedDuration === k;
-                    const cls = active
-                        ? 'border-[#FFB800] bg-[#FFB800] text-[#1E1B18] shadow-sm'
-                        : 'border-[#E6D5B0] bg-white text-[#1E1B18] hover:bg-[#FFF8E7]';
-                    return `<button type="button" onclick="selectJtExtDuration('${escapeJsAttr(k)}')" class="py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-xs sm:text-sm transition-all cursor-pointer ${cls}">
-                        ${escapeFeatureHtml(d.label || k)}
+                    const cls = active ? 'border-[#FFB800] bg-[#FFB800] text-[#1E1B18] shadow-sm' : 'border-[#E6D5B0] bg-white text-[#1E1B18] hover:bg-[#FFF8E7]';
+                    return `<button type="button" onclick="selectJtExtDuration('${escapeJsAttr(k)}')" class="py-2.5 px-3 rounded-2xl border-2 font-display font-bold text-xs sm:text-sm transition-all cursor-pointer ${cls}">${escapeFeatureHtml(d.label || k)}</button>`;
+                }).join('');
+        }
+
+        function renderJtExtAndroid() {
+            const grid = document.getElementById('jtExtAndroidGrid');
+            if (!grid || !jtExtConfig) return;
+            const pk = jtExtConfig.android_packages || {};
+            const order = ['ANDROID_1M', 'ANDROID_1YEAR', 'ANDROID_LIFETIME'];
+            grid.innerHTML = order
+                .filter(id => pk[id] && pk[id].enabled !== false)
+                .map(id => {
+                    const item = pk[id];
+                    const active = jtExtSelectedAndroidPkg === id;
+                    const cls = active ? 'border-emerald-600 bg-emerald-50 shadow-sm' : 'border-[#E6D5B0] bg-white hover:bg-emerald-50/40';
+                    return `<button type="button" onclick="selectJtExtAndroidPkg('${escapeJsAttr(id)}')" class="p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${cls}">
+                        <div class="flex items-center justify-between">
+                            <span class="font-display font-extrabold text-sm text-[#1E1B18]">${escapeFeatureHtml(item.label || id)}</span>
+                            <span class="text-sm">${active ? '✅' : '⚪'}</span>
+                        </div>
+                        <div class="font-display text-xl font-extrabold text-emerald-700 mt-1.5">${formatJtVnd(item.price || 0)}</div>
+                        <div class="text-[11px] text-[#6E6659] mt-0.5">Mã gói: ${escapeFeatureHtml(id)}</div>
                     </button>`;
                 }).join('');
         }
 
-        function toggleJtExtApp(appId) {
-            if (jtExtSelectedApps.has(appId)) {
-                jtExtSelectedApps.delete(appId);
-            } else {
-                jtExtSelectedApps.add(appId);
-            }
+        function toggleJtExtAddon(appId) {
+            if (jtExtSelectedAddons.has(appId)) jtExtSelectedAddons.delete(appId);
+            else jtExtSelectedAddons.add(appId);
             renderJtExtApps();
             updateJtExtPrice();
         }
 
-        function selectAllJtExtApps(selectAll) {
-            jtExtSelectedApps = new Set();
-            if (selectAll && jtExtConfig && Array.isArray(jtExtConfig.apps)) {
-                jtExtConfig.apps.forEach(a => jtExtSelectedApps.add(a.id));
+        function selectAllJtExtAddons(selectAll) {
+            jtExtSelectedAddons = new Set();
+            if (selectAll && jtExtConfig && Array.isArray(jtExtConfig.addon_apps)) {
+                jtExtConfig.addon_apps.forEach(id => jtExtSelectedAddons.add(id));
             }
             renderJtExtApps();
             updateJtExtPrice();
@@ -3751,30 +3825,47 @@
             updateJtExtPrice();
         }
 
+        function selectJtExtAndroidPkg(pkgId) {
+            jtExtSelectedAndroidPkg = pkgId;
+            renderJtExtAndroid();
+            updateJtExtPrice();
+        }
+
         function updateJtExtPrice() {
             const totalEl = document.getElementById('jtExtTotalPrice');
             const noteEl = document.getElementById('jtExtPriceNote');
             const btnEl = document.getElementById('jtExtBuyBtn');
             if (!totalEl || !noteEl || !jtExtConfig) return;
-            const apps = Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps : [];
-            const chosen = apps.filter(a => jtExtSelectedApps.has(a.id));
-            if (!chosen.length) {
-                totalEl.textContent = '0đ';
-                noteEl.textContent = 'Vui lòng chọn ít nhất 1 ứng dụng';
-                if (btnEl) btnEl.disabled = true;
+            if (jtExtPlatform === 'android') {
+                const pk = (jtExtConfig.android_packages || {})[jtExtSelectedAndroidPkg];
+                if (!pk) {
+                    totalEl.textContent = '0đ';
+                    noteEl.textContent = 'Gói Android chưa khả dụng';
+                    if (btnEl) btnEl.disabled = true;
+                    return;
+                }
+                totalEl.textContent = formatJtVnd(pk.price || 0);
+                noteEl.textContent = `Android APK · ${pk.label || jtExtSelectedAndroidPkg}`;
+                if (btnEl) btnEl.disabled = false;
                 return;
             }
-            const sum30 = chosen.reduce((acc, a) => acc + Math.max(0, Number(a.price_30d) || 0), 0);
-            const cap30 = Math.max(0, Number(jtExtConfig.combo_cap_30d) || 0);
-            const capApplied = cap30 > 0 && sum30 > cap30;
-            const base30 = capApplied ? cap30 : sum30;
             const dur = (jtExtConfig.durations || {})[jtExtSelectedDuration] || { label: jtExtSelectedDuration, multiplier: 1 };
             const mult = Number(dur.multiplier) || 1;
-            const rounded = Math.round((base30 * mult) / 1000) * 1000;
+            const base30 = Math.max(0, Number(jtExtConfig.ios_base_4in1_price_30d) || 0);
+            const addonUnit = Math.max(0, Number(jtExtConfig.ios_addon_price) || 0);
+            const baseScaled = Math.round((base30 * mult) / 1000) * 1000;
+            const addonCount = jtExtSelectedAddons.size;
+            let raw = baseScaled + addonCount * addonUnit;
+            const cap30 = Math.max(0, Number(jtExtConfig.combo_cap_30d) || 0);
+            let capApplied = false;
+            if (cap30 > 0) {
+                const capScaled = Math.round((cap30 * mult) / 1000) * 1000;
+                if (raw > capScaled) { raw = capScaled; capApplied = true; }
+            }
             const minP = Math.max(1000, Number(jtExtConfig.min_order_price) || 10000);
-            const finalP = Math.max(minP, rounded);
+            const finalP = Math.max(minP, raw);
             totalEl.textContent = formatJtVnd(finalP);
-            noteEl.textContent = `${chosen.length} app · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (đã áp trần combo)' : ''}`;
+            noteEl.textContent = `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
             if (btnEl) btnEl.disabled = false;
         }
 
@@ -3782,27 +3873,21 @@
             const userInput = document.getElementById('jtExtUsernameInput');
             const btnEl = document.getElementById('jtExtBuyBtn');
             const username = (userInput ? userInput.value : '').trim().replace(/^@+/, '');
-            const apps = Array.from(jtExtSelectedApps);
-            if (!apps.length) {
-                alert('Vui lòng chọn ít nhất 1 ứng dụng!');
-                return;
-            }
             if (!username) {
                 alert('Vui lòng nhập Username Locket của bạn!');
                 if (userInput) userInput.focus();
                 return;
             }
+            const payload = jtExtPlatform === 'android'
+                ? { platform: 'android', duration: jtExtSelectedAndroidPkg, apps: ['locket'], username }
+                : { platform: 'ios', duration: jtExtSelectedDuration, apps: [...(jtExtConfig?.base_apps || ['locket','youtube','spotify','soundcloud']), ...Array.from(jtExtSelectedAddons)], username };
             const orig = btnEl ? btnEl.innerHTML : '';
             if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '⏳ Đang tạo mã QR...'; }
             try {
                 const res = await fetch('/api/create_jayteam_order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        apps,
-                        duration: jtExtSelectedDuration,
-                        username,
-                    }),
+                    body: JSON.stringify(payload),
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không tạo được đơn hàng');

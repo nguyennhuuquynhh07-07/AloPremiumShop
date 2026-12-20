@@ -32,7 +32,9 @@ _SENSITIVE_KEY_PARTS = (
 )
 
 _OVERVIEW_ENDPOINTS = (
+    ("key_info", "/api/v1/key-info"),
     ("credits", "/api/v1/credits"),
+    ("packages", "/api/v1/packages"),
     ("wallet", "/api/ctv/wallet-summary"),
     ("app_pricing", "/api/ctv/app-pricing"),
     ("daily_report", "/api/ctv/daily-report"),
@@ -193,36 +195,104 @@ def lookup_customer(username: str) -> dict:
     return {"ok": True, "status": code, "data": data}
 
 
+def _post_json(
+    path: str,
+    payload: dict,
+    idempotency_key: str = "",
+    timeout: int = 25,
+) -> tuple[bool, int, dict | list | None, str]:
+    key = _get_api_key()
+    if not key:
+        return False, 0, None, "Chưa cấu hình JAYTEAM_API_KEY"
+    base = _get_base_url()
+    rel = path if path.startswith("/") else f"/{path}"
+    headers = {
+        "X-API-KEY": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json; charset=utf-8",
+        "Accept": "application/json",
+        "User-Agent": "AloPremiumShop-Backend/2.0",
+    }
+    if idempotency_key:
+        headers["X-Idempotency-Key"] = str(idempotency_key).strip()[:120]
+    req = urllib.request.Request(
+        f"{base}{rel}",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            data = json.loads(raw) if raw else {}
+            safe = sanitize_sensitive(data, key)
+            ok_flag = True
+            err_msg = ""
+            if isinstance(safe, dict) and (safe.get("ok") is False or safe.get("success") is False):
+                ok_flag = False
+                err_msg = str(safe.get("message") or safe.get("error") or "Yêu cầu bị từ chối")[:220]
+            return ok_flag, int(resp.status), safe, err_msg
+    except urllib.error.HTTPError as e:
+        err_msg = f"HTTP {e.code}"
+        try:
+            body = e.read().decode("utf-8", errors="ignore")
+            parsed = json.loads(body) if body else {}
+            if isinstance(parsed, dict) and (parsed.get("message") or parsed.get("error")):
+                err_msg = f"HTTP {e.code}: {str(parsed.get('message') or parsed.get('error'))[:200]}"
+        except Exception:
+            pass
+        return False, int(e.code), None, err_msg
+    except Exception as e:
+        return False, 0, None, f"Lỗi kết nối ({type(e).__name__})"
+
+
 def get_activation_quote(
     username: str = "",
     package: str = "30d",
     service_tier: str = "4in1",
     merge_apps: bool = True,
+    platform: str = "ios",
+    allowed_apps: list[str] | None = None,
+    action_mode: str = "auto",
 ) -> dict:
-    from urllib.parse import urlencode
-    qs = urlencode({
+    """Xem trước báo giá kích hoạt qua Partner API v2.0 POST /api/ctv/activation-quote."""
+    plat = str(platform or "ios").strip().lower()
+    pkg_raw = str(package or "VIP_1MONTH").strip()
+    ios_map = getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}) or {}
+    pkg_code = ios_map.get(pkg_raw.lower(), pkg_raw)
+    if plat == "android" or pkg_code.upper().startswith("ANDROID_"):
+        plat = "android"
+        apps_clean = ["locket"]
+    else:
+        apps_clean = [str(a).strip().lower() for a in (allowed_apps or []) if str(a or "").strip()]
+        if not apps_clean:
+            apps_clean = list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud")))
+    payload = {
         "username": str(username or "").strip().lstrip("@"),
-        "package": str(package or "30d").strip(),
-        "service_tier": str(service_tier or "4in1").strip(),
-        "merge_apps": "true" if merge_apps else "false",
-    })
-    ok, code, data, err = fetch_json(f"/api/ctv/activation-quote?{qs}")
+        "platform": plat,
+        "package_code": pkg_code,
+        "allowed_apps": apps_clean,
+        "merge_apps": bool(merge_apps),
+        "action_mode": str(action_mode or "auto").strip(),
+    }
+    ok, code, data, err = _post_json("/api/ctv/activation-quote", payload, timeout=15)
     if not ok:
         return {"ok": False, "status": code, "error": err or "Không lấy được báo giá"}
     return {"ok": True, "status": code, "data": data}
 
 
 def _extract_dns_link(obj) -> str:
-    """Tìm URL cài DNS / profile từ phản hồi kích hoạt của Jayteam."""
+    """Tìm URL cài DNS iOS hoặc APK Android từ phản hồi kích hoạt JayTeam v2.0."""
     if not isinstance(obj, dict):
         return ""
     candidate_keys = (
+        "apk_download_url",
+        "download_url",
+        "dns_link",
         "dns_url",
         "profile_url",
-        "download_url",
         "mobileconfig_url",
         "install_url",
-        "dns_link",
         "profile_link",
         "link",
         "url",
@@ -240,71 +310,149 @@ def _extract_dns_link(obj) -> str:
 def activate_customer(
     username: str,
     apps: list[str] | None = None,
-    package: str = "30d",
-    service_tier: str = "4in1",
-    merge_apps: bool = True,
-    timeout: int = 20,
+    package: str = "VIP_1MONTH",
+    service_tier: str = "",
+    merge_apps: bool = False,
+    platform: str = "ios",
+    allow_ai: bool = True,
+    action_mode: str = "auto",
+    idempotency_key: str = "",
+    timeout: int = 25,
 ) -> dict:
-    """Kích hoạt gói VIP cho khách qua Partner API POST /api/v1/dns/activate."""
-    key = _get_api_key()
-    if not key:
-        return {"ok": False, "status": 0, "error": "Chưa cấu hình JAYTEAM_API_KEY"}
+    """Kích hoạt VIP iOS 9-App hoặc Locket Android APK qua Partner API v2.0 POST /api/v1/activate."""
     clean_user = str(username or "").strip().lstrip("@")
-    if not clean_user:
-        return {"ok": False, "status": 0, "error": "Thiếu username Locket của khách"}
-    base = _get_base_url()
-    selected = [str(a).strip().lower() for a in (apps or []) if str(a or "").strip()]
+    plat = str(platform or "ios").strip().lower()
+    pkg_raw = str(package or "VIP_1MONTH").strip()
+    ios_map = getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}) or {}
+    pkg_code = ios_map.get(pkg_raw.lower(), pkg_raw)
+    is_android = plat == "android" or pkg_code.upper().startswith("ANDROID_")
+
+    if is_android:
+        plat = "android"
+        allowed_apps = ["locket"]
+        tier = "locket"
+        if not clean_user:
+            return {"ok": False, "status": 0, "dns_link": "", "error": "Thiếu username Locket của khách"}
+    else:
+        plat = "ios"
+        allowed_apps = [str(a).strip().lower() for a in (apps or []) if str(a or "").strip()]
+        if not allowed_apps:
+            allowed_apps = list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud")))
+        if "locket" in allowed_apps and not clean_user:
+            return {"ok": False, "status": 0, "dns_link": "", "error": "Thiếu username Locket của khách"}
+        tier = str(service_tier or "").strip()
+        if not tier:
+            tier = "4in1" if len(allowed_apps) in (4, 9) else "custom"
+
     body_obj = {
         "username": clean_user,
-        "package": str(package or "30d").strip(),
-        "service_tier": str(service_tier or "4in1").strip(),
+        "package": pkg_code,
+        "platform": plat,
+        "allowed_apps": allowed_apps,
+        "service_tier": tier,
         "merge_apps": bool(merge_apps),
+        "action_mode": str(action_mode or "auto").strip(),
+        "allow_ai": bool(allow_ai),
     }
-    if selected:
-        body_obj["apps"] = selected
-    req = urllib.request.Request(
-        f"{base}/api/v1/dns/activate",
-        data=json.dumps(body_obj).encode("utf-8"),
-        headers={
-            "X-API-Key": key,
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "AloPremiumShop-Backend/1.0",
-        },
-        method="POST",
+    idem = str(idempotency_key or "").strip()
+    if idem:
+        body_obj["idempotency_key"] = idem
+
+    ok_flag, code, safe, err_msg = _post_json("/api/v1/activate", body_obj, idempotency_key=idem, timeout=timeout)
+    d_obj = safe if isinstance(safe, dict) else {}
+    inner = d_obj.get("data") if isinstance(d_obj.get("data"), dict) else {}
+    res_is_android = bool(d_obj.get("is_android") or inner.get("is_android") or is_android)
+    apk_url = str(d_obj.get("apk_download_url") or inner.get("apk_download_url") or "").strip()
+    dl_url = str(d_obj.get("download_url") or d_obj.get("dns_link") or inner.get("download_url") or "").strip()
+    install_url = (apk_url or dl_url) if res_is_android else (dl_url or _extract_dns_link(d_obj))
+    return {
+        "ok": ok_flag,
+        "status": code,
+        "platform": "android" if res_is_android else "ios",
+        "is_android": res_is_android,
+        "dns_link": install_url,
+        "apk_download_url": apk_url,
+        "download_url": dl_url or install_url,
+        "allowed_apps": d_obj.get("allowed_apps") or inner.get("allowed_apps") or allowed_apps,
+        "apps_label": str(d_obj.get("apps_label") or ""),
+        "expires_at": str(inner.get("expires_at") or d_obj.get("expires_at") or ""),
+        "charge_mode": str(d_obj.get("charge_mode") or ""),
+        "monthly_fee_vnd": d_obj.get("monthly_fee_vnd", 0),
+        "idempotent": bool(d_obj.get("idempotent")),
+        "requires_profile_reinstall": bool(d_obj.get("requires_profile_reinstall")),
+        "data": safe,
+        "error": err_msg,
+    }
+
+
+def lookup_order(idempotency_key: str = "", username: str = "") -> dict:
+    """Tra cứu đơn theo mã idempotency_key hoặc username qua GET /api/v1/orders/lookup."""
+    from urllib.parse import urlencode
+    params = {}
+    if str(idempotency_key or "").strip():
+        params["idempotency_key"] = str(idempotency_key).strip()
+    elif str(username or "").strip():
+        params["username"] = str(username).strip().lstrip("@")
+    else:
+        return {"ok": False, "error": "Cần nhập mã đơn hoặc username"}
+    ok, code, data, err = fetch_json(f"/api/v1/orders/lookup?{urlencode(params)}")
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không tìm thấy đơn"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def transfer_customer_id(old_username: str, new_username: str, keep_studio: bool = True) -> dict:
+    """Đổi ID khách hàng miễn phí 0đ / 0 lượt qua POST /api/ctv/customers/{old}/transfer-id."""
+    from urllib.parse import quote
+    old_u = str(old_username or "").strip().lstrip("@")
+    new_u = str(new_username or "").strip().lstrip("@")
+    if not old_u or not new_u:
+        return {"ok": False, "status": 0, "error": "Vui lòng nhập đầy đủ username cũ và mới"}
+    ok, code, data, err = _post_json(
+        f"/api/ctv/customers/{quote(old_u)}/transfer-id",
+        {"new_username": new_u, "keep_studio": bool(keep_studio)},
+        timeout=20,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="ignore")
-            data = json.loads(raw) if raw else {}
-            safe = sanitize_sensitive(data, key)
-            ok_flag = True
-            if isinstance(safe, dict) and (safe.get("ok") is False or safe.get("success") is False):
-                ok_flag = False
-            dns_link = _extract_dns_link(safe)
-            err_msg = ""
-            if not ok_flag and isinstance(safe, dict):
-                err_msg = str(safe.get("message") or safe.get("error") or "Jayteam từ chối kích hoạt")[:220]
-            return {
-                "ok": ok_flag,
-                "status": int(resp.status),
-                "dns_link": dns_link,
-                "data": safe,
-                "error": err_msg,
-            }
-    except urllib.error.HTTPError as e:
-        err_msg = f"HTTP {e.code}"
-        try:
-            body = e.read().decode("utf-8", errors="ignore")
-            parsed = json.loads(body) if body else {}
-            if isinstance(parsed, dict) and (parsed.get("message") or parsed.get("error")):
-                err_msg = f"HTTP {e.code}: {str(parsed.get('message') or parsed.get('error'))[:200]}"
-        except Exception:
-            pass
-        return {"ok": False, "status": int(e.code), "dns_link": "", "error": err_msg}
-    except Exception as e:
-        return {"ok": False, "status": 0, "dns_link": "", "error": f"Lỗi kết nối ({type(e).__name__})"}
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không đổi được ID"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def list_ctv_users(search: str = "", page: int = 1, limit: int = 25) -> dict:
+    """Lấy danh sách khách đang quản lý qua Partner API v2.0 GET /api/ctv/users."""
+    from urllib.parse import urlencode
+    qs = urlencode({
+        "search": str(search or "").strip(),
+        "page": max(1, int(page or 1)),
+        "limit": max(1, min(100, int(limit or 25))),
+    })
+    ok, code, data, err = fetch_json(f"/api/ctv/users?{qs}")
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không tải được danh sách khách"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def toggle_user(username: str, action: str = "disable") -> dict:
+    """Tạm khóa / mở lại tài khoản khách qua POST /api/v1/users/toggle."""
+    u = str(username or "").strip().lstrip("@")
+    act = "enable" if str(action or "").strip().lower() in ("enable", "active", "open") else "disable"
+    if not u:
+        return {"ok": False, "status": 0, "error": "Thiếu username"}
+    ok, code, data, err = _post_json("/api/v1/users/toggle", {"username": u, "action": act})
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không cập nhật được trạng thái khách"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def delete_user(username: str) -> dict:
+    """Xóa vĩnh viễn tài khoản khách qua POST /api/v1/users/delete."""
+    u = str(username or "").strip().lstrip("@")
+    if not u:
+        return {"ok": False, "status": 0, "error": "Thiếu username"}
+    ok, code, data, err = _post_json("/api/v1/users/delete", {"username": u})
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không xóa được tài khoản khách"}
+    return {"ok": True, "status": code, "data": data}
 
 
 def get_full_overview(force_refresh: bool = False) -> dict:
@@ -332,7 +480,7 @@ def get_full_overview(force_refresh: bool = False) -> dict:
     errors: dict[str, str] = {}
     statuses: dict[str, int] = {}
 
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    with ThreadPoolExecutor(max_workers=9) as pool:
         futs = {pool.submit(fetch_json, path): (name, path) for name, path in _OVERVIEW_ENDPOINTS}
         for fut in as_completed(futs):
             name, path = futs[fut]

@@ -3244,7 +3244,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/jayteam/ext-quote":
             raw_apps = str(params.get("apps", [""])[0] or "").strip()
             dur = str(params.get("duration", ["30d"])[0] or "30d").strip()
-            res_q = db.calc_jayteam_ext_price(raw_apps, dur)
+            plat = str(params.get("platform", ["ios"])[0] or "ios").strip()
+            res_q = db.calc_jayteam_ext_price(raw_apps, dur, platform=plat)
             self._send_json(200 if res_q.get("ok") else 400, res_q)
             return
 
@@ -3254,6 +3255,25 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "config": db.get_jayteam_ext_config(public_only=False)})
             return
 
+        if path == "/api/admin/jayteam/users":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            q_s = str(params.get("search", [""])[0] or "").strip()
+            pg = int(params.get("page", ["1"])[0] or 1)
+            lim = int(params.get("limit", ["25"])[0] or 25)
+            self._send_json(200, jayteam_client.list_ctv_users(search=q_s, page=pg, limit=lim))
+            return
+
+        if path == "/api/admin/jayteam/order-lookup":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            idem = str(params.get("idempotency_key", [""])[0] or "").strip()
+            uname = str(params.get("username", [""])[0] or "").strip()
+            self._send_json(200, jayteam_client.lookup_order(idempotency_key=idem, username=uname))
+            return
+
         if path == "/api/admin/jayteam/quote":
             if not self._require_permission("api_ops", params=params):
                 return
@@ -3261,9 +3281,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             uname = str(params.get("username", [""])[0] or "").strip()
             pkg = str(params.get("package", ["30d"])[0] or "30d").strip()
             tier = str(params.get("service_tier", ["4in1"])[0] or "4in1").strip()
+            plat = str(params.get("platform", ["ios"])[0] or "ios").strip()
+            raw_apps = str(params.get("apps", [""])[0] or "").strip()
+            allowed_apps = [x.strip().lower() for x in raw_apps.split(",") if x.strip()] if raw_apps else None
             merge = str(params.get("merge_apps", ["true"])[0] or "true").strip().lower() not in ("0", "false", "no")
             self._send_json(200, jayteam_client.get_activation_quote(
-                username=uname, package=pkg, service_tier=tier, merge_apps=merge
+                username=uname, package=pkg, service_tier=tier, merge_apps=merge, platform=plat, allowed_apps=allowed_apps
             ))
             return
 
@@ -3962,7 +3985,43 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             saved = db.save_jayteam_ext_config(body.get("config") if isinstance(body.get("config"), dict) else body)
             self._audit_admin("save_jayteam_ext_config", "prices", "jayteam_ext", {"enabled": saved.get("enabled"), "auto_activate_enabled": saved.get("auto_activate_enabled")})
-            self._send_json(200, {"ok": True, "message": "Đã lưu cấu hình giá Gói Mở Rộng (10 App)!", "config": saved})
+            self._send_json(200, {"ok": True, "message": "Đã lưu cấu hình giá Gói Mở Rộng (API v2.0 iOS & Android)!", "config": saved})
+            return
+
+        if path == "/api/admin/jayteam/transfer-id":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            import jayteam_client
+            old_u = str(body.get("old_username") or "").strip()
+            new_u = str(body.get("new_username") or "").strip()
+            keep_st = bool(body.get("keep_studio", True))
+            res_t = jayteam_client.transfer_customer_id(old_u, new_u, keep_studio=keep_st)
+            if res_t.get("ok"):
+                self._audit_admin("jayteam_transfer_id", "api_ops", old_u, {"new_username": new_u})
+            self._send_json(200 if res_t.get("ok") else 400, res_t)
+            return
+
+        if path == "/api/admin/jayteam/user-toggle":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            import jayteam_client
+            u = str(body.get("username") or "").strip()
+            act = str(body.get("action") or "disable").strip()
+            res_u = jayteam_client.toggle_user(u, act)
+            if res_u.get("ok"):
+                self._audit_admin("jayteam_user_toggle", "api_ops", u, {"action": act})
+            self._send_json(200 if res_u.get("ok") else 400, res_u)
+            return
+
+        if path == "/api/admin/jayteam/user-delete":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            import jayteam_client
+            u = str(body.get("username") or "").strip()
+            res_d = jayteam_client.delete_user(u)
+            if res_d.get("ok"):
+                self._audit_admin("jayteam_user_delete", "api_ops", u, {})
+            self._send_json(200 if res_d.get("ok") else 400, res_d)
             return
 
         # API Admin: Cập nhật toàn bộ bảng giá cùng lúc
@@ -6941,7 +7000,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 2.4 API Tạo đơn Gói Mở Rộng (Jayteam 10 App: tự chọn App + Thời hạn, tự duyệt & trả DNS)
+        # 2.4 API Tạo đơn Gói Mở Rộng JayTeam API v2.0 (iOS 4in1 + 5 App / Locket Android APK)
         if path == "/api/create_jayteam_order":
             sys_cfg = db.get_system_settings()
             if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False) or not sys_cfg.get("payments_enabled", True):
@@ -6952,7 +7011,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(403, {"ok": False, "error": "Gói Mở Rộng hiện đang tạm tắt bởi Quản trị viên."})
                 return
             raw_apps = body.get("apps") or body.get("selected_apps") or []
-            duration = str(body.get("duration") or body.get("plan") or "30d").strip().lower()
+            duration = str(body.get("duration") or body.get("plan") or body.get("package_code") or "30d").strip()
+            platform = str(body.get("platform") or "ios").strip().lower()
             raw_ident = str(body.get("username") or body.get("identifier") or body.get("account_target") or "").strip().lstrip("@")
             if not raw_ident or len(raw_ident) < 2:
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket hợp lệ!"})
@@ -6960,7 +7020,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if re.search(r"(https?://|/|spotify\.com|locket\.cam|\s)", raw_ident, re.I):
                 self._send_json(400, {"ok": False, "error": "Chỉ nhập Username Locket viết liền, không dán link hoặc khoảng trắng!"})
                 return
-            quote = db.calc_jayteam_ext_price(raw_apps, duration, cfg=jt_cfg)
+            quote = db.calc_jayteam_ext_price(raw_apps, duration, cfg=jt_cfg, platform=platform)
             if not quote.get("ok"):
                 self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
                 return
@@ -6979,15 +7039,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if clean_ident in (od_ident, od_target):
                         pending_count_user += 1
                         od_apps = sorted([str(x).lower() for x in (od.get("jayteam_apps") or [])])
-                        if od.get("product") == "jayteam_ext" and od.get("plan") == quote["duration"] and od_apps == apps_sorted:
+                        if (
+                            od.get("product") == "jayteam_ext"
+                            and od.get("plan") == quote["duration"]
+                            and str(od.get("jayteam_platform") or "ios").lower() == quote["platform"]
+                            and od_apps == apps_sorted
+                        ):
                             pending_same = od
             if pending_count_user >= 5 and not pending_same:
                 self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
                 return
 
             price = int(quote["price"])
-            plan_label = f"{quote['duration_label']} · {len(quote['apps'])} App"
-            prod_title = jt_cfg.get("title") or "VIP Đa Ứng Dụng (10 App)"
+            plan_label = quote["duration_label"] if quote["is_android"] else f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
+            prod_title = jt_cfg.get("title") or "VIP Đa Ứng Dụng iOS & Locket Android"
             if pending_same:
                 p_id = pending_same["order_id"]
                 p_price = int(pending_same.get("price") or price)
@@ -7001,6 +7066,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "qr_url": qr_url,
                     **_get_bank_public_info(),
                     "product": "jayteam_ext",
+                    "platform": quote["platform"],
+                    "is_android": quote["is_android"],
+                    "package_code": quote["package_code"],
                     "plan": quote["duration"],
                     "product_name": prod_title,
                     "plan_label": plan_label,
@@ -7025,15 +7093,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 display_name=raw_ident,
                 account_target=raw_ident,
                 locket_username=raw_ident,
+                jayteam_platform=quote["platform"],
+                jayteam_package_code=quote["package_code"],
                 jayteam_apps=quote["apps"],
+                jayteam_addon_apps=quote["addon_apps"],
                 jayteam_app_labels=quote["app_labels"],
+                is_android=quote["is_android"],
                 source="web",
                 status="waiting_payment",
             )
             dispatch_admin_order_alert(
                 jt_order_id,
                 {"name": prod_title},
-                {"label": f"{plan_label} ({', '.join(quote['app_labels'])})"},
+                {"label": f"{plan_label} ({quote['package_code']})"},
                 raw_ident,
                 raw_ident,
                 price,
@@ -7049,6 +7121,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "qr_url": qr_url,
                 **_get_bank_public_info(),
                 "product": "jayteam_ext",
+                "platform": quote["platform"],
+                "is_android": quote["is_android"],
+                "package_code": quote["package_code"],
                 "plan": quote["duration"],
                 "product_name": prod_title,
                 "plan_label": plan_label,

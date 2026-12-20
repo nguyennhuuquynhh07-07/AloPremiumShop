@@ -5829,7 +5829,7 @@
             if (statusBadge) {
                 if (data.connected && errKeys.length === 0) {
                     statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-                    statusBadge.textContent = '🟢 Đã kết nối đủ 7 API';
+                    statusBadge.textContent = '🟢 Đã kết nối đủ 9 API · v2.0';
                 } else if (data.connected) {
                     statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
                     statusBadge.textContent = `🟡 Kết nối một phần (${errKeys.length} lỗi)`;
@@ -6069,6 +6069,50 @@
                     <div id="jtExtCfgContainer" class="text-xs text-slate-400">Đang tải cấu hình gói Mở Rộng...</div>
                 </div>
 
+                <!-- CÔNG CỤ API v2.0: ĐỔI ID 0Đ, TRA CỨU ĐƠN, QUẢN LÝ KHÁCH -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-slate-950/80 border border-sky-500/40 rounded-2xl p-4 space-y-2.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">🔁 Đổi ID Khách Miễn Phí (0đ · 0 lượt)</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input id="jtTransferOldInput" type="text" placeholder="Username cũ" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                            <input id="jtTransferNewInput" type="text" placeholder="Username mới" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="jtTransferKeepStudio" checked class="accent-sky-500">
+                                <span>Giữ khung / caption Studio</span>
+                            </label>
+                            <button type="button" id="btnJtTransfer" onclick="runJayteamTransferId()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs cursor-pointer">
+                                Đổi ID (0đ)
+                            </button>
+                        </div>
+                        <div id="jtTransferResult" class="hidden text-xs"></div>
+                    </div>
+                    <div class="bg-slate-950/80 border border-violet-500/40 rounded-2xl p-4 space-y-2.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-violet-300">🧾 Tra Cứu Đơn Hàng JayTeam (orders/lookup)</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input id="jtOrderLookupKeyInput" type="text" placeholder="Mã đơn (VD: ALO12 / idempotency_key)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                            <input id="jtOrderLookupUserInput" type="text" placeholder="Hoặc username khách" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                        </div>
+                        <button type="button" id="btnJtOrderLookup" onclick="runJayteamOrderLookup()" class="px-3.5 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-black text-xs cursor-pointer">
+                            Tra Cứu Đơn &amp; Link Cài
+                        </button>
+                        <div id="jtOrderLookupResult" class="hidden text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- DANH SÁCH KHÁCH JAYTEAM v2.0 -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">👥 Danh Sách Khách Đang Quản Lý (/api/ctv/users)</h4>
+                        <div class="flex items-center gap-2">
+                            <input id="jtUsersSearchInput" type="text" placeholder="Tìm username..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-40">
+                            <button type="button" onclick="loadJayteamUsersList()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">Tải danh sách</button>
+                        </div>
+                    </div>
+                    <div id="jtUsersListContainer" class="text-xs text-slate-400">Bấm "Tải danh sách" để xem khách đã kích trên JayTeam.</div>
+                </div>
+
                 <!-- ĐỐI SOÁT 14 NGÀY GẦN NHẤT -->
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
                     <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">📅 Đối Soát 14 Ngày Gần Nhất (daily-settlements)</h4>
@@ -6165,15 +6209,8 @@
         function renderJayteamExtConfigEditor(cfg) {
             const box = document.getElementById('jtExtCfgContainer');
             if (!box || !cfg) return;
-            const apps = Array.isArray(cfg.apps) ? cfg.apps : [];
             const durs = cfg.durations || {};
             const durOrder = ['7d', '30d', '90d', '180d', '365d', 'lifetime'];
-            const appInputs = apps.map(a => `
-                <label class="block bg-slate-900/90 border border-slate-800 rounded-xl p-2 space-y-1">
-                    <span class="text-[11px] font-bold text-slate-200 block truncate">${escapeAdminHtml(a.emoji || '📱')} ${escapeAdminHtml(a.label || a.id)}</span>
-                    <input type="number" min="0" step="1000" data-jt-app-price="${escapeAdminHtml(a.id)}" value="${Number(a.price_30d || 0)}"
-                           class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-none">
-                </label>`).join('');
             const durInputs = durOrder.filter(k => durs[k]).map(k => {
                 const d = durs[k];
                 return `
@@ -6182,8 +6219,25 @@
                         <input type="checkbox" data-jt-dur-enabled="${escapeAdminHtml(k)}" ${d.enabled !== false ? 'checked' : ''} class="accent-emerald-500">
                         <span>${escapeAdminHtml(d.label || k)}</span>
                     </label>
+                    <div class="text-[10px] text-slate-500">${escapeAdminHtml(d.package_code || k)}</div>
                     <input type="number" min="0.05" step="0.1" data-jt-dur-mult="${escapeAdminHtml(k)}" value="${Number(d.multiplier || 1)}"
-                           class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none" title="Hệ số nhân so với giá 30 ngày">
+                           class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none" title="Hệ số nhân so với giá 4in1 30 ngày">
+                </div>`;
+            }).join('');
+
+            const andPkgs = cfg.android_packages || {};
+            const andOrder = ['ANDROID_1M', 'ANDROID_1YEAR', 'ANDROID_LIFETIME'];
+            const andInputs = andOrder.filter(id => andPkgs[id]).map(id => {
+                const a = andPkgs[id];
+                return `
+                <div class="bg-slate-900/90 border border-emerald-900/70 rounded-xl p-2.5 space-y-1.5">
+                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-200 cursor-pointer">
+                        <input type="checkbox" data-jt-and-enabled="${escapeAdminHtml(id)}" ${a.enabled !== false ? 'checked' : ''} class="accent-emerald-500">
+                        <span>${escapeAdminHtml(a.label || id)}</span>
+                    </label>
+                    <div class="text-[10px] text-slate-500">${escapeAdminHtml(id)}</div>
+                    <input type="number" min="1000" step="1000" data-jt-and-price="${escapeAdminHtml(id)}" value="${Number(a.price || 0)}"
+                           class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none">
                 </div>`;
             }).join('');
 
@@ -6194,27 +6248,49 @@
                             <input type="checkbox" id="jtExtCfgEnabled" ${cfg.enabled !== false ? 'checked' : ''} class="accent-emerald-500 w-4 h-4">
                             <span>Hiện tab "${escapeAdminHtml(cfg.tab_label || 'Gói Mở Rộng')}" trên web</span>
                         </label>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-200 cursor-pointer">
+                            <input type="checkbox" id="jtExtCfgAndroidEnabled" ${cfg.android_enabled !== false ? 'checked' : ''} class="accent-emerald-500 w-4 h-4">
+                            <span>Bật bán Locket Android (APK)</span>
+                        </label>
                         <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer">
                             <input type="checkbox" id="jtExtCfgAutoActivate" ${cfg.auto_activate_enabled !== false ? 'checked' : ''} class="accent-amber-500 w-4 h-4">
-                            <span>Tự kích hoạt API Jayteam &amp; cấp DNS khi khách chuyển khoản xong</span>
+                            <span>Tự kích hoạt API v2.0 khi khách chuyển khoản</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-sky-200 cursor-pointer">
+                            <input type="checkbox" id="jtExtCfgMergeApps" ${cfg.merge_apps_default !== false ? 'checked' : ''} class="accent-sky-500 w-4 h-4">
+                            <span>Cộng dồn App (merge_apps)</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-violet-200 cursor-pointer">
+                            <input type="checkbox" id="jtExtCfgAllowAi" ${cfg.allow_ai_default !== false ? 'checked' : ''} class="accent-violet-500 w-4 h-4">
+                            <span>Bật AI Filter (allow_ai)</span>
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                         <label class="block space-y-1">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Tab</span>
-                            <input id="jtExtCfgTabLabel" type="text" value="${escapeAdminHtml(cfg.tab_label || 'Gói Mở Rộng')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Giá bán lẻ gói nền 4in1 (30 ngày)</span>
+                            <input id="jtExtCfgIosBase30d" type="number" min="0" step="1000" value="${Number(cfg.ios_base_4in1_price_30d || 29000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold">
                         </label>
                         <label class="block space-y-1">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Gói</span>
-                            <input id="jtExtCfgTitle" type="text" value="${escapeAdminHtml(cfg.title || 'VIP Đa Ứng Dụng (10 App)')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Giá cộng thêm mỗi App lẻ (5 App)</span>
+                            <input id="jtExtCfgIosAddonPrice" type="number" min="0" step="1000" value="${Number(cfg.ios_addon_price || 5000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold">
                         </label>
                         <label class="block space-y-1">
                             <span class="text-[10px] font-bold text-slate-400 uppercase">Giá sàn tối thiểu (đ)</span>
-                            <input id="jtExtCfgMinPrice" type="number" min="1000" step="1000" value="${Number(cfg.min_order_price || 10000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold">
+                            <input id="jtExtCfgMinPrice" type="number" min="1000" step="1000" value="${Number(cfg.min_order_price || 10000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold">
                         </label>
                         <label class="block space-y-1">
                             <span class="text-[10px] font-bold text-slate-400 uppercase">Trần combo 30 ngày (đ, 0=tắt)</span>
                             <input id="jtExtCfgComboCap" type="number" min="0" step="1000" value="${Number(cfg.combo_cap_30d || 0)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-emerald-300 font-bold">
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <label class="block space-y-1">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Tab</span>
+                            <input id="jtExtCfgTabLabel" type="text" value="${escapeAdminHtml(cfg.tab_label || 'Gói Mở Rộng')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                        </label>
+                        <label class="block space-y-1 sm:col-span-2">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Gói</span>
+                            <input id="jtExtCfgTitle" type="text" value="${escapeAdminHtml(cfg.title || 'VIP Đa Ứng Dụng iOS & Locket Android')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                         </label>
                     </div>
                     <label class="block space-y-1">
@@ -6222,16 +6298,16 @@
                         <input id="jtExtCfgSubtitle" type="text" value="${escapeAdminHtml(cfg.subtitle || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                     </label>
                     <div>
-                        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Giá bán lẻ 30 ngày từng App (VNĐ)</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">${appInputs}</div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Thời hạn iOS (VIP_*) &amp; hệ số nhân so với giá 4in1 30 ngày</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durInputs}</div>
                     </div>
                     <div>
-                        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Thời hạn bật bán &amp; hệ số nhân so với giá 30 ngày</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durInputs}</div>
+                        <div class="text-[10px] font-bold text-emerald-300 uppercase mb-1.5">Bảng giá Locket Gold Android APK (VNĐ)</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${andInputs}</div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         <button type="button" id="btnSaveJtExtCfg" onclick="saveJayteamExtConfig()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
-                            💾 Lưu Cấu Hình Gói Mở Rộng
+                            💾 Lưu Cấu Hình API v2.0 (iOS &amp; Android)
                         </button>
                         <span id="jtExtCfgStatus" class="text-[11px] font-bold text-slate-300"></span>
                     </div>
@@ -6242,10 +6318,6 @@
         async function saveJayteamExtConfig() {
             const btn = document.getElementById('btnSaveJtExtCfg');
             const st = document.getElementById('jtExtCfgStatus');
-            const appPrices = {};
-            document.querySelectorAll('[data-jt-app-price]').forEach(el => {
-                appPrices[el.getAttribute('data-jt-app-price')] = Number(el.value || 0);
-            });
             const durations = {};
             document.querySelectorAll('[data-jt-dur-enabled]').forEach(el => {
                 const k = el.getAttribute('data-jt-dur-enabled');
@@ -6257,16 +6329,32 @@
                 durations[k] = durations[k] || {};
                 durations[k].multiplier = Number(el.value || 1);
             });
+            const androidPackages = {};
+            document.querySelectorAll('[data-jt-and-enabled]').forEach(el => {
+                const id = el.getAttribute('data-jt-and-enabled');
+                androidPackages[id] = androidPackages[id] || {};
+                androidPackages[id].enabled = !!el.checked;
+            });
+            document.querySelectorAll('[data-jt-and-price]').forEach(el => {
+                const id = el.getAttribute('data-jt-and-price');
+                androidPackages[id] = androidPackages[id] || {};
+                androidPackages[id].price = Number(el.value || 0);
+            });
             const payload = {
                 enabled: !!document.getElementById('jtExtCfgEnabled')?.checked,
+                android_enabled: !!document.getElementById('jtExtCfgAndroidEnabled')?.checked,
                 auto_activate_enabled: !!document.getElementById('jtExtCfgAutoActivate')?.checked,
+                merge_apps_default: !!document.getElementById('jtExtCfgMergeApps')?.checked,
+                allow_ai_default: !!document.getElementById('jtExtCfgAllowAi')?.checked,
                 tab_label: document.getElementById('jtExtCfgTabLabel')?.value || 'Gói Mở Rộng',
-                title: document.getElementById('jtExtCfgTitle')?.value || 'VIP Đa Ứng Dụng (10 App)',
+                title: document.getElementById('jtExtCfgTitle')?.value || 'VIP Đa Ứng Dụng iOS & Locket Android',
                 subtitle: document.getElementById('jtExtCfgSubtitle')?.value || '',
+                ios_base_4in1_price_30d: Number(document.getElementById('jtExtCfgIosBase30d')?.value || 29000),
+                ios_addon_price: Number(document.getElementById('jtExtCfgIosAddonPrice')?.value || 5000),
                 min_order_price: Number(document.getElementById('jtExtCfgMinPrice')?.value || 10000),
                 combo_cap_30d: Number(document.getElementById('jtExtCfgComboCap')?.value || 0),
-                app_prices: appPrices,
                 durations,
+                android_packages: androidPackages,
             };
             if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
             if (st) st.textContent = '';
@@ -6283,7 +6371,120 @@
             } catch (err) {
                 if (st) { st.className = 'text-[11px] font-bold text-rose-300'; st.textContent = '❌ ' + err.message; }
             } finally {
-                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Cấu Hình Gói Mở Rộng'; }
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Cấu Hình API v2.0 (iOS & Android)'; }
+            }
+        }
+
+        async function runJayteamTransferId() {
+            const oldU = (document.getElementById('jtTransferOldInput')?.value || '').trim();
+            const newU = (document.getElementById('jtTransferNewInput')?.value || '').trim();
+            const keepStudio = !!document.getElementById('jtTransferKeepStudio')?.checked;
+            const out = document.getElementById('jtTransferResult');
+            const btn = document.getElementById('btnJtTransfer');
+            if (!out) return;
+            if (!oldU || !newU) {
+                out.className = 'p-2.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs';
+                out.textContent = 'Vui lòng nhập đầy đủ username cũ và mới.';
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang đổi...'; }
+            try {
+                const res = await fetch('/api/admin/jayteam/transfer-id', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ old_username: oldU, new_username: newU, keep_studio: keepStudio }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                out.className = 'p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs';
+                out.textContent = `✅ Đã chuyển miễn phí từ @${oldU} → @${newU}!`;
+            } catch (err) {
+                out.className = 'p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs';
+                out.textContent = '❌ ' + err.message;
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Đổi ID (0đ)'; }
+            }
+        }
+
+        async function runJayteamOrderLookup() {
+            const key = (document.getElementById('jtOrderLookupKeyInput')?.value || '').trim();
+            const user = (document.getElementById('jtOrderLookupUserInput')?.value || '').trim();
+            const out = document.getElementById('jtOrderLookupResult');
+            const btn = document.getElementById('btnJtOrderLookup');
+            if (!out) return;
+            if (!key && !user) {
+                out.className = 'p-2.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs';
+                out.textContent = 'Nhập mã đơn hoặc username cần tra cứu.';
+                return;
+            }
+            const qs = new URLSearchParams();
+            if (key) qs.set('idempotency_key', key);
+            else qs.set('username', user);
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang tìm...'; }
+            try {
+                const res = await fetch('/api/admin/jayteam/order-lookup?' + qs.toString(), { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                out.className = 'p-2.5 rounded-xl bg-slate-900 border border-violet-500/40 text-slate-100 text-[11px] overflow-x-auto';
+                out.innerHTML = `<pre class="whitespace-pre-wrap">${escapeAdminHtml(JSON.stringify(data.data, null, 2))}</pre>`;
+            } catch (err) {
+                out.className = 'p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs';
+                out.textContent = '❌ ' + err.message;
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Tra Cứu Đơn & Link Cài'; }
+            }
+        }
+
+        async function loadJayteamUsersList() {
+            const box = document.getElementById('jtUsersListContainer');
+            const q = (document.getElementById('jtUsersSearchInput')?.value || '').trim();
+            if (!box) return;
+            box.textContent = '⏳ Đang tải danh sách khách...';
+            try {
+                const qs = new URLSearchParams({ search: q, page: '1', limit: '25' });
+                const res = await fetch('/api/admin/jayteam/users?' + qs.toString(), { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                const raw = data.data || {};
+                const list = Array.isArray(raw.users) ? raw.users : (Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.data) ? raw.data : []));
+                if (!list.length) {
+                    box.innerHTML = '<div class="text-slate-400">Chưa có khách nào khớp điều kiện tìm kiếm.</div>';
+                    return;
+                }
+                const rows = list.map(u => {
+                    const un = u.username || u.locket_username || '';
+                    const plat = (u.is_android || u.platform === 'android') ? 'Android APK' : 'iOS DNS';
+                    const exp = u.expires_at || u.expire_at || '-';
+                    const st = u.status || (u.is_active === false ? 'DISABLED' : 'ACTIVE');
+                    const isDis = String(st).toUpperCase().includes('DIS');
+                    return `<tr class="border-t border-slate-800">
+                        <td class="px-2.5 py-2 font-bold text-white">${escapeAdminHtml(un)}</td>
+                        <td class="px-2.5 py-2 text-slate-300">${escapeAdminHtml(plat)}</td>
+                        <td class="px-2.5 py-2 text-slate-400">${escapeAdminHtml(String(exp))}</td>
+                        <td class="px-2.5 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDis ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${escapeAdminHtml(String(st))}</span></td>
+                        <td class="px-2.5 py-2 text-right whitespace-nowrap">
+                            <button type="button" onclick="toggleJayteamUser('${escapeAdminHtml(un)}','${isDis ? 'enable' : 'disable'}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer">${isDis ? 'Mở' : 'Khóa'}</button>
+                        </td>
+                    </tr>`;
+                }).join('');
+                box.innerHTML = `<div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full text-xs"><thead class="bg-slate-900 text-slate-400 text-[10px] uppercase"><tr><th class="px-2.5 py-2 text-left">Username</th><th class="px-2.5 py-2 text-left">Nền tảng</th><th class="px-2.5 py-2 text-left">Hạn dùng</th><th class="px-2.5 py-2 text-left">Trạng thái</th><th class="px-2.5 py-2 text-right">Thao tác</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            } catch (err) {
+                box.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs">❌ ${escapeAdminHtml(err.message)}</div>`;
+            }
+        }
+
+        async function toggleJayteamUser(username, action) {
+            try {
+                const res = await fetch('/api/admin/jayteam/user-toggle', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ username, action }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                loadJayteamUsersList();
+            } catch (err) {
+                alert('❌ ' + err.message);
             }
         }
 
