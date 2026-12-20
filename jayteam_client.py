@@ -1,0 +1,266 @@
+"""
+jayteam_client.py – Client đọc cấu hình & thông số từ API phụ Jayteam CTV (https://locket.jayteam.click).
+Chỉ đọc (read-only), hỗ trợ che kín toàn bộ API key/token/secret trước khi trả về Admin UI.
+"""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import config
+
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL_SEC = 30.0
+_cached_overview: dict | None = None
+_cached_at: float = 0.0
+
+_SENSITIVE_KEY_PARTS = (
+    "secret",
+    "password",
+    "checksum",
+    "token",
+    "api_key",
+    "apikey",
+    "login_key",
+    "ctv_key",
+    "private_key",
+)
+
+_OVERVIEW_ENDPOINTS = (
+    ("credits", "/api/v1/credits"),
+    ("wallet", "/api/ctv/wallet-summary"),
+    ("app_pricing", "/api/ctv/app-pricing"),
+    ("daily_report", "/api/ctv/daily-report"),
+    ("monthly_billing", "/api/ctv/monthly-billing"),
+    ("studio_catalog", "/api/ctv/studio/catalog"),
+)
+
+
+def _get_base_url() -> str:
+    return (getattr(config, "JAYTEAM_API_BASE_URL", "https://locket.jayteam.click") or "https://locket.jayteam.click").strip().rstrip("/")
+
+
+def _get_api_key() -> str:
+    return (getattr(config, "JAYTEAM_API_KEY", "") or "").strip()
+
+
+def mask_key(raw: str) -> str:
+    val = str(raw or "").strip()
+    if not val:
+        return ""
+    if len(val) <= 8:
+        return "****"
+    return f"{val[:4]}****{val[-4:]}"
+
+
+def sanitize_sensitive(obj, secret_key: str = ""):
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            kl = str(k).lower()
+            if any(part in kl for part in _SENSITIVE_KEY_PARTS) and isinstance(v, str) and v.strip():
+                out[k] = mask_key(v)
+            else:
+                out[k] = sanitize_sensitive(v, secret_key)
+        return out
+    if isinstance(obj, list):
+        return [sanitize_sensitive(item, secret_key) for item in obj]
+    if isinstance(obj, str) and secret_key and secret_key in obj:
+        return obj.replace(secret_key, mask_key(secret_key))
+    return obj
+
+
+def is_configured() -> bool:
+    return bool(_get_api_key())
+
+
+def fetch_json(path: str, timeout: int = 12) -> tuple[bool, int, dict | list | None, str]:
+    key = _get_api_key()
+    if not key:
+        return False, 0, None, "Chưa cấu hình JAYTEAM_API_KEY"
+    base = _get_base_url()
+    rel = path if path.startswith("/") else f"/{path}"
+    req = urllib.request.Request(
+        f"{base}{rel}",
+        headers={
+            "X-API-Key": key,
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
+            "User-Agent": "AloPremiumShop-Admin/1.0",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            data = json.loads(raw) if raw else {}
+            return True, int(resp.status), sanitize_sensitive(data, key), ""
+    except urllib.error.HTTPError as e:
+        err_msg = f"HTTP {e.code}"
+        try:
+            body = e.read().decode("utf-8", errors="ignore")
+            parsed = json.loads(body) if body else {}
+            if isinstance(parsed, dict) and (parsed.get("message") or parsed.get("error")):
+                err_msg = f"HTTP {e.code}: {str(parsed.get('message') or parsed.get('error'))[:160]}"
+        except Exception:
+            pass
+        return False, int(e.code), None, err_msg
+    except Exception as e:
+        return False, 0, None, f"Lỗi kết nối ({type(e).__name__})"
+
+
+def _build_studio_summary(raw_catalog) -> dict:
+    if not isinstance(raw_catalog, dict):
+        return {"frames_count": 0, "frames_preview": [], "categories": {}}
+    frames = raw_catalog.get("frames") if isinstance(raw_catalog.get("frames"), list) else []
+    cat_counts: dict[str, int] = {}
+    for fr in frames:
+        if isinstance(fr, dict):
+            cat = str(fr.get("category") or "other").strip().lower()
+            cat_counts[cat] = cat_counts.get(cat, 0) + 1
+    preview = [
+        {
+            "id": fr.get("id"),
+            "uid": fr.get("uid"),
+            "name": fr.get("name"),
+            "tag": fr.get("tag"),
+            "category": fr.get("category"),
+            "url": fr.get("url"),
+        }
+        for fr in frames[:12]
+        if isinstance(fr, dict)
+    ]
+    extra_counts = {}
+    for k, v in raw_catalog.items():
+        if k in ("ok", "success", "frames"):
+            continue
+        if isinstance(v, list):
+            extra_counts[k] = len(v)
+        elif isinstance(v, dict):
+            extra_counts[k] = len(v)
+    return {
+        "frames_count": len(frames),
+        "categories": cat_counts,
+        "frames_preview": preview,
+        "extra_counts": extra_counts,
+    }
+
+
+def get_full_overview(force_refresh: bool = False) -> dict:
+    global _cached_overview, _cached_at
+    key = _get_api_key()
+    base = _get_base_url()
+    if not key:
+        return {
+            "ok": True,
+            "configured": False,
+            "base_url": base,
+            "masked_key": "",
+            "message": "Chưa cấu hình biến môi trường JAYTEAM_API_KEY (trong .env local hoặc Render Environment).",
+            "endpoints": {},
+            "errors": {},
+        }
+
+    now = time.time()
+    if not force_refresh:
+        with _CACHE_LOCK:
+            if _cached_overview is not None and (now - _cached_at) < _CACHE_TTL_SEC:
+                return _cached_overview
+
+    results: dict = {}
+    errors: dict[str, str] = {}
+    statuses: dict[str, int] = {}
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {pool.submit(fetch_json, path): (name, path) for name, path in _OVERVIEW_ENDPOINTS}
+        for fut in as_completed(futs):
+            name, path = futs[fut]
+            try:
+                ok, code, data, err = fut.result()
+            except Exception as e:
+                ok, code, data, err = False, 0, None, f"Lỗi ({type(e).__name__})"
+            statuses[name] = code
+            if ok and data is not None:
+                results[name] = data
+            else:
+                errors[name] = err or f"Không đọc được {path}"
+
+    credits_obj = results.get("credits") or {}
+    credits_data = credits_obj.get("data") if isinstance(credits_obj.get("data"), dict) else credits_obj
+    wallet = results.get("wallet") or {}
+    pricing_wrap = results.get("app_pricing") or {}
+    pricing = pricing_wrap.get("pricing") if isinstance(pricing_wrap.get("pricing"), dict) else {}
+    daily = results.get("daily_report") or {}
+    daily_billing = daily.get("billing") if isinstance(daily.get("billing"), dict) else {}
+    monthly = results.get("monthly_billing") or {}
+    monthly_partner = monthly.get("partner") if isinstance(monthly.get("partner"), dict) else {}
+    studio_summary = _build_studio_summary(results.get("studio_catalog"))
+
+    # Loại bỏ mảng frames lớn trong bản raw JSON trả về trình duyệt cho nhẹ băng thông
+    raw_trimmed = dict(results)
+    if isinstance(raw_trimmed.get("studio_catalog"), dict):
+        sc_copy = dict(raw_trimmed["studio_catalog"])
+        if isinstance(sc_copy.get("frames"), list):
+            sc_copy["frames"] = f"[{len(sc_copy['frames'])} frames - xem tóm tắt ở thẻ Studio]"
+        raw_trimmed["studio_catalog"] = sc_copy
+
+    payload = {
+        "ok": True,
+        "configured": True,
+        "connected": bool(results),
+        "base_url": base,
+        "masked_key": mask_key(key),
+        "fetched_at": int(now),
+        "endpoint_statuses": statuses,
+        "errors": errors,
+        "summary": {
+            "partner_id": wallet.get("partner_id") or daily_billing.get("partner_id") or monthly_partner.get("partner_id"),
+            "username": wallet.get("username") or daily_billing.get("username") or monthly_partner.get("username") or "",
+            "brand_name": wallet.get("brand_name") or credits_data.get("partner_name") or daily_billing.get("brand_name") or "",
+            "tier_level": daily_billing.get("tier_level") or monthly_partner.get("tier_level") or "",
+            "wallet_mode": wallet.get("wallet_mode") or daily_billing.get("wallet_mode") or "",
+            "skip_credit_deduction": bool(wallet.get("skip_credit_deduction")),
+            "balance_vnd": wallet.get("balance_vnd", 0),
+            "credits_remaining": credits_data.get("remaining_credits"),
+            "credits_used": credits_data.get("used_credits"),
+            "is_unlimited": bool(credits_data.get("is_unlimited")),
+            "can_activate": bool(credits_data.get("can_activate", True)),
+            "status": credits_data.get("status") or "",
+            "block_reason": credits_data.get("block_reason"),
+            "ctv_rank": wallet.get("ctv_rank") or daily_billing.get("ctv_rank") or "",
+            "rank_spec": wallet.get("rank_spec") or {},
+            "next_rank": wallet.get("next_rank") or {},
+            "today_date": wallet.get("today_date") or daily.get("report_date_display") or "",
+            "today_activations": wallet.get("today_activations", 0),
+            "today_due_vnd": wallet.get("today_due_vnd", 0),
+            "today_paid_vnd": wallet.get("today_paid_vnd", 0),
+            "today_remaining_vnd": wallet.get("today_remaining_vnd", 0),
+            "today_status": wallet.get("today_status") or "",
+            "unpaid_days_count": wallet.get("unpaid_days_count", 0),
+            "total_unpaid_days_vnd": wallet.get("total_unpaid_days_vnd", 0),
+            "is_debt_locked": bool(daily_billing.get("is_debt_locked", False)),
+            "daily_credit_limit_vnd": daily_billing.get("daily_credit_limit_vnd", 0),
+            "orders_count": daily_billing.get("orders_count", monthly_partner.get("total_count", 0)),
+            "active_now_count": monthly_partner.get("active_now_count", 0),
+            "month_count": monthly_partner.get("month_count", 0),
+            "month_due_vnd": monthly_partner.get("amount_due_vnd", 0),
+            "month_remaining_vnd": monthly_partner.get("remaining_vnd", 0),
+            "month_payment_label": monthly_partner.get("payment_label") or "",
+            "domain_status": daily_billing.get("domain_status") or monthly_partner.get("domain_status") or "NONE",
+            "pricing_rules": daily.get("pricing_rules") or monthly.get("pricing_rules") or {},
+            "app_pricing": pricing,
+            "studio": studio_summary,
+        },
+        "raw": raw_trimmed,
+    }
+
+    if results:
+        with _CACHE_LOCK:
+            _cached_overview = payload
+            _cached_at = now
+    return payload

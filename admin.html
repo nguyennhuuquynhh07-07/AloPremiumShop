@@ -1812,6 +1812,38 @@
                 </div>
             </div>
 
+            <!-- KHUNG CẤU HÌNH API PHỤ: JAYTEAM CTV (LOCKET.JAYTEAM.CLICK) -->
+            <div id="jayteamConfigPanel" class="bg-slate-900/90 border border-indigo-500/35 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2 flex-wrap">
+                            <span>🧩 API Phụ — Jayteam CTV (locket.jayteam.click)</span>
+                            <span id="jayteamStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Đang chờ tải...</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                            <span>Chỉ đọc cấu hình độc lập với web chính (<code>locket.2707226.xyz</code>)</span>
+                            <span id="jayteamKeyBadge" class="hidden font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300"></span>
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                        <a href="https://locket.jayteam.click/ctv" target="_blank" rel="noopener noreferrer"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition-all">
+                            ↗ Mở Portal CTV
+                        </a>
+                        <button type="button" onclick="loadJayteamOverview(true)" id="btnRefreshJayteam"
+                            class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs shadow-md cursor-pointer transition-all">
+                            🔄 Đọc Lại Cấu Hình
+                        </button>
+                    </div>
+                </div>
+
+                <div id="jayteamOverviewBody" class="space-y-4">
+                    <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/60 border border-slate-800 rounded-2xl">
+                        Đang tải toàn bộ cấu hình từ Jayteam CTV...
+                    </div>
+                </div>
+            </div>
+
             <!-- ĐỒNG BỘ TOÀN DIỆN & PHÁT HIỆN TÍNH NĂNG MỚI TỪ LOCKET.2707226.XYZ -->
             <div class="bg-slate-900/90 border border-emerald-500/30 rounded-3xl p-6 shadow-xl space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3709,7 +3741,7 @@
             if (tab === 'prices') loadAdminPrices();
             if (tab === 'website') loadWebsiteConfig();
             if (tab === 'bot') loadBotManagement();
-            if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); loadCtvStudioOverview(); }
+            if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); loadCtvStudioOverview(); loadJayteamOverview(); }
             if (tab === 'database') loadDatabaseOverview();
             if (tab === 'logs') loadAdminLogs();
             if (tab === 'system') {
@@ -5722,6 +5754,229 @@
         // 5. CTV API & COIN
         // ==========================================
         let currentApiSvcFilter = 'all';
+
+        function fmtJayteamVnd(val) {
+            const n = Number(val || 0);
+            return (isNaN(n) ? 0 : n).toLocaleString('vi-VN') + 'đ';
+        }
+
+        async function loadJayteamOverview(forceRefresh = false) {
+            const body = document.getElementById('jayteamOverviewBody');
+            const statusBadge = document.getElementById('jayteamStatusBadge');
+            const keyBadge = document.getElementById('jayteamKeyBadge');
+            const btn = document.getElementById('btnRefreshJayteam');
+            if (!body) return;
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Đang đọc...';
+            }
+            if (statusBadge) {
+                statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+                statusBadge.textContent = 'Đang đồng bộ...';
+            }
+
+            try {
+                const url = '/api/admin/jayteam/overview' + (forceRefresh ? '?refresh=1' : '');
+                const res = await fetch(url, { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || 'Không đọc được cấu hình Jayteam');
+                }
+                renderJayteamOverview(data);
+            } catch (err) {
+                if (statusBadge) {
+                    statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    statusBadge.textContent = '⚠️ Lỗi kết nối';
+                }
+                if (keyBadge) keyBadge.classList.add('hidden');
+                body.innerHTML = `<div class="p-4 rounded-2xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs font-bold">❌ ${escapeAdminHtml(err.message)}</div>`;
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '🔄 Đọc Lại Cấu Hình';
+                }
+            }
+        }
+
+        function renderJayteamOverview(data) {
+            const body = document.getElementById('jayteamOverviewBody');
+            const statusBadge = document.getElementById('jayteamStatusBadge');
+            const keyBadge = document.getElementById('jayteamKeyBadge');
+            if (!body) return;
+
+            if (!data.configured) {
+                if (statusBadge) {
+                    statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    statusBadge.textContent = 'Chưa cấu hình Key';
+                }
+                if (keyBadge) keyBadge.classList.add('hidden');
+                body.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/35 text-amber-200 text-xs leading-relaxed">
+                        ⚠️ ${escapeAdminHtml(data.message || 'Chưa cấu hình JAYTEAM_API_KEY.')}<br>
+                        <span class="text-slate-300 mt-1 inline-block">Hãy thêm biến môi trường <code>JAYTEAM_API_KEY</code> vào <b>.env</b> (local) hoặc <b>Render Environment Variables</b> để tự động đọc cấu hình.</span>
+                    </div>
+                `;
+                return;
+            }
+
+            if (keyBadge && data.masked_key) {
+                keyBadge.textContent = 'Key: ' + data.masked_key;
+                keyBadge.classList.remove('hidden');
+            }
+            const errKeys = Object.keys(data.errors || {});
+            if (statusBadge) {
+                if (data.connected && errKeys.length === 0) {
+                    statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    statusBadge.textContent = '🟢 Đã kết nối đủ 6 API';
+                } else if (data.connected) {
+                    statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    statusBadge.textContent = `🟡 Kết nối một phần (${errKeys.length} lỗi)`;
+                } else {
+                    statusBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    statusBadge.textContent = '🔴 Mất kết nối';
+                }
+            }
+
+            const s = data.summary || {};
+            const rankSpec = s.rank_spec || {};
+            const nextRank = s.next_rank || {};
+            const rules = s.pricing_rules || {};
+            const appPricing = s.app_pricing || {};
+            const appsMap = appPricing.apps || {};
+            const multMap = appPricing.duration_multipliers || {};
+            const studio = s.studio || {};
+            const fetchedStr = data.fetched_at ? new Date(data.fetched_at * 1000).toLocaleString('vi-VN') : '';
+
+            const errBannerHtml = errKeys.length
+                ? `<div class="p-3 rounded-2xl bg-amber-950/40 border border-amber-500/35 text-amber-200 text-xs">
+                    <b>Một số API trả lỗi:</b> ${errKeys.map(k => `<code>${escapeAdminHtml(k)}</code> (${escapeAdminHtml(data.errors[k])})`).join(' · ')}
+                   </div>`
+                : '';
+
+            const appRows = Object.entries(appsMap).map(([appId, info]) => `
+                <tr class="border-t border-slate-800/80 hover:bg-slate-800/40">
+                    <td class="px-3 py-2 font-mono font-bold text-white uppercase">${escapeAdminHtml(appId)}</td>
+                    <td class="px-3 py-2 text-right font-mono font-bold text-emerald-300">${escapeAdminHtml(fmtJayteamVnd(info?.wholesale_vnd))}</td>
+                    <td class="px-3 py-2 text-right font-mono text-slate-300">${escapeAdminHtml(fmtJayteamVnd(info?.retail_vnd))}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-500">Không có bảng giá app</td></tr>';
+
+            const multHtml = Object.entries(multMap).map(([days, m]) => `
+                <span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">
+                    <b>${escapeAdminHtml(days === 'lifetime' ? 'Vĩnh viễn' : days + 'd')}</b>: ×${escapeAdminHtml(String(m))}
+                </span>
+            `).join('');
+
+            const ruleItems = [
+                ['Gói cơ bản 4in1', fmtJayteamVnd(rules.base_4in1_price_vnd)],
+                ['Giá add-on / app', fmtJayteamVnd(rules.addon_price_vnd)],
+                ['Trần Full App', fmtJayteamVnd(rules.full_cap_price_vnd)],
+                ['Giá sàn tối thiểu', fmtJayteamVnd(rules.min_floor_price_vnd)],
+                ['Android tháng', fmtJayteamVnd(rules.android_monthly_price_vnd)],
+                ['Hạn mức công nợ/ngày', fmtJayteamVnd(s.daily_credit_limit_vnd || rankSpec.daily_credit_limit_vnd)],
+                ['Ngày cắt đối soát', rules.billing_cutoff_date || '—'],
+                ['Tên miền phụ (WL)', s.domain_status || 'NONE'],
+            ];
+
+            const catChips = Object.entries(studio.categories || {}).map(([cat, cnt]) => `
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold">
+                    ${escapeAdminHtml(cat)}: ${Number(cnt || 0)}
+                </span>
+            `).join('');
+
+            const rawJsonSafe = escapeAdminHtml(JSON.stringify(data.raw || {}, null, 2));
+
+            body.innerHTML = `
+                ${errBannerHtml}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tài Khoản &amp; Hạng CTV</div>
+                        <div class="text-base font-black text-white mt-1 truncate">${escapeAdminHtml(s.brand_name || s.username || '—')}</div>
+                        <div class="text-[11px] font-mono text-indigo-300 mt-0.5">${escapeAdminHtml(s.username || '')} ${s.tier_level ? '· ' + escapeAdminHtml(s.tier_level) : ''}</div>
+                        <div class="text-[11px] text-amber-300 font-bold mt-1.5">Hạng ${escapeAdminHtml(s.ctv_rank || '—')}: ${escapeAdminHtml(rankSpec.rank_name || '')}</div>
+                        ${nextRank.rank_code ? `<div class="text-[10px] text-slate-400 mt-0.5">Lên hạng ${escapeAdminHtml(nextRank.rank_code)}: còn ${Number(nextRank.remaining_orders || 0)} đơn</div>` : ''}
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Chế Độ Ví &amp; Hạn Mức</div>
+                        <div class="text-base font-black text-emerald-400 mt-1">${s.is_unlimited ? 'Không giới hạn (∞)' : escapeAdminHtml(String(s.credits_remaining ?? '—')) + ' lượt'}</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Ví: <code class="text-indigo-300">${escapeAdminHtml(s.wallet_mode || '—')}</code></div>
+                        <div class="text-[11px] text-slate-400 mt-1">Đã dùng: <b class="text-white">${Number(s.credits_used || 0)}</b> · Đang chạy: <b class="text-white">${Number(s.active_now_count || 0)}</b></div>
+                        <div class="text-[10px] ${s.can_activate ? 'text-emerald-400' : 'text-rose-400'} font-bold mt-0.5">${s.can_activate ? '✓ Cho phép kích hoạt' : '⛔ Đang khóa kích hoạt'}</div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Công Nợ Hôm Nay</div>
+                        <div class="text-base font-black text-white mt-1">${escapeAdminHtml(fmtJayteamVnd(s.today_due_vnd))}</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Đã trả: <b class="text-emerald-300">${escapeAdminHtml(fmtJayteamVnd(s.today_paid_vnd))}</b> · Kích hoạt: <b class="text-white">${Number(s.today_activations || 0)}</b></div>
+                        <div class="text-[11px] mt-1 font-bold ${s.is_debt_locked ? 'text-rose-400' : 'text-emerald-400'}">
+                            ${s.is_debt_locked ? '🔒 Đang khóa nợ' : '🟢 Không khóa nợ'} · ${escapeAdminHtml(s.today_status || '—')}
+                        </div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">Ngày chưa TT: ${Number(s.unpaid_days_count || 0)} (${escapeAdminHtml(fmtJayteamVnd(s.total_unpaid_days_vnd))})</div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Hóa Đơn Tháng &amp; Catalog</div>
+                        <div class="text-base font-black text-white mt-1">${escapeAdminHtml(fmtJayteamVnd(s.month_due_vnd))}</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Còn lại: <b class="text-amber-300">${escapeAdminHtml(fmtJayteamVnd(s.month_remaining_vnd))}</b> · ${escapeAdminHtml(s.month_payment_label || '—')}</div>
+                        <div class="text-[11px] text-slate-400 mt-1">Tổng đơn tháng: <b class="text-white">${Number(s.month_count || 0)}</b> · Khung Studio: <b class="text-indigo-300">${Number(studio.frames_count || 0)}</b></div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">Đồng bộ: ${escapeAdminHtml(fetchedStr)}</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">💰 Bảng Giá 10 App (app-pricing)</h4>
+                            <span class="text-[10px] text-slate-400">Trần combo: Sỉ <b class="text-emerald-300">${escapeAdminHtml(fmtJayteamVnd(appPricing.combo_cap_wholesale_vnd))}</b> · Lẻ <b class="text-slate-200">${escapeAdminHtml(fmtJayteamVnd(appPricing.combo_cap_retail_vnd))}</b></span>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-slate-800">
+                            <table class="w-full text-xs">
+                                <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left">App</th>
+                                        <th class="px-3 py-2 text-right">Giá Sỉ</th>
+                                        <th class="px-3 py-2 text-right">Giá Lẻ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${appRows}</tbody>
+                            </table>
+                        </div>
+                        ${multHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase text-slate-400">Hệ số nhân thời hạn:</div><div class="flex flex-wrap gap-1.5">${multHtml}</div></div>` : ''}
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">⚙️ Quy Tắc Tính Giá (pricing_rules)</h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${ruleItems.map(([k, v]) => `
+                                    <div class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
+                                        <div class="text-[10px] text-slate-400">${escapeAdminHtml(k)}</div>
+                                        <div class="text-xs font-mono font-bold text-white mt-0.5">${escapeAdminHtml(String(v))}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">🎨 Studio Catalog (Jayteam)</h4>
+                                <span class="text-xs font-black text-white">${Number(studio.frames_count || 0)} khung</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">${catChips || '<span class="text-xs text-slate-500">Không có dữ liệu phân loại</span>'}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <details class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
+                    <summary class="text-xs font-bold text-slate-300 cursor-pointer select-none hover:text-white">
+                        🔍 Xem toàn bộ JSON cấu hình (đã che toàn bộ API key / secret / token)
+                    </summary>
+                    <pre class="mt-3 p-3 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-80 custom-scrollbar">${rawJsonSafe}</pre>
+                </details>
+            `;
+        }
 
         async function syncApiData(serviceFilter) {
             if (serviceFilter) {

@@ -3223,6 +3223,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(e_ch)})
             return
 
+        # API Admin: Đọc toàn bộ cấu hình từ API phụ Jayteam CTV (locket.jayteam.click)
+        if path == "/api/admin/jayteam/overview":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            force_ref = str(params.get("refresh", [""])[0] or "").strip().lower() in ("1", "true", "yes")
+            self._send_json(200, jayteam_client.get_full_overview(force_refresh=force_ref))
+            return
+
         # API Admin: Tổng quan Tính Năng CTV (Frames, Brand Captions, Filters LUT)
         if path == "/api/admin/ctv/overview":
             if not self._require_permission("api_ops", params=params):
