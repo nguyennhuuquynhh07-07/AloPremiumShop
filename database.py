@@ -1895,7 +1895,7 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
         }
 
     base_4 = list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud")))
-    addon_5 = list(getattr(config, "JAYTEAM_ADDON_5_APPS", ("duolingo", "wink", "camscanner", "elsa", "alightmotion")))
+    addon_5 = list(getattr(config, "JAYTEAM_ADDON_5_APPS", ("duolingo", "wink", "camscanner", "elsa", "alightmotion", "meitu")))
     valid_map = getattr(config, "JAYTEAM_EXT_APP_MAP", {}) or {}
     if isinstance(selected_apps, str):
         raw_list = [x.strip().lower() for x in selected_apps.split(",") if x.strip()]

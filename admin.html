@@ -6299,12 +6299,12 @@
                     </label>
                     <div>
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                            <span class="text-[10px] font-bold text-amber-300 uppercase">Giá cộng thêm RIÊNG TỪNG APP (5 App mở rộng - VNĐ)</span>
+                            <span class="text-[10px] font-bold text-amber-300 uppercase">Giá cộng thêm RIÊNG TỪNG APP (6 App mở rộng - VNĐ)</span>
                             <button type="button" onclick="applyFlatJtAddonPrice()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-200 cursor-pointer">
-                                Áp giá chung cho cả 5 app
+                                Áp giá chung cho cả 6 app
                             </button>
                         </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                             ${(Array.isArray(cfg.apps) ? cfg.apps.filter(a => a.group !== 'base') : []).map(a => `
                                 <label class="block bg-slate-900/90 border border-amber-900/60 rounded-xl p-2 space-y-1">
                                     <span class="text-[11px] font-bold text-slate-100 block truncate">${escapeAdminHtml(a.emoji || '📱')} ${escapeAdminHtml(a.label || a.id)}</span>
