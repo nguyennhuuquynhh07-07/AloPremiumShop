@@ -6298,6 +6298,22 @@
                         <input id="jtExtCfgSubtitle" type="text" value="${escapeAdminHtml(cfg.subtitle || '')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                     </label>
                     <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[10px] font-bold text-amber-300 uppercase">Giá cộng thêm RIÊNG TỪNG APP (5 App mở rộng - VNĐ)</span>
+                            <button type="button" onclick="applyFlatJtAddonPrice()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-200 cursor-pointer">
+                                Áp giá chung cho cả 5 app
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                            ${(Array.isArray(cfg.apps) ? cfg.apps.filter(a => a.group !== 'base') : []).map(a => `
+                                <label class="block bg-slate-900/90 border border-amber-900/60 rounded-xl p-2 space-y-1">
+                                    <span class="text-[11px] font-bold text-slate-100 block truncate">${escapeAdminHtml(a.emoji || '📱')} ${escapeAdminHtml(a.label || a.id)}</span>
+                                    <input type="number" min="0" step="1000" data-jt-app-price="${escapeAdminHtml(a.id)}" value="${Number(a.addon_price ?? cfg.ios_addon_price ?? 5000)}"
+                                           class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-none">
+                                </label>`).join('')}
+                        </div>
+                    </div>
+                    <div>
                         <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Thời hạn iOS (VIP_*) &amp; hệ số nhân so với giá 4in1 30 ngày</div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durInputs}</div>
                     </div>
@@ -6313,6 +6329,13 @@
                     </div>
                 </div>
             `;
+        }
+
+        function applyFlatJtAddonPrice() {
+            const val = Number(document.getElementById('jtExtCfgIosAddonPrice')?.value || 5000);
+            document.querySelectorAll('[data-jt-app-price]').forEach(el => {
+                el.value = String(Math.max(0, val));
+            });
         }
 
         async function saveJayteamExtConfig() {
@@ -6354,6 +6377,13 @@
                 min_order_price: Number(document.getElementById('jtExtCfgMinPrice')?.value || 10000),
                 combo_cap_30d: Number(document.getElementById('jtExtCfgComboCap')?.value || 0),
                 durations,
+                app_prices: (() => {
+                    const m = {};
+                    document.querySelectorAll('[data-jt-app-price]').forEach(el => {
+                        m[el.getAttribute('data-jt-app-price')] = Math.max(0, Number(el.value || 0));
+                    });
+                    return m;
+                })(),
                 android_packages: androidPackages,
             };
             if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }

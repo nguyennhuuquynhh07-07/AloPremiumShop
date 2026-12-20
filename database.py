@@ -1767,8 +1767,8 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
                 "label": it["label"],
                 "emoji": it["emoji"],
                 "group": it.get("group", "addon"),
-                "addon_price": 0 if it.get("group") == "base" else ios_addon_price,
-                "price_30d": 0 if it.get("group") == "base" else ios_addon_price,
+                "addon_price": 0 if it.get("group") == "base" else app_prices[it["id"]],
+                "price_30d": 0 if it.get("group") == "base" else app_prices[it["id"]],
             }
             for it in apps_meta
         ],
@@ -1915,8 +1915,12 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
     mult = float(dur_obj.get("multiplier", 1.0) or 1.0)
     base_30d = max(0, int(c.get("ios_base_4in1_price_30d", 29000)))
     addon_unit = max(0, int(c.get("ios_addon_price", 5000)))
+    app_prices_map = c.get("app_prices") if isinstance(c.get("app_prices"), dict) else {}
     base_scaled = int(round((base_30d * mult) / 1000.0) * 1000)
-    addon_total = len(selected_addons) * addon_unit
+    addon_total = sum(
+        max(0, int(app_prices_map.get(aid, addon_unit)))
+        for aid in selected_addons
+    )
     raw_total = base_scaled + addon_total
     combo_cap = max(0, int(c.get("combo_cap_30d") or 0))
     cap_applied = False
