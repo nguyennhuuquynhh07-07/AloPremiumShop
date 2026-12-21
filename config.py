@@ -177,64 +177,12 @@ JAYTEAM_EXT_DEFAULT_CONFIG = {
     "merge_apps_default": True,
     "tab_label": "Gói Mở Rộng",
     "title": "VIP Đa Ứng Dụng iOS & Locket Android",
-    "subtitle": "iOS 4in1 nền + 5 App chọn thêm (DNS) · Locket Gold Android (APK) · Quét QR tự duyệt",
+    "subtitle": "iOS 4in1 nền + 6 App chọn thêm (DNS) · Locket Gold Android (APK) · Quét QR tự duyệt",
     "badge": "API v2.0 · iOS & Android",
     "min_order_price": 10000,
     "combo_cap_30d": 0,
-    "ios_base_4in1_price_30d": 29000,
-    "ios_addon_price": 5000,
-    "app_prices": {item["id"]: int(item["default_price"]) for item in JAYTEAM_EXT_APPS},
-    "durations": {
-        "7d": {"label": "7 Ngày", "days": 7, "enabled": True, "multiplier": 0.4, "package_code": "VIP_7DAYS"},
-        "30d": {"label": "1 Tháng", "days": 30, "enabled": True, "multiplier": 1.0, "package_code": "VIP_1MONTH"},
-        "90d": {"label": "3 Tháng", "days": 90, "enabled": True, "multiplier": 2.5, "package_code": "VIP_3MONTHS"},
-        "180d": {"label": "6 Tháng", "days": 180, "enabled": True, "multiplier": 4.5, "package_code": "VIP_6MONTHS"},
-        "365d": {"label": "1 Năm", "days": 365, "enabled": True, "multiplier": 8.0, "package_code": "VIP_1YEAR"},
-        "lifetime": {"label": "Vĩnh Viễn", "days": 0, "enabled": True, "multiplier": 15.0, "package_code": "VIP_LIFETIME"},
-    },
-    "android_packages": {
-        item["id"]: {"id": item["id"], "label": item["label"], "days": item["days"], "enabled": True, "price": item["default_price"]}
-        for item in JAYTEAM_ANDROID_PACKAGES
-    },
-}
-JAYTEAM_EXT_APPS = (
-    {"id": "locket", "label": "Locket Gold VIP", "emoji": "💛", "group": "base", "default_price": 0},
-    {"id": "youtube", "label": "YouTube VIP (NoAds & PiP)", "emoji": "▶️", "group": "base", "default_price": 0},
-    {"id": "spotify", "label": "Spotify Premium VIP", "emoji": "🎵", "group": "base", "default_price": 0},
-    {"id": "soundcloud", "label": "SoundCloud Go+", "emoji": "🎧", "group": "base", "default_price": 0},
-    {"id": "duolingo", "label": "Duolingo Super / Max", "emoji": "🦉", "group": "addon", "default_price": 5000},
-    {"id": "wink", "label": "Wink Video VIP", "emoji": "✨", "group": "addon", "default_price": 5000},
-    {"id": "camscanner", "label": "CamScanner Pro (SVIP)", "emoji": "📄", "group": "addon", "default_price": 5000},
-    {"id": "elsa", "label": "ELSA Speak Pro", "emoji": "🗣️", "group": "addon", "default_price": 5000},
-    {"id": "alightmotion", "label": "Alight Motion Pro", "emoji": "🎬", "group": "addon", "default_price": 5000},
-)
-JAYTEAM_EXT_APP_MAP = {item["id"]: item for item in JAYTEAM_EXT_APPS}
-JAYTEAM_IOS_PACKAGE_MAP = {
-    "7d": "VIP_7DAYS",
-    "30d": "VIP_1MONTH",
-    "90d": "VIP_3MONTHS",
-    "180d": "VIP_6MONTHS",
-    "365d": "VIP_1YEAR",
-    "lifetime": "VIP_LIFETIME",
-}
-JAYTEAM_ANDROID_PACKAGES = (
-    {"id": "ANDROID_1M", "label": "Locket Android 1 Tháng", "days": 30, "default_price": 49000},
-    {"id": "ANDROID_1YEAR", "label": "Locket Android 1 Năm", "days": 365, "default_price": 99000},
-    {"id": "ANDROID_LIFETIME", "label": "Locket Android Vĩnh Viễn", "days": 0, "default_price": 199000},
-)
-JAYTEAM_ANDROID_PACKAGE_MAP = {item["id"]: item for item in JAYTEAM_ANDROID_PACKAGES}
-JAYTEAM_EXT_DEFAULT_CONFIG = {
-    "enabled": True,
-    "auto_activate_enabled": True,
-    "android_enabled": True,
-    "allow_ai_default": True,
-    "merge_apps_default": True,
-    "tab_label": "Gói Mở Rộng",
-    "title": "VIP Đa Ứng Dụng iOS & Locket Android",
-    "subtitle": "iOS 4in1 nền + 5 App chọn thêm (DNS) · Locket Gold Android (APK) · Quét QR tự duyệt",
-    "badge": "API v2.0 · iOS & Android",
-    "min_order_price": 10000,
-    "combo_cap_30d": 0,
+    "legacy_migration_enabled": True,
+    "legacy_migration_fee": 10000,
     "ios_base_4in1_price_30d": 29000,
     "ios_addon_price": 5000,
     "app_prices": {item["id"]: int(item["default_price"]) for item in JAYTEAM_EXT_APPS},

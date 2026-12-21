@@ -6264,6 +6264,10 @@
                             <input type="checkbox" id="jtExtCfgAllowAi" ${cfg.allow_ai_default !== false ? 'checked' : ''} class="accent-violet-500 w-4 h-4">
                             <span>Bật AI Filter (allow_ai)</span>
                         </label>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-200 cursor-pointer">
+                            <input type="checkbox" id="jtExtCfgLegacyEnabled" ${cfg.legacy_migration_enabled !== false ? 'checked' : ''} class="accent-rose-500 w-4 h-4">
+                            <span>Khách cũ còn hạn 2707226: Gói gốc 0đ + phí chuyển</span>
+                        </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                         <label class="block space-y-1">
@@ -6288,9 +6292,13 @@
                             <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Tab</span>
                             <input id="jtExtCfgTabLabel" type="text" value="${escapeAdminHtml(cfg.tab_label || 'Gói Mở Rộng')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                         </label>
-                        <label class="block space-y-1 sm:col-span-2">
+                        <label class="block space-y-1">
                             <span class="text-[10px] font-bold text-slate-400 uppercase">Tên Gói</span>
                             <input id="jtExtCfgTitle" type="text" value="${escapeAdminHtml(cfg.title || 'VIP Đa Ứng Dụng iOS & Locket Android')}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                        </label>
+                        <label class="block space-y-1">
+                            <span class="text-[10px] font-bold text-rose-300 uppercase">Phí chuyển khách cũ (đ)</span>
+                            <input id="jtExtCfgLegacyFee" type="number" min="0" step="1000" value="${Number(cfg.legacy_migration_fee ?? 10000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-rose-700/70 text-xs text-rose-200 font-bold">
                         </label>
                     </div>
                     <label class="block space-y-1">
@@ -6369,6 +6377,8 @@
                 auto_activate_enabled: !!document.getElementById('jtExtCfgAutoActivate')?.checked,
                 merge_apps_default: !!document.getElementById('jtExtCfgMergeApps')?.checked,
                 allow_ai_default: !!document.getElementById('jtExtCfgAllowAi')?.checked,
+                legacy_migration_enabled: !!document.getElementById('jtExtCfgLegacyEnabled')?.checked,
+                legacy_migration_fee: Math.max(0, Number(document.getElementById('jtExtCfgLegacyFee')?.value ?? 10000)),
                 tab_label: document.getElementById('jtExtCfgTabLabel')?.value || 'Gói Mở Rộng',
                 title: document.getElementById('jtExtCfgTitle')?.value || 'VIP Đa Ứng Dụng iOS & Locket Android',
                 subtitle: document.getElementById('jtExtCfgSubtitle')?.value || '',

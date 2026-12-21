@@ -1648,9 +1648,17 @@
                 <div class="mt-6 pt-5 border-t border-[#F0E4C8] grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
                     <div class="lg:col-span-6">
                         <label for="jtExtUsernameInput" class="block text-xs sm:text-sm font-bold text-[#1E1B18] mb-1.5">Nhập Username Locket của bạn</label>
-                        <input id="jtExtUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
-                               placeholder="VD: nguyennhuquynh (không dán link)"
-                               class="w-full px-4 py-3 rounded-2xl border-2 border-[#E6D5B0] bg-[#FFFDF7] focus:border-[#FFB800] focus:outline-none text-base font-semibold text-[#1E1B18]">
+                        <div class="flex gap-2">
+                            <input id="jtExtUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                                   onblur="checkJtExtLegacyUser(false)"
+                                   placeholder="VD: nguyennhuquynh (không dán link)"
+                                   class="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-[#E6D5B0] bg-[#FFFDF7] focus:border-[#FFB800] focus:outline-none text-base font-semibold text-[#1E1B18]">
+                            <button type="button" id="jtExtCheckLegacyBtn" onclick="checkJtExtLegacyUser(true)"
+                                    class="shrink-0 px-3.5 py-3 rounded-2xl bg-[#FFF8E7] hover:bg-[#FFE29A] border-2 border-[#E6D5B0] text-xs font-display font-extrabold text-[#1E1B18] cursor-pointer whitespace-nowrap">
+                                🔍 Kiểm tra
+                            </button>
+                        </div>
+                        <div id="jtExtLegacyBadge" class="hidden mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold"></div>
                         <p id="jtExtDeliveryNote" class="text-[11px] text-[#6E6659] mt-1">Chuyển khoản đúng nội dung QR → tự duyệt &amp; nhận link cài DNS iOS ngay.</p>
                     </div>
                     <div class="lg:col-span-3 bg-[#FFF8E7] border border-[#F0E0B8] rounded-2xl px-4 py-3">
@@ -3669,6 +3677,8 @@
         let jtExtSelectedAddons = new Set();
         let jtExtSelectedDuration = '30d';
         let jtExtSelectedAndroidPkg = 'ANDROID_1YEAR';
+        let jtExtLegacyState = { username: '', is_legacy: false, fee: 10000, package: '' };
+        let jtExtLastCheckedUser = '';
 
         function formatJtVnd(v) {
             return (Math.max(0, Math.round(Number(v) || 0))).toLocaleString('vi-VN') + 'đ';
@@ -3839,6 +3849,60 @@
             updateJtExtPrice();
         }
 
+        async function checkJtExtLegacyUser(showPending = false) {
+            const input = document.getElementById('jtExtUsernameInput');
+            const badge = document.getElementById('jtExtLegacyBadge');
+            const btn = document.getElementById('jtExtCheckLegacyBtn');
+            const uname = (input ? input.value : '').trim().replace(/^@+/, '');
+            if (!uname || uname.length < 2) {
+                jtExtLegacyState = { username: '', is_legacy: false, fee: 0, package: '' };
+                jtExtLastCheckedUser = '';
+                if (badge) badge.classList.add('hidden');
+                updateJtExtPrice();
+                return;
+            }
+            if (!showPending && uname.toLowerCase() === jtExtLastCheckedUser) return;
+            jtExtLastCheckedUser = uname.toLowerCase();
+            if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+            if (showPending && badge) {
+                badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 border border-amber-200 text-amber-800';
+                badge.textContent = 'Đang kiểm tra khách cũ bên hệ thống cũ...';
+            }
+            try {
+                const dur = jtExtPlatform === 'android' ? jtExtSelectedAndroidPkg : jtExtSelectedDuration;
+                const appsParam = jtExtPlatform === 'android' ? 'locket' : Array.from(jtExtSelectedAddons).join(',');
+                const qs = new URLSearchParams({ platform: jtExtPlatform, duration: dur, apps: appsParam, username: uname });
+                const res = await fetch('/api/jayteam/ext-quote?' + qs.toString());
+                const data = await res.json();
+                if (res.ok && data.ok && data.is_legacy_customer) {
+                    const fee = Number(data.legacy_fee || 0);
+                    jtExtLegacyState = {
+                        username: uname.toLowerCase(),
+                        is_legacy: true,
+                        fee,
+                        package: (data.legacy_info && data.legacy_info.package) || '',
+                    };
+                    if (badge) {
+                        badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-800';
+                        badge.textContent = `✅ Khách cũ còn hạn! Gói gốc 0đ + phí chuyển đổi ${formatJtVnd(fee)}${jtExtLegacyState.package ? ' (' + jtExtLegacyState.package + ')' : ''}`;
+                    }
+                } else {
+                    jtExtLegacyState = { username: uname.toLowerCase(), is_legacy: false, fee: 0, package: '' };
+                    if (showPending && badge) {
+                        badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-50 border border-slate-200 text-slate-600';
+                        badge.textContent = 'ℹ️ Không tìm thấy gói cũ còn hạn — áp dụng giá niêm yết.';
+                    } else if (badge) {
+                        badge.classList.add('hidden');
+                    }
+                }
+            } catch (e) {
+                jtExtLegacyState = { username: '', is_legacy: false, fee: 0, package: '' };
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🔍 Kiểm tra'; }
+                updateJtExtPrice();
+            }
+        }
+
         function updateJtExtPrice() {
             const totalEl = document.getElementById('jtExtTotalPrice');
             const noteEl = document.getElementById('jtExtPriceNote');
@@ -3852,8 +3916,13 @@
                     if (btnEl) btnEl.disabled = true;
                     return;
                 }
-                totalEl.textContent = formatJtVnd(pk.price || 0);
-                noteEl.textContent = `Android APK · ${pk.label || jtExtSelectedAndroidPkg}`;
+                const curU_a = (document.getElementById('jtExtUsernameInput')?.value || '').trim().replace(/^@+/, '').toLowerCase();
+                const isLegA = Boolean(jtExtLegacyState.is_legacy && jtExtLegacyState.username === curU_a && jtExtConfig.legacy_migration_enabled !== false);
+                const finalA = isLegA ? Number(jtExtLegacyState.fee || jtExtConfig.legacy_migration_fee || 10000) : Number(pk.price || 0);
+                totalEl.textContent = formatJtVnd(finalA);
+                noteEl.textContent = isLegA
+                    ? `Android APK · Khách cũ (0đ + phí chuyển ${formatJtVnd(finalA)})`
+                    : `Android APK · ${pk.label || jtExtSelectedAndroidPkg}`;
                 if (btnEl) btnEl.disabled = false;
                 return;
             }
@@ -3872,10 +3941,15 @@
                 const capScaled = Math.round((cap30 * mult) / 1000) * 1000;
                 if (raw > capScaled) { raw = capScaled; capApplied = true; }
             }
+            const curU_i = (document.getElementById('jtExtUsernameInput')?.value || '').trim().replace(/^@+/, '').toLowerCase();
+            const isLegI = Boolean(jtExtLegacyState.is_legacy && jtExtLegacyState.username === curU_i && jtExtConfig.legacy_migration_enabled !== false);
             const minP = Math.max(1000, Number(jtExtConfig.min_order_price) || 10000);
-            const finalP = Math.max(minP, raw);
+            const legFee = Math.max(0, Number(jtExtLegacyState.fee ?? jtExtConfig.legacy_migration_fee ?? 10000));
+            const finalP = isLegI ? (legFee + addonSum) : Math.max(minP, raw);
             totalEl.textContent = formatJtVnd(finalP);
-            noteEl.textContent = `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
+            noteEl.textContent = isLegI
+                ? `Khách cũ (0đ + phí chuyển ${formatJtVnd(legFee)})${addonCount ? ' + ' + addonCount + ' app' : ''}`
+                : `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
             if (btnEl) btnEl.disabled = false;
         }
 

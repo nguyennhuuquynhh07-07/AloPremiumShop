@@ -1743,11 +1743,15 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
 
     min_price = _safe_int(ov.get("min_order_price", dft.get("min_order_price", 10000)), 10000, 1000)
     combo_cap = _safe_int(ov.get("combo_cap_30d", dft.get("combo_cap_30d", 0)), 0, 0)
+    legacy_enabled = bool(ov.get("legacy_migration_enabled", dft.get("legacy_migration_enabled", True)))
+    legacy_fee = _safe_int(ov.get("legacy_migration_fee", dft.get("legacy_migration_fee", 10000)), 10000, 0)
 
     out = {
         "api_version": "2.0",
         "enabled": bool(ov.get("enabled", dft.get("enabled", True))),
         "android_enabled": bool(ov.get("android_enabled", dft.get("android_enabled", True))),
+        "legacy_migration_enabled": legacy_enabled,
+        "legacy_migration_fee": legacy_fee,
         "tab_label": str(ov.get("tab_label") or dft.get("tab_label") or "Gói Mở Rộng").strip()[:40],
         "title": str(ov.get("title") or dft.get("title") or "VIP Đa Ứng Dụng iOS & Locket Android").strip()[:80],
         "subtitle": str(ov.get("subtitle") or dft.get("subtitle") or "").strip()[:180],
@@ -1805,6 +1809,8 @@ def save_jayteam_ext_config(payload: dict) -> dict:
         "badge": str(raw.get("badge", cur["badge"]) or "").strip()[:40],
         "min_order_price": _upd_int(raw.get("min_order_price"), cur["min_order_price"], 1000),
         "combo_cap_30d": _upd_int(raw.get("combo_cap_30d"), cur["combo_cap_30d"], 0),
+        "legacy_migration_enabled": bool(raw.get("legacy_migration_enabled", cur.get("legacy_migration_enabled", True))),
+        "legacy_migration_fee": _upd_int(raw.get("legacy_migration_fee"), cur.get("legacy_migration_fee", 10000), 0),
         "ios_base_4in1_price_30d": _upd_int(raw.get("ios_base_4in1_price_30d"), cur["ios_base_4in1_price_30d"], 0),
         "ios_addon_price": _upd_int(raw.get("ios_addon_price"), cur["ios_addon_price"], 0),
         "app_prices": dict(cur["app_prices"]),
@@ -1843,12 +1849,98 @@ def save_jayteam_ext_config(payload: dict) -> dict:
     return get_jayteam_ext_config(public_only=False)
 
 
-def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None, platform: str = "ios") -> dict:
+def check_legacy_2707226_active(username: str) -> dict:
+    """Kiểm tra khách cũ bên hệ thống cũ locket.2707226.xyz còn hạn sử dụng hay không."""
+    from datetime import timedelta, timezone
+    clean = str(username or "").strip().lower().lstrip("@")
+    if not clean or len(clean) < 2:
+        return {"is_legacy": False, "source": "none"}
+
+    now_dt = datetime.now(timezone.utc)
+    legacy_products = {"locket", "spotify", "combo", "locket_spotify", "locket_ai"}
+    plan_days_map = {"test": 3, "7d": 7, "30d": 30, "1m": 30, "3m": 90, "6m": 180, "1y": 365, "ltm": 0, "lifetime": 0}
+
+    # 1. Kiểm tra trong DB đơn hàng hoàn tất của shop trước (nhanh & chính xác)
+    try:
+        orders = get_orders() or {}
+        for od in orders.values():
+            if not isinstance(od, dict) or od.get("status") != "done":
+                continue
+            prod = str(od.get("product") or "").strip().lower()
+            if prod not in legacy_products:
+                continue
+            keys = {
+                str(od.get(k) or "").strip().lower().lstrip("@")
+                for k in ("locket_username", "account_target", "display_name", "uid", "username")
+                if od.get(k)
+            }
+            if clean not in keys:
+                continue
+            pl = str(od.get("plan") or "").strip().lower()
+            if pl in ("ltm", "lifetime") or prod == "locket_ai":
+                return {
+                    "is_legacy": True,
+                    "source": "orders_db",
+                    "package": str(od.get("plan_label") or pl or "Vĩnh Viễn"),
+                    "expires_at": "Vĩnh viễn",
+                }
+            ts_str = str(od.get("done_at") or od.get("created_at") or "").strip()
+            days = plan_days_map.get(pl, 0)
+            if ts_str and days > 0:
+                try:
+                    dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    exp_dt = dt + timedelta(days=days)
+                    if exp_dt > now_dt:
+                        return {
+                            "is_legacy": True,
+                            "source": "orders_db",
+                            "package": str(od.get("plan_label") or pl),
+                            "expires_at": exp_dt.strftime("%Y-%m-%d %H:%M"),
+                        }
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    # 2. Kiểm tra trực tiếp trên hệ thống cũ locket.2707226.xyz (GET /api/uid/check)
+    try:
+        import api_client as _api
+        raw = _api.check_uid_details(clean, service="locket")
+        parsed = _api.parse_uid_check_data(raw)
+        if parsed.get("found") and parsed.get("active") and parsed.get("is_mine") is not False:
+            exp_raw = str(parsed.get("expires_at") or "").strip()
+            still_valid = True
+            if exp_raw:
+                try:
+                    exp_dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+                    if exp_dt.tzinfo is None:
+                        exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                    still_valid = exp_dt > now_dt
+                except Exception:
+                    still_valid = True
+            if still_valid:
+                return {
+                    "is_legacy": True,
+                    "source": "locket_2707226",
+                    "package": str(parsed.get("package_name") or parsed.get("package_code") or "VIP cũ"),
+                    "expires_at": exp_raw or "Vĩnh viễn",
+                }
+    except Exception:
+        pass
+
+    return {"is_legacy": False, "source": "none"}
+
+
+def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None, platform: str = "ios", legacy_active: bool = False) -> dict:
     """Tính giá bán lẻ chuẩn phía server cho JayTeam API v2.0 (iOS 4in1 + addon / Android APK)."""
     import config
     c = cfg if isinstance(cfg, dict) else get_jayteam_ext_config(public_only=False)
     plat = str(platform or "ios").strip().lower()
     dur_raw = str(duration or "30d").strip()
+    apply_legacy = bool(legacy_active and c.get("legacy_migration_enabled", True))
+    legacy_fee = max(0, int(c.get("legacy_migration_fee", 10000))) if apply_legacy else 0
     if plat == "android" or dur_raw.upper().startswith("ANDROID_"):
         if not c.get("android_enabled", True):
             return {"ok": False, "error": "Gói Locket Android hiện đang tạm tắt."}
@@ -1872,7 +1964,8 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
         and_obj = (c.get("android_packages") or {}).get(pkg_id)
         if not isinstance(and_obj, dict) or not and_obj.get("enabled", True):
             return {"ok": False, "error": "Gói Locket Android đã chọn không khả dụng."}
-        price = max(1000, int(and_obj.get("price") or 0))
+        orig_price = max(1000, int(and_obj.get("price") or 0))
+        final_price = legacy_fee if apply_legacy else orig_price
         return {
             "ok": True,
             "platform": "android",
@@ -1886,12 +1979,15 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
             "duration_label": and_obj.get("label") or pkg_id,
             "duration_days": int(and_obj.get("days", 30)),
             "multiplier": 1.0,
-            "base_price": price,
+            "base_price": 0 if apply_legacy else orig_price,
+            "original_price": orig_price,
+            "is_legacy_customer": apply_legacy,
+            "legacy_fee": legacy_fee,
             "addon_total": 0,
             "addon_unit_price": 0,
             "combo_cap_applied": False,
             "min_order_price": int(c.get("min_order_price") or 10000),
-            "price": price,
+            "price": final_price,
         }
 
     base_4 = list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud")))
@@ -1930,7 +2026,8 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
             raw_total = cap_scaled
             cap_applied = True
     min_price = max(1000, int(c.get("min_order_price") or 10000))
-    final_price = max(min_price, raw_total)
+    normal_final = max(min_price, raw_total)
+    final_price = (legacy_fee + addon_total) if apply_legacy else normal_final
     pkg_code = str(dur_obj.get("package_code") or getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}).get(dk) or "VIP_1MONTH")
     labels = [valid_map[aid]["label"] for aid in allowed_apps if aid in valid_map]
     service_tier = "4in1" if len(selected_addons) in (0, len(addon_5)) else "custom"
@@ -1948,10 +2045,13 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
         "duration_label": dur_obj.get("label") or dk,
         "duration_days": int(dur_obj.get("days", 30)),
         "multiplier": mult,
-        "base_price": base_scaled,
+        "base_price": 0 if apply_legacy else base_scaled,
+        "original_price": normal_final,
+        "is_legacy_customer": apply_legacy,
+        "legacy_fee": legacy_fee,
         "addon_unit_price": addon_unit,
         "addon_total": addon_total,
-        "combo_cap_applied": cap_applied,
+        "combo_cap_applied": (False if apply_legacy else cap_applied),
         "min_order_price": min_price,
         "price": final_price,
     }

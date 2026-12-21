@@ -3267,7 +3267,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_apps = str(params.get("apps", [""])[0] or "").strip()
             dur = str(params.get("duration", ["30d"])[0] or "30d").strip()
             plat = str(params.get("platform", ["ios"])[0] or "ios").strip()
-            res_q = db.calc_jayteam_ext_price(raw_apps, dur, platform=plat)
+            uname = str(params.get("username", [""])[0] or "").strip().lstrip("@")
+            jt_cfg = db.get_jayteam_ext_config(public_only=False)
+            legacy_info = {"is_legacy": False, "source": "none"}
+            if uname and jt_cfg.get("legacy_migration_enabled", True):
+                legacy_info = db.check_legacy_2707226_active(uname)
+            res_q = db.calc_jayteam_ext_price(
+                raw_apps, dur, cfg=jt_cfg, platform=plat, legacy_active=bool(legacy_info.get("is_legacy"))
+            )
+            if isinstance(res_q, dict):
+                res_q["legacy_info"] = legacy_info
             self._send_json(200 if res_q.get("ok") else 400, res_q)
             return
 
@@ -7042,7 +7051,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if re.search(r"(https?://|/|spotify\.com|locket\.cam|\s)", raw_ident, re.I):
                 self._send_json(400, {"ok": False, "error": "Chỉ nhập Username Locket viết liền, không dán link hoặc khoảng trắng!"})
                 return
-            quote = db.calc_jayteam_ext_price(raw_apps, duration, cfg=jt_cfg, platform=platform)
+            legacy_info = {"is_legacy": False, "source": "none"}
+            if jt_cfg.get("legacy_migration_enabled", True):
+                legacy_info = db.check_legacy_2707226_active(raw_ident)
+            quote = db.calc_jayteam_ext_price(
+                raw_apps, duration, cfg=jt_cfg, platform=platform, legacy_active=bool(legacy_info.get("is_legacy"))
+            )
             if not quote.get("ok"):
                 self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
                 return
@@ -7074,6 +7088,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             price = int(quote["price"])
             plan_label = quote["duration_label"] if quote["is_android"] else f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
+            if quote.get("is_legacy_customer"):
+                plan_label += f" (Chuyển cũ 0đ + {int(quote.get('legacy_fee') or 0):,}đ)".replace(",", ".")
             prod_title = jt_cfg.get("title") or "VIP Đa Ứng Dụng iOS & Locket Android"
             if pending_same:
                 p_id = pending_same["order_id"]
@@ -7121,6 +7137,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 jayteam_addon_apps=quote["addon_apps"],
                 jayteam_app_labels=quote["app_labels"],
                 is_android=quote["is_android"],
+                is_legacy_migration=bool(quote.get("is_legacy_customer")),
+                legacy_migration_fee=int(quote.get("legacy_fee") or 0),
+                legacy_source=str(legacy_info.get("source") or ""),
                 source="web",
                 status="waiting_payment",
             )
