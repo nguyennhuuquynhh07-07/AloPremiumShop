@@ -3273,7 +3273,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if uname and jt_cfg.get("legacy_migration_enabled", True):
                 legacy_info = db.check_legacy_2707226_active(uname)
             res_q = db.calc_jayteam_ext_price(
-                raw_apps, dur, cfg=jt_cfg, platform=plat, legacy_active=bool(legacy_info.get("is_legacy"))
+                raw_apps,
+                dur,
+                cfg=jt_cfg,
+                platform=plat,
+                legacy_active=bool(legacy_info.get("is_legacy")),
+                legacy_plan_key=str(legacy_info.get("plan_key") or ""),
             )
             if isinstance(res_q, dict):
                 res_q["legacy_info"] = legacy_info
@@ -7055,7 +7060,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if jt_cfg.get("legacy_migration_enabled", True):
                 legacy_info = db.check_legacy_2707226_active(raw_ident)
             quote = db.calc_jayteam_ext_price(
-                raw_apps, duration, cfg=jt_cfg, platform=platform, legacy_active=bool(legacy_info.get("is_legacy"))
+                raw_apps,
+                duration,
+                cfg=jt_cfg,
+                platform=platform,
+                legacy_active=bool(legacy_info.get("is_legacy")),
+                legacy_plan_key=str(legacy_info.get("plan_key") or ""),
             )
             if not quote.get("ok"):
                 self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
@@ -7089,7 +7099,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
             price = int(quote["price"])
             plan_label = quote["duration_label"] if quote["is_android"] else f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
             if quote.get("is_legacy_customer"):
-                plan_label += f" (Chuyển cũ 0đ + {int(quote.get('legacy_fee') or 0):,}đ)".replace(",", ".")
+                if quote.get("legacy_mode") == "upgrade_plan" and int(quote.get("legacy_upgrade_fee") or 0) > 0:
+                    plan_label += f" (Nâng từ gói cũ: {int(quote.get('legacy_total_fee') or 0):,}đ)".replace(",", ".")
+                else:
+                    plan_label += f" (Chuyển cũ 0đ + {int(quote.get('legacy_fee') or 0):,}đ)".replace(",", ".")
             prod_title = jt_cfg.get("title") or "VIP Đa Ứng Dụng iOS & Locket Android"
             if pending_same:
                 p_id = pending_same["order_id"]
@@ -7138,7 +7151,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 jayteam_app_labels=quote["app_labels"],
                 is_android=quote["is_android"],
                 is_legacy_migration=bool(quote.get("is_legacy_customer")),
+                legacy_mode=str(quote.get("legacy_mode") or "none"),
+                legacy_plan_key=str(quote.get("legacy_plan_key") or ""),
                 legacy_migration_fee=int(quote.get("legacy_fee") or 0),
+                legacy_upgrade_fee=int(quote.get("legacy_upgrade_fee") or 0),
                 legacy_source=str(legacy_info.get("source") or ""),
                 source="web",
                 status="waiting_payment",

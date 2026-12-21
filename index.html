@@ -3677,7 +3677,8 @@
         let jtExtSelectedAddons = new Set();
         let jtExtSelectedDuration = '30d';
         let jtExtSelectedAndroidPkg = 'ANDROID_1YEAR';
-        let jtExtLegacyState = { username: '', is_legacy: false, fee: 10000, package: '' };
+        let jtExtLegacyState = { username: '', is_legacy: false, fee: 10000, package: '', plan_key: '', plan_rank: 0 };
+        const JT_LEGACY_RANKS = { '7d': 1, '30d': 2, '90d': 3, '180d': 4, '365d': 5, 'lifetime': 6 };
         let jtExtLastCheckedUser = '';
 
         function formatJtVnd(v) {
@@ -3875,17 +3876,16 @@
                 const res = await fetch('/api/jayteam/ext-quote?' + qs.toString());
                 const data = await res.json();
                 if (res.ok && data.ok && data.is_legacy_customer) {
-                    const fee = Number(data.legacy_fee || 0);
+                    const lInfo = data.legacy_info || {};
+                    const pKey = String(lInfo.plan_key || data.legacy_plan_key || '');
                     jtExtLegacyState = {
                         username: uname.toLowerCase(),
                         is_legacy: true,
-                        fee,
-                        package: (data.legacy_info && data.legacy_info.package) || '',
+                        fee: Number(data.legacy_fee ?? jtExtConfig?.legacy_migration_fee ?? 10000),
+                        package: lInfo.package || '',
+                        plan_key: pKey,
+                        plan_rank: Number(lInfo.plan_rank || JT_LEGACY_RANKS[pKey] || 0),
                     };
-                    if (badge) {
-                        badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-800';
-                        badge.textContent = `✅ Khách cũ còn hạn! Gói gốc 0đ + phí chuyển đổi ${formatJtVnd(fee)}${jtExtLegacyState.package ? ' (' + jtExtLegacyState.package + ')' : ''} — Lưu ý: khi cài DNS mới hãy XÓA DNS cũ trước nhé!`;
-                    }
                 } else {
                     jtExtLegacyState = { username: uname.toLowerCase(), is_legacy: false, fee: 0, package: '' };
                     if (showPending && badge) {
@@ -3903,6 +3903,34 @@
             }
         }
 
+        function getJtLegacyCalc(targetTierKey) {
+            const curU = (document.getElementById('jtExtUsernameInput')?.value || '').trim().replace(/^@+/, '').toLowerCase();
+            const isLeg = Boolean(jtExtLegacyState.is_legacy && jtExtLegacyState.username === curU && jtExtConfig && jtExtConfig.legacy_migration_enabled !== false);
+            if (!isLeg) return { isLeg: false, baseFee: 0, upFee: 0, totalFee: 0, mode: 'none' };
+            const baseFee = Math.max(0, Number(jtExtConfig.legacy_migration_fee ?? jtExtLegacyState.fee ?? 10000));
+            const oldRank = Number(jtExtLegacyState.plan_rank || JT_LEGACY_RANKS[jtExtLegacyState.plan_key] || 0);
+            const newRank = Number(JT_LEGACY_RANKS[targetTierKey] || 0);
+            if (oldRank > 0 && newRank > 0 && newRank <= oldRank) {
+                return { isLeg: true, baseFee, upFee: 0, totalFee: baseFee, mode: 'same_plan' };
+            }
+            const upMap = jtExtConfig.legacy_upgrade_fees || {};
+            const upFee = Math.max(0, Number(upMap[targetTierKey] || 0));
+            return { isLeg: true, baseFee, upFee, totalFee: baseFee + upFee, mode: 'upgrade_plan' };
+        }
+
+        function refreshJtLegacyBadge(calc, targetLabel) {
+            const badge = document.getElementById('jtExtLegacyBadge');
+            if (!badge || !calc.isLeg) return;
+            const pkgTxt = jtExtLegacyState.package ? ` (${jtExtLegacyState.package})` : '';
+            if (calc.mode === 'same_plan' || calc.upFee <= 0) {
+                badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-800';
+                badge.textContent = `✅ Đúng gói đang dùng${pkgTxt}! Gói gốc 0đ + phí chuyển ${formatJtVnd(calc.baseFee)} — Lưu ý: khi cài DNS mới hãy XÓA DNS cũ trước nhé!`;
+            } else {
+                badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 border border-amber-300 text-amber-900';
+                badge.textContent = `⚡ Khác gói đang dùng${pkgTxt} → chọn ${targetLabel}: phí chuyển ${formatJtVnd(calc.baseFee)} + phụ phí lên gói ${formatJtVnd(calc.upFee)} = ${formatJtVnd(calc.totalFee)} — Lưu ý: XÓA DNS cũ trước khi cài DNS mới!`;
+            }
+        }
+
         function updateJtExtPrice() {
             const totalEl = document.getElementById('jtExtTotalPrice');
             const noteEl = document.getElementById('jtExtPriceNote');
@@ -3916,13 +3944,14 @@
                     if (btnEl) btnEl.disabled = true;
                     return;
                 }
-                const curU_a = (document.getElementById('jtExtUsernameInput')?.value || '').trim().replace(/^@+/, '').toLowerCase();
-                const isLegA = Boolean(jtExtLegacyState.is_legacy && jtExtLegacyState.username === curU_a && jtExtConfig.legacy_migration_enabled !== false);
-                const finalA = isLegA ? Number(jtExtLegacyState.fee || jtExtConfig.legacy_migration_fee || 10000) : Number(pk.price || 0);
+                const andTierMap = { 'ANDROID_1M': '30d', 'ANDROID_1YEAR': '365d', 'ANDROID_LIFETIME': 'lifetime' };
+                const legA = getJtLegacyCalc(andTierMap[jtExtSelectedAndroidPkg] || 'lifetime');
+                const finalA = legA.isLeg ? legA.totalFee : Number(pk.price || 0);
                 totalEl.textContent = formatJtVnd(finalA);
-                noteEl.textContent = isLegA
-                    ? `Android APK · Khách cũ (0đ + phí chuyển ${formatJtVnd(finalA)})`
+                noteEl.textContent = legA.isLeg
+                    ? (legA.upFee > 0 ? `Android APK · Phí chuyển ${formatJtVnd(legA.baseFee)} + nâng gói ${formatJtVnd(legA.upFee)}` : `Android APK · Khách cũ (0đ + phí chuyển ${formatJtVnd(legA.baseFee)})`)
                     : `Android APK · ${pk.label || jtExtSelectedAndroidPkg}`;
+                if (legA.isLeg) refreshJtLegacyBadge(legA, pk.label || jtExtSelectedAndroidPkg);
                 if (btnEl) btnEl.disabled = false;
                 return;
             }
@@ -3941,15 +3970,14 @@
                 const capScaled = Math.round((cap30 * mult) / 1000) * 1000;
                 if (raw > capScaled) { raw = capScaled; capApplied = true; }
             }
-            const curU_i = (document.getElementById('jtExtUsernameInput')?.value || '').trim().replace(/^@+/, '').toLowerCase();
-            const isLegI = Boolean(jtExtLegacyState.is_legacy && jtExtLegacyState.username === curU_i && jtExtConfig.legacy_migration_enabled !== false);
             const minP = Math.max(1000, Number(jtExtConfig.min_order_price) || 10000);
-            const legFee = Math.max(0, Number(jtExtLegacyState.fee ?? jtExtConfig.legacy_migration_fee ?? 10000));
-            const finalP = isLegI ? (legFee + addonSum) : Math.max(minP, raw);
+            const legI = getJtLegacyCalc(jtExtSelectedDuration);
+            const finalP = legI.isLeg ? (legI.totalFee + addonSum) : Math.max(minP, raw);
             totalEl.textContent = formatJtVnd(finalP);
-            noteEl.textContent = isLegI
-                ? `Khách cũ (0đ + phí chuyển ${formatJtVnd(legFee)})${addonCount ? ' + ' + addonCount + ' app' : ''}`
+            noteEl.textContent = legI.isLeg
+                ? (legI.upFee > 0 ? `Phí chuyển ${formatJtVnd(legI.baseFee)} + nâng gói ${formatJtVnd(legI.upFee)}${addonCount ? ' + ' + addonCount + ' app' : ''}` : `Khách cũ (0đ + phí chuyển ${formatJtVnd(legI.baseFee)})${addonCount ? ' + ' + addonCount + ' app' : ''}`)
                 : `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
+            if (legI.isLeg) refreshJtLegacyBadge(legI, dur.label || jtExtSelectedDuration);
             if (btnEl) btnEl.disabled = false;
         }
 

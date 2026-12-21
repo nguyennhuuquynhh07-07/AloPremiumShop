@@ -1745,6 +1745,12 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
     combo_cap = _safe_int(ov.get("combo_cap_30d", dft.get("combo_cap_30d", 0)), 0, 0)
     legacy_enabled = bool(ov.get("legacy_migration_enabled", dft.get("legacy_migration_enabled", True)))
     legacy_fee = _safe_int(ov.get("legacy_migration_fee", dft.get("legacy_migration_fee", 10000)), 10000, 0)
+    dft_up_fees = dict(dft.get("legacy_upgrade_fees") or {"7d": 0, "30d": 10000, "90d": 15000, "180d": 20000, "365d": 30000, "lifetime": 50000})
+    ov_up_fees = ov.get("legacy_upgrade_fees") if isinstance(ov.get("legacy_upgrade_fees"), dict) else {}
+    legacy_upgrade_fees = {
+        dk: _safe_int(ov_up_fees.get(dk, dft_up_fees.get(dk, 0)), dft_up_fees.get(dk, 0), 0)
+        for dk in ("7d", "30d", "90d", "180d", "365d", "lifetime")
+    }
 
     out = {
         "api_version": "2.0",
@@ -1752,6 +1758,7 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
         "android_enabled": bool(ov.get("android_enabled", dft.get("android_enabled", True))),
         "legacy_migration_enabled": legacy_enabled,
         "legacy_migration_fee": legacy_fee,
+        "legacy_upgrade_fees": legacy_upgrade_fees,
         "tab_label": str(ov.get("tab_label") or dft.get("tab_label") or "Gói Mở Rộng").strip()[:40],
         "title": str(ov.get("title") or dft.get("title") or "VIP Đa Ứng Dụng iOS & Locket Android").strip()[:80],
         "subtitle": str(ov.get("subtitle") or dft.get("subtitle") or "").strip()[:180],
@@ -1811,12 +1818,17 @@ def save_jayteam_ext_config(payload: dict) -> dict:
         "combo_cap_30d": _upd_int(raw.get("combo_cap_30d"), cur["combo_cap_30d"], 0),
         "legacy_migration_enabled": bool(raw.get("legacy_migration_enabled", cur.get("legacy_migration_enabled", True))),
         "legacy_migration_fee": _upd_int(raw.get("legacy_migration_fee"), cur.get("legacy_migration_fee", 10000), 0),
+        "legacy_upgrade_fees": dict(cur.get("legacy_upgrade_fees") or {"7d": 0, "30d": 10000, "90d": 15000, "180d": 20000, "365d": 30000, "lifetime": 50000}),
         "ios_base_4in1_price_30d": _upd_int(raw.get("ios_base_4in1_price_30d"), cur["ios_base_4in1_price_30d"], 0),
         "ios_addon_price": _upd_int(raw.get("ios_addon_price"), cur["ios_addon_price"], 0),
         "app_prices": dict(cur["app_prices"]),
         "durations": {dk: dict(dv) for dk, dv in cur["durations"].items()},
         "android_packages": {pk: dict(pv) for pk, pv in cur["android_packages"].items()},
     }
+    if isinstance(raw.get("legacy_upgrade_fees"), dict):
+        for dk in list(merged["legacy_upgrade_fees"].keys()):
+            if dk in raw["legacy_upgrade_fees"]:
+                merged["legacy_upgrade_fees"][dk] = _upd_int(raw["legacy_upgrade_fees"][dk], merged["legacy_upgrade_fees"][dk], 0)
     if isinstance(raw.get("app_prices"), dict):
         for aid in list(merged["app_prices"].keys()):
             if aid in raw["app_prices"]:
@@ -1849,18 +1861,63 @@ def save_jayteam_ext_config(payload: dict) -> dict:
     return get_jayteam_ext_config(public_only=False)
 
 
+_LEGACY_PLAN_RANKS = {
+    "7d": 1,
+    "30d": 2,
+    "90d": 3,
+    "180d": 4,
+    "365d": 5,
+    "lifetime": 6,
+}
+
+
+def _normalize_legacy_plan_key(plan_raw: str = "", package_code: str = "", duration_days=None, package_name: str = "") -> str:
+    """Chuẩn hóa mã gói cũ về 1 trong 6 bậc: 7d, 30d, 90d, 180d, 365d, lifetime (hoặc '' nếu không xác định)."""
+    combined = f"{plan_raw} {package_code} {package_name}".strip().lower()
+    if any(t in combined for t in ("ltm", "lifetime", "vĩnh viễn", "vinh vien", "tron doi", "trọn đời", "vv")):
+        return "lifetime"
+    if any(t in combined for t in ("365", "1y", "1năm", "1 năm", "1year", "1 year", "nam")):
+        return "365d"
+    if any(t in combined for t in ("180", "6m", "6tháng", "6 tháng", "6month")):
+        return "180d"
+    if any(t in combined for t in ("90", "3m", "3tháng", "3 tháng", "3month")):
+        return "90d"
+    if any(t in combined for t in ("30", "1m", "1tháng", "1 tháng", "1month")):
+        return "30d"
+    if any(t in combined for t in ("test", "t3d", "3 ngày", "3ngay", "7d", "7 ngày", "7ngay")):
+        return "7d"
+    try:
+        d = int(duration_days) if duration_days is not None else -1
+    except (ValueError, TypeError):
+        d = -1
+    if d == 0:
+        return "lifetime"
+    if d >= 300:
+        return "365d"
+    if d >= 150:
+        return "180d"
+    if d >= 60:
+        return "90d"
+    if d >= 20:
+        return "30d"
+    if d > 0:
+        return "7d"
+    return ""
+
+
 def check_legacy_2707226_active(username: str) -> dict:
-    """Kiểm tra khách cũ bên hệ thống cũ locket.2707226.xyz còn hạn sử dụng hay không."""
+    """Kiểm tra khách cũ bên hệ thống cũ locket.2707226.xyz còn hạn và trả kèm bậc gói hiện tại."""
     from datetime import timedelta, timezone
     clean = str(username or "").strip().lower().lstrip("@")
     if not clean or len(clean) < 2:
-        return {"is_legacy": False, "source": "none"}
+        return {"is_legacy": False, "source": "none", "plan_key": "", "plan_rank": 0}
 
     now_dt = datetime.now(timezone.utc)
     legacy_products = {"locket", "spotify", "combo", "locket_spotify", "locket_ai"}
     plan_days_map = {"test": 3, "7d": 7, "30d": 30, "1m": 30, "3m": 90, "6m": 180, "1y": 365, "ltm": 0, "lifetime": 0}
 
-    # 1. Kiểm tra trong DB đơn hàng hoàn tất của shop trước (nhanh & chính xác)
+    # 1. Kiểm tra trong DB đơn hàng hoàn tất của shop trước (ưu tiên gói có bậc cao nhất còn hạn)
+    best_db = None
     try:
         orders = get_orders() or {}
         for od in orders.values():
@@ -1877,13 +1934,21 @@ def check_legacy_2707226_active(username: str) -> dict:
             if clean not in keys:
                 continue
             pl = str(od.get("plan") or "").strip().lower()
-            if pl in ("ltm", "lifetime") or prod == "locket_ai":
-                return {
+            pl_lbl = str(od.get("plan_label") or pl or "").strip()
+            p_key = _normalize_legacy_plan_key(pl, "", plan_days_map.get(pl, None), pl_lbl)
+            if prod == "locket_ai" or pl in ("ltm", "lifetime"):
+                p_key = "lifetime"
+                cand = {
                     "is_legacy": True,
                     "source": "orders_db",
-                    "package": str(od.get("plan_label") or pl or "Vĩnh Viễn"),
+                    "package": pl_lbl or "Vĩnh Viễn",
+                    "plan_key": "lifetime",
+                    "plan_rank": _LEGACY_PLAN_RANKS["lifetime"],
                     "expires_at": "Vĩnh viễn",
                 }
+                if not best_db or cand["plan_rank"] > best_db["plan_rank"]:
+                    best_db = cand
+                continue
             ts_str = str(od.get("done_at") or od.get("created_at") or "").strip()
             days = plan_days_map.get(pl, 0)
             if ts_str and days > 0:
@@ -1893,16 +1958,23 @@ def check_legacy_2707226_active(username: str) -> dict:
                         dt = dt.replace(tzinfo=timezone.utc)
                     exp_dt = dt + timedelta(days=days)
                     if exp_dt > now_dt:
-                        return {
+                        rk = _LEGACY_PLAN_RANKS.get(p_key, 0)
+                        cand = {
                             "is_legacy": True,
                             "source": "orders_db",
-                            "package": str(od.get("plan_label") or pl),
+                            "package": pl_lbl or pl,
+                            "plan_key": p_key,
+                            "plan_rank": rk,
                             "expires_at": exp_dt.strftime("%Y-%m-%d %H:%M"),
                         }
+                        if not best_db or cand["plan_rank"] > best_db["plan_rank"]:
+                            best_db = cand
                 except Exception:
                     pass
     except Exception:
         pass
+    if best_db:
+        return best_db
 
     # 2. Kiểm tra trực tiếp trên hệ thống cũ locket.2707226.xyz (GET /api/uid/check)
     try:
@@ -1921,26 +1993,57 @@ def check_legacy_2707226_active(username: str) -> dict:
                 except Exception:
                     still_valid = True
             if still_valid:
+                p_name = str(parsed.get("package_name") or parsed.get("package_code") or "VIP cũ")
+                p_key = _normalize_legacy_plan_key(
+                    "",
+                    str(parsed.get("package_code") or ""),
+                    parsed.get("duration_days"),
+                    p_name,
+                )
                 return {
                     "is_legacy": True,
                     "source": "locket_2707226",
-                    "package": str(parsed.get("package_name") or parsed.get("package_code") or "VIP cũ"),
+                    "package": p_name,
+                    "plan_key": p_key,
+                    "plan_rank": _LEGACY_PLAN_RANKS.get(p_key, 0),
                     "expires_at": exp_raw or "Vĩnh viễn",
                 }
     except Exception:
         pass
 
-    return {"is_legacy": False, "source": "none"}
+    return {"is_legacy": False, "source": "none", "plan_key": "", "plan_rank": 0}
 
 
-def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None, platform: str = "ios", legacy_active: bool = False) -> dict:
-    """Tính giá bán lẻ chuẩn phía server cho JayTeam API v2.0 (iOS 4in1 + addon / Android APK)."""
+def calc_jayteam_ext_price(
+    selected_apps,
+    duration: str,
+    cfg: dict | None = None,
+    platform: str = "ios",
+    legacy_active: bool = False,
+    legacy_plan_key: str = "",
+) -> dict:
+    """Tính giá bán lẻ chuẩn phía server cho JayTeam API v2.0 (hỗ trợ so sánh bậc gói khách cũ)."""
     import config
     c = cfg if isinstance(cfg, dict) else get_jayteam_ext_config(public_only=False)
     plat = str(platform or "ios").strip().lower()
     dur_raw = str(duration or "30d").strip()
     apply_legacy = bool(legacy_active and c.get("legacy_migration_enabled", True))
-    legacy_fee = max(0, int(c.get("legacy_migration_fee", 10000))) if apply_legacy else 0
+    base_legacy_fee = max(0, int(c.get("legacy_migration_fee", 10000))) if apply_legacy else 0
+    up_fees_map = c.get("legacy_upgrade_fees") if isinstance(c.get("legacy_upgrade_fees"), dict) else {}
+
+    def _compute_legacy_fees(target_tier_key: str) -> tuple[int, int, str]:
+        if not apply_legacy:
+            return 0, 0, "none"
+        old_key = _normalize_legacy_plan_key(legacy_plan_key)
+        old_rank = _LEGACY_PLAN_RANKS.get(old_key, 0)
+        new_rank = _LEGACY_PLAN_RANKS.get(target_tier_key, 0)
+        # Cùng gói hoặc chọn gói bậc <= gói đang dùng: chỉ cộng phí chuyển 10k
+        if old_rank > 0 and new_rank > 0 and new_rank <= old_rank:
+            return base_legacy_fee, 0, "same_plan"
+        # Khác gói / nâng lên gói cao hơn (hoặc chưa rõ bậc gói cũ): 10k + phụ phí nâng gói
+        extra = max(0, int(up_fees_map.get(target_tier_key, 0)))
+        return base_legacy_fee, extra, "upgrade_plan"
+
     if plat == "android" or dur_raw.upper().startswith("ANDROID_"):
         if not c.get("android_enabled", True):
             return {"ok": False, "error": "Gói Locket Android hiện đang tạm tắt."}
@@ -1965,7 +2068,9 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
         if not isinstance(and_obj, dict) or not and_obj.get("enabled", True):
             return {"ok": False, "error": "Gói Locket Android đã chọn không khả dụng."}
         orig_price = max(1000, int(and_obj.get("price") or 0))
-        final_price = legacy_fee if apply_legacy else orig_price
+        and_tier_key = {"ANDROID_1M": "30d", "ANDROID_1YEAR": "365d", "ANDROID_LIFETIME": "lifetime"}.get(pkg_id, "lifetime")
+        leg_fee, leg_up_fee, leg_mode = _compute_legacy_fees(and_tier_key)
+        final_price = (leg_fee + leg_up_fee) if apply_legacy else orig_price
         return {
             "ok": True,
             "platform": "android",
@@ -1982,7 +2087,11 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
             "base_price": 0 if apply_legacy else orig_price,
             "original_price": orig_price,
             "is_legacy_customer": apply_legacy,
-            "legacy_fee": legacy_fee,
+            "legacy_plan_key": _normalize_legacy_plan_key(legacy_plan_key),
+            "legacy_mode": leg_mode,
+            "legacy_fee": leg_fee,
+            "legacy_upgrade_fee": leg_up_fee,
+            "legacy_total_fee": leg_fee + leg_up_fee,
             "addon_total": 0,
             "addon_unit_price": 0,
             "combo_cap_applied": False,
@@ -2027,7 +2136,8 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
             cap_applied = True
     min_price = max(1000, int(c.get("min_order_price") or 10000))
     normal_final = max(min_price, raw_total)
-    final_price = (legacy_fee + addon_total) if apply_legacy else normal_final
+    leg_fee, leg_up_fee, leg_mode = _compute_legacy_fees(dk)
+    final_price = (leg_fee + leg_up_fee + addon_total) if apply_legacy else normal_final
     pkg_code = str(dur_obj.get("package_code") or getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}).get(dk) or "VIP_1MONTH")
     labels = [valid_map[aid]["label"] for aid in allowed_apps if aid in valid_map]
     service_tier = "4in1" if len(selected_addons) in (0, len(addon_5)) else "custom"
@@ -2048,7 +2158,11 @@ def calc_jayteam_ext_price(selected_apps, duration: str, cfg: dict | None = None
         "base_price": 0 if apply_legacy else base_scaled,
         "original_price": normal_final,
         "is_legacy_customer": apply_legacy,
-        "legacy_fee": legacy_fee,
+        "legacy_plan_key": _normalize_legacy_plan_key(legacy_plan_key),
+        "legacy_mode": leg_mode,
+        "legacy_fee": leg_fee,
+        "legacy_upgrade_fee": leg_up_fee,
+        "legacy_total_fee": leg_fee + leg_up_fee,
         "addon_unit_price": addon_unit,
         "addon_total": addon_total,
         "combo_cap_applied": (False if apply_legacy else cap_applied),

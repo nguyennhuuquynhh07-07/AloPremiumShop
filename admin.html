@@ -6326,6 +6326,17 @@
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durInputs}</div>
                     </div>
                     <div>
+                        <div class="text-[10px] font-bold text-rose-300 uppercase mb-1.5">Phụ phí khi khách cũ CHỌN KHÁC / NÂNG GÓI cao hơn (cộng thêm vào phí chuyển 10k)</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                            ${[['7d','7 Ngày'],['30d','1 Tháng'],['90d','3 Tháng'],['180d','6 Tháng'],['365d','1 Năm'],['lifetime','Vĩnh Viễn']].map(([dk, lbl]) => `
+                                <label class="block bg-slate-900/90 border border-rose-900/60 rounded-xl p-2 space-y-1">
+                                    <span class="text-[11px] font-bold text-rose-200 block">${lbl}</span>
+                                    <input type="number" min="0" step="1000" data-jt-leg-up="${dk}" value="${Number((cfg.legacy_upgrade_fees || {})[dk] ?? 0)}"
+                                           class="w-full px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-rose-300 focus:border-rose-400 focus:outline-none">
+                                </label>`).join('')}
+                        </div>
+                    </div>
+                    <div>
                         <div class="text-[10px] font-bold text-emerald-300 uppercase mb-1.5">Bảng giá Locket Gold Android APK (VNĐ)</div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${andInputs}</div>
                     </div>
@@ -6379,6 +6390,13 @@
                 allow_ai_default: !!document.getElementById('jtExtCfgAllowAi')?.checked,
                 legacy_migration_enabled: !!document.getElementById('jtExtCfgLegacyEnabled')?.checked,
                 legacy_migration_fee: Math.max(0, Number(document.getElementById('jtExtCfgLegacyFee')?.value ?? 10000)),
+                legacy_upgrade_fees: (() => {
+                    const m = {};
+                    document.querySelectorAll('[data-jt-leg-up]').forEach(el => {
+                        m[el.getAttribute('data-jt-leg-up')] = Math.max(0, Number(el.value || 0));
+                    });
+                    return m;
+                })(),
                 tab_label: document.getElementById('jtExtCfgTabLabel')?.value || 'Gói Mở Rộng',
                 title: document.getElementById('jtExtCfgTitle')?.value || 'VIP Đa Ứng Dụng iOS & Locket Android',
                 subtitle: document.getElementById('jtExtCfgSubtitle')?.value || '',
