@@ -3884,7 +3884,7 @@
                     };
                     if (badge) {
                         badge.className = 'mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-800';
-                        badge.textContent = `✅ Khách cũ còn hạn! Gói gốc 0đ + phí chuyển đổi ${formatJtVnd(fee)}${jtExtLegacyState.package ? ' (' + jtExtLegacyState.package + ')' : ''}`;
+                        badge.textContent = `✅ Khách cũ còn hạn! Gói gốc 0đ + phí chuyển đổi ${formatJtVnd(fee)}${jtExtLegacyState.package ? ' (' + jtExtLegacyState.package + ')' : ''} — Lưu ý: khi cài DNS mới hãy XÓA DNS cũ trước nhé!`;
                     }
                 } else {
                     jtExtLegacyState = { username: uname.toLowerCase(), is_legacy: false, fee: 0, package: '' };
@@ -8816,6 +8816,7 @@
                         if (guideTitle) guideTitle.innerHTML = '<span>🚀</span> 4 Bước Cài Đặt Hồ Sơ DNS iOS (30 giây):';
                         if (guideList) {
                             guideList.innerHTML = `
+                                <li class="text-rose-700"><b>⚠️ QUAN TRỌNG:</b> Trước khi cài DNS mới, hãy <b>xóa DNS cũ</b> (vào <b>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</b> → chọn hồ sơ DNS cũ → <b>Xóa cấu hình</b>) rồi mới cài hồ sơ mới!</li>
                                 <li><b>Bước 1:</b> Bấm nút <b>CÀI ĐẶT DNS iOS QUA SAFARI</b> (hoặc quét mã QR bằng Camera iPhone).</li>
                                 <li><b>Bước 2:</b> Bấm <b>"Cho phép" (Allow)</b> khi Safari hiện thông báo tải hồ sơ.</li>
                                 <li><b>Bước 3:</b> Mở <b>Cài đặt (Settings) iPhone</b> → <b>Đã tải về hồ sơ</b> → Bấm <b>Cài đặt</b>.</li>
