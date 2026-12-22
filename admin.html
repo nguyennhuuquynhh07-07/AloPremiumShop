@@ -6275,6 +6275,10 @@
                             <input id="jtExtCfgIosBase30d" type="number" min="0" step="1000" value="${Number(cfg.ios_base_4in1_price_30d || 29000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold">
                         </label>
                         <label class="block space-y-1">
+                            <span class="text-[10px] font-bold text-yellow-300 uppercase">Giá Locket Lẻ iOS (30 ngày)</span>
+                            <input id="jtExtCfgIosLocketOnly30d" type="number" min="0" step="1000" value="${Number(cfg.ios_locket_only_price_30d ?? 19000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-yellow-700/70 text-xs text-yellow-200 font-bold">
+                        </label>
+                        <label class="block space-y-1">
                             <span class="text-[10px] font-bold text-slate-400 uppercase">Giá cộng thêm mỗi App lẻ (5 App)</span>
                             <input id="jtExtCfgIosAddonPrice" type="number" min="0" step="1000" value="${Number(cfg.ios_addon_price || 5000)}" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-300 font-bold">
                         </label>
@@ -6401,6 +6405,7 @@
                 title: document.getElementById('jtExtCfgTitle')?.value || 'VIP Đa Ứng Dụng iOS & Locket Android',
                 subtitle: document.getElementById('jtExtCfgSubtitle')?.value || '',
                 ios_base_4in1_price_30d: Number(document.getElementById('jtExtCfgIosBase30d')?.value || 29000),
+                ios_locket_only_price_30d: Number(document.getElementById('jtExtCfgIosLocketOnly30d')?.value ?? 19000),
                 ios_addon_price: Number(document.getElementById('jtExtCfgIosAddonPrice')?.value || 5000),
                 min_order_price: Number(document.getElementById('jtExtCfgMinPrice')?.value || 10000),
                 combo_cap_30d: Number(document.getElementById('jtExtCfgComboCap')?.value || 0),

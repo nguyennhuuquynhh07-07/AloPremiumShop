@@ -192,6 +192,7 @@ JAYTEAM_EXT_DEFAULT_CONFIG = {
         "lifetime": 50000,
     },
     "ios_base_4in1_price_30d": 29000,
+    "ios_locket_only_price_30d": 19000,
     "ios_addon_price": 5000,
     "app_prices": {item["id"]: int(item["default_price"]) for item in JAYTEAM_EXT_APPS},
     "durations": {
@@ -220,7 +221,8 @@ _DEFAULT_APPS_ADDON_CATALOG = (
         "label": "Wink VIP",
         "short": "Wink VIP",
         "icon": "✨",
-        "price": int(os.getenv("ADDON_PRICE_WINK", "20000") or 20000),
+        "price": int(os.getenv("ADDON_PRICE_WINK", "0") or 0),
+        "is_gift": True,
     },
     {
         "id": "meitu",
@@ -763,9 +765,14 @@ def resolve_upgrade_addon_selection(
                 )
                 if pair_addon_price is not None:
                     picked_price = pair_addon_price
+            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify") and not is_test_trial_plan(plan, package_code):
+                picked_price = 0
             resolved_prices[aid] = picked_price
         else:
-            resolved_prices[aid] = int((APPS_ADDON_MAP.get(aid) or {}).get("price", 0) or 0)
+            p_def = int((APPS_ADDON_MAP.get(aid) or {}).get("price", 0) or 0)
+            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify") and not is_test_trial_plan(plan, package_code):
+                p_def = 0
+            resolved_prices[aid] = p_def
     return ordered_ids, resolved_plans, resolved_prices
 
 

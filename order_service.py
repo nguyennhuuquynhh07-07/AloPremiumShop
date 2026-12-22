@@ -200,14 +200,19 @@ async def _sync_uid_apps_for_order(
             pass
 
     standalone_app = str(order.get("standalone_app") or "").strip().lower()
+    is_trial_order = config.is_test_trial_plan(str(order.get("plan") or ""), "")
     if product_key == "spotify":
         entitled_apps: set[str] = {"spotify"} | set(prior_apps) | upstream_enabled_apps
+        if not is_trial_order:
+            entitled_apps.add("wink")
     elif standalone_app:
         entitled_apps = {standalone_app} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
     else:
         entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
         if product_key in ("combo", "locket_spotify"):
             entitled_apps.add("spotify")
+        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order:
+            entitled_apps.add("wink")
 
     controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
@@ -901,13 +906,17 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     jayteam_error="Tự động kích hoạt đang tắt trong Admin — chờ Admin kích hoạt trên Jayteam.",
                 )
                 return False, "Đơn đã nhận thanh toán nhưng chế độ tự kích hoạt Jayteam đang tắt. Vui lòng chờ Admin duyệt và cấp link cài."
+            jt_service_tier = "locket" if jt_platform == "android" else str(order.get("jayteam_service_tier") or "")
+            if str(order.get("jayteam_ios_mode") or "").lower() == "locket":
+                jt_service_tier = "locket"
+                jt_apps = ["locket"]
             act_res = await asyncio.to_thread(
                 jayteam_client.activate_customer,
                 username=jt_user,
                 apps=jt_apps,
                 package=jt_pkg_code,
-                service_tier=("locket" if jt_platform == "android" else ""),
-                merge_apps=bool(jt_cfg.get("merge_apps_default", True)),
+                service_tier=jt_service_tier,
+                merge_apps=bool(jt_cfg.get("merge_apps_default", True)) and jt_service_tier != "locket",
                 platform=jt_platform,
                 allow_ai=bool(jt_cfg.get("allow_ai_default", True)),
                 action_mode="auto",

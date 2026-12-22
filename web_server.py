@@ -3279,6 +3279,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 platform=plat,
                 legacy_active=bool(legacy_info.get("is_legacy")),
                 legacy_plan_key=str(legacy_info.get("plan_key") or ""),
+                ios_mode=str(params.get("ios_mode", ["4in1"])[0] or "4in1").strip(),
             )
             if isinstance(res_q, dict):
                 res_q["legacy_info"] = legacy_info
@@ -7049,6 +7050,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_apps = body.get("apps") or body.get("selected_apps") or []
             duration = str(body.get("duration") or body.get("plan") or body.get("package_code") or "30d").strip()
             platform = str(body.get("platform") or "ios").strip().lower()
+            ios_mode = str(body.get("ios_mode") or "4in1").strip().lower()
             raw_ident = str(body.get("username") or body.get("identifier") or body.get("account_target") or "").strip().lstrip("@")
             if not raw_ident or len(raw_ident) < 2:
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket hợp lệ!"})
@@ -7066,6 +7068,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 platform=platform,
                 legacy_active=bool(legacy_info.get("is_legacy")),
                 legacy_plan_key=str(legacy_info.get("plan_key") or ""),
+                ios_mode=ios_mode,
             )
             if not quote.get("ok"):
                 self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
@@ -7097,7 +7100,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             price = int(quote["price"])
-            plan_label = quote["duration_label"] if quote["is_android"] else f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
+            if quote["is_android"]:
+                plan_label = quote["duration_label"]
+            elif quote.get("ios_mode") == "locket":
+                plan_label = f"{quote['duration_label']} · Locket Lẻ (iOS)"
+            else:
+                plan_label = f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
             if quote.get("is_legacy_customer"):
                 if quote.get("legacy_mode") == "upgrade_plan" and int(quote.get("legacy_upgrade_fee") or 0) > 0:
                     plan_label += f" (Nâng từ gói cũ: {int(quote.get('legacy_total_fee') or 0):,}đ)".replace(",", ".")
@@ -7145,6 +7153,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 account_target=raw_ident,
                 locket_username=raw_ident,
                 jayteam_platform=quote["platform"],
+                jayteam_ios_mode=str(quote.get("ios_mode") or "4in1"),
+                jayteam_service_tier=str(quote.get("service_tier") or ""),
                 jayteam_package_code=quote["package_code"],
                 jayteam_apps=quote["apps"],
                 jayteam_addon_apps=quote["addon_apps"],

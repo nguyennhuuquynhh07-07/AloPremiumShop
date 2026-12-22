@@ -1611,8 +1611,19 @@
                     </div>
                 </div>
 
-                <!-- KHỐI iOS: 4 APP NỀN + 5 APP CHỌN THÊM -->
+                <!-- KHỐI iOS: 4 APP NỀN + 6 APP CHỌN THÊM / LOCKET LẺ -->
                 <div id="jtExtIosBlock" class="mt-5 space-y-5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold text-[#6E6659]">Chọn kiểu gói iOS:</span>
+                        <div class="inline-flex p-1 rounded-2xl bg-[#FFF8E7] border border-[#F0E0B8] gap-1">
+                            <button type="button" id="jtIosModeBtn_4in1" onclick="selectJtExtIosMode('4in1')" class="px-3 py-1.5 rounded-xl text-xs font-display font-extrabold bg-[#FFB800] text-[#1E1B18] shadow-xs cursor-pointer transition-all">📦 Combo 4in1 + App thêm</button>
+                            <button type="button" id="jtIosModeBtn_locket" onclick="selectJtExtIosMode('locket')" class="px-3 py-1.5 rounded-xl text-xs font-display font-extrabold text-[#6E6659] hover:text-[#1E1B18] cursor-pointer transition-all">💛 Locket Gold Lẻ</button>
+                        </div>
+                    </div>
+                    <div id="jtExtLocketOnlyNotice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs sm:text-sm text-amber-900 font-semibold">
+                        💛 <strong>Gói Locket Gold Lẻ (iOS DNS)</strong> — chỉ kích hoạt riêng Locket Gold VIP, không kèm các ứng dụng khác. Phù hợp khách chỉ cần dùng Locket giá tiết kiệm.
+                    </div>
+                    <div id="jtExt4in1Pickers" class="space-y-5">
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-2.5">1. Gói nền 4in1 có sẵn</h3>
                         <div id="jtExtBaseAppsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
@@ -1626,6 +1637,7 @@
                             </div>
                         </div>
                         <div id="jtExtAddonAppsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+                    </div>
                     </div>
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18] mb-2.5">3. Chọn thời hạn sử dụng</h3>
@@ -3674,6 +3686,7 @@
         // ══════════════════════════════════════════════════════════════
         let jtExtConfig = null;
         let jtExtPlatform = 'ios';
+        let jtExtIosMode = '4in1';
         let jtExtSelectedAddons = new Set();
         let jtExtSelectedDuration = '30d';
         let jtExtSelectedAndroidPkg = 'ANDROID_1YEAR';
@@ -3838,6 +3851,19 @@
             updateJtExtPrice();
         }
 
+        function selectJtExtIosMode(mode) {
+            jtExtIosMode = (mode === 'locket') ? 'locket' : '4in1';
+            const pickers = document.getElementById('jtExt4in1Pickers');
+            const notice = document.getElementById('jtExtLocketOnlyNotice');
+            const b4 = document.getElementById('jtIosModeBtn_4in1');
+            const bl = document.getElementById('jtIosModeBtn_locket');
+            if (pickers) pickers.classList.toggle('hidden', jtExtIosMode === 'locket');
+            if (notice) notice.classList.toggle('hidden', jtExtIosMode !== 'locket');
+            if (b4) b4.className = 'px-3 py-1.5 rounded-xl text-xs font-display font-extrabold cursor-pointer transition-all ' + (jtExtIosMode === '4in1' ? 'bg-[#FFB800] text-[#1E1B18] shadow-xs' : 'text-[#6E6659] hover:text-[#1E1B18]');
+            if (bl) bl.className = 'px-3 py-1.5 rounded-xl text-xs font-display font-extrabold cursor-pointer transition-all ' + (jtExtIosMode === 'locket' ? 'bg-[#FFB800] text-[#1E1B18] shadow-xs' : 'text-[#6E6659] hover:text-[#1E1B18]');
+            updateJtExtPrice();
+        }
+
         function selectJtExtDuration(dk) {
             jtExtSelectedDuration = dk;
             renderJtExtDurations();
@@ -3872,7 +3898,7 @@
             try {
                 const dur = jtExtPlatform === 'android' ? jtExtSelectedAndroidPkg : jtExtSelectedDuration;
                 const appsParam = jtExtPlatform === 'android' ? 'locket' : Array.from(jtExtSelectedAddons).join(',');
-                const qs = new URLSearchParams({ platform: jtExtPlatform, duration: dur, apps: appsParam, username: uname });
+                const qs = new URLSearchParams({ platform: jtExtPlatform, ios_mode: jtExtIosMode, duration: dur, apps: jtExtIosMode === 'locket' ? 'locket' : appsParam, username: uname });
                 const res = await fetch('/api/jayteam/ext-quote?' + qs.toString());
                 const data = await res.json();
                 if (res.ok && data.ok && data.is_legacy_customer) {
@@ -3957,16 +3983,17 @@
             }
             const dur = (jtExtConfig.durations || {})[jtExtSelectedDuration] || { label: jtExtSelectedDuration, multiplier: 1 };
             const mult = Number(dur.multiplier) || 1;
-            const base30 = Math.max(0, Number(jtExtConfig.ios_base_4in1_price_30d) || 0);
+            const isLocketOnly = (jtExtIosMode === 'locket');
+            const base30 = Math.max(0, Number(isLocketOnly ? (jtExtConfig.ios_locket_only_price_30d ?? 19000) : (jtExtConfig.ios_base_4in1_price_30d ?? 29000)));
             const addonUnit = Math.max(0, Number(jtExtConfig.ios_addon_price) || 0);
             const baseScaled = Math.round((base30 * mult) / 1000) * 1000;
-            const addonCount = jtExtSelectedAddons.size;
-            const addonList = Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps.filter(a => a.group !== 'base' && jtExtSelectedAddons.has(a.id)) : [];
+            const addonCount = isLocketOnly ? 0 : jtExtSelectedAddons.size;
+            const addonList = isLocketOnly ? [] : (Array.isArray(jtExtConfig.apps) ? jtExtConfig.apps.filter(a => a.group !== 'base' && jtExtSelectedAddons.has(a.id)) : []);
             const addonSum = addonList.reduce((acc, a) => acc + Math.max(0, Number(a.addon_price ?? addonUnit)), 0);
             let raw = baseScaled + addonSum;
             const cap30 = Math.max(0, Number(jtExtConfig.combo_cap_30d) || 0);
             let capApplied = false;
-            if (cap30 > 0) {
+            if (cap30 > 0 && !isLocketOnly) {
                 const capScaled = Math.round((cap30 * mult) / 1000) * 1000;
                 if (raw > capScaled) { raw = capScaled; capApplied = true; }
             }
@@ -3974,9 +4001,10 @@
             const legI = getJtLegacyCalc(jtExtSelectedDuration);
             const finalP = legI.isLeg ? (legI.totalFee + addonSum) : Math.max(minP, raw);
             totalEl.textContent = formatJtVnd(finalP);
+            const modeLbl = isLocketOnly ? 'iOS Locket Lẻ' : `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''}`;
             noteEl.textContent = legI.isLeg
                 ? (legI.upFee > 0 ? `Phí chuyển ${formatJtVnd(legI.baseFee)} + nâng gói ${formatJtVnd(legI.upFee)}${addonCount ? ' + ' + addonCount + ' app' : ''}` : `Khách cũ (0đ + phí chuyển ${formatJtVnd(legI.baseFee)})${addonCount ? ' + ' + addonCount + ' app' : ''}`)
-                : `iOS 4in1${addonCount ? ' + ' + addonCount + ' app' : ''} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
+                : `${modeLbl} · ${dur.label || jtExtSelectedDuration}${capApplied ? ' (trần combo)' : ''}`;
             if (legI.isLeg) refreshJtLegacyBadge(legI, dur.label || jtExtSelectedDuration);
             if (btnEl) btnEl.disabled = false;
         }
@@ -3992,7 +4020,7 @@
             }
             const payload = jtExtPlatform === 'android'
                 ? { platform: 'android', duration: jtExtSelectedAndroidPkg, apps: ['locket'], username }
-                : { platform: 'ios', duration: jtExtSelectedDuration, apps: [...(jtExtConfig?.base_apps || ['locket','youtube','spotify','soundcloud']), ...Array.from(jtExtSelectedAddons)], username };
+                : { platform: 'ios', ios_mode: jtExtIosMode, duration: jtExtSelectedDuration, apps: jtExtIosMode === 'locket' ? ['locket'] : [...(jtExtConfig?.base_apps || ['locket','youtube','spotify','soundcloud']), ...Array.from(jtExtSelectedAddons)], username };
             const orig = btnEl ? btnEl.innerHTML : '';
             if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '⏳ Đang tạo mã QR...'; }
             try {
@@ -6543,7 +6571,7 @@
 
         window.appsAddonCatalog = [
             { id: 'youtube',  label: 'YouTube Premium', short: 'YouTube',  icon: '🎬', price: 30000 },
-            { id: 'wink',     label: 'Wink VIP',        short: 'Wink VIP', icon: '✨', price: 20000 },
+            { id: 'wink',     label: 'Wink VIP',        short: 'Wink VIP', icon: '✨', price: 0, is_gift: true },
             { id: 'meitu',    label: 'Meitu VIP',       short: 'Meitu VIP',icon: '🪄', price: 50000 },
             { id: 'spotify',  label: 'Spotify Premium', short: 'Spotify',  icon: '🎵', price: 10000 },
             { id: 'duolingo', label: 'Duolingo Super',  short: 'Duolingo', icon: '🦉', price: 10000 },
@@ -6609,6 +6637,16 @@
             const baseObj = appObj?.plans?.[dk] || {};
             const basePrice = Number(baseObj.price || 0);
             const lkPlan = String(selectedPlan || '').trim().toLowerCase();
+            if (isLocketBundleMultiAddonMode() && String(appId || '').trim().toLowerCase() === 'wink') {
+                return {
+                    label: String(baseObj.label || dk),
+                    price: 0,
+                    origPrice: basePrice > 0 ? basePrice : 0,
+                    isPairDiscount: true,
+                    isGift: true,
+                    pairTotal: 0,
+                };
+            }
             if (
                 isLocketBundleMultiAddonMode()
                 && dk === lkPlan
@@ -7786,7 +7824,7 @@
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
                                 <div class="text-xs sm:text-sm font-fredoka font-black text-[#92400E] flex items-center gap-1.5">
-                                    <span>🏷️</span><span>Deal Mua Kèm Locket Gold Cùng Thời Hạn (Meitu · Wink · YouTube)</span>
+                                    <span>🏷️</span><span>Tặng Kèm Wink VIP 0đ &amp; Deal Mua Kèm (Meitu · YouTube)</span>
                                 </div>
                                 <p class="text-[11px] text-[#6E6659] mt-0.5">
                                     Bấm vào gói bên dưới để chọn Locket Gold rồi tích thêm app kèm cùng thời hạn nhận ngay giá cặp ưu đãi:
