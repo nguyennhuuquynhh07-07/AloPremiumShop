@@ -5922,6 +5922,14 @@
 
             const widgetThumbs = renderFrameThumbs(studio.frames_preview);
             const pbThumbs = renderFrameThumbs(studio.photobooth_preview);
+            const livePkgs = Array.isArray(s.live_packages) ? s.live_packages : [];
+            const livePkgChips = livePkgs.map(p => `
+                <span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-mono text-slate-200">
+                    <b class="text-amber-300">${escapeAdminHtml(p.code || '')}</b> (${escapeAdminHtml(p.platform || 'ios')}${p.price ? ' · ' + escapeAdminHtml(fmtJayteamVnd(p.price)) : ''})
+                </span>`).join('');
+            const aiStatusBadge = s.ai_supported
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ AI Filter: Đã cấp quyền</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">⚠️ AI Filter: Key chưa bật (ai_supported=false)</span>';
             const rawJsonSafe = escapeAdminHtml(JSON.stringify(data.raw || {}, null, 2));
 
             body.innerHTML = `
@@ -6055,6 +6063,19 @@
                     </div>
                 </div>
 
+                <!-- TRẠNG THÁI QUYỀN AI & GÓI LIVE TỪ /api/v1/packages -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            ${aiStatusBadge}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700">👥 User JayTeam: ${Number(s.active_users || 0)} hoạt động / ${Number(s.total_granted_users || 0)} tổng</span>
+                            ${s.disabled_users ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">Đang khóa: ${Number(s.disabled_users)}</span>` : ''}
+                        </div>
+                        ${s.last_used_at ? `<span class="text-[10px] text-slate-400">Dùng lần cuối: ${escapeAdminHtml(s.last_used_at)}</span>` : ''}
+                    </div>
+                    ${livePkgChips ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase text-slate-400">📦 Mã gói thực tế đang mở trên JayTeam (/api/v1/packages):</div><div class="flex flex-wrap gap-1.5">${livePkgChips}</div></div>` : ''}
+                </div>
+
                 <!-- CẤU HÌNH GIÁ & BẬT/TẮT GÓI MỞ RỘNG (10 APP) TRÊN WEB -->
                 <div class="bg-slate-950/80 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6111,6 +6132,7 @@
                         </div>
                     </div>
                     <div id="jtUsersListContainer" class="text-xs text-slate-400">Bấm "Tải danh sách" để xem khách đã kích trên JayTeam.</div>
+                    <div id="jtUserStatusResult" class="hidden text-xs"></div>
                 </div>
 
                 <!-- ĐỐI SOÁT 14 NGÀY GẦN NHẤT -->
@@ -6138,6 +6160,15 @@
                         🖼️ Xem nhanh khung trong Studio Jayteam (${Number(studio.frames_count || 0)} Widget · ${Number(studio.photobooth_count || 0)} Photobooth)
                     </summary>
                     <div class="mt-3 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                            <input id="jtFramesSearchInput" type="text" oninput="renderJayteamFullFrames()" placeholder="Tìm tên khung / tag..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-52">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="loadJayteamFullFrames('all')" class="px-2.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-[11px] cursor-pointer">📚 Tải toàn bộ (/api/v1/ctv/frames)</button>
+                                <button type="button" onclick="filterJayteamFramesType('widget')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Widget</button>
+                                <button type="button" onclick="filterJayteamFramesType('photobooth')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Photobooth</button>
+                            </div>
+                        </div>
+                        <div id="jtFullFramesContainer" class="hidden text-xs text-slate-300"></div>
                         <div>
                             <div class="text-[11px] font-bold text-slate-300 mb-2">Khung Widget mới nhất (hiển thị 12/${Number(studio.frames_count || 0)}):</div>
                             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${widgetThumbs || '<span class="text-xs text-slate-500">Không có khung</span>'}</div>
@@ -6226,7 +6257,7 @@
             }).join('');
 
             const andPkgs = cfg.android_packages || {};
-            const andOrder = ['ANDROID_1M', 'ANDROID_1YEAR', 'ANDROID_LIFETIME'];
+            const andOrder = ['ANDROID_180D', 'ANDROID_365D', 'ANDROID_1M', 'ANDROID_LIFETIME'];
             const andInputs = andOrder.filter(id => andPkgs[id]).map(id => {
                 const a = andPkgs[id];
                 return `
@@ -6342,7 +6373,7 @@
                     </div>
                     <div>
                         <div class="text-[10px] font-bold text-emerald-300 uppercase mb-1.5">Bảng giá Locket Gold Android APK (VNĐ)</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${andInputs}</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${andInputs}</div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         <button type="button" id="btnSaveJtExtCfg" onclick="saveJayteamExtConfig()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
@@ -6525,8 +6556,11 @@
                         <td class="px-2.5 py-2 text-slate-300">${escapeAdminHtml(plat)}</td>
                         <td class="px-2.5 py-2 text-slate-400">${escapeAdminHtml(String(exp))}</td>
                         <td class="px-2.5 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDis ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${escapeAdminHtml(String(st))}</span></td>
-                        <td class="px-2.5 py-2 text-right whitespace-nowrap">
+                        <td class="px-2.5 py-2 text-right whitespace-nowrap space-x-1">
+                            <button type="button" onclick="checkJayteamUserStatus('${escapeAdminHtml(un)}')" class="px-2 py-1 rounded-lg bg-sky-900/60 hover:bg-sky-800 text-[10px] font-bold text-sky-200 cursor-pointer">Chi tiết</button>
+                            <button type="button" onclick="renewJayteamUser('${escapeAdminHtml(un)}')" class="px-2 py-1 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-[10px] font-bold text-emerald-200 cursor-pointer">Gia hạn</button>
                             <button type="button" onclick="toggleJayteamUser('${escapeAdminHtml(un)}','${isDis ? 'enable' : 'disable'}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer">${isDis ? 'Mở' : 'Khóa'}</button>
+                            <button type="button" onclick="deleteJayteamUser('${escapeAdminHtml(un)}')" class="px-2 py-1 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-[10px] font-bold text-rose-200 cursor-pointer">Xóa</button>
                         </td>
                     </tr>`;
                 }).join('');
@@ -6549,6 +6583,119 @@
             } catch (err) {
                 alert('❌ ' + err.message);
             }
+        }
+
+        async function checkJayteamUserStatus(username) {
+            const box = document.getElementById('jtUserStatusResult');
+            if (!box) return;
+            box.className = 'p-3 rounded-xl bg-slate-900 border border-sky-500/40 text-sky-200 text-xs';
+            box.textContent = `⏳ Đang kiểm tra trạng thái @${username}...`;
+            try {
+                const res = await fetch('/api/admin/jayteam/user-status?username=' + encodeURIComponent(username), { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                box.innerHTML = `<div class="flex items-center justify-between mb-1.5"><b class="text-sky-300">ℹ️ Trạng thái @${escapeAdminHtml(username)}</b><button type="button" onclick="document.getElementById('jtUserStatusResult').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer">✕</button></div><pre class="text-[11px] font-mono text-slate-200 overflow-x-auto max-h-56 whitespace-pre-wrap">${escapeAdminHtml(JSON.stringify(data.data, null, 2))}</pre>`;
+            } catch (err) {
+                box.className = 'p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs';
+                box.textContent = '❌ ' + err.message;
+            }
+        }
+
+        async function renewJayteamUser(username) {
+            const pkg = prompt(`Chọn mã gói gia hạn cho @${username}:\nVIP_7DAYS | VIP_1MONTH | VIP_3MONTHS | VIP_6MONTHS | VIP_1YEAR | VIP_LIFETIME | ANDROID_180D | ANDROID_365D`, 'VIP_1MONTH');
+            if (!pkg || !pkg.trim()) return;
+            if (!confirm(`Xác nhận gia hạn @${username} với gói ${pkg.trim()}? (Sẽ tính vào đối soát JayTeam)`)) return;
+            try {
+                const res = await fetch('/api/admin/jayteam/user-renew', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ username, package: pkg.trim() }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                alert(`✅ Đã gia hạn @${username} (${pkg.trim()}) thành công!`);
+                loadJayteamUsersList();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            }
+        }
+
+        async function deleteJayteamUser(username) {
+            if (!confirm(`⚠️ XÓA VĨNH VIỄN @${username} khỏi hệ thống JayTeam? Thao tác này không thể hoàn tác!`)) return;
+            try {
+                const res = await fetch('/api/admin/jayteam/user-delete', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ username }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                alert(`🗑️ Đã xóa @${username} khỏi JayTeam.`);
+                loadJayteamUsersList();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            }
+        }
+
+        let jtFullFramesCache = { frames: [], photobooth_frames: [], filterType: 'all' };
+
+        async function loadJayteamFullFrames(typeFilter = 'all') {
+            jtFullFramesCache.filterType = typeFilter;
+            const box = document.getElementById('jtFullFramesContainer');
+            if (!box) return;
+            box.className = 'text-xs text-indigo-200';
+            box.textContent = '⏳ Đang tải toàn bộ kho khung từ JayTeam (/api/v1/ctv/frames)...';
+            try {
+                const res = await fetch('/api/admin/jayteam/frames', { headers: adminHeaders() });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                jtFullFramesCache.frames = Array.isArray(data.frames) ? data.frames : [];
+                jtFullFramesCache.photobooth_frames = Array.isArray(data.photobooth_frames) ? data.photobooth_frames : [];
+                renderJayteamFullFrames();
+            } catch (err) {
+                box.className = 'p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs';
+                box.textContent = '❌ ' + err.message;
+            }
+        }
+
+        function filterJayteamFramesType(typeFilter) {
+            jtFullFramesCache.filterType = typeFilter;
+            if (!jtFullFramesCache.frames.length && !jtFullFramesCache.photobooth_frames.length) {
+                loadJayteamFullFrames(typeFilter);
+                return;
+            }
+            renderJayteamFullFrames();
+        }
+
+        function renderJayteamFullFrames() {
+            const box = document.getElementById('jtFullFramesContainer');
+            if (!box) return;
+            const q = (document.getElementById('jtFramesSearchInput')?.value || '').trim().toLowerCase();
+            const t = jtFullFramesCache.filterType || 'all';
+            let items = [];
+            if (t === 'all' || t === 'widget') items = items.concat(jtFullFramesCache.frames.map(f => ({ ...f, _kind: 'Widget' })));
+            if (t === 'all' || t === 'photobooth') items = items.concat(jtFullFramesCache.photobooth_frames.map(f => ({ ...f, _kind: 'Photobooth' })));
+            if (q) {
+                items = items.filter(f =>
+                    String(f.name || '').toLowerCase().includes(q)
+                    || String(f.tag || '').toLowerCase().includes(q)
+                    || String(f.category || '').toLowerCase().includes(q)
+                );
+            }
+            box.className = 'space-y-2';
+            if (!items.length) {
+                box.innerHTML = '<div class="text-slate-400">Không tìm thấy khung khớp bộ lọc.</div>';
+                return;
+            }
+            const shown = items.slice(0, 60);
+            box.innerHTML = `<div class="text-[11px] text-slate-400">Đang hiển thị <b class="text-white">${shown.length}</b> / ${items.length} khung (tổng kho: ${jtFullFramesCache.frames.length} Widget · ${jtFullFramesCache.photobooth_frames.length} Photobooth).</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-96 overflow-y-auto custom-scrollbar pr-1">
+                    ${shown.map(fr => `<div class="rounded-xl bg-slate-900 border border-slate-800 p-2 text-center">
+                        <img src="${escapeAdminHtml(fr.url || '')}" loading="lazy" alt="${escapeAdminHtml(fr.name || '')}" class="w-full h-16 object-contain rounded-lg bg-slate-950">
+                        <div class="text-[10px] font-bold text-slate-200 truncate mt-1" title="${escapeAdminHtml(fr.name || '')}">${escapeAdminHtml(fr.name || 'Khung')}</div>
+                        <div class="text-[9px] text-indigo-300 truncate">${escapeAdminHtml(fr._kind)}${fr.tag ? ' · ' + escapeAdminHtml(fr.tag) : ''}</div>
+                    </div>`).join('')}
+                </div>`;
         }
 
         async function runJayteamQuote() {

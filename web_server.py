@@ -2904,11 +2904,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if is_ai or is_filter or is_cap:
                         exact_safari = None
                         exact_dl = None
+                    elif prod_k == "jayteam_ext":
+                        jt_url = str(od.get("dns_link") or od.get("apk_download_url") or "").strip()
+                        exact_safari = jt_url if (is_done and jt_url) else None
+                        exact_dl = jt_url if (is_done and jt_url) else None
                     else:
                         exact_safari = f"/api/download_profile?order_id={oid}" if is_done else None
                         exact_dl = f"/api/download_profile?order_id={oid}&mode=file" if is_done else None
 
-                    exp_val = od.get("expires_at")
+                    exp_val = od.get("expires_at") or (od.get("jayteam_expires_at") if prod_k == "jayteam_ext" else None)
                     if is_done and not exp_val and prod_k in ("locket", "spotify", "combo", "locket_spotify"):
                         chk_svc = "spotify" if prod_k == "spotify" else "locket"
                         chk_target = (
@@ -2968,6 +2972,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "dns_link": exact_safari,
                         "studio_url": None,
                         "contact_admin": is_ai or is_filter,
+                        "is_jayteam_ext": prod_k == "jayteam_ext",
+                        "is_android": bool(od.get("is_android") or od.get("jayteam_platform") == "android") if prod_k == "jayteam_ext" else False,
+                        "jayteam_platform": str(od.get("jayteam_platform") or "ios") if prod_k == "jayteam_ext" else "",
+                        "apk_download_url": (str(od.get("apk_download_url") or "") if is_done else "") if prod_k == "jayteam_ext" else "",
+                        "jayteam_apps": list(od.get("jayteam_apps") or []) if prod_k == "jayteam_ext" else [],
                         "apps_addon_apps": od_addons,
                         "apps_addon_badges": enabled_addons_for_card,
                         "can_upgrade_apps": can_up,
@@ -3061,6 +3070,51 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 break
                         except Exception:
                             pass
+
+                # 4. Fallback sang hệ thống JayTeam nếu tài khoản đã kích hoạt bên đó
+                if len(results) == 0:
+                    try:
+                        import jayteam_client as _jt
+                        if _jt.is_configured():
+                            jt_lk = _jt.public_lookup_customer(q_clean)
+                            if jt_lk.get("ok") and jt_lk.get("found") and (jt_lk.get("download_url") or jt_lk.get("apk_download_url")):
+                                jt_is_and = bool(jt_lk.get("is_android"))
+                                jt_url = str((jt_lk.get("apk_download_url") or jt_lk.get("download_url")) if jt_is_and else (jt_lk.get("download_url") or jt_lk.get("apk_download_url"))).strip()
+                                jt_u = str(jt_lk.get("username") or q_clean)
+                                results.append({
+                                    "order_id": f"JT_{jt_u[:8].upper()}",
+                                    "memo": f"JT-{jt_u[:8].upper()}",
+                                    "product": "jayteam_ext",
+                                    "standalone_app": "",
+                                    "standalone_app_name": "",
+                                    "plan": jt_lk.get("package_code") or "VIP",
+                                    "plan_label": jt_lk.get("package_name") or ("Locket Gold Android" if jt_is_and else "VIP Đa Ứng Dụng iOS"),
+                                    "price": 0,
+                                    "status": "done",
+                                    "uid": jt_u,
+                                    "display_name": jt_u,
+                                    "avatar": "logo.png",
+                                    "created_at": "",
+                                    "expires_at": jt_lk.get("expires_at") or "",
+                                    "dns_v2_token": "",
+                                    "dns_v2_url": jt_url if not jt_is_and else None,
+                                    "download_url": jt_url,
+                                    "direct_safari_url": jt_url,
+                                    "dns_link": jt_url,
+                                    "apk_download_url": jt_lk.get("apk_download_url") or "",
+                                    "is_jayteam_ext": True,
+                                    "is_android": jt_is_and,
+                                    "jayteam_platform": "android" if jt_is_and else "ios",
+                                    "jayteam_apps": list(jt_lk.get("allowed_apps") or []),
+                                    "studio_url": None,
+                                    "contact_admin": False,
+                                    "apps_addon_apps": [],
+                                    "apps_addon_badges": [],
+                                    "can_upgrade_apps": False,
+                                    "upgrade_target": "",
+                                })
+                    except Exception:
+                        pass
 
             results.sort(key=lambda x: x.get("created_at", ""), reverse=True)
             self._send_json(200, {"ok": True, "orders": results[:5]})
@@ -3302,6 +3356,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, jayteam_client.list_ctv_users(search=q_s, page=pg, limit=lim))
             return
 
+        if path == "/api/jayteam/public-lookup":
+            import jayteam_client
+            uname = str(params.get("username", [""])[0] or "").strip().lstrip("@")
+            if len(uname) < 2:
+                self._send_json(400, {"ok": False, "error": "Vui lòng nhập username hợp lệ (tối thiểu 2 ký tự)."})
+                return
+            res_p = jayteam_client.public_lookup_customer(uname)
+            self._send_json(200 if res_p.get("ok") else 404, res_p)
+            return
+
         if path == "/api/admin/jayteam/order-lookup":
             if not self._require_permission("api_ops", params=params):
                 return
@@ -3309,6 +3373,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
             idem = str(params.get("idempotency_key", [""])[0] or "").strip()
             uname = str(params.get("username", [""])[0] or "").strip()
             self._send_json(200, jayteam_client.lookup_order(idempotency_key=idem, username=uname))
+            return
+
+        if path == "/api/admin/jayteam/user-status":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            uname = str(params.get("username", [""])[0] or "").strip()
+            res_st = jayteam_client.get_user_status(uname)
+            self._send_json(200 if res_st.get("ok") else 400, res_st)
+            return
+
+        if path == "/api/admin/jayteam/frames":
+            if not self._require_permission("api_ops", params=params):
+                return
+            import jayteam_client
+            res_fr = jayteam_client.list_ctv_frames()
+            self._send_json(200 if res_fr.get("ok") else 400, res_fr)
             return
 
         if path == "/api/admin/jayteam/quote":
@@ -4059,6 +4140,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if res_d.get("ok"):
                 self._audit_admin("jayteam_user_delete", "api_ops", u, {})
             self._send_json(200 if res_d.get("ok") else 400, res_d)
+            return
+
+        if path == "/api/admin/jayteam/user-renew":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            import jayteam_client
+            u = str(body.get("username") or "").strip()
+            pkg = str(body.get("package") or "VIP_1MONTH").strip()
+            days_val = body.get("days")
+            res_r = jayteam_client.renew_customer(u, package=pkg, days=days_val)
+            if res_r.get("ok"):
+                self._audit_admin("jayteam_user_renew", "api_ops", u, {"package": pkg})
+            self._send_json(200 if res_r.get("ok") else 400, res_r)
             return
 
         # API Admin: Cập nhật toàn bộ bảng giá cùng lúc

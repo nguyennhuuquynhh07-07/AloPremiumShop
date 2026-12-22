@@ -1738,7 +1738,7 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
             "id": pid,
             "label": str(oa.get("label") or item["label"]).strip()[:60],
             "days": int(item["days"]),
-            "enabled": bool(oa.get("enabled", True)),
+            "enabled": bool(oa.get("enabled", item.get("default_enabled", True))),
             "price": _safe_int(oa.get("price", item["default_price"]), item["default_price"], 1000),
         }
 
@@ -2053,16 +2053,20 @@ def calc_jayteam_ext_price(
             return {"ok": False, "error": "Gói Locket Android hiện đang tạm tắt."}
         pkg_id = dur_raw.upper()
         alias_map = {
-            "ANDROID": "ANDROID_1M",
+            "ANDROID": "ANDROID_180D",
             "ANDROID_1M": "ANDROID_1M",
             "ANDROID_30D": "ANDROID_1M",
             "30D": "ANDROID_1M",
             "1MONTH": "ANDROID_1M",
-            "ANDROID_1Y": "ANDROID_1YEAR",
-            "ANDROID_1YEAR": "ANDROID_1YEAR",
-            "ANDROID_365D": "ANDROID_1YEAR",
-            "365D": "ANDROID_1YEAR",
-            "1YEAR": "ANDROID_1YEAR",
+            "ANDROID_6M": "ANDROID_180D",
+            "ANDROID_180D": "ANDROID_180D",
+            "180D": "ANDROID_180D",
+            "6MONTHS": "ANDROID_180D",
+            "ANDROID_1Y": "ANDROID_365D",
+            "ANDROID_1YEAR": "ANDROID_365D",
+            "ANDROID_365D": "ANDROID_365D",
+            "365D": "ANDROID_365D",
+            "1YEAR": "ANDROID_365D",
             "ANDROID_VV": "ANDROID_LIFETIME",
             "ANDROID_LIFETIME": "ANDROID_LIFETIME",
             "LIFETIME": "ANDROID_LIFETIME",
@@ -2072,7 +2076,13 @@ def calc_jayteam_ext_price(
         if not isinstance(and_obj, dict) or not and_obj.get("enabled", True):
             return {"ok": False, "error": "Gói Locket Android đã chọn không khả dụng."}
         orig_price = max(1000, int(and_obj.get("price") or 0))
-        and_tier_key = {"ANDROID_1M": "30d", "ANDROID_1YEAR": "365d", "ANDROID_LIFETIME": "lifetime"}.get(pkg_id, "lifetime")
+        and_tier_key = {
+            "ANDROID_1M": "30d",
+            "ANDROID_180D": "180d",
+            "ANDROID_365D": "365d",
+            "ANDROID_1YEAR": "365d",
+            "ANDROID_LIFETIME": "lifetime",
+        }.get(pkg_id, "lifetime")
         leg_fee, leg_up_fee, leg_mode = _compute_legacy_fees(and_tier_key)
         final_price = (leg_fee + leg_up_fee) if apply_legacy else orig_price
         return {

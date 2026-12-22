@@ -3689,7 +3689,7 @@
         let jtExtIosMode = '4in1';
         let jtExtSelectedAddons = new Set();
         let jtExtSelectedDuration = '30d';
-        let jtExtSelectedAndroidPkg = 'ANDROID_1YEAR';
+        let jtExtSelectedAndroidPkg = 'ANDROID_365D';
         let jtExtLegacyState = { username: '', is_legacy: false, fee: 10000, package: '', plan_key: '', plan_rank: 0 };
         const JT_LEGACY_RANKS = { '7d': 1, '30d': 2, '90d': 3, '180d': 4, '365d': 5, 'lifetime': 6 };
         let jtExtLastCheckedUser = '';
@@ -3817,7 +3817,7 @@
             const grid = document.getElementById('jtExtAndroidGrid');
             if (!grid || !jtExtConfig) return;
             const pk = jtExtConfig.android_packages || {};
-            const order = ['ANDROID_1M', 'ANDROID_1YEAR', 'ANDROID_LIFETIME'];
+            const order = ['ANDROID_180D', 'ANDROID_365D', 'ANDROID_1M', 'ANDROID_LIFETIME'];
             grid.innerHTML = order
                 .filter(id => pk[id] && pk[id].enabled !== false)
                 .map(id => {
@@ -3970,7 +3970,7 @@
                     if (btnEl) btnEl.disabled = true;
                     return;
                 }
-                const andTierMap = { 'ANDROID_1M': '30d', 'ANDROID_1YEAR': '365d', 'ANDROID_LIFETIME': 'lifetime' };
+                const andTierMap = { 'ANDROID_1M': '30d', 'ANDROID_180D': '180d', 'ANDROID_365D': '365d', 'ANDROID_1YEAR': '365d', 'ANDROID_LIFETIME': 'lifetime' };
                 const legA = getJtLegacyCalc(andTierMap[jtExtSelectedAndroidPkg] || 'lifetime');
                 const finalA = legA.isLeg ? legA.totalFee : Number(pk.price || 0);
                 totalEl.textContent = formatJtVnd(finalA);
@@ -9296,6 +9296,8 @@
                     const isAppsUpgrade = od.product === 'apps_upgrade';
                     const isCombo = od.product === 'combo';
                     const isLocketSpotify = od.product === 'locket_spotify';
+                    const isJayteamExt = od.product === 'jayteam_ext';
+                    const isJtAndroid = isJayteamExt && Boolean(od.is_android || od.jayteam_platform === 'android');
                     const comboDns = safeHttpUrl(od.direct_safari_url || od.download_url || od.dns_link, '#');
                     let prodName = od.standalone_app_name || 'Locket Gold VIP';
                     if (isAppsUpgrade) prodName = `Nâng Cấp Thêm App Đi Kèm (${od.plan_label || 'App VIP'})`;
@@ -9304,7 +9306,8 @@
                     else if (od.product === 'spotify') prodName = 'Spotify Premium';
                     else if (isCombo || isLocketSpotify) prodName = 'Combo Duo VIP';
                     else if (isAiProd) prodName = 'VIP ALL-IN-ONE (Locket & AI)';
-                    const prodEmoji = isAppsUpgrade ? '📱' : (isCaptionPack ? '💬' : (isFilterTopup ? '🎭' : (od.product === 'spotify' ? '🎵' : ((isCombo || isLocketSpotify) ? '👑' : (isAiProd ? '✨' : '💛')))));
+                    else if (isJayteamExt) prodName = isJtAndroid ? 'Locket Gold Android (APK)' : 'VIP Đa Ứng Dụng iOS (Gói Mở Rộng)';
+                    const prodEmoji = isJayteamExt ? (isJtAndroid ? '🤖' : '🚀') : (isAppsUpgrade ? '📱' : (isCaptionPack ? '💬' : (isFilterTopup ? '🎭' : (od.product === 'spotify' ? '🎵' : ((isCombo || isLocketSpotify) ? '👑' : (isAiProd ? '✨' : '💛'))))));
                     const dlUrl = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || ''), '#');
                     const safariUrl = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || '')), '#');
                     const studioUrl = safeHttpUrl(od.studio_url, '');
@@ -9429,10 +9432,10 @@
                             <div class="space-y-3">
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     <a href="${safeSafariUrl}" target="_blank" class="px-4 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs text-center flex items-center justify-center gap-1.5 shadow-sm locket-btn-glow">
-                                        <span>⚡</span> Cài Lại Qua Safari
+                                        <span>${isJtAndroid ? '🤖' : '⚡'}</span> ${isJtAndroid ? 'Tải File APK Android' : (isJayteamExt ? 'Cài DNS iOS (Safari)' : 'Cài Lại Qua Safari')}
                                     </a>
-                                    <a href="${safeDlUrl}" class="px-4 py-3 rounded-2xl bg-[#FFF8E5] hover:bg-[#FFECC0] text-[#1E1B18] font-fredoka font-black text-xs text-center border-2 border-[#FFE29A] flex items-center justify-center gap-1.5">
-                                        <span>📥</span> Tải File .mobileconfig
+                                    <a href="${safeDlUrl}" ${isJayteamExt ? 'target="_blank"' : ''} class="px-4 py-3 rounded-2xl bg-[#FFF8E5] hover:bg-[#FFECC0] text-[#1E1B18] font-fredoka font-black text-xs text-center border-2 border-[#FFE29A] flex items-center justify-center gap-1.5">
+                                        <span>📥</span> ${isJtAndroid ? 'Link Tải APK Dự Phòng' : (isJayteamExt ? 'Tải Hồ Sơ DNS' : 'Tải File .mobileconfig')}
                                     </a>
                                     <button type="button" onclick="toggleOrderQr('qr-box-${safeQrBoxId}')" class="px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 text-[#1E1B18] font-fredoka font-bold text-xs text-center border-2 border-[#E8D8B0] flex items-center justify-center gap-1.5 cursor-pointer">
                                         <span>📷</span> Hiện Mã QR

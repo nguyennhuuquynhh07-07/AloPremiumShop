@@ -455,6 +455,109 @@ def delete_user(username: str) -> dict:
     return {"ok": True, "status": code, "data": data}
 
 
+def renew_customer(username: str, package: str = "VIP_1MONTH", days: int | None = None) -> dict:
+    """Gia hạn tài khoản khách qua POST /api/ctv/customers/{username}/renew."""
+    from urllib.parse import quote
+    u = str(username or "").strip().lstrip("@")
+    if not u:
+        return {"ok": False, "status": 0, "error": "Thiếu username khách cần gia hạn"}
+    pkg_raw = str(package or "VIP_1MONTH").strip()
+    ios_map = getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}) or {}
+    pkg_code = ios_map.get(pkg_raw.lower(), pkg_raw)
+    payload: dict = {"package": pkg_code, "package_code": pkg_code}
+    if days is not None:
+        try:
+            d_int = int(days)
+            if d_int > 0:
+                payload["days"] = d_int
+        except (ValueError, TypeError):
+            pass
+    ok, code, data, err = _post_json(f"/api/ctv/customers/{quote(u)}/renew", payload, timeout=20)
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không gia hạn được tài khoản khách"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def get_user_status(username: str) -> dict:
+    """Kiểm tra trạng thái chi tiết 1 tài khoản khách qua GET /api/v1/users/status?username=..."""
+    from urllib.parse import quote
+    u = str(username or "").strip().lstrip("@")
+    if not u:
+        return {"ok": False, "status": 0, "error": "Thiếu username"}
+    ok, code, data, err = fetch_json(f"/api/v1/users/status?username={quote(u)}")
+    if not ok:
+        return {"ok": False, "status": code, "error": err or "Không lấy được trạng thái khách"}
+    return {"ok": True, "status": code, "data": data}
+
+
+def list_ctv_frames() -> dict:
+    """Lấy danh sách đầy đủ khung đơn & Photobooth qua GET /api/v1/ctv/frames (fallback studio/catalog)."""
+    ok, code, data, err = fetch_json("/api/v1/ctv/frames", timeout=15)
+    if not ok or not isinstance(data, (dict, list)):
+        ok2, code2, data2, err2 = fetch_json("/api/ctv/studio/catalog", timeout=15)
+        if not ok2:
+            return {"ok": False, "status": code or code2, "error": err or err2 or "Không tải được kho khung JayTeam"}
+        data = data2
+        code = code2
+    raw_obj = data if isinstance(data, dict) else {"frames": data}
+    inner = raw_obj.get("data") if isinstance(raw_obj.get("data"), dict) else raw_obj
+    frames = inner.get("frames") if isinstance(inner.get("frames"), list) else (raw_obj.get("frames") if isinstance(raw_obj.get("frames"), list) else [])
+    pb = inner.get("photobooth_frames") if isinstance(inner.get("photobooth_frames"), list) else (raw_obj.get("photobooth_frames") if isinstance(raw_obj.get("photobooth_frames"), list) else [])
+
+    def _norm(items: list, default_cat: str) -> list[dict]:
+        out = []
+        for fr in items:
+            if not isinstance(fr, dict):
+                continue
+            out.append({
+                "id": fr.get("id") or fr.get("uid") or "",
+                "uid": fr.get("uid") or fr.get("id") or "",
+                "name": str(fr.get("name") or fr.get("title") or fr.get("uid") or "Khung"),
+                "tag": str(fr.get("tag") or ""),
+                "category": str(fr.get("category") or default_cat),
+                "url": str(fr.get("url") or fr.get("image_url") or fr.get("preview_url") or ""),
+            })
+        return out
+
+    wf = _norm(frames, "widget")
+    pf = _norm(pb, "photobooth")
+    return {
+        "ok": True,
+        "status": code,
+        "frames": wf,
+        "photobooth_frames": pf,
+        "total_frames": len(wf) + len(pf),
+    }
+
+
+def public_lookup_customer(username: str) -> dict:
+    """Tra cứu an toàn cho trang khách ngoài web (chỉ trả thông tin cài đặt, không lộ key/công nợ)."""
+    res = lookup_customer(username)
+    if not res.get("ok"):
+        return {"ok": False, "found": False, "error": res.get("error") or "Không tìm thấy tài khoản"}
+    raw = res.get("data") if isinstance(res.get("data"), dict) else {}
+    inner = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+    is_android = bool(raw.get("is_android") or inner.get("is_android") or str(inner.get("platform") or raw.get("platform") or "").lower() == "android")
+    apk_url = str(raw.get("apk_download_url") or inner.get("apk_download_url") or "").strip()
+    dl_url = str(raw.get("download_url") or raw.get("dns_link") or inner.get("download_url") or inner.get("dns_link") or _extract_dns_link(raw) or "").strip()
+    u_name = str(inner.get("username") or raw.get("username") or str(username).strip().lstrip("@"))
+    allowed = inner.get("allowed_apps") or raw.get("allowed_apps") or []
+    return {
+        "ok": True,
+        "found": True,
+        "username": u_name,
+        "platform": "android" if is_android else "ios",
+        "is_android": is_android,
+        "package_code": str(inner.get("package_code") or raw.get("package_code") or ""),
+        "package_name": str(inner.get("package") or raw.get("package_name") or ""),
+        "expires_at": str(inner.get("expires_at") or raw.get("expires_at") or ""),
+        "status": str(inner.get("status") or raw.get("status") or "ACTIVE"),
+        "allowed_apps": list(allowed) if isinstance(allowed, list) else [],
+        "download_url": dl_url,
+        "apk_download_url": apk_url,
+    }
+
+
 def get_full_overview(force_refresh: bool = False) -> dict:
     global _cached_overview, _cached_at
     key = _get_api_key()
@@ -494,6 +597,11 @@ def get_full_overview(force_refresh: bool = False) -> dict:
             else:
                 errors[name] = err or f"Không đọc được {path}"
 
+    key_info_obj = results.get("key_info") or {}
+    key_info_data = key_info_obj.get("data") if isinstance(key_info_obj.get("data"), dict) else key_info_obj
+    packages_obj = results.get("packages") or {}
+    packages_inner = packages_obj.get("data") if isinstance(packages_obj.get("data"), dict) else packages_obj
+    live_packages = packages_inner.get("packages") if isinstance(packages_inner.get("packages"), list) else []
     credits_obj = results.get("credits") or {}
     credits_data = credits_obj.get("data") if isinstance(credits_obj.get("data"), dict) else credits_obj
     wallet = results.get("wallet") or {}
@@ -536,6 +644,23 @@ def get_full_overview(force_refresh: bool = False) -> dict:
             "credits_remaining": credits_data.get("remaining_credits"),
             "credits_used": credits_data.get("used_credits"),
             "is_unlimited": bool(credits_data.get("is_unlimited")),
+            "ai_supported": bool(key_info_data.get("ai_supported", False)),
+            "total_granted_users": key_info_data.get("total_granted_users", 0),
+            "active_users": key_info_data.get("active_users", 0),
+            "disabled_users": key_info_data.get("disabled_users", 0),
+            "last_used_at": str(key_info_data.get("last_used_at") or ""),
+            "live_packages": [
+                {
+                    "code": p.get("code"),
+                    "name": p.get("name"),
+                    "platform": p.get("platform"),
+                    "duration_days": p.get("duration_days"),
+                    "price": p.get("price"),
+                    "service_tier": p.get("service_tier"),
+                }
+                for p in live_packages
+                if isinstance(p, dict)
+            ],
             "can_activate": bool(credits_data.get("can_activate", True)),
             "status": credits_data.get("status") or "",
             "block_reason": credits_data.get("block_reason"),
