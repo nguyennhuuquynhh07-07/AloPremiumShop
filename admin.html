@@ -1396,6 +1396,7 @@
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket"> <span>Locket Gold</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="spotify"> <span>Spotify Premium</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
+                                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_with_addon"> <span>Locket kèm Meitu/Spotify/YTB</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
@@ -3147,6 +3148,18 @@
                         <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 5)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">5</button>
                     </div>
                 </div>
+                <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                    <label class="block font-bold text-slate-700">Gói áp dụng (bỏ trống = mọi đơn):</label>
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px] font-semibold text-slate-700">
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket"> <span>Locket Gold</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_with_addon"> <span>Locket kèm Meitu/Spotify/YTB</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="spotify"> <span>Spotify Premium</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                    </div>
+                </div>
                 <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer pt-1">
                     <input type="checkbox" id="editLimitResetUsed" class="w-4 h-4 cursor-pointer">
                     <span>Đặt lại số lượt đã dùng hiện tại về 0</span>
@@ -3155,7 +3168,7 @@
             </div>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="closeEditCodeLimitModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
-                <button type="button" onclick="saveEditCodeLimit()" id="btnSaveEditCodeLimit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Số Lần Dùng</button>
+                <button type="button" onclick="saveEditCodeLimit()" id="btnSaveEditCodeLimit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Thay Đổi</button>
             </div>
         </div>
     </div>
@@ -4570,6 +4583,10 @@
             document.getElementById('editLimitUsedText').textContent = `${Number(item.used_count || 0)} lượt`;
             document.getElementById('editLimitMaxUses').value = String(Math.max(0, Number(item.max_uses || 0)));
             document.getElementById('editLimitPerUser').value = String(Math.max(0, Number(item.max_uses_per_user || 0)));
+            const curAppProds = new Set((Array.isArray(item.applicable_products) ? item.applicable_products : []).map(x => String(x || '').toLowerCase()));
+            document.querySelectorAll('.edit-code-prod').forEach(cb => {
+                cb.checked = curAppProds.has(String(cb.value || '').toLowerCase());
+            });
             const resetCb = document.getElementById('editLimitResetUsed');
             if (resetCb) resetCb.checked = false;
             const errEl = document.getElementById('editLimitErrorMsg');
@@ -4600,12 +4617,13 @@
             try {
                 const res = await fetch('/api/admin/update_code', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         code,
                         max_uses: maxUses,
                         max_uses_per_user: perUser,
                         reset_used: resetUsed,
+                        applicable_products: Array.from(document.querySelectorAll('.edit-code-prod:checked')).map(cb => cb.value),
                     }),
                 });
                 const data = await res.json();
@@ -4675,7 +4693,7 @@
                             <td class="py-3 px-4 text-right">
                                 <div class="flex items-center justify-end gap-1.5 flex-wrap">
                                     <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 font-bold transition-all cursor-pointer">
-                                        ✏️ Sửa lượt
+                                        ✏️ Sửa mã
                                     </button>
                                     <button type="button" onclick="deleteCode('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold transition-all cursor-pointer">
                                         🗑 Xóa

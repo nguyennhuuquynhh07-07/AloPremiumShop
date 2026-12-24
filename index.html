@@ -7980,12 +7980,23 @@
                     }),
                 });
                 const data = await res.json();
+                const msg = document.getElementById('couponStatusMsg');
+                const badge = document.getElementById('couponBadge');
                 if (res.ok && data.ok) {
                     appliedCouponData = data;
-                    const msg = document.getElementById('couponStatusMsg');
+                    if (badge) badge.classList.remove('hidden');
                     if (msg) {
                         msg.className = 'mt-2 text-xs font-bold text-emerald-700';
+                        msg.classList.remove('hidden');
                         msg.textContent = `🎉 Áp dụng thành công mã [${data.code}]: ${data.description}! Giảm -${data.discount_amount.toLocaleString()}đ`;
+                    }
+                } else if (appliedCouponData && appliedCouponData.code) {
+                    appliedCouponData = null;
+                    if (badge) badge.classList.add('hidden');
+                    if (msg) {
+                        msg.className = 'mt-2 text-xs font-bold text-rose-600';
+                        msg.classList.remove('hidden');
+                        msg.textContent = `⚠️ ${data.error || 'Mã giảm giá không áp dụng cho gói vừa chọn.'}`;
                     }
                 }
             } catch (e) {}

@@ -347,8 +347,9 @@ def update_code_limits(
     max_uses: int | None = None,
     max_uses_per_user: int | None = None,
     reset_used: bool = False,
+    applicable_products: list | None = None,
 ) -> dict | None:
-    """Cập nhật giới hạn số lần dùng (tổng / mỗi khách) và tùy chọn đặt lại lượt đã dùng của mã."""
+    """Cập nhật giới hạn số lần dùng (tổng / mỗi khách), gói áp dụng và tùy chọn đặt lại lượt đã dùng của mã."""
     code_clean = str(code or "").strip().upper()
     if not code_clean:
         return None
@@ -361,6 +362,8 @@ def update_code_limits(
             item["max_uses"] = max(0, int(max_uses))
         if max_uses_per_user is not None:
             item["max_uses_per_user"] = max(0, int(max_uses_per_user))
+        if applicable_products is not None:
+            item["applicable_products"] = sorted({str(x).strip().lower() for x in applicable_products if str(x).strip()})[:20]
         if reset_used:
             item["used_count"] = 0
             item["used_by"] = {}

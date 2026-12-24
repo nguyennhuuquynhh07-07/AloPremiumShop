@@ -4478,11 +4478,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Số lần dùng phải >= 0 (0 = vô hạn)"})
                 return
             reset_used = bool(body.get("reset_used", False))
+            app_prods_upd = body.get("applicable_products") if isinstance(body.get("applicable_products"), list) else None
             updated = db.update_code_limits(
                 code,
                 max_uses=max_uses,
                 max_uses_per_user=per_user,
                 reset_used=reset_used,
+                applicable_products=app_prods_upd,
             )
             if not updated:
                 self._send_json(404, {"ok": False, "error": f"Không tìm thấy mã {code}"})
@@ -4493,6 +4495,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "max_uses": updated.get("max_uses", 0),
                     "max_uses_per_user": updated.get("max_uses_per_user", 0),
                     "reset_used": reset_used,
+                    "applicable_products": updated.get("applicable_products", []),
                 },
             )
             self._send_json(200, {"ok": True, "item": updated})
@@ -6191,12 +6194,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not pricing_res:
                 pv = config.PRODUCTS.get(product, {})
                 plnv = pv.get("plans", {}).get(plan, {})
-                _, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
+                chk_addons, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
+                chk_standalone = str(body.get("standalone_app") or "").strip().lower()
                 orig_price = plnv.get("price", 160000) + addon_price
             else:
                 orig_price = pricing_res["orig_price"]
+                chk_addons = list(pricing_res.get("extra_apps") or [])
+                chk_standalone = str(pricing_res.get("standalone_app") or "").strip().lower()
 
-            chk = utils.check_and_apply_coupon(code, orig_price, product=product, user_key=user_key)
+            chk = utils.check_and_apply_coupon(
+                code,
+                orig_price,
+                product=product,
+                user_key=user_key,
+                addon_apps=chk_addons,
+                standalone_app=chk_standalone,
+            )
             if chk.get("ok"):
                 self._send_json(200, {
                     "ok": True,
@@ -6318,7 +6331,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 applied_code = ""
 
                 if coupon:
-                    chk = utils.check_and_apply_coupon(coupon, orig_price, product=product, user_key=identifier)
+                    chk = utils.check_and_apply_coupon(
+                        coupon,
+                        orig_price,
+                        product=product,
+                        user_key=identifier,
+                        addon_apps=extra_apps,
+                        standalone_app=standalone_app,
+                    )
                     if chk.get("ok"):
                         discount_amount = chk["discount_amount"]
                         price = chk["final_price"]

@@ -87,7 +87,14 @@ def _parse_dt_bound(raw: str, end_of_day: bool = False):
         return None
 
 
-def check_and_apply_coupon(code: str, original_price: int, product: str = "", user_key: str = "") -> dict:
+def check_and_apply_coupon(
+    code: str,
+    original_price: int,
+    product: str = "",
+    user_key: str = "",
+    addon_apps=None,
+    standalone_app: str = "",
+) -> dict:
     """
     Kiểm tra mã giảm giá (từ DB: hỗ trợ giảm % / VNĐ, giảm tối đa, đơn tối thiểu, hạn dùng, gói áp dụng, lượt/khách).
     Trả về dict: {"ok": bool, "code": str, "discount_amount": int, "final_price": int, "desc": str, "error": str}
@@ -114,7 +121,28 @@ def check_and_apply_coupon(code: str, original_price: int, product: str = "", us
                 alias_match = prod_norm in app_prods or (
                     prod_norm in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
                 )
+                if not alias_match and prod_norm == "locket":
+                    st_app = str(standalone_app or "").strip().lower()
+                    bundle_pool = ("meitu", "spotify", "youtube")
+                    paid_bundle_apps = {
+                        str(a or "").strip().lower()
+                        for a in (addon_apps or [])
+                        if str(a or "").strip().lower() in bundle_pool
+                    }
+                    if st_app in bundle_pool:
+                        paid_bundle_apps.add(st_app)
+                    if paid_bundle_apps:
+                        if (
+                            "locket_with_addon" in app_prods
+                            or "apps_upgrade" in app_prods
+                            or ("meitu" in paid_bundle_apps and "locket_meitu" in app_prods)
+                            or ("youtube" in paid_bundle_apps and "locket_youtube" in app_prods)
+                            or ("spotify" in paid_bundle_apps and any(x in app_prods for x in ("spotify", "locket_spotify", "combo")))
+                        ):
+                            alias_match = True
                 if not alias_match:
+                    if prod_norm == "locket" and any(x in app_prods for x in ("locket_with_addon", "apps_upgrade", "locket_meitu", "locket_youtube")):
+                        return {"ok": False, "error": f"Mã '{code_clean}' chỉ áp dụng khi kèm Meitu / Spotify / YouTube (không áp dụng mua lẻ Locket)."}
                     return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho dịch vụ này."}
 
             min_order = int(db_item.get("min_order_vnd", 0) or 0)
