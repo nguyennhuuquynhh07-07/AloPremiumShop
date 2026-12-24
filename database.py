@@ -1333,6 +1333,154 @@ def update_all_prices(price_map: dict) -> bool:
         return True
 
 
+def apply_bulk_sale(percent: int = 0, groups: list | None = None, restore: bool = False) -> dict:
+    """Áp dụng giảm giá % hàng loạt (tự lưu original_price gạch ngang) hoặc khôi phục giá gốc theo nhóm gói."""
+    sel_groups = {str(g or "").strip().lower() for g in (groups or []) if str(g or "").strip()}
+    if not sel_groups:
+        sel_groups = {"locket", "spotify", "locket_spotify", "bundles", "topups", "jayteam"}
+    pct = max(0, min(90, int(percent or 0)))
+    target_prods: set[str] = set()
+    if "locket" in sel_groups:
+        target_prods.add("locket")
+    if "spotify" in sel_groups:
+        target_prods.add("spotify")
+    if "locket_spotify" in sel_groups or "combo" in sel_groups:
+        target_prods.add("locket_spotify")
+    if "bundles" in sel_groups:
+        target_prods.update(("locket_bundle_meitu", "locket_bundle_wink", "locket_bundle_youtube"))
+    if "topups" in sel_groups:
+        target_prods.update(("filter_topup", "caption_pack"))
+
+    updated_count = 0
+    all_admin = get_all_admin_pricing() or {}
+    with _db_lock:
+        prices = get_custom_prices()
+        for pk in sorted(target_prods):
+            p_meta = all_admin.get(pk)
+            if not isinstance(p_meta, dict):
+                continue
+            plans_meta = p_meta.get("plans") or {}
+            if not isinstance(prices.get(pk), dict):
+                prices[pk] = {}
+            for plk, pl_info in plans_meta.items():
+                if not isinstance(pl_info, dict):
+                    continue
+                cur_entry = prices[pk].get(plk)
+                entry = dict(cur_entry) if isinstance(cur_entry, dict) else {"price": int(pl_info.get("price") or 0)}
+                cur_p = max(0, int(entry.get("price", pl_info.get("price") or 0)))
+                orig_p = max(0, int(entry.get("original_price", pl_info.get("original_price") or 0)))
+                if restore:
+                    if orig_p > 0:
+                        entry["price"] = orig_p
+                        entry["original_price"] = 0
+                        prices[pk][plk] = entry
+                        updated_count += 1
+                else:
+                    if pct <= 0:
+                        continue
+                    base_p = orig_p if orig_p > cur_p else cur_p
+                    if base_p <= 0:
+                        continue
+                    new_p = int(round((base_p * (100 - pct) / 100.0) / 1000.0) * 1000)
+                    new_p = max(1000, new_p)
+                    entry["original_price"] = base_p
+                    entry["price"] = new_p
+                    prices[pk][plk] = entry
+                    updated_count += 1
+        save_custom_prices(prices)
+        apply_custom_prices()
+
+    jayteam_updated = False
+    if "jayteam" in sel_groups:
+        jt_cur = get_jayteam_ext_config(public_only=False)
+        raw_settings = get_system_settings().get("jayteam_ext_package")
+        raw_jt = dict(raw_settings) if isinstance(raw_settings, dict) else {}
+        snap = raw_jt.get("sale_original_snapshot") if isinstance(raw_jt.get("sale_original_snapshot"), dict) else None
+        if restore:
+            if snap:
+                jt_upd = {
+                    "ios_base_4in1_price_30d": snap.get("ios_base_4in1_price_30d", jt_cur["ios_base_4in1_price_30d"]),
+                    "ios_locket_only_price_30d": snap.get("ios_locket_only_price_30d", jt_cur["ios_locket_only_price_30d"]),
+                    "ios_addon_price": snap.get("ios_addon_price", jt_cur["ios_addon_price"]),
+                    "app_prices": dict(snap.get("app_prices") or jt_cur["app_prices"]),
+                    "android_packages": {
+                        pid: {**jt_cur["android_packages"][pid], "price": int((snap.get("android_prices") or {}).get(pid, jt_cur["android_packages"][pid]["price"]))}
+                        for pid in jt_cur["android_packages"]
+                    },
+                }
+                saved_jt = save_jayteam_ext_config(jt_upd)
+                raw_after = dict(get_system_settings().get("jayteam_ext_package") or saved_jt)
+                raw_after.pop("sale_original_snapshot", None)
+                update_system_settings({"jayteam_ext_package": raw_after})
+                jayteam_updated = True
+        elif pct > 0:
+            if not snap:
+                snap = {
+                    "ios_base_4in1_price_30d": jt_cur["ios_base_4in1_price_30d"],
+                    "ios_locket_only_price_30d": jt_cur["ios_locket_only_price_30d"],
+                    "ios_addon_price": jt_cur["ios_addon_price"],
+                    "app_prices": dict(jt_cur["app_prices"]),
+                    "android_prices": {pid: int(pv["price"]) for pid, pv in jt_cur["android_packages"].items()},
+                }
+            def _disc(v: int) -> int:
+                iv = max(0, int(v or 0))
+                if iv <= 0:
+                    return 0
+                return max(1000, int(round((iv * (100 - pct) / 100.0) / 1000.0) * 1000))
+            jt_upd = {
+                "ios_base_4in1_price_30d": _disc(snap["ios_base_4in1_price_30d"]),
+                "ios_locket_only_price_30d": _disc(snap["ios_locket_only_price_30d"]),
+                "ios_addon_price": _disc(snap["ios_addon_price"]),
+                "app_prices": {
+                    aid: (_disc(v) if int(v or 0) > 0 else 0)
+                    for aid, v in (snap.get("app_prices") or {}).items()
+                },
+                "android_packages": {
+                    pid: {**jt_cur["android_packages"][pid], "price": _disc((snap.get("android_prices") or {}).get(pid, pv["price"]))}
+                    for pid, pv in jt_cur["android_packages"].items()
+                },
+            }
+            save_jayteam_ext_config(jt_upd)
+            raw_after = dict(get_system_settings().get("jayteam_ext_package") or {})
+            raw_after["sale_original_snapshot"] = snap
+            update_system_settings({"jayteam_ext_package": raw_after})
+            jayteam_updated = True
+
+    return {"updated_plans": updated_count, "jayteam_updated": jayteam_updated, "restore": restore, "percent": pct}
+
+
+def save_sale_batch_prices(rows: list[dict]) -> int:
+    """Lưu hàng loạt (price, original_price, enabled) cho nhiều gói cước trong Khu Vực Sale."""
+    saved = 0
+    for row in (rows or []):
+        if not isinstance(row, dict):
+            continue
+        pk = str(row.get("product") or "").strip()
+        plk = str(row.get("plan") or "").strip()
+        if not pk or not plk or not _is_valid_pricing_target(pk, plk):
+            continue
+        try:
+            p_val = int(row["price"]) if row.get("price") not in ("", None) else None
+        except (TypeError, ValueError):
+            p_val = None
+        orig_raw = row.get("original_price")
+        try:
+            orig_val = int(orig_raw) if orig_raw not in ("", None) else 0
+        except (TypeError, ValueError):
+            orig_val = 0
+        en_val = bool(row["enabled"]) if "enabled" in row else None
+        ok = update_plan_config(
+            pk,
+            plk,
+            price=p_val,
+            original_price=orig_val,
+            enabled=en_val,
+        )
+        if ok:
+            saved += 1
+    return saved
+
+
 def reset_default_prices() -> bool:
     import copy
     with _db_lock:

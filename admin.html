@@ -547,6 +547,10 @@
                 <button onclick="switchTab('users')" id="tabBtn_users" data-module="users" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>👥</span> <span>Khách hàng CRM</span></span>
                 </button>
+                <button onclick="switchTab('sale')" id="tabBtn_sale" data-module="prices" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>🔥</span> <span>Khu Vực Sale</span></span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">HOT</span>
+                </button>
                 <button onclick="switchTab('prices')" id="tabBtn_prices" data-module="prices" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🏷️</span> <span>Sản phẩm &amp; giá</span></span>
                 </button>
@@ -1529,6 +1533,183 @@
         <!-- ============================================================ -->
         <!-- TAB: QUẢN LÝ BẢNG GIÁ DỊCH VỤ (PRICES)                       -->
         <!-- ============================================================ -->
+        <!-- ============================================================ -->
+        <!-- TAB: KHU VỰC SALE (TẤT CẢ GIÁ, GÓI & GIẢM GIÁ TẠI 1 NƠI)    -->
+        <!-- ============================================================ -->
+        <div id="tabContent_sale" class="space-y-6 hidden">
+            <!-- Header & KPI strip -->
+            <div class="bg-gradient-to-br from-rose-950/90 via-slate-900 to-amber-950/70 border border-rose-500/40 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-black text-white flex items-center gap-2">
+                            <span>🔥</span> Khu Vực Sale — Trung Tâm Giá &amp; Khuyến Mãi
+                        </h3>
+                        <p class="text-xs text-slate-300 mt-1">
+                            Quản lý tập trung toàn bộ giá bán, giá gốc gạch ngang, giảm % hàng loạt, giá JayTeam v2.0, Banner khuyến mãi và Mã giảm giá.
+                        </p>
+                    </div>
+                    <button type="button" onclick="loadSaleHub()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer border border-white/15">
+                        🔄 Tải lại dữ liệu Sale
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Gói đang giảm / tổng</div>
+                        <div id="saleKpiDiscounted" class="text-xl font-black text-rose-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Mã giảm giá hoạt động</div>
+                        <div id="saleKpiCodes" class="text-xl font-black text-amber-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Giảm gộp Combo App</div>
+                        <div id="saleKpiCombo" class="text-xl font-black text-emerald-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Banner khuyến mãi Web</div>
+                        <div id="saleKpiBanner" class="text-xl font-black text-sky-300 mt-1">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. TOOL GIẢM GIÁ HÀNG LOẠT -->
+            <div class="bg-slate-900/90 border border-rose-500/35 rounded-3xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-rose-300">⚡ Giảm Giá Hàng Loạt Toàn Shop (Tự Lưu Giá Gốc Gạch Ngang)</h4>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Chọn nhóm gói bên dưới, chọn % giảm rồi bấm Áp dụng. Có thể khôi phục về giá gốc bất cứ lúc nào.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs font-semibold text-slate-200">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket" checked> <span>Locket Gold</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="spotify" checked> <span>Spotify Premium</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket_spotify" checked> <span>Combo Duo VIP</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="bundles" checked> <span>Bundle Meitu/Wink/YTB</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="topups"> <span>Filter AI / Caption</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="jayteam" checked> <span>Gói Mở Rộng JayTeam</span></label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-300">Mức giảm:</span>
+                    <button type="button" onclick="setSaleBulkPct(10)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-10%</button>
+                    <button type="button" onclick="setSaleBulkPct(20)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-20%</button>
+                    <button type="button" onclick="setSaleBulkPct(30)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-30%</button>
+                    <button type="button" onclick="setSaleBulkPct(50)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-50%</button>
+                    <div class="inline-flex items-center gap-1">
+                        <input id="saleBulkPctInput" type="number" min="1" max="90" value="20" class="w-20 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-black text-rose-300 text-center">
+                        <span class="text-xs font-bold text-slate-400">%</span>
+                    </div>
+                    <button type="button" onclick="applySaleBulkDiscount(false)" id="btnSaleBulkApply" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs cursor-pointer shadow">
+                        🔥 Áp Dụng Giá Sale
+                    </button>
+                    <button type="button" onclick="applySaleBulkDiscount(true)" id="btnSaleBulkRestore" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer">
+                        ↺ Khôi Phục Giá Gốc
+                    </button>
+                </div>
+                <div id="saleBulkStatus" class="hidden text-xs font-bold p-2.5 rounded-xl"></div>
+            </div>
+
+            <!-- 2. BANNER KHUYẾN MÃI + GIẢM GIÁ COMBO & CẶP -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-black text-amber-300">📣 Banner Khuyến Mãi Đầu Web</h4>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 cursor-pointer">
+                            <input type="checkbox" id="saleBannerEnabled" class="accent-emerald-500 w-4 h-4">
+                            <span>Hiển thị</span>
+                        </label>
+                    </div>
+                    <div class="space-y-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nhãn Tag (VD: SALE NOEL)</label>
+                            <input id="saleBannerTag" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nội dung Banner</label>
+                            <textarea id="saleBannerText" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"></textarea>
+                        </div>
+                    </div>
+                    <button type="button" onclick="saveSaleBanner()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                        💾 Lưu Banner Sale
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                    <h4 class="text-sm font-black text-emerald-300">🎁 Ưu Đãi Cặp Locket+App &amp; Gộp Nhiều App</h4>
+                    <div class="space-y-2.5 text-xs">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                                <input type="checkbox" id="salePairEnabled" class="accent-emerald-500">
+                                <span>Bật giá ưu đãi cặp Locket+App</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                                <input type="checkbox" id="saleComboEnabled" class="accent-emerald-500">
+                                <span>Bật % giảm gộp nhiều App</span>
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 6T (đ)</span><input id="salePair6m" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 1N (đ)</span><input id="salePair1y" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp VV (đ)</span><input id="salePairLtm" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 items-end">
+                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 2 App (%)</span><input id="saleCombo2Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 3+ App (%)</span><input id="saleCombo3Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 pb-2 cursor-pointer"><input type="checkbox" id="saleComboHide" class="accent-amber-500"> <span>Ẩn % với khách</span></label>
+                        </div>
+                    </div>
+                    <button type="button" onclick="saveSalePairAndCombo()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+                        💾 Lưu Ưu Đãi Cặp &amp; Combo
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. BẢNG CHỈNH TOÀN BỘ GIÁ & GÓI WEB CHÍNH -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-white">🏷️ Toàn Bộ Giá &amp; Gói Web Chính (Locket, Spotify, Combo, Bundle, Filter, Caption)</h4>
+                        <p class="text-[11px] text-slate-400">Nhập <b>Giá gốc</b> lớn hơn <b>Giá bán</b> để tự hiện giá gạch ngang &amp; nhãn % giảm giá.</p>
+                    </div>
+                    <button type="button" onclick="saveSaleMainPrices()" id="btnSaveSaleMainPrices" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow">
+                        💾 Lưu Toàn Bộ Giá Web Chính
+                    </button>
+                </div>
+                <div id="saleMainPricesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
+                    <div class="p-6 text-center text-xs text-slate-400">Đang tải bảng giá toàn shop...</div>
+                </div>
+            </div>
+
+            <!-- 4. BẢNG CHỈNH TOÀN BỘ GIÁ GÓI MỞ RỘNG JAYTEAM v2.0 -->
+            <div class="bg-slate-900/90 border border-emerald-500/35 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-emerald-300">🚀 Toàn Bộ Giá Gói Mở Rộng (JayTeam API v2.0 — iOS 10 App &amp; Android APK)</h4>
+                        <p class="text-[11px] text-slate-400">Chỉnh gói nền 4in1, Locket Lẻ, từng App lẻ (6 app), hệ số thời hạn, 4 gói Android APK, và phí chuyển khách cũ.</p>
+                    </div>
+                    <button type="button" onclick="saveSaleJayteamPrices()" id="btnSaveSaleJtPrices" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow">
+                        💾 Lưu Toàn Bộ Giá JayTeam
+                    </button>
+                </div>
+                <div id="saleJayteamContainer" class="text-xs text-slate-400">Đang tải cấu hình giá JayTeam...</div>
+            </div>
+
+            <!-- 5. QUẢN LÝ MÃ GIẢM GIÁ NHANH NGAY TRONG KHU VỰC SALE -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-amber-300">🎟️ Mã Giảm Giá Đang Có (Chỉnh Trực Tiếp Trong Khu Vực Sale)</h4>
+                        <p class="text-[11px] text-slate-400">Bấm <b>✏️ Sửa mã</b> để chỉnh % / VNĐ, hạn dùng, lượt dùng, phạm vi <i>Locket kèm Meitu/Spotify/YTB</i>...</p>
+                    </div>
+                    <button type="button" onclick="switchTab('codes')" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                        ➕ Tạo Mã Giảm Giá Mới
+                    </button>
+                </div>
+                <div id="saleCodesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
+                    <div class="p-6 text-center text-xs text-slate-400">Đang tải danh sách mã giảm giá...</div>
+                </div>
+            </div>
+        </div>
+
         <div id="tabContent_prices" class="admin-light-panel space-y-6 hidden">
             <!-- Header bar with Save All button & Reset button -->
             <div
@@ -3623,6 +3804,7 @@
             analytics: ['Tổng quan', 'Theo dõi doanh thu, sức khỏe hệ thống, Bot & Database realtime'],
             orders: ['Đơn hàng & Auto Bank', 'Quản lý đơn hàng phân trang, đối soát AutoBank Live & xử lý hoàn tiền'],
             users: ['Khách hàng (CRM)', 'Danh sách người dùng Bot & Web, lịch sử mua hàng & ghi chú CSKH'],
+            sale: ['Khu Vực Sale & Giảm Giá', 'Chỉnh toàn bộ giá bán, giá gạch ngang, giảm % hàng loạt, JayTeam v2.0, Banner & Mã giảm giá'],
             prices: ['Sản phẩm & bảng giá', 'Đồng bộ giá bán Web + Bot Telegram, banner & gói Free 0đ'],
             codes: ['Mã giảm giá', 'Tạo, theo dõi lượt sử dụng và quản lý mã khuyến mãi'],
             website: ['Quản lý Website', 'Chỉnh SEO, nội dung Footer/Hero, bật/tắt sản phẩm & bảo trì trang web'],
@@ -3772,7 +3954,7 @@
 
         function switchTab(tab, subFilter) {
             currentTab = tab;
-            const tabs = ['analytics', 'orders', 'users', 'codes', 'prices', 'website', 'bot', 'api', 'database', 'logs', 'system'];
+            const tabs = ['analytics', 'orders', 'users', 'sale', 'codes', 'prices', 'website', 'bot', 'api', 'database', 'logs', 'system'];
 
             tabs.forEach(t => {
                 const btn = document.getElementById(`tabBtn_${t}`);
@@ -3802,6 +3984,7 @@
             }
             if (tab === 'users') loadUsers();
             if (tab === 'codes') loadCodes();
+            if (tab === 'sale') loadSaleHub();
             if (tab === 'prices') loadAdminPrices();
             if (tab === 'website') loadWebsiteConfig();
             if (tab === 'bot') loadBotManagement();
@@ -4696,6 +4879,7 @@
                 closeEditCodeLimitModal();
                 showAdminToast(`✅ Đã cập nhật số lần dùng cho mã ${code}!`);
                 await loadCodes();
+                if (currentTab === 'sale' && typeof loadSaleHub === 'function') await loadSaleHub();
             } catch (err) {
                 if (errEl) {
                     errEl.textContent = `❌ ${err.message}`;
@@ -4972,6 +5156,427 @@
                 toast.classList.add('translate-y-4', 'opacity-0');
                 setTimeout(() => toast.remove(), 300);
             }, 4000);
+        }
+
+        // ══════════════════════════════════════════════════════════════
+        // KHU VỰC SALE HUB (QUẢN LÝ TOÀN BỘ GIÁ, GÓI & GIẢM GIÁ)
+        // ══════════════════════════════════════════════════════════════
+        let saleHubCache = { prices: null, jt: null, codes: [] };
+
+        function setSaleBulkPct(pct) {
+            const el = document.getElementById('saleBulkPctInput');
+            if (el) el.value = String(pct);
+        }
+
+        function updateSaleRowBadge(inputEl) {
+            const row = inputEl.closest('tr');
+            if (!row) return;
+            const p = Number(row.querySelector('.sale-row-price')?.value || 0);
+            const o = Number(row.querySelector('.sale-row-orig')?.value || 0);
+            const badge = row.querySelector('.sale-row-pct');
+            if (!badge) return;
+            if (o > p && p >= 0 && o > 0) {
+                const pct = Math.round(((o - p) / o) * 100);
+                badge.className = 'sale-row-pct px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/35 text-[10px] font-black';
+                badge.textContent = `-${pct}%`;
+            } else {
+                badge.className = 'sale-row-pct px-2 py-0.5 rounded-full bg-slate-800 text-slate-500 text-[10px] font-bold';
+                badge.textContent = '0%';
+            }
+        }
+
+        async function loadSaleHub() {
+            const hdr = adminHeaders();
+            try {
+                const [pRes, jRes, cRes] = await Promise.all([
+                    fetch('/api/admin/prices', { headers: hdr }),
+                    fetch('/api/admin/jayteam/ext-config', { headers: hdr }),
+                    fetch('/api/admin/codes', { headers: hdr }),
+                ]);
+                const [pData, jData, cData] = await Promise.all([
+                    pRes.json().catch(() => ({})),
+                    jRes.json().catch(() => ({})),
+                    cRes.json().catch(() => ({})),
+                ]);
+                saleHubCache.prices = pData;
+                saleHubCache.jt = jData.config || null;
+                saleHubCache.codes = Array.isArray(cData.codes) ? cData.codes : [];
+                // Sync cachedAdminCodes so Edit Code modal works directly from Sale Hub
+                cachedAdminCodes = {};
+                saleHubCache.codes.forEach(it => {
+                    if (it && it.code) cachedAdminCodes[String(it.code).trim().toUpperCase()] = it;
+                });
+
+                renderSaleHubKpis();
+                renderSaleBannerAndCombos(pData);
+                renderSaleMainPricesTable(pData.products || {});
+                renderSaleJayteamEditor(saleHubCache.jt);
+                renderSaleCodesTable(saleHubCache.codes);
+            } catch (err) {
+                showAdminToast('❌ Lỗi tải Khu Vực Sale: ' + err.message);
+            }
+        }
+
+        function renderSaleHubKpis() {
+            const prods = saleHubCache.prices?.products || {};
+            let totalPlans = 0, discountedPlans = 0;
+            Object.values(prods).forEach(pm => {
+                Object.values(pm?.plans || {}).forEach(pl => {
+                    totalPlans++;
+                    if (Number(pl.original_price || 0) > Number(pl.price || 0)) discountedPlans++;
+                });
+            });
+            const k1 = document.getElementById('saleKpiDiscounted');
+            if (k1) k1.textContent = `${discountedPlans} / ${totalPlans} gói`;
+            const k2 = document.getElementById('saleKpiCodes');
+            if (k2) k2.textContent = `${saleHubCache.codes.length} mã`;
+            const combo = saleHubCache.prices?.addon_combo_discount || {};
+            const k3 = document.getElementById('saleKpiCombo');
+            if (k3) k3.textContent = combo.enabled ? `-${combo.two_apps_percent ?? 8}% / -${combo.three_apps_percent ?? 12}%` : 'Đang tắt';
+            const ban = saleHubCache.prices?.banner || {};
+            const k4 = document.getElementById('saleKpiBanner');
+            if (k4) k4.textContent = ban.enabled !== false ? 'Đang bật' : 'Đang tắt';
+        }
+
+        function renderSaleBannerAndCombos(pData) {
+            const ban = pData.banner || {};
+            const be = document.getElementById('saleBannerEnabled'); if (be) be.checked = ban.enabled !== false;
+            const bt = document.getElementById('saleBannerTag'); if (bt) bt.value = ban.tag || '';
+            const bx = document.getElementById('saleBannerText'); if (bx) bx.value = ban.text || '';
+
+            const pair = pData.locket_pair_bundle_prices || { enabled: true, prices: {} };
+            const pe = document.getElementById('salePairEnabled'); if (pe) pe.checked = pair.enabled !== false;
+            const p6 = document.getElementById('salePair6m'); if (p6) p6.value = Number(pair.prices?.['6m'] ?? 80000);
+            const p1 = document.getElementById('salePair1y'); if (p1) p1.value = Number(pair.prices?.['1y'] ?? 135000);
+            const pl = document.getElementById('salePairLtm'); if (pl) pl.value = Number(pair.prices?.ltm ?? 340000);
+
+            const cb = pData.addon_combo_discount || {};
+            const ce = document.getElementById('saleComboEnabled'); if (ce) ce.checked = cb.enabled !== false;
+            const c2 = document.getElementById('saleCombo2Pct'); if (c2) c2.value = Number(cb.two_apps_percent ?? 8);
+            const c3 = document.getElementById('saleCombo3Pct'); if (c3) c3.value = Number(cb.three_apps_percent ?? 12);
+            const ch = document.getElementById('saleComboHide'); if (ch) ch.checked = cb.hide_from_customer !== false;
+        }
+
+        function renderSaleMainPricesTable(productsMap) {
+            const box = document.getElementById('saleMainPricesContainer');
+            if (!box) return;
+            const rows = [];
+            Object.entries(productsMap || {}).forEach(([pk, pObj]) => {
+                if (!pObj || pk === 'apps_addon' || pk === 'locket_ai') return;
+                const pName = `${pObj.emoji || '📦'} ${pObj.name || pk}`;
+                Object.entries(pObj.plans || {}).forEach(([plk, pl]) => {
+                    const price = Number(pl.price ?? 0);
+                    const orig = Number(pl.original_price ?? 0);
+                    const enabled = pl.enabled !== false;
+                    const pctHtml = (orig > price && orig > 0)
+                        ? `<span class="sale-row-pct px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/35 text-[10px] font-black">-${Math.round(((orig - price) / orig) * 100)}%</span>`
+                        : `<span class="sale-row-pct px-2 py-0.5 rounded-full bg-slate-800 text-slate-500 text-[10px] font-bold">0%</span>`;
+                    rows.push(`
+                        <tr class="border-t border-slate-800 hover:bg-slate-800/40" data-sale-prod="${escapeAdminHtml(pk)}" data-sale-plan="${escapeAdminHtml(plk)}">
+                            <td class="px-3 py-2 font-bold text-white whitespace-nowrap">${escapeAdminHtml(pName)}</td>
+                            <td class="px-3 py-2 text-slate-300 whitespace-nowrap">${escapeAdminHtml(pl.label || plk)} <span class="text-[10px] text-slate-500 font-mono">(${escapeAdminHtml(plk)})</span></td>
+                            <td class="px-3 py-2 text-right"><input type="number" min="0" step="1000" value="${price}" oninput="updateSaleRowBadge(this)" class="sale-row-price w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-black text-amber-300 text-right"></td>
+                            <td class="px-3 py-2 text-right"><input type="number" min="0" step="1000" value="${orig}" oninput="updateSaleRowBadge(this)" placeholder="0 = tắt" class="sale-row-orig w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-300 text-right"></td>
+                            <td class="px-3 py-2 text-center">${pctHtml}</td>
+                            <td class="px-3 py-2 text-center"><input type="checkbox" ${enabled ? 'checked' : ''} class="sale-row-enabled accent-emerald-500 w-4 h-4 cursor-pointer"></td>
+                        </tr>`);
+                });
+            });
+            box.innerHTML = `<table class="w-full text-xs">
+                <thead class="bg-slate-950 text-slate-400 text-[10px] uppercase">
+                    <tr>
+                        <th class="px-3 py-2.5 text-left">Nhóm sản phẩm</th>
+                        <th class="px-3 py-2.5 text-left">Gói / Thời hạn</th>
+                        <th class="px-3 py-2.5 text-right">Giá bán (đ)</th>
+                        <th class="px-3 py-2.5 text-right">Giá gốc gạch (đ)</th>
+                        <th class="px-3 py-2.5 text-center">% Giảm</th>
+                        <th class="px-3 py-2.5 text-center">Bán</th>
+                    </tr>
+                </thead>
+                <tbody>${rows.join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-500">Không có gói nào.</td></tr>'}</tbody>
+            </table>`;
+        }
+
+        function renderSaleJayteamEditor(cfg) {
+            const box = document.getElementById('saleJayteamContainer');
+            if (!box || !cfg) {
+                if (box) box.innerHTML = '<div class="text-slate-400">Chưa đọc được cấu hình JayTeam.</div>';
+                return;
+            }
+            const addons = Array.isArray(cfg.apps) ? cfg.apps.filter(a => a.group !== 'base') : [];
+            const durs = cfg.durations || {};
+            const durOrder = ['7d', '30d', '90d', '180d', '365d', 'lifetime'];
+            const andPkgs = cfg.android_packages || {};
+            const andOrder = ['ANDROID_180D', 'ANDROID_365D', 'ANDROID_1M', 'ANDROID_LIFETIME'];
+            const legUp = cfg.legacy_upgrade_fees || {};
+            box.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex flex-wrap gap-4 items-center">
+                        <label class="inline-flex items-center gap-2 font-bold text-slate-100 cursor-pointer"><input type="checkbox" id="saleJtEnabled" ${cfg.enabled !== false ? 'checked' : ''} class="accent-emerald-500 w-4 h-4"> <span>Bật tab Gói Mở Rộng</span></label>
+                        <label class="inline-flex items-center gap-2 font-bold text-emerald-200 cursor-pointer"><input type="checkbox" id="saleJtAndroidEnabled" ${cfg.android_enabled !== false ? 'checked' : ''} class="accent-emerald-500 w-4 h-4"> <span>Bật Android APK</span></label>
+                        <label class="inline-flex items-center gap-2 font-bold text-rose-200 cursor-pointer"><input type="checkbox" id="saleJtLegacyEnabled" ${cfg.legacy_migration_enabled !== false ? 'checked' : ''} class="accent-rose-500 w-4 h-4"> <span>Ưu đãi khách cũ 2707226</span></label>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400 uppercase">4in1 (30d)</span><input id="saleJtBase30d" type="number" min="0" step="1000" value="${Number(cfg.ios_base_4in1_price_30d || 29000)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-yellow-300 uppercase">Locket Lẻ (30d)</span><input id="saleJtLocketOnly30d" type="number" min="0" step="1000" value="${Number(cfg.ios_locket_only_price_30d ?? 19000)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-yellow-700/70 text-yellow-200 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400 uppercase">Mỗi App chung</span><input id="saleJtAddonFlat" type="number" min="0" step="1000" value="${Number(cfg.ios_addon_price || 5000)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400 uppercase">Giá sàn (đ)</span><input id="saleJtMinPrice" type="number" min="1000" step="1000" value="${Number(cfg.min_order_price || 10000)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400 uppercase">Trần combo (0=tắt)</span><input id="saleJtComboCap" type="number" min="0" step="1000" value="${Number(cfg.combo_cap_30d || 0)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-rose-300 uppercase">Phí chuyển cũ</span><input id="saleJtLegacyFee" type="number" min="0" step="1000" value="${Number(cfg.legacy_migration_fee ?? 10000)}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-rose-700/70 text-rose-200 font-bold"></label>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold text-amber-300 uppercase mb-1.5">Giá riêng từng App mở rộng (6 App)</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${addons.map(a => `
+                            <label class="block bg-slate-950 border border-amber-900/60 rounded-xl p-2">
+                                <span class="text-[10px] font-bold text-slate-200 block truncate">${escapeAdminHtml(a.emoji || '📱')} ${escapeAdminHtml(a.label || a.id)}</span>
+                                <input type="number" min="0" step="1000" data-sale-jt-app="${escapeAdminHtml(a.id)}" value="${Number(a.addon_price ?? cfg.ios_addon_price ?? 5000)}" class="w-full mt-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 font-bold">
+                            </label>`).join('')}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Hệ số thời hạn iOS (VIP_*)</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durOrder.filter(k => durs[k]).map(k => `
+                            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 space-y-1">
+                                <label class="flex items-center gap-1.5 text-[10px] font-bold text-slate-200 cursor-pointer"><input type="checkbox" data-sale-jt-dur-en="${k}" ${durs[k].enabled !== false ? 'checked' : ''} class="accent-emerald-500"><span>${escapeAdminHtml(durs[k].label || k)}</span></label>
+                                <input type="number" min="0.05" step="0.1" data-sale-jt-dur-mult="${k}" value="${Number(durs[k].multiplier || 1)}" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-100">
+                            </div>`).join('')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold text-emerald-300 uppercase mb-1.5">Giá Locket Android APK</div>
+                            <div class="grid grid-cols-2 gap-2">${andOrder.filter(id => andPkgs[id]).map(id => `
+                                <div class="bg-slate-950 border border-emerald-900/60 rounded-xl p-2 space-y-1">
+                                    <label class="flex items-center gap-1.5 text-[10px] font-bold text-emerald-200 cursor-pointer"><input type="checkbox" data-sale-jt-and-en="${id}" ${andPkgs[id].enabled !== false ? 'checked' : ''} class="accent-emerald-500"><span>${escapeAdminHtml(andPkgs[id].label || id)}</span></label>
+                                    <input type="number" min="1000" step="1000" data-sale-jt-and-price="${id}" value="${Number(andPkgs[id].price || 0)}" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300 font-bold">
+                                </div>`).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold text-rose-300 uppercase mb-1.5">Phụ phí khách cũ chọn khác / nâng gói</div>
+                            <div class="grid grid-cols-3 gap-2">${[['7d','7 Ngày'],['30d','1 Tháng'],['90d','3 Tháng'],['180d','6 Tháng'],['365d','1 Năm'],['lifetime','Vĩnh Viễn']].map(([dk, lbl]) => `
+                                <label class="block bg-slate-950 border border-rose-900/50 rounded-xl p-2">
+                                    <span class="text-[10px] font-bold text-rose-200 block">${lbl}</span>
+                                    <input type="number" min="0" step="1000" data-sale-jt-leg-up="${dk}" value="${Number(legUp[dk] ?? 0)}" class="w-full mt-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-rose-300 font-bold">
+                                </label>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderSaleCodesTable(codes) {
+            const box = document.getElementById('saleCodesContainer');
+            if (!box) return;
+            if (!codes.length) {
+                box.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Chưa có mã giảm giá nào.</div>';
+                return;
+            }
+            const rows = codes.map(c => {
+                const jsCode = escapeAdminJsAttr(c.code);
+                const dVal = Number(c.discount_value != null ? c.discount_value : (c.discount_pct || 0));
+                const dLbl = (c.discount_type || 'pct') === 'fixed' ? `-${formatVND(dVal)}` : `-${dVal}%`;
+                const scope = Array.isArray(c.applicable_products) && c.applicable_products.length ? c.applicable_products.join(', ') : 'Mọi đơn';
+                const usedTxt = Number(c.max_uses || 0) === 0 ? `${Number(c.used_count || 0)} / ∞` : `${Number(c.used_count || 0)} / ${Number(c.max_uses)}`;
+                return `<tr class="border-t border-slate-800 hover:bg-slate-800/40">
+                    <td class="px-3 py-2.5 font-mono font-black text-amber-400">${escapeAdminHtml(c.code)}</td>
+                    <td class="px-3 py-2.5 font-bold text-emerald-400">${dLbl}</td>
+                    <td class="px-3 py-2.5 text-slate-300">${escapeAdminHtml(scope)}</td>
+                    <td class="px-3 py-2.5 text-slate-300">${usedTxt}</td>
+                    <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-[11px] cursor-pointer">✏️ Sửa mã</button>
+                    </td>
+                </tr>`;
+            }).join('');
+            box.innerHTML = `<table class="w-full text-xs">
+                <thead class="bg-slate-950 text-slate-400 text-[10px] uppercase"><tr><th class="px-3 py-2 text-left">Mã</th><th class="px-3 py-2 text-left">Mức giảm</th><th class="px-3 py-2 text-left">Gói áp dụng</th><th class="px-3 py-2 text-left">Lượt dùng</th><th class="px-3 py-2 text-right">Thao tác</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>`;
+        }
+
+        async function applySaleBulkDiscount(isRestore) {
+            const groups = Array.from(document.querySelectorAll('.sale-bulk-group:checked')).map(el => el.value);
+            const pct = parseInt(document.getElementById('saleBulkPctInput')?.value || '0', 10);
+            const st = document.getElementById('saleBulkStatus');
+            if (!groups.length) {
+                alert('Vui lòng chọn ít nhất 1 nhóm gói!');
+                return;
+            }
+            if (!isRestore && (!Number.isFinite(pct) || pct < 1 || pct > 90)) {
+                alert('Phần trăm giảm giá phải từ 1% đến 90%!');
+                return;
+            }
+            const confirmMsg = isRestore
+                ? `Khôi phục giá gốc cho ${groups.length} nhóm đã chọn?`
+                : `Áp dụng Sale -${pct}% cho ${groups.length} nhóm đã chọn? (Giá gốc cũ sẽ được lưu làm giá gạch ngang)`;
+            if (!confirm(confirmMsg)) return;
+            try {
+                const res = await fetch('/api/admin/sale/apply', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ action: isRestore ? 'restore_original' : 'bulk_discount', groups, percent: pct }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                if (st) {
+                    st.className = 'text-xs font-bold p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200';
+                    st.textContent = '✅ ' + (data.message || 'Đã cập nhật giá Sale!');
+                }
+                showAdminToast('✅ ' + (data.message || 'Đã cập nhật!'));
+                await loadSaleHub();
+            } catch (err) {
+                if (st) {
+                    st.className = 'text-xs font-bold p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200';
+                    st.textContent = '❌ ' + err.message;
+                }
+            }
+        }
+
+        async function saveSaleBanner() {
+            try {
+                const res = await fetch('/api/admin/update_banner', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({
+                        enabled: !!document.getElementById('saleBannerEnabled')?.checked,
+                        tag: document.getElementById('saleBannerTag')?.value || '',
+                        text: document.getElementById('saleBannerText')?.value || '',
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                showAdminToast('✅ Đã lưu Banner khuyến mãi!');
+                await loadSaleHub();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            }
+        }
+
+        async function saveSalePairAndCombo() {
+            try {
+                const hdr = adminHeaders({ 'Content-Type': 'application/json' });
+                const [r1, r2] = await Promise.all([
+                    fetch('/api/admin/update_locket_pair_prices', {
+                        method: 'POST',
+                        headers: hdr,
+                        body: JSON.stringify({
+                            enabled: !!document.getElementById('salePairEnabled')?.checked,
+                            prices: {
+                                '6m': Number(document.getElementById('salePair6m')?.value || 0),
+                                '1y': Number(document.getElementById('salePair1y')?.value || 0),
+                                'ltm': Number(document.getElementById('salePairLtm')?.value || 0),
+                            },
+                        }),
+                    }),
+                    fetch('/api/admin/update_addon_combo', {
+                        method: 'POST',
+                        headers: hdr,
+                        body: JSON.stringify({
+                            enabled: !!document.getElementById('saleComboEnabled')?.checked,
+                            two_apps_percent: Number(document.getElementById('saleCombo2Pct')?.value || 0),
+                            three_apps_percent: Number(document.getElementById('saleCombo3Pct')?.value || 0),
+                            hide_from_customer: !!document.getElementById('saleComboHide')?.checked,
+                        }),
+                    }),
+                ]);
+                if (!r1.ok || !r2.ok) throw new Error('Không lưu được cấu hình ưu đãi cặp / combo');
+                showAdminToast('✅ Đã lưu ưu đãi cặp & % giảm combo nhiều App!');
+                await loadSaleHub();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            }
+        }
+
+        async function saveSaleMainPrices() {
+            const btn = document.getElementById('btnSaveSaleMainPrices');
+            const rows = Array.from(document.querySelectorAll('#saleMainPricesContainer tr[data-sale-prod]')).map(tr => ({
+                product: tr.getAttribute('data-sale-prod'),
+                plan: tr.getAttribute('data-sale-plan'),
+                price: Number(tr.querySelector('.sale-row-price')?.value || 0),
+                original_price: Number(tr.querySelector('.sale-row-orig')?.value || 0),
+                enabled: !!tr.querySelector('.sale-row-enabled')?.checked,
+            }));
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/sale/apply', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ action: 'save_batch', rows }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                showAdminToast('✅ ' + (data.message || 'Đã lưu bảng giá web chính!'));
+                await loadSaleHub();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Toàn Bộ Giá Web Chính'; }
+            }
+        }
+
+        async function saveSaleJayteamPrices() {
+            const btn = document.getElementById('btnSaveSaleJtPrices');
+            const appPrices = {};
+            document.querySelectorAll('[data-sale-jt-app]').forEach(el => {
+                appPrices[el.getAttribute('data-sale-jt-app')] = Math.max(0, Number(el.value || 0));
+            });
+            const durations = {};
+            document.querySelectorAll('[data-sale-jt-dur-en]').forEach(el => {
+                const k = el.getAttribute('data-sale-jt-dur-en');
+                durations[k] = durations[k] || {};
+                durations[k].enabled = !!el.checked;
+            });
+            document.querySelectorAll('[data-sale-jt-dur-mult]').forEach(el => {
+                const k = el.getAttribute('data-sale-jt-dur-mult');
+                durations[k] = durations[k] || {};
+                durations[k].multiplier = Number(el.value || 1);
+            });
+            const androidPackages = {};
+            document.querySelectorAll('[data-sale-jt-and-en]').forEach(el => {
+                const id = el.getAttribute('data-sale-jt-and-en');
+                androidPackages[id] = androidPackages[id] || {};
+                androidPackages[id].enabled = !!el.checked;
+            });
+            document.querySelectorAll('[data-sale-jt-and-price]').forEach(el => {
+                const id = el.getAttribute('data-sale-jt-and-price');
+                androidPackages[id] = androidPackages[id] || {};
+                androidPackages[id].price = Number(el.value || 0);
+            });
+            const legacyUpgradeFees = {};
+            document.querySelectorAll('[data-sale-jt-leg-up]').forEach(el => {
+                legacyUpgradeFees[el.getAttribute('data-sale-jt-leg-up')] = Math.max(0, Number(el.value || 0));
+            });
+            const payload = {
+                enabled: !!document.getElementById('saleJtEnabled')?.checked,
+                android_enabled: !!document.getElementById('saleJtAndroidEnabled')?.checked,
+                legacy_migration_enabled: !!document.getElementById('saleJtLegacyEnabled')?.checked,
+                ios_base_4in1_price_30d: Number(document.getElementById('saleJtBase30d')?.value || 29000),
+                ios_locket_only_price_30d: Number(document.getElementById('saleJtLocketOnly30d')?.value ?? 19000),
+                ios_addon_price: Number(document.getElementById('saleJtAddonFlat')?.value || 5000),
+                min_order_price: Number(document.getElementById('saleJtMinPrice')?.value || 10000),
+                combo_cap_30d: Number(document.getElementById('saleJtComboCap')?.value || 0),
+                legacy_migration_fee: Math.max(0, Number(document.getElementById('saleJtLegacyFee')?.value ?? 10000)),
+                app_prices: appPrices,
+                durations,
+                android_packages: androidPackages,
+                legacy_upgrade_fees: legacyUpgradeFees,
+            };
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+            try {
+                const res = await fetch('/api/admin/jayteam/ext-config', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+                showAdminToast('✅ Đã lưu toàn bộ giá JayTeam v2.0!');
+                await loadSaleHub();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Lưu Toàn Bộ Giá JayTeam'; }
+            }
         }
 
         async function loadAdminPrices() {

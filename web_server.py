@@ -4184,6 +4184,49 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200 if res_r.get("ok") else 400, res_r)
             return
 
+        # API Admin: Khu Vực Sale (giảm giá hàng loạt / khôi phục giá gốc / lưu batch giá + giá gạch ngang + ẩn/hiện)
+        if path == "/api/admin/sale/apply":
+            if not self._require_permission("prices", params=params, body=body, require_csrf=True):
+                return
+            action = str(body.get("action") or "").strip().lower()
+            if action in ("bulk_discount", "restore_original"):
+                groups = body.get("groups") if isinstance(body.get("groups"), list) else []
+                try:
+                    pct = int(body.get("percent") or 0)
+                except (TypeError, ValueError):
+                    pct = 0
+                if action == "bulk_discount" and (pct < 1 or pct > 90):
+                    self._send_json(400, {"ok": False, "error": "Phần trăm giảm giá phải từ 1% đến 90%."})
+                    return
+                res_s = db.apply_bulk_sale(percent=pct, groups=groups, restore=(action == "restore_original"))
+                self._audit_admin("sale_" + action, "prices", "sale_hub", {"groups": groups, "percent": pct, **res_s})
+                msg = (
+                    f"Đã khôi phục giá gốc cho {res_s['updated_plans']} gói{' + JayTeam' if res_s['jayteam_updated'] else ''}!"
+                    if action == "restore_original"
+                    else f"Đã áp dụng Sale -{pct}% cho {res_s['updated_plans']} gói{' + JayTeam' if res_s['jayteam_updated'] else ''}!"
+                )
+                self._send_json(200, {
+                    "ok": True,
+                    "message": msg,
+                    "result": res_s,
+                    "products": db.get_all_admin_pricing(),
+                    "jayteam_ext": db.get_jayteam_ext_config(public_only=False),
+                })
+                return
+            if action == "save_batch":
+                rows = body.get("rows") if isinstance(body.get("rows"), list) else []
+                cnt = db.save_sale_batch_prices(rows)
+                self._audit_admin("sale_save_batch", "prices", "sale_hub", {"count": cnt})
+                self._send_json(200, {
+                    "ok": True,
+                    "count": cnt,
+                    "message": f"Đã lưu giá & trạng thái Sale cho {cnt} gói!",
+                    "products": db.get_all_admin_pricing(),
+                })
+                return
+            self._send_json(400, {"ok": False, "error": "Hành động Sale không hợp lệ."})
+            return
+
         # API Admin: Cập nhật toàn bộ bảng giá cùng lúc
         if path == "/api/admin/update_all_prices":
             if not self._require_permission("prices", params=params, body=body, require_csrf=True):
