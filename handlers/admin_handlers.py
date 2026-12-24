@@ -1340,15 +1340,27 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             pass
         # Gửi tin nhắn xác nhận mới (không có nút bấm)
         try:
+            disp_prod_name = (
+                f"{order.get('standalone_app_name')} (Mua riêng)"
+                if order.get("standalone_app") and order.get("standalone_app_name")
+                else str(pv["name"])
+            )
+            price_val = int(order.get("price") or 0)
+            price_note = ""
+            if price_val <= 0:
+                if order.get("discount_code"):
+                    price_note = f" (Mã: <code>{escape(str(order.get('discount_code')))}</code>)"
+                else:
+                    price_note = " (⚠️ Đơn 0đ — kiểm tra giá gói trong Admin)"
             await ctx.bot.send_message(
                 chat_id=query.message.chat_id,
                 text=(
                     f"✅ <b>ĐÃ DUYỆT ĐƠN HÀNG THÀNH CÔNG!</b>\n\n"
                     f"🧾 Mã đơn: <code>{escape(memo_code)}</code>\n"
                     f"👤 Khách: @{escape(str(order.get('username') or ''))} (ID: <code>{order['user_id']}</code>)\n"
-                    f"📦 Gói: {pv['emoji']} {escape(str(pv['name']))} ({escape(str(plnv['label']))})\n"
+                    f"📦 Gói: {pv['emoji']} {escape(disp_prod_name)} ({escape(str(plnv['label']))})\n"
                     f"🎯 Tài khoản: <b>{escape(str(order.get('display_name') or ''))}</b> (<code>{escape(str(order.get('uid') or ''))}</code>)\n"
-                    f"💰 Đã nhận: <b>{utils.fmt_price(order['price'])}</b>\n\n"
+                    f"💰 Đã nhận: <b>{utils.fmt_price(price_val)}</b>{price_note}\n\n"
                     f"🎉 <i>Hệ thống đã kích hoạt và gửi đầy đủ cấu hình cho khách!</i>"
                 ),
                 parse_mode=ParseMode.HTML

@@ -1004,7 +1004,7 @@
                                 <span id="locketBundleCardTitle">Chọn gói trong mục 3 Ngày Locket</span>
                             </div>
                             <p id="locketBundleCardDesc" class="text-[11px] sm:text-xs text-[#6E6659] mt-0.5">
-                                Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng <b>Meitu VIP</b>, <b>Wink VIP</b>, <b>YouTube Premium</b>, <b>Spotify Premium</b> theo thời hạn bên dưới.
+                                Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng ứng dụng có phí bên dưới (<b>Wink VIP</b> tặng miễn phí 0đ khi mua kèm gói chính), <b>Spotify Premium</b> theo thời hạn bên dưới.
                             </p>
                         </div>
                         <button type="button" id="btnChoosePlain3DayLocket" onclick="clearLocketBundleAction()"
@@ -6922,10 +6922,14 @@
                         : 'px-3 py-1.5 rounded-xl border-2 border-[#E8D8B0] bg-white hover:border-[#FFB800] text-[#6E6659] hover:text-[#1E1B18] text-[11px] font-fredoka font-bold transition-all cursor-pointer shrink-0';
                 }
 
-                rowsEl.innerHTML = orderedApps.map(aid => {
+                const paidStandaloneApps = orderedApps.filter(aid => {
+                    const plans = window.locketBundles?.[aid]?.plans || {};
+                    return Object.values(plans).some(pl => Number(pl?.price || 0) > 0);
+                });
+                rowsEl.innerHTML = paidStandaloneApps.map(aid => {
                     const appObj = window.locketBundles[aid];
                     const plans = appObj.plans || {};
-                    const durOrder = ['6m', '1y', 'ltm'].filter(k => plans[k]);
+                    const durOrder = ['6m', '1y', 'ltm'].filter(k => plans[k] && Number(plans[k]?.price || 0) > 0);
                     const extraKeys = Object.keys(plans).filter(k => !durOrder.includes(k));
                     const allDurs = [...durOrder, ...extraKeys];
                     const isRowActive = Boolean(activeSt && activeSt.appId === aid);
@@ -7033,9 +7037,11 @@
                 const headerOrigHtml = activeTier.origPrice > activeTier.price
                     ? `<span class="text-[10px] text-[#9A8F7D] line-through mr-1">+${activeTier.origPrice.toLocaleString('vi-VN')}đ</span>`
                     : '';
-                const headerPairTag = activeTier.isPairDiscount && activeTier.pairTotal > 0
-                    ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">Cặp ${escapeFeatureHtml(formatShortKPrice(activeTier.pairTotal))}</span>`
-                    : '';
+                const headerPairTag = activeTier.isGift
+                    ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">🎁 Tặng kèm 0đ</span>`
+                    : (activeTier.isPairDiscount && activeTier.pairTotal > 0
+                        ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">Cặp ${escapeFeatureHtml(formatShortKPrice(activeTier.pairTotal))}</span>`
+                        : '');
 
                 return `
                     <div class="p-3 rounded-xl border-2 transition-all ${isRowActive ? 'border-[#FFB800] bg-[#FFF8E5] shadow-2xs' : 'border-[#E8D8B0] bg-white'}">
@@ -10302,7 +10308,11 @@
             const src = Array.isArray(window.appsUpgradeCatalog)
                 ? window.appsUpgradeCatalog
                 : (Array.isArray(window.appsAddonCatalog) ? window.appsAddonCatalog : []);
-            return [...src].sort((a, b) => {
+            return [...src].filter(it => {
+                const pls = (it && it.plans && typeof it.plans === 'object') ? Object.values(it.plans) : [];
+                if (pls.length > 0) return pls.some(pl => Number(pl?.price || 0) > 0);
+                return Number(it?.price || 0) > 0;
+            }).sort((a, b) => {
                 const pa = priority[a.id] || 99;
                 const pb = priority[b.id] || 99;
                 return pa - pb;

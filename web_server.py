@@ -1066,6 +1066,9 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
 
     if standalone_app and standalone_plan_obj and standalone_obj:
         base_price = int(standalone_plan_obj["price"])
+        if base_price <= 0:
+            st_lbl = str(standalone_obj.get("name") or standalone_app)
+            return None, f"Gói {st_lbl} chỉ được tặng miễn phí khi mua kèm gói chính (Locket / Spotify / Combo). Không hỗ trợ mua riêng 0đ!"
         empty_addon = {
             "apps": [],
             "raw_price": 0,
@@ -6262,6 +6265,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 apps_addon_price = pricing_res["apps_addon_price"]
                 has_apps_addon = pricing_res["has_apps_addon"]
                 orig_price = pricing_res["orig_price"]
+                if orig_price <= 0:
+                    self._send_json(400, {"ok": False, "error": "Gói cước này không hỗ trợ tạo đơn 0đ. Vui lòng chọn gói chính hoặc liên hệ Admin!"})
+                    return
                 price = orig_price
                 product_display_name = pricing_res["product_display_name"]
                 extra_apps_label = pricing_res["extra_apps_label"]
@@ -6654,6 +6660,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 selected_plans = dict(bundle.get("plans") or selected_plans)
                 price = int(bundle["final_price"])
                 orig_price = price
+                if orig_price <= 0:
+                    self._send_json(400, {"ok": False, "error": "Không hỗ trợ tạo đơn nâng cấp 0đ. App tặng kèm chỉ áp dụng khi mua cùng gói chính!"})
+                    return
 
                 coupon = str(body.get("discount_code", "") or body.get("coupon", "")).strip().upper()
                 discount_amount = 0
