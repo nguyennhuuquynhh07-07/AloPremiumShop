@@ -1136,7 +1136,7 @@
                             <div class="flex items-center gap-4">
                                 <div class="relative shrink-0">
                                     <div class="p-1 rounded-full bg-gradient-to-tr from-[#D97706] via-[#FFB800] to-[#FDE047] shadow-md">
-                                        <img id="profileAvatar" src="" class="w-16 h-16 rounded-full object-cover border-2 border-white" alt="avatar">
+                                        <img id="profileAvatar" src="logo.png" class="w-16 h-16 rounded-full object-cover border-2 border-white bg-[#FFF3D6]" alt="avatar" onerror="this.onerror=null;this.src='logo.png';">
                                     </div>
                                     <span class="absolute -top-2 -right-1 text-lg drop-shadow">👑</span>
                                     <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D97706] to-[#FFB800] text-white font-fredoka font-black text-[9px] uppercase tracking-wider shadow">
@@ -8387,7 +8387,17 @@
                 verifiedAccountData = data;
                 
                 // Show profile
-                document.getElementById('profileAvatar').src = data.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.display_name || 'VIP')}&background=FFB800&color=1E1B18`;
+                const _pfAv = document.getElementById('profileAvatar');
+                const _pfFb = `https://ui-avatars.com/api/?name=${encodeURIComponent(String(data.display_name || data.uid || 'VIP').replace(/^@/, ''))}&background=FFB800&color=1E1B18`;
+                if (_pfAv) {
+                    _pfAv.onerror = function() {
+                        if (this.dataset.fbStep === '1') { this.onerror = null; this.src = 'logo.png'; return; }
+                        this.dataset.fbStep = '1';
+                        this.src = _pfFb;
+                    };
+                    delete _pfAv.dataset.fbStep;
+                    _pfAv.src = data.avatar || _pfFb;
+                }
                 document.getElementById('profileDisplayName').textContent = '@' + String(data.display_name || data.uid).replace(/^@/, '');
                 
                 const activeSt = (typeof getActiveStandaloneSelection === 'function') ? getActiveStandaloneSelection() : null;

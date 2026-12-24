@@ -1937,6 +1937,32 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_cors_headers()
                 self.end_headers()
                 self._write_body(data)
+            except urllib.error.HTTPError as e_http:
+                low_url = target_url.lower()
+                if e_http.code in (403, 404) and (
+                    "locketcamera.com" in low_url or "firebasestorage.googleapis.com" in low_url
+                ) and "profile_pic" in low_url:
+                    svg_fb = (
+                        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+                        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+                        '<stop offset="0%" stop-color="#FDE047"/><stop offset="100%" stop-color="#F59E0B"/>'
+                        '</linearGradient></defs>'
+                        '<rect width="128" height="128" rx="64" fill="url(#g)"/>'
+                        '<circle cx="64" cy="48" r="22" fill="#FFFBEB"/>'
+                        '<path d="M24 108c4-22 20-34 40-34s36 12 40 34" fill="#FFFBEB"/>'
+                        '</svg>'
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                    self.send_header("Content-Length", str(len(svg_fb)))
+                    self.send_header("Cache-Control", "public, max-age=300")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "sandbox")
+                    self._send_cors_headers()
+                    self.end_headers()
+                    self._write_body(svg_fb)
+                    return
+                self._send_json(502, {"ok": False, "error": f"Media unavailable: {e_http}"})
             except Exception as e_media:
                 self._send_json(502, {"ok": False, "error": f"Media unavailable: {e_media}"})
             return
