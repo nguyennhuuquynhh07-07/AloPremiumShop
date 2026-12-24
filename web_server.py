@@ -4505,12 +4505,45 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             reset_used = bool(body.get("reset_used", False))
             app_prods_upd = body.get("applicable_products") if isinstance(body.get("applicable_products"), list) else None
+            d_type_upd = str(body["discount_type"]).strip().lower() if body.get("discount_type") in ("pct", "fixed") else None
+            d_val_upd = None
+            if body.get("discount_value") not in ("", None):
+                try:
+                    d_val_upd = int(body["discount_value"])
+                except (TypeError, ValueError):
+                    self._send_json(400, {"ok": False, "error": "Mức giảm giá không hợp lệ"})
+                    return
+                if d_val_upd < 1:
+                    self._send_json(400, {"ok": False, "error": "Mức giảm giá phải >= 1"})
+                    return
+            max_disc_upd = None
+            if "max_discount_vnd" in body and body.get("max_discount_vnd") not in ("", None):
+                try:
+                    max_disc_upd = max(0, int(body["max_discount_vnd"]))
+                except (TypeError, ValueError):
+                    pass
+            min_ord_upd = None
+            if "min_order_vnd" in body and body.get("min_order_vnd") not in ("", None):
+                try:
+                    min_ord_upd = max(0, int(body["min_order_vnd"]))
+                except (TypeError, ValueError):
+                    pass
+            vis_upd = str(body["visibility"]).strip().lower() if body.get("visibility") in ("public", "hidden") else None
+            starts_upd = str(body["starts_at"]).strip()[:32] if "starts_at" in body else None
+            expires_upd = str(body["expires_at"]).strip()[:32] if "expires_at" in body else None
             updated = db.update_code_limits(
                 code,
                 max_uses=max_uses,
                 max_uses_per_user=per_user,
                 reset_used=reset_used,
                 applicable_products=app_prods_upd,
+                discount_type=d_type_upd,
+                discount_value=d_val_upd,
+                max_discount_vnd=max_disc_upd,
+                min_order_vnd=min_ord_upd,
+                visibility=vis_upd,
+                starts_at=starts_upd,
+                expires_at=expires_upd,
             )
             if not updated:
                 self._send_json(404, {"ok": False, "error": f"Không tìm thấy mã {code}"})
@@ -4520,6 +4553,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 {
                     "max_uses": updated.get("max_uses", 0),
                     "max_uses_per_user": updated.get("max_uses_per_user", 0),
+                    "discount_type": updated.get("discount_type"),
+                    "discount_value": updated.get("discount_value"),
+                    "visibility": updated.get("visibility"),
                     "reset_used": reset_used,
                     "applicable_products": updated.get("applicable_products", []),
                 },

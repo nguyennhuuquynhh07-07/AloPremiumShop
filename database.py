@@ -348,8 +348,15 @@ def update_code_limits(
     max_uses_per_user: int | None = None,
     reset_used: bool = False,
     applicable_products: list | None = None,
+    discount_type: str | None = None,
+    discount_value: int | None = None,
+    max_discount_vnd: int | None = None,
+    min_order_vnd: int | None = None,
+    visibility: str | None = None,
+    starts_at: str | None = None,
+    expires_at: str | None = None,
 ) -> dict | None:
-    """Cập nhật giới hạn số lần dùng (tổng / mỗi khách), gói áp dụng và tùy chọn đặt lại lượt đã dùng của mã."""
+    """Cập nhật toàn bộ thông số mã giảm giá (lượt dùng, mức giảm, điều kiện, gói áp dụng, hạn dùng, hiển thị)."""
     code_clean = str(code or "").strip().upper()
     if not code_clean:
         return None
@@ -362,6 +369,28 @@ def update_code_limits(
             item["max_uses"] = max(0, int(max_uses))
         if max_uses_per_user is not None:
             item["max_uses_per_user"] = max(0, int(max_uses_per_user))
+        if discount_type is not None:
+            d_t = "fixed" if str(discount_type).strip().lower() == "fixed" else "pct"
+            item["discount_type"] = d_t
+        if discount_value is not None:
+            d_t_eff = str(item.get("discount_type") or "pct").strip().lower()
+            d_v = max(1, int(discount_value))
+            if d_t_eff == "pct":
+                d_v = min(100, d_v)
+                item["discount_pct"] = d_v
+            else:
+                item["discount_pct"] = 0
+            item["discount_value"] = d_v
+        if max_discount_vnd is not None:
+            item["max_discount_vnd"] = max(0, int(max_discount_vnd))
+        if min_order_vnd is not None:
+            item["min_order_vnd"] = max(0, int(min_order_vnd))
+        if visibility is not None:
+            item["visibility"] = "public" if str(visibility).strip().lower() == "public" else "hidden"
+        if starts_at is not None:
+            item["starts_at"] = str(starts_at).strip()[:32]
+        if expires_at is not None:
+            item["expires_at"] = str(expires_at).strip()[:32]
         if applicable_products is not None:
             item["applicable_products"] = sorted({str(x).strip().lower() for x in applicable_products if str(x).strip()})[:20]
         if reset_used:

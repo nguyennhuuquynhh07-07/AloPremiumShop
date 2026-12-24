@@ -1397,9 +1397,12 @@
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="spotify"> <span>Spotify Premium</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_with_addon"> <span>Locket kèm Meitu/Spotify/YTB</span></label>
+                                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_meitu"> <span>Locket + Meitu</span></label>
+                                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="locket_youtube"> <span>Locket + YouTube</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
                                     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="create-code-prod" value="jayteam_ext"> <span>Gói Mở Rộng (JayTeam)</span></label>
                                 </div>
                             </div>
                         </div>
@@ -1504,10 +1507,14 @@
                         <div class="flex flex-wrap gap-3">
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket"> <span>Locket Gold</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="spotify"> <span>Spotify Premium</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_with_addon"> <span>Locket kèm Meitu/Spotify/YTB</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_meitu"> <span>Locket + Meitu</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_youtube"> <span>Locket + YouTube</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="gift-app-prod" value="jayteam_ext"> <span>Gói Mở Rộng (JayTeam)</span></label>
                         </div>
                     </div>
 
@@ -3109,38 +3116,76 @@
         </div>
     </div>
 
-    <!-- MODAL CHỈNH SỐ LẦN DÙNG MÃ GIẢM GIÁ -->
+    <!-- MODAL CHỈNH SỬA MÃ GIẢM GIÁ ĐẦY ĐỦ -->
     <div id="editCodeLimitModal" onclick="if(event.target===this) closeEditCodeLimitModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-        <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
+        <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
-                    <span>🎟️</span> Chỉnh Số Lần Dùng <span id="editLimitCodeBadge" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-mono text-xs font-black"></span>
+                    <span>🎟️</span> Chỉnh Sửa Mã <span id="editLimitCodeBadge" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-mono text-xs font-black"></span>
                 </h3>
                 <button type="button" onclick="closeEditCodeLimitModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer">✕</button>
             </div>
             <input type="hidden" id="editLimitCodeHidden">
-            <div class="space-y-3.5 text-xs">
+            <div class="space-y-3 text-xs">
                 <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-between">
                     <span>Số lượt đã sử dụng hiện tại:</span>
                     <span id="editLimitUsedText" class="font-mono font-black text-slate-900">0</span>
                 </div>
-                <div class="space-y-1.5">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Loại giảm giá:</label>
+                        <select id="editCodeDiscountType" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900">
+                            <option value="pct">Theo % (Phần trăm)</option>
+                            <option value="fixed">Số tiền cố định (VNĐ)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Mức giảm:</label>
+                        <input type="number" id="editCodeDiscountValue" min="1" value="10" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Giảm tối đa (VNĐ, 0=ko giới hạn):</label>
+                        <input type="number" id="editCodeMaxDiscount" min="0" step="1000" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Đơn tối thiểu (VNĐ, 0=ko yêu cầu):</label>
+                        <input type="number" id="editCodeMinOrder" min="0" step="1000" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Hiển thị:</label>
+                        <select id="editCodeVisibility" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900">
+                            <option value="hidden">Ẩn (tự nhập)</option>
+                            <option value="public">Công khai Web</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Bắt đầu:</label>
+                        <input type="date" id="editCodeStartsAt" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold text-slate-900">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-bold text-slate-700">Hết hạn:</label>
+                        <input type="date" id="editCodeExpiresAt" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold text-slate-900">
+                    </div>
+                </div>
+                <div class="space-y-1.5 pt-1 border-t border-slate-100">
                     <label class="block font-bold text-slate-700">Tổng số lần dùng tối đa (0 = vô hạn):</label>
-                    <input type="number" id="editLimitMaxUses" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
+                    <input type="number" id="editLimitMaxUses" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 0)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">Vô hạn (0)</button>
-                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 1)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">1</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 5)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">5</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 10)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">10</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 50)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">50</button>
-                        <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 100)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">100</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 5, true)" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer">+5</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitMaxUses', 10, true)" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer">+10</button>
                     </div>
                 </div>
                 <div class="space-y-1.5">
                     <label class="block font-bold text-slate-700">Số lần dùng / mỗi khách (0 = vô hạn):</label>
-                    <input type="number" id="editLimitPerUser" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
+                    <input type="number" id="editLimitPerUser" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-black text-slate-900">
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 0)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">Vô hạn (0)</button>
                         <button type="button" onclick="setCouponLimitInput('editLimitPerUser', 1)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-amber-200 text-slate-700 text-[10px] font-bold cursor-pointer">1 / khách</button>
@@ -3151,14 +3196,20 @@
                 <div class="space-y-1.5 pt-1 border-t border-slate-100">
                     <label class="block font-bold text-slate-700">Gói áp dụng (bỏ trống = mọi đơn):</label>
                     <div class="grid grid-cols-2 gap-1.5 text-[11px] font-semibold text-slate-700">
-                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket"> <span>Locket Gold</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket"> <span>Locket Gold (cả mua lẻ)</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_with_addon"> <span>Locket kèm Meitu/Spotify/YTB</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_meitu"> <span>Locket + Meitu</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_youtube"> <span>Locket + YouTube</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="spotify"> <span>Spotify Premium</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="locket_spotify"> <span>Combo Duo VIP</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="apps_upgrade"> <span>Mua App đi kèm</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="filter_topup"> <span>Nạp Filter AI</span></label>
                         <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="caption_pack"> <span>Mua Caption VIP</span></label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="edit-code-prod" value="jayteam_ext"> <span>Gói Mở Rộng (JayTeam)</span></label>
                     </div>
+                    <p class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        💡 Khi chọn <b>Locket kèm Meitu/Spotify/YTB</b>, <b>Locket + Meitu</b>, <b>Locket + YouTube</b> hoặc <b>Mua App đi kèm</b> (và bỏ chọn <i>Locket Gold</i>), mã sẽ <b>tự chặn mua lẻ Locket</b> (kể cả chỉ kèm quà Wink 0đ).
+                    </p>
                 </div>
                 <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer pt-1">
                     <input type="checkbox" id="editLimitResetUsed" class="w-4 h-4 cursor-pointer">
@@ -4581,6 +4632,13 @@
             document.getElementById('editLimitCodeHidden').value = key;
             document.getElementById('editLimitCodeBadge').textContent = key;
             document.getElementById('editLimitUsedText').textContent = `${Number(item.used_count || 0)} lượt`;
+            document.getElementById('editCodeDiscountType').value = (item.discount_type || 'pct').toLowerCase() === 'fixed' ? 'fixed' : 'pct';
+            document.getElementById('editCodeDiscountValue').value = String(Math.max(1, Number(item.discount_value != null ? item.discount_value : (item.discount_pct || 10))));
+            document.getElementById('editCodeMaxDiscount').value = String(Math.max(0, Number(item.max_discount_vnd || 0)));
+            document.getElementById('editCodeMinOrder').value = String(Math.max(0, Number(item.min_order_vnd || 0)));
+            document.getElementById('editCodeVisibility').value = item.visibility === 'public' ? 'public' : 'hidden';
+            document.getElementById('editCodeStartsAt').value = item.starts_at ? String(item.starts_at).slice(0, 10) : '';
+            document.getElementById('editCodeExpiresAt').value = item.expires_at ? String(item.expires_at).slice(0, 10) : '';
             document.getElementById('editLimitMaxUses').value = String(Math.max(0, Number(item.max_uses || 0)));
             document.getElementById('editLimitPerUser').value = String(Math.max(0, Number(item.max_uses_per_user || 0)));
             const curAppProds = new Set((Array.isArray(item.applicable_products) ? item.applicable_products : []).map(x => String(x || '').toLowerCase()));
@@ -4620,6 +4678,13 @@
                     headers: adminHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         code,
+                        discount_type: document.getElementById('editCodeDiscountType')?.value || 'pct',
+                        discount_value: parseInt(document.getElementById('editCodeDiscountValue')?.value || '1', 10),
+                        max_discount_vnd: parseInt(document.getElementById('editCodeMaxDiscount')?.value || '0', 10),
+                        min_order_vnd: parseInt(document.getElementById('editCodeMinOrder')?.value || '0', 10),
+                        visibility: document.getElementById('editCodeVisibility')?.value || 'hidden',
+                        starts_at: document.getElementById('editCodeStartsAt')?.value || '',
+                        expires_at: document.getElementById('editCodeExpiresAt')?.value || '',
                         max_uses: maxUses,
                         max_uses_per_user: perUser,
                         reset_used: resetUsed,
