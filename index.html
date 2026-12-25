@@ -701,7 +701,7 @@
                     </h2>
                 </div>
 
-                <!-- Bảng chọn nhanh 3 gói trên Mobile (Thấy rõ cả 3 gói cùng lúc, không cần vuốt mò) -->
+                <!-- Bảng chọn nhanh 6 gói trên Mobile (Thấy rõ tất cả gói cùng lúc, không cần vuốt mò) -->
                 <div class="sm:hidden grid grid-cols-2 gap-2 mb-3.5">
                     <button type="button" onclick="scrollToProductCard('locket', true)" id="quickTab_locket" class="p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-[#FFB800] flex items-center justify-center text-base shrink-0">💛</span>
@@ -722,6 +722,27 @@
                         <div class="min-w-0">
                             <div id="quickTabTitle_locket_spotify" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Combo Duo VIP (Locket + Spotify)</div>
                             <div id="quickTabSub_locket_spotify" class="text-[10px] font-bold text-[#D97706] truncate">Tiết kiệm hơn mua lẻ · Kích hoạt tự động</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="scrollToProductCard('meitu', true)" id="quickTab_meitu" class="p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-pink-100 flex items-center justify-center text-base shrink-0">🪄</span>
+                        <div class="min-w-0">
+                            <div id="quickTabTitle_meitu" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Meitu VIP</div>
+                            <div id="quickTabSub_meitu" class="text-[10px] font-bold text-pink-700 truncate">Làm đẹp AI</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="scrollToProductCard('wink', true)" id="quickTab_wink" class="p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-violet-100 flex items-center justify-center text-base shrink-0">✨</span>
+                        <div class="min-w-0">
+                            <div id="quickTabTitle_wink" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">Wink VIP</div>
+                            <div id="quickTabSub_wink" class="text-[10px] font-bold text-violet-700 truncate">Video 4K AI</div>
+                        </div>
+                    </button>
+                    <button type="button" onclick="scrollToProductCard('youtube', true)" id="quickTab_youtube" class="col-span-2 p-2.5 rounded-2xl text-left border-2 border-[#E8D8B0] bg-white text-[#6E6659] transition-all cursor-pointer flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center text-base shrink-0">▶️</span>
+                        <div class="min-w-0">
+                            <div id="quickTabTitle_youtube" class="font-fredoka font-black text-xs text-[#1E1B18] truncate">YouTube Premium</div>
+                            <div id="quickTabSub_youtube" class="text-[10px] font-bold text-rose-700 truncate">Không quảng cáo · Phát nền · UserLocket</div>
                         </div>
                     </button>
                 </div>
@@ -898,53 +919,131 @@
                         </div>
                     </div>
 
+                    <!-- CARD 4: MEITU VIP -->
+                    <div onclick="selectProduct('meitu')" id="card_meitu"
+                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-pink-400 cursor-pointer shadow-lg locket-card-interactive">
+                        <div>
+                            <div id="cardBadge_meitu" class="absolute -top-3.5 right-6 bg-pink-500 text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
+                                Làm đẹp AI
+                            </div>
+                            <div class="flex items-center gap-3.5 mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-2xl shadow-md text-white shrink-0">🪄</div>
+                                <div>
+                                    <h3 id="cardTitle_meitu" class="font-fredoka text-2xl font-black text-[#1E1B18]">Meitu VIP</h3>
+                                    <p id="cardSubtitle_meitu" class="text-xs text-pink-700 font-bold">Nâng qua UserLocket</p>
+                                </div>
+                            </div>
+                            <div class="my-4 pb-4 border-b border-[#F0E4C8]">
+                                <div class="font-fredoka text-3xl font-black text-pink-600" id="price_display_meitu">49.000đ - 199.000đ</div>
+                                <div class="text-xs text-[#6E6659] font-medium mt-1" id="duration_range_meitu">Chọn 6T · 1N · Vĩnh Viễn · Qua UserLocket</div>
+                            </div>
+                            <ul id="cardFeatures_meitu" class="space-y-2 text-xs text-[#1E1B18]"></ul>
+                            <button type="button" id="toggleFeat_meitu" onclick="event.stopPropagation(); toggleMainStandaloneFeatures('meitu')" class="hidden mt-2.5 text-[11px] font-fredoka font-bold text-pink-700 hover:underline cursor-pointer"></button>
+                        </div>
+                        <div class="mt-5 pt-3 border-t border-[#F0E4C8]">
+                            <div id="btnCardSelect_meitu" class="w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] hover:bg-pink-500 hover:text-white">
+                                👉 Bấm chọn gói này ↓
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 5: WINK VIP -->
+                    <div onclick="selectProduct('wink')" id="card_wink"
+                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-violet-400 cursor-pointer shadow-lg locket-card-interactive">
+                        <div>
+                            <div id="cardBadge_wink" class="absolute -top-3.5 right-6 bg-violet-600 text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
+                                Video 4K AI
+                            </div>
+                            <div class="flex items-center gap-3.5 mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-500 flex items-center justify-center text-2xl shadow-md text-white shrink-0">✨</div>
+                                <div>
+                                    <h3 id="cardTitle_wink" class="font-fredoka text-2xl font-black text-[#1E1B18]">Wink VIP</h3>
+                                    <p id="cardSubtitle_wink" class="text-xs text-violet-700 font-bold">Nâng qua UserLocket</p>
+                                </div>
+                            </div>
+                            <div class="my-4 pb-4 border-b border-[#F0E4C8]">
+                                <div class="font-fredoka text-3xl font-black text-violet-700" id="price_display_wink">49.000đ - 189.000đ</div>
+                                <div class="text-xs text-[#6E6659] font-medium mt-1" id="duration_range_wink">Chọn 6T · 1N · Vĩnh Viễn · Qua UserLocket</div>
+                            </div>
+                            <ul id="cardFeatures_wink" class="space-y-2 text-xs text-[#1E1B18]"></ul>
+                            <button type="button" id="toggleFeat_wink" onclick="event.stopPropagation(); toggleMainStandaloneFeatures('wink')" class="hidden mt-2.5 text-[11px] font-fredoka font-bold text-violet-700 hover:underline cursor-pointer"></button>
+                        </div>
+                        <div class="mt-5 pt-3 border-t border-[#F0E4C8]">
+                            <div id="btnCardSelect_wink" class="w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] hover:bg-violet-600 hover:text-white">
+                                👉 Bấm chọn gói này ↓
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 6: YOUTUBE PREMIUM -->
+                    <div onclick="selectProduct('youtube')" id="card_youtube"
+                         class="w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] hover:border-rose-400 cursor-pointer shadow-lg locket-card-interactive">
+                        <div>
+                            <div id="cardBadge_youtube" class="absolute -top-3.5 right-6 bg-red-600 text-white text-[11px] font-fredoka font-black uppercase px-4 py-1 rounded-full shadow-md">
+                                Không Ads
+                            </div>
+                            <div class="flex items-center gap-3.5 mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-600 to-rose-500 flex items-center justify-center text-2xl shadow-md text-white shrink-0">▶️</div>
+                                <div>
+                                    <h3 id="cardTitle_youtube" class="font-fredoka text-2xl font-black text-[#1E1B18]">YouTube Premium</h3>
+                                    <p id="cardSubtitle_youtube" class="text-xs text-rose-700 font-bold">Nâng qua UserLocket</p>
+                                </div>
+                            </div>
+                            <div class="my-4 pb-4 border-b border-[#F0E4C8]">
+                                <div class="font-fredoka text-3xl font-black text-rose-600" id="price_display_youtube">49.000đ - 189.000đ</div>
+                                <div class="text-xs text-[#6E6659] font-medium mt-1" id="duration_range_youtube">Chọn 6T · 1N · Vĩnh Viễn · Qua UserLocket</div>
+                            </div>
+                            <ul id="cardFeatures_youtube" class="space-y-2 text-xs text-[#1E1B18]"></ul>
+                            <button type="button" id="toggleFeat_youtube" onclick="event.stopPropagation(); toggleMainStandaloneFeatures('youtube')" class="hidden mt-2.5 text-[11px] font-fredoka font-bold text-rose-700 hover:underline cursor-pointer"></button>
+                        </div>
+                        <div class="mt-5 pt-3 border-t border-[#F0E4C8]">
+                            <div id="btnCardSelect_youtube" class="w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] hover:bg-rose-600 hover:text-white">
+                                👉 Bấm chọn gói này ↓
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- Chỉ báo vuốt ngang và Dots trên mobile -->
                 <div class="sm:hidden flex items-center justify-between px-2 pt-1 text-xs text-[#A09685]">
                     <div class="flex items-center gap-1.5 font-medium">
                         <span>👉</span>
-                        <span>Vuốt ngang để xem 3 gói</span>
+                        <span>Vuốt ngang để xem 6 gói</span>
                     </div>
                     <div class="flex items-center gap-1.5" id="carouselDots">
                         <button type="button" onclick="scrollToProductCard('locket')" id="dot_locket" class="w-3 h-2 rounded-full bg-[#FFB800] transition-all" aria-label="Gói Locket"></button>
                         <button type="button" onclick="scrollToProductCard('spotify')" id="dot_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Spotify"></button>
                         <button type="button" onclick="scrollToProductCard('locket_spotify')" id="dot_locket_spotify" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Combo Duo"></button>
+                        <button type="button" onclick="scrollToProductCard('meitu')" id="dot_meitu" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Meitu VIP"></button>
+                        <button type="button" onclick="scrollToProductCard('wink')" id="dot_wink" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói Wink VIP"></button>
+                        <button type="button" onclick="scrollToProductCard('youtube')" id="dot_youtube" class="w-2 h-2 rounded-full bg-[#E8D8B0] transition-all" aria-label="Gói YouTube Premium"></button>
                     </div>
                 </div>
 
-                <!-- HÀNG 2 TRONG BƯỚC 1: 4 GÓI ỨNG DỤNG VIP KHÁC (KHÔNG HIỂN THỊ GIÁ, CHỌN KÈM Ở GÓI LOCKET) -->
+                <!-- HÀNG 2 TRONG BƯỚC 1: GÓI TƯ VẤN RIÊNG (CAPCUT PRO) -->
                 <div id="vipInfoPackagesSection" class="mt-6 pt-5 border-t border-[#F0E4C8]">
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3.5">
                         <div>
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF5DC] border border-[#E8D8B0] text-[#92400E] text-[10px] font-fredoka font-black uppercase tracking-wide mb-1">
-                                ✨ Gói Ứng Dụng VIP Khác · Không Để Giá Riêng
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-fredoka font-black uppercase tracking-wide mb-1">
+                                🎬 Gói Ứng Dụng Tư Vấn Riêng
                             </span>
                             <h3 class="font-fredoka text-base sm:text-xl font-black text-[#1E1B18]">
-                                Meitu VIP · Wink VIP · CapCut Pro · YouTube Premium
+                                CapCut Pro
                             </h3>
                         </div>
                         <p class="text-[11px] sm:text-xs text-[#6E6659] font-medium">
-                            Xem quyền lợi chi tiết — chọn kèm ở Bước 2 hoặc mua riêng trong mục Test 3 Ngày của Locket.
+                            Hỗ trợ kích hoạt kèm Locket hoặc nhắn Admin để được tư vấn nhanh.
                         </p>
                     </div>
 
-                    <!-- Bảng chọn nhanh 4 gói trên Mobile -->
-                    <div id="vipInfoQuickTabs" class="sm:hidden grid grid-cols-2 gap-2 mb-3"></div>
+                    <div id="vipInfoQuickTabs" class="hidden"></div>
 
-                    <!-- Carousel ngang trên Mobile / Grid 4 cột trên Desktop -->
                     <div id="vipInfoCardsContainer" onscroll="handleVipInfoCarouselScroll()"
-                         class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3.5 pb-3 pt-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible scroll-smooth">
+                         class="grid grid-cols-1 sm:max-w-md gap-4">
                     </div>
 
-                    <!-- Chỉ báo vuốt ngang cho 4 gói trên Mobile -->
-                    <div class="sm:hidden flex items-center justify-between px-2 pt-1 text-xs text-[#A09685]">
-                        <div class="flex items-center gap-1.5 font-medium">
-                            <span>👉</span>
-                            <span>Vuốt ngang để xem 4 gói</span>
-                        </div>
-                        <div class="flex items-center gap-1.5" id="vipInfoCarouselDots"></div>
-                    </div>
+                    <div class="hidden" id="vipInfoCarouselDots"></div>
                 </div>
 
                 <!-- LỐI TẮT CHO KHÁCH CŨ -->
@@ -1084,6 +1183,38 @@
                 <!-- Nhập Username / Link tài khoản -->
                 <div class="space-y-4">
                     <div class="space-y-3">
+                        <!-- NHẮC ĐIỀN USERNAME LOCKET KHI MUA MEITU / WINK / YOUTUBE -->
+                        <div id="locketUserReminderBanner" class="hidden p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-[#FFF8E5] to-orange-50 border-2 border-[#FFB800] shadow-xs">
+                            <div class="flex items-start gap-2.5">
+                                <span class="w-8 h-8 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-base font-black shrink-0">📌</span>
+                                <div class="min-w-0">
+                                    <div id="locketUserReminderTitle" class="font-fredoka font-black text-xs sm:text-sm text-[#92400E]">
+                                        Vui lòng điền Username Locket để kích hoạt!
+                                    </div>
+                                    <p id="locketUserReminderDesc" class="text-[11px] sm:text-xs text-[#4B443B] mt-0.5 leading-relaxed">
+                                        Gói này kích hoạt tự động qua DNS của tài khoản Locket — <b>không cần tạo tài khoản riêng</b>. Hãy nhập đúng <b>Username Locket</b> (VD: <code class="px-1 py-0.5 rounded bg-white border border-[#E8D8B0] font-bold">conlaigii</code>) bên dưới rồi bấm <b>Kiểm Tra Tài Khoản</b>.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- THÔNG BÁO NẾU GÓI ĐANG Ở CHẾ ĐỘ TẶNG KÈM 0Đ (VD: WINK) -->
+                        <div id="standaloneGiftNoticeBox" class="hidden p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-violet-50 via-[#FFFDF5] to-amber-50 border-2 border-violet-300 shadow-sm space-y-3">
+                            <div class="flex items-start gap-3">
+                                <span class="w-10 h-10 rounded-xl bg-violet-100 border border-violet-300 flex items-center justify-center text-xl shrink-0">🎁</span>
+                                <div>
+                                    <h4 id="standaloneGiftNoticeTitle" class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18]">Gói này đang được tặng kèm 0đ</h4>
+                                    <p id="standaloneGiftNoticeDesc" class="text-xs text-[#4B443B] mt-1 leading-relaxed">
+                                        Hiện gói này chưa bật bán lẻ (giá 0đ), đang được tặng miễn phí khi mua kèm <b>Locket Gold VIP</b>. Bạn có thể chọn Locket để nhận miễn phí ngay hoặc chờ Admin cập nhật giá bán lẻ.
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="selectProduct('locket'); document.getElementById('step2Section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });"
+                                    class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm locket-btn-glow locket-btn-interactive cursor-pointer">
+                                💛 Chọn Locket Gold để nhận tặng kèm 0đ →
+                            </button>
+                        </div>
+
                         <div id="accountInputBox">
                             <label id="accountInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
                                 Nhập Username Locket:
@@ -6048,6 +6179,7 @@
                         window.productCardsContent = data.product_cards;
                         applyProductCardsContent(data.product_cards);
                     }
+                    if (typeof renderMainStandaloneCards === 'function') renderMainStandaloneCards();
                     if (typeof renderAppsAddonUI === 'function') renderAppsAddonUI();
                     if (typeof renderVipInfoPackages === 'function') renderVipInfoPackages();
                     if (typeof renderFullCatalogOverview === 'function') renderFullCatalogOverview();
@@ -6073,6 +6205,7 @@
             } else if (h === '#guide' || h === '#section_guide') {
                 switchMainTab('guide');
             }
+            if (typeof renderMainStandaloneCards === 'function') renderMainStandaloneCards();
             const firstAvailProd = ['locket', 'locket_spotify', 'spotify'].find(k => Boolean(systemProducts[k])) || Object.keys(systemProducts)[0] || 'locket';
             selectProduct(firstAvailProd);
             loadPublicLocketShowcase();
@@ -6281,10 +6414,148 @@
             if (disGuide) disGuide.classList.toggle('hidden', isOn);
         }
 
-        // Chọn sản phẩm (locket / spotify / combo / locket_spotify)
+        const MAIN_STANDALONE_CARD_IDS = ['meitu', 'wink', 'youtube'];
+        const ALL_MAIN_CARD_KEYS = ['locket', 'spotify', 'locket_spotify', 'meitu', 'wink', 'youtube'];
+        let expandedMainStandaloneCards = {};
+
+        function isMainStandaloneCardKey(key) {
+            return MAIN_STANDALONE_CARD_IDS.includes(String(key || '').trim().toLowerCase());
+        }
+
+        function getMainStandaloneBundleObj(appId) {
+            const aid = String(appId || '').trim().toLowerCase();
+            if (!isMainStandaloneCardKey(aid)) return null;
+            return (window.locketBundles && window.locketBundles[aid]) || DEFAULT_LOCKET_BUNDLES[aid] || null;
+        }
+
+        function isMainStandaloneAllZeroPrice(appId) {
+            const bObj = getMainStandaloneBundleObj(appId);
+            const vals = Object.values(bObj?.plans || {}).map(x => Number(x?.price || 0));
+            return vals.length > 0 && vals.every(v => v <= 0);
+        }
+
+        function toggleMainStandaloneFeatures(appId) {
+            expandedMainStandaloneCards[appId] = !expandedMainStandaloneCards[appId];
+            renderMainStandaloneCards();
+        }
+
+        function renderMainStandaloneCards() {
+            const vipList = Array.isArray(window.vipInfoPackages) && window.vipInfoPackages.length
+                ? window.vipInfoPackages
+                : DEFAULT_VIP_INFO_PACKAGES;
+            const disProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
+            const themeMap = {
+                meitu:   { check: 'bg-pink-500 text-white',   sub: 'Nâng qua UserLocket' },
+                wink:    { check: 'bg-violet-600 text-white', sub: 'Nâng qua UserLocket' },
+                youtube: { check: 'bg-rose-600 text-white',   sub: 'Nâng qua UserLocket' },
+            };
+
+            MAIN_STANDALONE_CARD_IDS.forEach(aid => {
+                const isBundleHidden = disProds.includes(aid) || disProds.includes('locket_bundle_' + aid) || (window.locketBundles && Object.keys(window.locketBundles).length > 0 && !window.locketBundles[aid]);
+                ['card_', 'quickTab_', 'dot_'].forEach(prefix => {
+                    const el = document.getElementById(prefix + aid);
+                    if (el) el.classList.toggle('hidden', isBundleHidden);
+                });
+
+                const bObj = getMainStandaloneBundleObj(aid);
+                const vipObj = vipList.find(x => x.id === aid) || {};
+                const nameTxt = String(vipObj.name || bObj?.name || aid);
+                const badgeTxt = String(vipObj.badge || bObj?.badge || '').trim();
+                const plans = bObj?.plans || {};
+                const allPrices = Object.values(plans).map(x => Number(x?.price || 0));
+                const posPrices = allPrices.filter(v => v > 0);
+                const allZero = allPrices.length > 0 && posPrices.length === 0;
+
+                const titleEl = document.getElementById('cardTitle_' + aid);
+                if (titleEl) titleEl.textContent = nameTxt;
+                const badgeEl = document.getElementById('cardBadge_' + aid);
+                if (badgeEl) {
+                    badgeEl.textContent = badgeTxt;
+                    badgeEl.classList.toggle('hidden', !badgeTxt);
+                }
+                const subEl = document.getElementById('cardSubtitle_' + aid);
+                if (subEl) subEl.textContent = allZero ? 'Tặng kèm miễn phí 0đ' : (themeMap[aid]?.sub || 'Nâng qua UserLocket');
+
+                const priceEl = document.getElementById('price_display_' + aid);
+                if (priceEl) {
+                    if (allZero) {
+                        priceEl.textContent = 'Tặng kèm 0đ';
+                    } else if (posPrices.length > 0) {
+                        const minP = Math.min(...posPrices);
+                        const maxP = Math.max(...posPrices);
+                        priceEl.textContent = minP === maxP
+                            ? `${minP.toLocaleString('vi-VN')}đ`
+                            : `${minP.toLocaleString('vi-VN')}đ - ${maxP.toLocaleString('vi-VN')}đ`;
+                    }
+                }
+                const durEl = document.getElementById('duration_range_' + aid);
+                if (durEl) {
+                    durEl.textContent = allZero
+                        ? 'Miễn phí khi mua kèm Locket Gold VIP'
+                        : 'Chọn 6T · 1N · Vĩnh Viễn · Kích hoạt qua UserLocket';
+                }
+
+                const qtTitle = document.getElementById('quickTabTitle_' + aid);
+                if (qtTitle) qtTitle.textContent = nameTxt;
+                const qtSub = document.getElementById('quickTabSub_' + aid);
+                if (qtSub) qtSub.textContent = allZero ? 'Tặng kèm 0đ' : (badgeTxt || 'Qua UserLocket');
+
+                const featUl = document.getElementById('cardFeatures_' + aid);
+                const toggleBtn = document.getElementById('toggleFeat_' + aid);
+                const feats = Array.isArray(vipObj.features) ? vipObj.features : [];
+                const previewCount = 6;
+                const isExpanded = Boolean(expandedMainStandaloneCards[aid]);
+                if (featUl && feats.length) {
+                    const chkCls = themeMap[aid]?.check || 'bg-[#FFB800] text-[#1E1B18]';
+                    featUl.innerHTML = feats.map((f, idx) => `
+                        <li class="${(!isExpanded && idx >= previewCount) ? 'hidden' : 'flex'} items-start gap-2.5">
+                            <span class="w-4 h-4 rounded-full ${chkCls} flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                            <span class="font-semibold text-[#1E1B18] leading-snug">${escapeFeatureHtml(String(f || ''))}</span>
+                        </li>
+                    `).join('');
+                }
+                if (toggleBtn) {
+                    if (feats.length > previewCount) {
+                        toggleBtn.classList.remove('hidden');
+                        toggleBtn.textContent = isExpanded ? '▲ Thu gọn tính năng' : `📋 Xem đầy đủ ${feats.length} tính năng`;
+                    } else {
+                        toggleBtn.classList.add('hidden');
+                    }
+                }
+            });
+        }
+
+        function remindLocketUsernameForStandalone(appName) {
+            const label = String(appName || 'gói này');
+            if (typeof showToast === 'function') {
+                showToast(`📌 Đã chọn ${label} — Vui lòng điền Username Locket để kích hoạt!`);
+            }
+            setTimeout(() => {
+                const step2 = document.getElementById('step2Section');
+                if (step2) step2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const accInp = document.getElementById('accountInput');
+                if (accInp && !accInp.closest('#accountInputBox')?.classList.contains('hidden')) {
+                    setTimeout(() => {
+                        try { accInp.focus({ preventScroll: true }); } catch (_) {}
+                        accInp.classList.add('ring-4', 'ring-[#FFB800]/60', 'border-[#FFB800]');
+                        setTimeout(() => accInp.classList.remove('ring-4', 'ring-[#FFB800]/60'), 1800);
+                    }, 350);
+                }
+            }, 80);
+        }
+
+        // Chọn sản phẩm (locket / spotify / locket_spotify / meitu / wink / youtube)
         function selectProduct(prodKey, keepPlan = false) {
             const disProds = Array.isArray(window.websiteMetaConfig?.disabled_products) ? window.websiteMetaConfig.disabled_products : [];
-            if (disProds.includes(prodKey) || (Object.keys(systemProducts || {}).length > 0 && !systemProducts[prodKey])) {
+            const isMainSt = isMainStandaloneCardKey(prodKey);
+            if (isMainSt) {
+                if (disProds.includes(prodKey) || disProds.includes('locket_bundle_' + prodKey) || !getMainStandaloneBundleObj(prodKey)) {
+                    if (typeof showToast === 'function') {
+                        showToast('🚫 Gói này hiện đang tạm đóng bởi Admin. Vui lòng chọn gói khác!');
+                    }
+                    return;
+                }
+            } else if (disProds.includes(prodKey) || (Object.keys(systemProducts || {}).length > 0 && !systemProducts[prodKey])) {
                 if (typeof showToast === 'function') {
                     showToast('🚫 Sản phẩm này hiện đang tạm đóng bởi Admin. Vui lòng chọn sản phẩm khác!');
                 }
@@ -6299,33 +6570,46 @@
             switchCompareTab(prodKey);
             
             const baseCarousel = 'w-[85vw] max-w-[340px] shrink-0 snap-center sm:w-auto sm:max-w-none flex flex-col justify-between ';
+            const activeCardClassMap = {
+                locket: 'border-[#FFB800] ring-2 ring-[#FFB800]/40',
+                spotify: 'border-emerald-500 ring-2 ring-emerald-400/40',
+                locket_spotify: 'border-amber-500 ring-2 ring-amber-400/40',
+                meitu: 'border-pink-500 ring-2 ring-pink-400/40',
+                wink: 'border-violet-500 ring-2 ring-violet-400/40',
+                youtube: 'border-rose-500 ring-2 ring-rose-400/40',
+            };
+            const hoverCardClassMap = {
+                locket: 'hover:border-[#FFB800]',
+                spotify: 'hover:border-emerald-500',
+                locket_spotify: 'hover:border-amber-500',
+                meitu: 'hover:border-pink-400',
+                wink: 'hover:border-violet-400',
+                youtube: 'hover:border-rose-400',
+            };
 
-            // Highlight card with Locket Cream & Gold theme
-            ['locket', 'spotify', 'locket_spotify'].forEach(k => {
+            // Highlight card with brand accent
+            ALL_MAIN_CARD_KEYS.forEach(k => {
                 const card = document.getElementById('card_' + k);
                 const btnSelect = document.getElementById('btnCardSelect_' + k);
                 const quickTab = document.getElementById('quickTab_' + k);
                 const dot = document.getElementById('dot_' + k);
 
                 if (card) {
+                    const hiddenCls = card.classList.contains('hidden') ? ' hidden' : '';
                     if (k === prodKey) {
-                        card.className = baseCarousel + (k === 'spotify' 
-                            ? 'relative rounded-[32px] p-6 sm:p-7 bg-white border-2 border-emerald-500 cursor-pointer shadow-2xl locket-gold-glow locket-card-interactive ring-2 ring-emerald-400/40'
-                            : (k === 'locket_spotify' || k === 'combo'
-                                ? 'relative rounded-[32px] p-6 sm:p-7 bg-white border-2 border-amber-500 cursor-pointer shadow-2xl locket-gold-glow locket-card-interactive ring-2 ring-amber-400/40'
-                                : 'relative rounded-[32px] p-6 sm:p-7 bg-white border-2 border-[#FFB800] cursor-pointer shadow-2xl locket-gold-glow locket-card-interactive ring-2 ring-[#FFB800]/40'
-                              )
-                        );
+                        card.className = baseCarousel + `relative rounded-[32px] p-6 sm:p-7 bg-white border-2 cursor-pointer shadow-2xl locket-gold-glow locket-card-interactive ${activeCardClassMap[k] || 'border-[#FFB800] ring-2 ring-[#FFB800]/40'}` + hiddenCls;
                     } else {
-                        card.className = baseCarousel + 'relative rounded-[32px] p-6 sm:p-7 bg-white/80 border-2 border-[#E8D8B0] hover:border-[#FFB800] cursor-pointer shadow-md locket-card-interactive';
+                        card.className = baseCarousel + `relative rounded-[32px] p-6 sm:p-7 bg-white/90 border-2 border-[#E8D8B0] ${hoverCardClassMap[k] || 'hover:border-[#FFB800]'} cursor-pointer shadow-md locket-card-interactive` + hiddenCls;
                     }
                 }
 
-                // Cập nhật nút CTA dưới đáy mỗi thẻ (Bấm trên mobile tự cuộn xuống Bước 2)
+                // Cập nhật nút CTA dưới đáy mỗi thẻ
                 if (btnSelect) {
                     if (k === prodKey) {
                         btnSelect.className = 'w-full py-2.5 px-3 rounded-2xl font-fredoka font-black text-xs text-center transition-all bg-[#FFB800] text-[#1E1B18] shadow-sm';
-                        btnSelect.innerHTML = '✓ Đang chọn · Điền tài khoản ↓';
+                        btnSelect.innerHTML = isMainStandaloneCardKey(k)
+                            ? '✓ Đang chọn · Điền user Locket ↓'
+                            : '✓ Đang chọn · Điền tài khoản ↓';
                     } else {
                         btnSelect.className = 'w-full py-2.5 px-3 rounded-2xl font-fredoka font-bold text-xs text-center transition-all bg-[#FFF5DC] text-[#6E6659] border border-[#E8D8B0] hover:bg-[#FFB800] hover:text-[#1E1B18]';
                         btnSelect.innerHTML = '👉 Bấm chọn gói này ↓';
@@ -6333,15 +6617,15 @@
                     btnSelect.onclick = (ev) => {
                         ev.stopPropagation();
                         selectProduct(k);
-                        if (window.innerWidth < 640) {
+                        if (window.innerWidth < 640 || isMainStandaloneCardKey(k)) {
                             document.getElementById('step2Section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }
                     };
                 }
 
-                // Cập nhật bảng chọn nhanh 3 gói trên mobile
+                // Cập nhật bảng chọn nhanh trên mobile
                 if (quickTab) {
-                    const spanCls = k === 'locket_spotify' ? 'col-span-2 ' : '';
+                    const spanCls = (k === 'locket_spotify' || k === 'youtube') ? 'col-span-2 ' : '';
                     const hiddenCls = quickTab.classList.contains('hidden') ? ' hidden' : '';
                     if (k === prodKey) {
                         quickTab.className = spanCls + 'p-2.5 rounded-2xl text-left border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] shadow-md ring-2 ring-[#FFB800]/30 transition-all cursor-pointer flex items-center gap-2' + hiddenCls;
@@ -6352,11 +6636,10 @@
 
                 // Cập nhật Carousel Dots
                 if (dot) {
-                    if (k === prodKey) {
-                        dot.className = 'w-3 h-2 rounded-full bg-[#FFB800] transition-all';
-                    } else {
-                        dot.className = 'w-2 h-2 rounded-full bg-[#E8D8B0] transition-all';
-                    }
+                    const hiddenCls = dot.classList.contains('hidden') ? ' hidden' : '';
+                    dot.className = (k === prodKey
+                        ? 'w-3 h-2 rounded-full bg-[#FFB800] transition-all'
+                        : 'w-2 h-2 rounded-full bg-[#E8D8B0] transition-all') + hiddenCls;
                 }
             });
 
@@ -6368,23 +6651,29 @@
             const btnPasteAcc = document.getElementById('btnPasteAccount');
             const planContainer = document.getElementById('planSelectionContainer');
 
-            // Khi chuyển đổi giữa các gói, tự động làm sạch ô nhập để không bị lẫn link Spotify vào ô Locket
             if (isSwitchingProduct) {
                 if (inputEl) inputEl.value = '';
                 if (spInputEl) spInputEl.value = '';
             }
 
+            const mainStObj = isMainSt ? getMainStandaloneBundleObj(prodKey) : null;
+            const mainStAllZero = isMainSt ? isMainStandaloneAllZeroPrice(prodKey) : false;
             const prodNames = {
                 locket: 'Locket Gold VIP',
                 spotify: 'Spotify Premium',
                 combo: 'Combo Duo VIP',
-                locket_spotify: 'Combo Duo VIP'
+                locket_spotify: 'Combo Duo VIP',
+                meitu: mainStObj?.name || 'Meitu VIP',
+                wink: mainStObj?.name || 'Wink VIP',
+                youtube: mainStObj?.name || 'YouTube Premium',
             };
             const activeStandalone = (typeof getActiveStandaloneSelection === 'function') ? getActiveStandaloneSelection() : null;
             if (badge) {
                 badge.textContent = activeStandalone
                     ? `Đang chọn: ${activeStandalone.appObj.name} (${activeStandalone.planObj.label} · Chỉ bật ${activeStandalone.appObj.name})`
-                    : `Đang chọn: ${prodNames[prodKey] || prodKey}`;
+                    : (isMainSt
+                        ? `Đang chọn: ${prodNames[prodKey]} (Qua UserLocket)`
+                        : `Đang chọn: ${prodNames[prodKey] || prodKey}`);
             }
             const btnClearBundle = document.getElementById('btnClearLocketBundle');
             if (btnClearBundle) btnClearBundle.classList.toggle('hidden', !activeStandalone);
@@ -6394,23 +6683,41 @@
             const accountInputBox = document.getElementById('accountInputBox');
             const btnCheckBox = document.getElementById('btnCheckAccountBox');
             const spRedirectBox = document.getElementById('spotifyRedirectBox');
+            const reminderBanner = document.getElementById('locketUserReminderBanner');
+            const reminderTitle = document.getElementById('locketUserReminderTitle');
+            const reminderDesc = document.getElementById('locketUserReminderDesc');
+            const giftBox = document.getElementById('standaloneGiftNoticeBox');
+            const giftTitle = document.getElementById('standaloneGiftNoticeTitle');
+            const giftDesc = document.getElementById('standaloneGiftNoticeDesc');
             const couponWrap = document.getElementById('couponBoxWrapper');
             const isSpOnly = (prodKey === 'spotify');
+            const blockStandaloneZero = isMainSt && mainStAllZero;
             const couponDisabled = Array.isArray(window.websiteMetaConfig?.disabled_features)
                 && window.websiteMetaConfig.disabled_features.includes('coupon');
 
             if (comboSpContainer) comboSpContainer.classList.add('hidden');
             if (btnPasteAcc) btnPasteAcc.classList.add('hidden');
-            if (accountInputBox) accountInputBox.classList.toggle('hidden', isSpOnly);
-            if (btnCheckBox) btnCheckBox.classList.toggle('hidden', isSpOnly);
+            if (accountInputBox) accountInputBox.classList.toggle('hidden', isSpOnly || blockStandaloneZero);
+            if (btnCheckBox) btnCheckBox.classList.toggle('hidden', isSpOnly || blockStandaloneZero);
             if (spRedirectBox) spRedirectBox.classList.toggle('hidden', !isSpOnly);
-            if (couponWrap) couponWrap.classList.toggle('hidden', isSpOnly || couponDisabled);
+            if (giftBox) giftBox.classList.toggle('hidden', !blockStandaloneZero);
+            if (reminderBanner) reminderBanner.classList.toggle('hidden', !isMainSt || blockStandaloneZero);
+            if (couponWrap) couponWrap.classList.toggle('hidden', isSpOnly || blockStandaloneZero || couponDisabled);
 
-            if (isSpOnly) {
+            if (blockStandaloneZero) {
+                if (giftTitle) giftTitle.textContent = `🎁 ${prodNames[prodKey]} hiện đang ở chế độ tặng kèm 0đ`;
+                if (giftDesc) giftDesc.innerHTML = `Hiện gói <b>${escapeFeatureHtml(prodNames[prodKey])}</b> đang được tặng miễn phí khi mua kèm <b>Locket Gold VIP</b> (không hỗ trợ mua lẻ 0đ). Vui lòng chọn Locket Gold để nhận miễn phí ngay hoặc chờ Admin mở giá bán lẻ!`;
+            }
+
+            if (isMainSt && !blockStandaloneZero) {
+                if (reminderTitle) reminderTitle.textContent = `Vui lòng điền Username Locket để kích hoạt ${prodNames[prodKey]}!`;
+                if (reminderDesc) reminderDesc.innerHTML = `Gói <b>${escapeFeatureHtml(prodNames[prodKey])}</b> kích hoạt tự động qua DNS của tài khoản Locket — <b>không cần tạo tài khoản/mật khẩu app riêng</b>. Hãy nhập đúng <b>Username Locket</b> (VD: <code class="px-1 py-0.5 rounded bg-white border border-[#E8D8B0] font-bold">conlaigii</code>) bên dưới rồi bấm <b>Kiểm Tra Tài Khoản</b>.`;
+                if (inputLabel) inputLabel.textContent = `Nhập Username Locket (để kích hoạt ${prodNames[prodKey]}):`;
+                if (inputEl) inputEl.placeholder = 'VD: conlaigii (Username Locket của bạn)';
+            } else if (isSpOnly) {
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else if (prodKey === 'locket_spotify' || prodKey === 'combo') {
-                // GÓI COMBO DUO VIP: Tắt ô Link Spotify, chỉ dùng Username Locket
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else {
@@ -6423,7 +6730,7 @@
             }
 
             // Render plan pills
-            const pv = systemProducts[prodKey];
+            const pv = isMainSt ? mainStObj : systemProducts[prodKey];
             if (pv && pv.plans && Object.keys(pv.plans).length > 1) {
                 planContainer.classList.remove('hidden');
                 const pillsBox = document.getElementById('planPills');
@@ -6449,8 +6756,8 @@
                     const spPlansMap = systemProducts?.spotify?.plans || {};
                     const hasSpotifyOpt = !(Array.isArray(window.websiteMetaConfig?.disabled_products) && window.websiteMetaConfig.disabled_products.includes('spotify'))
                         && ['6m', '1y', 'ltm'].some(dk => spPlansMap[dk] && spPlansMap[dk].enabled !== false);
-                    const subHintHtml = monthsCount > 0 && pl.price > 0
-                        ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(pl.price / monthsCount).toLocaleString('vi-VN')}đ/tháng</div>`
+                    const subHintHtml = monthsCount > 0 && Number(pl.price || 0) > 0
+                        ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">~${Math.round(Number(pl.price) / monthsCount).toLocaleString('vi-VN')}đ/tháng</div>`
                         : ((prodKey === 'locket' && pk === 'test' && ((window.locketBundles && Object.keys(window.locketBundles).length) || hasSpotifyOpt))
                             ? `<div class="text-[9px] font-bold text-[#92400E] mt-0.5">+ Meitu · Wink · YouTube${hasSpotifyOpt ? ' · Spotify' : ''}</div>`
                             : '');
@@ -6470,11 +6777,12 @@
                     const origPriceHtml = (pl.original_price && Number(pl.original_price) > Number(pl.price))
                         ? `<div class="text-[10px] text-zinc-400 line-through">${Number(pl.original_price).toLocaleString()}đ</div>`
                         : '';
+                    const priceText = Number(pl.price || 0) <= 0 ? 'Tặng kèm 0đ' : `${Number(pl.price || 0).toLocaleString('vi-VN')}đ`;
                     btn.innerHTML = `
                         ${badgeHtml}
                         <div class="text-xs font-semibold">${escapeFeatureHtml(pl.label)}</div>
                         ${origPriceHtml}
-                        <div class="text-sm font-fredoka font-black text-[#D97706] mt-0.5">${Number(pl.price || 0).toLocaleString()}đ</div>
+                        <div class="text-sm font-fredoka font-black text-[#D97706] mt-0.5">${priceText}</div>
                         ${subHintHtml}
                     `;
                     btn.onclick = () => {
@@ -6497,7 +6805,11 @@
                 });
             } else {
                 planContainer.classList.add('hidden');
-                selectedPlan = 'ltm';
+                selectedPlan = isMainSt ? (Object.keys(pv?.plans || {})[0] || '6m') : 'ltm';
+            }
+
+            if (isSwitchingProduct && isMainSt && !blockStandaloneZero) {
+                remindLocketUsernameForStandalone(prodNames[prodKey]);
             }
 
             // Reset verification card
@@ -6547,7 +6859,7 @@
                 const container = document.getElementById('productCardsContainer');
                 if (!container) return;
                 const containerCenter = container.scrollLeft + (container.offsetWidth / 2);
-                const keys = ['locket', 'spotify', 'locket_spotify'];
+                const keys = ALL_MAIN_CARD_KEYS;
                 let closestKey = selectedProduct;
                 let minDistance = Infinity;
 
@@ -6783,6 +7095,19 @@
         }
 
         function getEffectiveOrderSpec() {
+            if (typeof isMainStandaloneCardKey === 'function' && isMainStandaloneCardKey(selectedProduct)) {
+                const appObj = getMainStandaloneBundleObj(selectedProduct);
+                const plans = appObj?.plans || {};
+                const pk = plans[selectedPlan] ? selectedPlan : (plans['6m'] ? '6m' : Object.keys(plans)[0]);
+                const pObj = pk ? plans[pk] : {};
+                return {
+                    product: 'locket',
+                    plan: pk || '6m',
+                    standalone_app: selectedProduct,
+                    base_price: Number(pObj?.price || 0),
+                    display_title: `${appObj?.name || selectedProduct} (${pObj?.label || pk || ''})`,
+                };
+            }
             const st = getActiveStandaloneSelection();
             if (st) {
                 return {
@@ -7699,13 +8024,17 @@
         }
 
         function renderVipInfoPackages() {
-            const list = Array.isArray(window.vipInfoPackages) && window.vipInfoPackages.length
+            const fullList = Array.isArray(window.vipInfoPackages) && window.vipInfoPackages.length
                 ? window.vipInfoPackages
                 : DEFAULT_VIP_INFO_PACKAGES;
+            const promotedIds = (typeof MAIN_STANDALONE_CARD_IDS !== 'undefined') ? MAIN_STANDALONE_CARD_IDS : ['meitu', 'wink', 'youtube'];
+            const list = fullList.filter(pkg => !promotedIds.includes(String(pkg.id || '').toLowerCase()));
+            const secEl = document.getElementById('vipInfoPackagesSection');
+            if (secEl) secEl.classList.toggle('hidden', list.length === 0);
             const quickEl = document.getElementById('vipInfoQuickTabs');
             const cardsEl = document.getElementById('vipInfoCardsContainer');
             const dotsEl  = document.getElementById('vipInfoCarouselDots');
-            if (!cardsEl) return;
+            if (!cardsEl || list.length === 0) return;
 
             if (quickEl) {
                 quickEl.innerHTML = list.map(pkg => {
@@ -8356,6 +8685,8 @@
                 return;
             }
             const isComboProd = (product === 'combo' || product === 'locket_spotify');
+            const isMainSt = (typeof isMainStandaloneCardKey === 'function') && isMainStandaloneCardKey(product);
+            const mainStName = isMainSt ? (getMainStandaloneBundleObj(product)?.name || product) : '';
             const rawId = document.getElementById('accountInput').value.trim();
             const btnText = document.getElementById('btnCheckAccountText');
             const errBox = document.getElementById('accountErrorMsg');
@@ -8365,8 +8696,16 @@
             profileCard.classList.add('hidden');
 
             if (!rawId) {
-                errBox.textContent = '❌ Vui lòng nhập Username Locket của bạn!';
+                errBox.textContent = isMainSt
+                    ? `📌 Vui lòng điền Username Locket để kích hoạt ${mainStName}!`
+                    : '❌ Vui lòng nhập Username Locket của bạn!';
                 errBox.classList.remove('hidden');
+                const inpEl = document.getElementById('accountInput');
+                if (inpEl) {
+                    inpEl.focus();
+                    inpEl.classList.add('ring-4', 'ring-[#FFB800]/60', 'border-[#FFB800]');
+                    setTimeout(() => inpEl.classList.remove('ring-4', 'ring-[#FFB800]/60'), 1600);
+                }
                 return;
             }
 
@@ -8384,7 +8723,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        service: isComboProd ? 'locket' : product,
+                        service: (isComboProd || isMainSt) ? 'locket' : product,
                         identifier: rawId
                     })
                 });
@@ -8419,6 +8758,9 @@
                 if (isComboProd) {
                     if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
                     detailTxt += ' • Bao gồm Locket Gold + Spotify (UserLocket)';
+                } else if (isMainSt) {
+                    if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
+                    detailTxt += ` • Chỉ bật ${mainStName} (qua DNS Locket)`;
                 } else if (activeSt && activeSt.appId === 'spotify') {
                     if (data.plan) detailTxt += ` • Gói: ${data.plan}`;
                     detailTxt += ' • Chỉ bật Spotify Premium (UserLocket)';
@@ -8449,6 +8791,11 @@
                 goToLocket3DayForSpotify();
                 return;
             }
+            const preSpec = getEffectiveOrderSpec();
+            if (preSpec.standalone_app && Number(preSpec.base_price || 0) <= 0) {
+                alert('Gói này hiện đang có giá 0đ (chỉ tặng kèm khi mua Locket Gold VIP). Vui lòng chọn thời hạn có phí hoặc chọn Locket Gold để nhận miễn phí!');
+                return;
+            }
             if (!verifiedAccountData) {
                 alert('Vui lòng bấm nút Kiểm tra tài khoản trước khi thanh toán!');
                 return;
@@ -8474,7 +8821,7 @@
                     body: JSON.stringify({
                         product: spec.product,
                         plan: spec.plan,
-                        identifier: ((selectedProduct === 'locket' || selectedProduct === 'locket_ai' || selectedProduct === 'combo' || selectedProduct === 'locket_spotify') && account.display_name) ? account.display_name : (account.uid || account.display_name),
+                        identifier: ((spec.product === 'locket' || selectedProduct === 'locket_ai' || selectedProduct === 'combo' || selectedProduct === 'locket_spotify') && account.display_name) ? account.display_name : (account.uid || account.display_name),
                         display_name: account.display_name,
                         locket_uid: account.uid || '',
                         spotify_uid: account.spotify_uid || '',
