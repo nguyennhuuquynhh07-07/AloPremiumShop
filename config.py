@@ -308,6 +308,18 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
             "ltm": {"label": "Vĩnh Viễn", "price": 180000, "packageCode": "BUNDLE_SPOTIFY_VV"},
         },
     },
+    "duolingo": {
+        "id": "duolingo",
+        "name": "Duolingo Super",
+        "full_name": "Duolingo Super (Mua riêng / Kèm)",
+        "emoji": "🦉",
+        "badge": "Ngoại Ngữ",
+        "plans": {
+            "6m":  {"label": "6 Tháng",   "price": 25000,  "packageCode": "BUNDLE_DUOLINGO_6M"},
+            "1y":  {"label": "1 Năm",     "price": 45000,  "packageCode": "BUNDLE_DUOLINGO_1Y"},
+            "ltm": {"label": "Vĩnh Viễn", "price": 90000,  "packageCode": "BUNDLE_DUOLINGO_VV"},
+        },
+    },
 }
 
 
@@ -580,7 +592,7 @@ def get_locket_pair_addon_price(
     aid = str(app_id or "").strip().lower()
     ap_k = str(addon_plan_key or "").strip().lower()
     lk_k = str(locket_plan_key or "").strip().lower()
-    if aid not in LOCKET_BUNDLE_PLANS or aid == "spotify":
+    if aid not in LOCKET_BUNDLE_PLANS or aid in ("spotify", "duolingo"):
         return None
     if not ap_k or not lk_k or lk_k == "test" or ap_k != lk_k:
         return None
@@ -686,6 +698,177 @@ UPGRADE_DURATION_LABELS = {
     "1y": "1 Năm",
     "ltm": "Vĩnh Viễn",
 }
+
+ALL_IN_ONE_SELECTABLE_APPS = ("locket", "meitu", "youtube", "spotify", "duolingo")
+ALL_IN_ONE_APP_META = {
+    "locket":   {"id": "locket",   "name": "Locket Gold VIP", "short": "Locket",   "emoji": "💛", "badge": "Viền vàng · 4K · 60s"},
+    "meitu":    {"id": "meitu",    "name": "Meitu VIP",       "short": "Meitu",    "emoji": "🪄", "badge": "Làm đẹp AI"},
+    "youtube":  {"id": "youtube",  "name": "YouTube Premium", "short": "YouTube",  "emoji": "▶️", "badge": "Không Ads · Phát nền"},
+    "spotify":  {"id": "spotify",  "name": "Spotify Premium", "short": "Spotify",  "emoji": "🎵", "badge": "Lossless 0 Ads"},
+    "duolingo": {"id": "duolingo", "name": "Duolingo Super",  "short": "Duolingo", "emoji": "🦉", "badge": "Không giới hạn tim"},
+}
+
+
+def get_all_in_one_app_plan_obj(app_id: str, plan: str) -> dict | None:
+    """Lấy thông tin gói thời hạn (6m/1y/ltm) của từng app trong hệ sinh thái locket.2707226.xyz."""
+    aid = str(app_id or "").strip().lower()
+    pk = str(plan or "").strip().lower()
+    if pk not in UPGRADE_DURATION_ORDER:
+        return None
+    if aid == "locket":
+        pl = ((PRODUCTS.get("locket") or {}).get("plans") or {}).get(pk)
+        return dict(pl) if isinstance(pl, dict) else None
+    if aid == "spotify":
+        pl = ((PRODUCTS.get("spotify") or {}).get("plans") or {}).get(pk)
+        if not isinstance(pl, dict):
+            pl = ((LOCKET_BUNDLE_PLANS.get("spotify") or {}).get("plans") or {}).get(pk)
+        return dict(pl) if isinstance(pl, dict) else None
+    if aid in LOCKET_BUNDLE_PLANS:
+        pl = ((LOCKET_BUNDLE_PLANS.get(aid) or {}).get("plans") or {}).get(pk)
+        return dict(pl) if isinstance(pl, dict) else None
+    return None
+
+
+def build_all_in_one_public_catalog(is_enabled_fn=None) -> list[dict]:
+    """Dựng danh sách app tự chọn cho gói ALL IN ONE trả về qua /api/packages."""
+    items: list[dict] = []
+    for aid in ALL_IN_ONE_SELECTABLE_APPS:
+        meta = ALL_IN_ONE_APP_META.get(aid, {})
+        plans_out: dict[str, dict] = {}
+        for pk in UPGRADE_DURATION_ORDER:
+            if callable(is_enabled_fn) and not is_enabled_fn(aid, pk):
+                continue
+            pl = get_all_in_one_app_plan_obj(aid, pk)
+            if not isinstance(pl, dict):
+                continue
+            price_val = max(0, int(pl.get("price", 0) or 0))
+            if price_val <= 0:
+                continue
+            entry = {
+                "label": str(pl.get("label") or UPGRADE_DURATION_LABELS.get(pk, pk)),
+                "price": price_val,
+            }
+            if pl.get("original_price") and int(pl["original_price"]) > price_val:
+                entry["original_price"] = int(pl["original_price"])
+            plans_out[pk] = entry
+        if plans_out:
+            items.append({
+                "id": aid,
+                "name": meta.get("name", aid),
+                "short": meta.get("short", aid),
+                "emoji": meta.get("emoji", "✨"),
+                "badge": meta.get("badge", ""),
+                "plans": plans_out,
+            })
+    return items
+
+
+def calc_all_in_one_pricing(
+    selected_apps,
+    plan: str = "6m",
+    combo_cfg: dict | None = None,
+    is_enabled_fn=None,
+) -> dict:
+    """Tính giá cho gói ALL IN ONE (chọn tự do bất kỳ tổ hợp app nào của locket.2707226.xyz + tặng kèm Wink 0đ)."""
+    pk = str(plan or "").strip().lower()
+    if pk not in UPGRADE_DURATION_ORDER:
+        return {"ok": False, "error": "Thời hạn gói ALL IN ONE không hợp lệ (chỉ hỗ trợ 6 Tháng, 1 Năm, Vĩnh Viễn)."}
+
+    if isinstance(selected_apps, str):
+        raw_list = [x.strip().lower() for x in selected_apps.split(",") if x.strip()]
+    elif isinstance(selected_apps, (list, tuple, set)):
+        raw_list = [str(x or "").strip().lower() for x in selected_apps if str(x or "").strip()]
+    else:
+        raw_list = []
+
+    req_set = set(raw_list)
+    chosen: list[str] = []
+    item_prices: dict[str, int] = {}
+    avail_count = 0
+    for aid in ALL_IN_ONE_SELECTABLE_APPS:
+        if callable(is_enabled_fn) and not is_enabled_fn(aid, pk):
+            continue
+        pl = get_all_in_one_app_plan_obj(aid, pk)
+        p_val = max(0, int((pl or {}).get("price", 0) or 0))
+        if p_val <= 0:
+            continue
+        avail_count += 1
+        if aid in req_set:
+            chosen.append(aid)
+            item_prices[aid] = p_val
+
+    if not chosen:
+        return {"ok": False, "error": "Vui lòng tích chọn ít nhất 1 ứng dụng trong gói ALL IN ONE!"}
+
+    raw_price = sum(item_prices[a] for a in chosen)
+    cfg = combo_cfg if isinstance(combo_cfg, dict) else {}
+    combo_on = cfg.get("enabled") is not False
+    n = len(chosen)
+    pct = 0
+    if combo_on and n >= 2:
+        try:
+            p2 = max(0, min(80, int(cfg.get("two_apps_percent", 8) if cfg.get("two_apps_percent") is not None else 8)))
+        except (TypeError, ValueError):
+            p2 = 8
+        try:
+            p3 = max(0, min(80, int(cfg.get("three_apps_percent", 12) if cfg.get("three_apps_percent") is not None else 12)))
+        except (TypeError, ValueError):
+            p3 = 12
+        if n >= 5 or (avail_count >= 4 and n >= avail_count):
+            pct = max(15, p3)
+        elif n >= 3:
+            pct = p3
+        else:
+            pct = p2
+
+    discount_amount = 0
+    if pct > 0 and raw_price > 0:
+        raw_disc = raw_price * pct / 100.0
+        if raw_price >= 2000:
+            discount_amount = int(math.floor(raw_disc / 1000.0 + 0.5)) * 1000
+            if discount_amount == 0 and raw_disc >= 500:
+                discount_amount = 1000
+        else:
+            discount_amount = int(math.floor(raw_disc + 0.5))
+        discount_amount = max(0, min(raw_price - 1000, discount_amount))
+
+    final_price = max(1000, raw_price - discount_amount)
+
+    # Nếu khách chọn đúng cặp Locket + Spotify thì ưu đãi không bao giờ cao hơn gói Combo Duo VIP
+    if set(chosen) == {"locket", "spotify"}:
+        if not callable(is_enabled_fn) or is_enabled_fn("locket_spotify", pk):
+            combo_pl = ((PRODUCTS.get("locket_spotify") or {}).get("plans") or {}).get(pk)
+            combo_p = max(0, int((combo_pl or {}).get("price", 0) or 0))
+            if 0 < combo_p < final_price:
+                final_price = combo_p
+                discount_amount = max(0, raw_price - final_price)
+                pct = int(round(discount_amount * 100.0 / raw_price)) if raw_price > 0 else 0
+
+    includes_locket = "locket" in chosen
+    all_enabled = list(chosen)
+    if "wink" in APPS_ADDON_MAP and "wink" not in all_enabled:
+        all_enabled.append("wink")
+
+    is_full = avail_count >= 4 and n >= avail_count
+    short_names = [ALL_IN_ONE_APP_META.get(a, {}).get("short", a) for a in chosen]
+    display_name = "ALL IN ONE (Full Tất Cả App)" if is_full else f"ALL IN ONE ({' + '.join(short_names)})"
+
+    return {
+        "ok": True,
+        "plan": pk,
+        "plan_label": UPGRADE_DURATION_LABELS.get(pk, pk),
+        "chosen_apps": chosen,
+        "all_enabled_apps": all_enabled,
+        "includes_locket": includes_locket,
+        "is_full_all": is_full,
+        "item_prices": item_prices,
+        "raw_price": raw_price,
+        "discount_amount": discount_amount,
+        "discount_percent": pct if discount_amount > 0 else 0,
+        "final_price": final_price,
+        "display_name": display_name,
+        "short_summary": " + ".join(short_names),
+    }
 
 
 def get_upgrade_app_plans(app_id: str) -> dict[str, dict]:

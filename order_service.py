@@ -79,7 +79,12 @@ def _customer_prior_app_privileges(candidate_accounts: list[str], uid_str: str =
         if not (needles & od_keys):
             continue
         prod = str(od.get("product") or "").strip().lower()
-        if prod in ("locket", "combo", "locket_spotify") and not od.get("standalone_app"):
+        if od.get("is_all_in_one") and isinstance(od.get("all_in_one_apps"), (list, tuple, set)):
+            for raw_aid in od.get("all_in_one_apps"):
+                aid = str(raw_aid or "").strip().lower()
+                if aid in valid_ids:
+                    entitled.add(aid)
+        elif prod in ("locket", "combo", "locket_spotify") and not od.get("standalone_app"):
             entitled.add("locket")
         if od.get("standalone_app"):
             ent_st = str(od.get("standalone_app") or "").strip().lower()
@@ -201,62 +206,97 @@ async def _sync_uid_apps_for_order(
 
     standalone_app = str(order.get("standalone_app") or "").strip().lower()
     is_trial_order = config.is_test_trial_plan(str(order.get("plan") or ""), "")
-    if product_key == "spotify":
-        entitled_apps: set[str] = {"spotify"} | set(prior_apps) | upstream_enabled_apps
-        if not is_trial_order:
+    is_aio_order = bool(order.get("is_all_in_one"))
+    aio_chosen = {
+        str(x or "").strip().lower()
+        for x in (order.get("all_in_one_apps") or [])
+        if str(x or "").strip()
+    }
+    has_wink_in_catalog = "wink" in getattr(config, "APPS_ADDON_MAP", {})
+
+    if is_aio_order and aio_chosen:
+        entitled_apps: set[str] = set(aio_chosen) | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
+        if not is_trial_order and has_wink_in_catalog:
             entitled_apps.add("wink")
+        required_enable_ids = set(aio_chosen) | set(selected_addons)
+        if not is_trial_order and has_wink_in_catalog:
+            required_enable_ids.add("wink")
+    elif product_key == "spotify":
+        entitled_apps = {"spotify"} | set(prior_apps) | upstream_enabled_apps
+        if not is_trial_order and has_wink_in_catalog:
+            entitled_apps.add("wink")
+        required_enable_ids = {"spotify"} | set(selected_addons)
+        if not is_trial_order and has_wink_in_catalog:
+            required_enable_ids.add("wink")
     elif standalone_app:
         entitled_apps = {standalone_app} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
-        if not is_trial_order and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+        if not is_trial_order and has_wink_in_catalog:
             entitled_apps.add("wink")
+        required_enable_ids = {standalone_app} | set(selected_addons)
+        if not is_trial_order and has_wink_in_catalog:
+            required_enable_ids.add("wink")
     else:
         entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
         if product_key in ("combo", "locket_spotify"):
             entitled_apps.add("spotify")
-        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order:
+        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order and has_wink_in_catalog:
             entitled_apps.add("wink")
+        required_enable_ids = {"locket"} | set(selected_addons)
+        if product_key in ("combo", "locket_spotify"):
+            required_enable_ids.add("spotify")
+        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order and has_wink_in_catalog:
+            required_enable_ids.add("wink")
 
     controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
-    required_enable_ids = set(selected_addons)
-    if standalone_app:
-        required_enable_ids.add(standalone_app)
-    if product_key in ("spotify", "combo", "locket_spotify"):
-        required_enable_ids.add("spotify")
-    if not is_trial_order and product_key in ("locket", "spotify", "combo", "locket_spotify") and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
-        required_enable_ids.add("wink")
 
-    async def _enforce_standalone_state(res_obj: dict | None) -> dict | None:
+    async def _enforce_desired_apps_state(res_obj: dict | None) -> dict | None:
+        """Kiểm tra chéo trạng thái thực tế từ upstream sau lệnh bulk và bật/tắt bổ sung từng app bị lệch."""
         apps_list = (res_obj or {}).get("apps") if isinstance(res_obj, dict) else None
-        if not standalone_app or not apps_list:
+        if not apps_list:
+            try:
+                probed = await asyncio.to_thread(api.get_uid_apps, uid_string=target_uid, token=v2_tok)
+                if isinstance(probed, dict) and probed.get("apps"):
+                    res_obj = probed
+                    apps_list = probed.get("apps")
+            except Exception:
+                apps_list = None
+        if not apps_list:
             return res_obj
-        enabled_set = {
-            str(a.get("appId") or "").strip().lower()
-            for a in (res_obj.get("apps") or [])
-            if isinstance(a, dict) and a.get("enabled")
+        state_map = {
+            str(a.get("appId") or "").strip().lower(): bool(a.get("enabled"))
+            for a in (apps_list or [])
+            if isinstance(a, dict) and str(a.get("appId") or "").strip()
         }
         updated_res = res_obj
-        if standalone_app not in enabled_set:
-            updated_res = await asyncio.to_thread(
-                api.set_uid_apps, uid_string=target_uid, app_id=standalone_app, enabled=True, token=v2_tok
-            )
-        if not desired_apps.get("locket") and "locket" in enabled_set:
-            updated_res = await asyncio.to_thread(
-                api.set_uid_apps, uid_string=target_uid, app_id="locket", enabled=False, token=v2_tok
-            )
+        # 1. Đảm bảo tất cả app khách mua + Wink 0đ tặng kèm đều BẬT
+        for aid, want_on in desired_apps.items():
+            if want_on and state_map.get(aid) is not True:
+                updated_res = await asyncio.to_thread(
+                    api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok
+                )
+                state_map[aid] = True
+        # 2. Đảm bảo các app không nằm trong quyền lợi của khách được TẮT (ví dụ mua lẻ Meitu+Wink thì tắt Locket)
+        for aid, want_on in desired_apps.items():
+            if not want_on and state_map.get(aid) is True:
+                updated_res = await asyncio.to_thread(
+                    api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=False, token=v2_tok
+                )
+                state_map[aid] = False
         return updated_res
 
     try:
         res = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
-        res = await _enforce_standalone_state(res)
+        res = await _enforce_desired_apps_state(res)
         enabled_from_api = [
             str(a.get("appId") or "").strip().lower()
             for a in (res.get("apps") or [])
             if isinstance(a, dict) and a.get("enabled")
         ]
+        final_enabled = sorted(set(enabled_from_api or []) | {k for k, v in desired_apps.items() if v and k in required_enable_ids})
         return {
             "apps_addon_synced": True,
-            "apps_enabled": enabled_from_api or [k for k, v in desired_apps.items() if v],
+            "apps_enabled": final_enabled or [k for k, v in desired_apps.items() if v],
             "apps_sync_error": "",
         }
     except Exception as e_app:
@@ -265,7 +305,7 @@ async def _sync_uid_apps_for_order(
         if filtered_desired and len(filtered_desired) < len(desired_apps):
             try:
                 res_f = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=filtered_desired, token=v2_tok)
-                res_f = await _enforce_standalone_state(res_f)
+                res_f = await _enforce_desired_apps_state(res_f)
                 enabled_from_api = [
                     str(a.get("appId") or "").strip().lower()
                     for a in (res_f.get("apps") or [])
@@ -279,19 +319,21 @@ async def _sync_uid_apps_for_order(
             except Exception as e_filt:
                 last_err = e_filt
 
-        # Fallback: bật riêng từng app khách đã mua và tắt Locket nếu mua gói độc lập
+        # Fallback từng app một: bật đủ app khách mua (+ Wink 0đ) và tắt các app chưa mua
         fallback_ok = []
-        for aid in [k for k, v in desired_apps.items() if v]:
-            try:
-                await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok)
-                fallback_ok.append(aid)
-            except Exception as e_single:
-                last_err = e_single
-        if standalone_app and desired_apps.get("locket") is False:
-            try:
-                await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id="locket", enabled=False, token=v2_tok)
-            except Exception:
-                pass
+        for aid, want_on in desired_apps.items():
+            if want_on:
+                try:
+                    await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok)
+                    fallback_ok.append(aid)
+                except Exception as e_single:
+                    last_err = e_single
+        for aid, want_on in desired_apps.items():
+            if not want_on:
+                try:
+                    await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=False, token=v2_tok)
+                except Exception:
+                    pass
         if fallback_ok and all(aid in fallback_ok for aid in required_enable_ids):
             return {
                 "apps_addon_synced": True,
@@ -1114,6 +1156,13 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             apps_sync_res = await _sync_uid_apps_for_order(
                 order_id, order, product_key, lk_target_uid, lk_target_tok, candidate_accounts
             )
+            if apps_sync_res and not apps_sync_res.get("apps_addon_synced"):
+                await asyncio.sleep(0.8)
+                retry_cb = await _sync_uid_apps_for_order(
+                    order_id, order, product_key, lk_target_uid, lk_target_tok, candidate_accounts
+                )
+                if retry_cb:
+                    apps_sync_res = retry_cb
             if apps_sync_res:
                 db.update_order(order_id, **apps_sync_res)
             sp_target_uid = str(combo_update.get("spotify_uid") or "").strip()
@@ -1229,11 +1278,11 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             except Exception as e_coin_log:
                 logger.warning("Single record_coin_tx skipped (%s): %s", order_id, e_coin_log)
             if pv.get("service") in ("locket", "spotify"):
-                sync_uid = single_update.get("locket_uid") or single_update.get("upstream_uid") or ""
+                sync_uid = single_update.get("locket_uid") or single_update.get("upstream_uid") or str(order.get("locket_uid") or "").strip()
                 apps_sync_res = await _sync_uid_apps_for_order(
                     order_id, order, product_key, sync_uid, v2_tok, candidate_accounts
                 )
-                if apps_sync_res and not apps_sync_res.get("apps_addon_synced") and (order.get("standalone_app") or order.get("apps_addon_apps")):
+                if apps_sync_res and not apps_sync_res.get("apps_addon_synced"):
                     await asyncio.sleep(0.8)
                     retry_res = await _sync_uid_apps_for_order(
                         order_id, order, product_key, sync_uid, v2_tok, candidate_accounts
@@ -1491,7 +1540,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             order_standalone = str(order.get("standalone_app") or "").strip().lower()
             order_standalone_name = str(order.get("standalone_app_name") or "").strip()
             if order_standalone:
-                addons_label = config.format_addon_apps_label([order_standalone]) or order_standalone_name or order_standalone
+                addons_label = config.format_addon_apps_label(order_addons or [order_standalone]) or order_standalone_name or order_standalone
                 apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
                 apps_line = f"\n• Chế độ DNS: <b>✨ Chỉ bật {_html_esc(addons_label)} (Tắt Locket)</b> ({apps_state})"
             elif order_addons:

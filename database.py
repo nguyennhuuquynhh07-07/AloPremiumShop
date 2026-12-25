@@ -826,6 +826,7 @@ DEFAULT_PRICES = {
     "locket_bundle_wink": {"6m": 49000, "1y": 90000, "ltm": 189000},
     "locket_bundle_youtube": {"6m": 49000, "1y": 90000, "ltm": 189000},
     "locket_bundle_spotify": {"6m": 40000, "1y": 60000, "ltm": 180000},
+    "locket_bundle_duolingo": {"6m": 25000, "1y": 45000, "ltm": 90000},
 }
 
 
@@ -1348,7 +1349,7 @@ def apply_bulk_sale(percent: int = 0, groups: list | None = None, restore: bool 
     if "locket_spotify" in sel_groups or "combo" in sel_groups:
         target_prods.add("locket_spotify")
     if "bundles" in sel_groups:
-        target_prods.update(("locket_bundle_meitu", "locket_bundle_wink", "locket_bundle_youtube", "locket_bundle_spotify"))
+        target_prods.update(("locket_bundle_meitu", "locket_bundle_wink", "locket_bundle_youtube", "locket_bundle_spotify", "locket_bundle_duolingo"))
     if "topups" in sel_groups:
         target_prods.update(("filter_topup", "caption_pack"))
 

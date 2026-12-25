@@ -121,9 +121,11 @@ def check_and_apply_coupon(
                 alias_match = prod_norm in app_prods or (
                     prod_norm in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
                 )
-                if not alias_match and prod_norm == "locket":
+                if not alias_match and prod_norm in ("locket", "all_in_one"):
+                    if "all_in_one" in app_prods and prod_norm == "all_in_one":
+                        alias_match = True
                     st_app = str(standalone_app or "").strip().lower()
-                    bundle_pool = ("meitu", "spotify", "youtube")
+                    bundle_pool = ("meitu", "spotify", "youtube", "duolingo")
                     paid_bundle_apps = {
                         str(a or "").strip().lower()
                         for a in (addon_apps or [])
@@ -135,13 +137,14 @@ def check_and_apply_coupon(
                         if (
                             "locket_with_addon" in app_prods
                             or "apps_upgrade" in app_prods
+                            or "all_in_one" in app_prods
                             or ("meitu" in paid_bundle_apps and "locket_meitu" in app_prods)
                             or ("youtube" in paid_bundle_apps and "locket_youtube" in app_prods)
                             or ("spotify" in paid_bundle_apps and any(x in app_prods for x in ("spotify", "locket_spotify", "combo")))
                         ):
                             alias_match = True
                 if not alias_match:
-                    if prod_norm == "locket" and any(x in app_prods for x in ("locket_with_addon", "apps_upgrade", "locket_meitu", "locket_youtube")):
+                    if prod_norm in ("locket", "all_in_one") and any(x in app_prods for x in ("locket_with_addon", "apps_upgrade", "locket_meitu", "locket_youtube")):
                         return {"ok": False, "error": f"Mã '{code_clean}' chỉ áp dụng khi kèm Meitu / Spotify / YouTube (không áp dụng mua lẻ Locket)."}
                     return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho dịch vụ này."}
 

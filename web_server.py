@@ -346,8 +346,12 @@ def _build_recent_purchases(orders: dict | None, limit: int = 16) -> list:
                 plan_label = plan_label[len(prefix):].strip()
 
         standalone_app = str(od.get("standalone_app") or "").strip().lower()
+        is_aio_od = bool(od.get("is_all_in_one"))
         addons_out = []
-        if standalone_app:
+        if is_aio_od and od.get("standalone_app_name"):
+            prod_display = str(od.get("standalone_app_name")).strip()
+            prod_icon = "🔥"
+        elif standalone_app:
             meta_addon = config.APPS_ADDON_MAP.get(standalone_app) or {}
             meta_bundle = bundle_plans.get(standalone_app) or {}
             prod_display = str(
@@ -1036,17 +1040,89 @@ def _extract_addon_bundle(
     return empty
 
 
+def _is_aio_component_enabled(app_id: str, plan_key: str) -> bool:
+    aid = str(app_id or "").strip().lower()
+    pk = str(plan_key or "").strip().lower()
+    if aid == "locket":
+        return db.is_product_enabled("locket") and db.is_plan_enabled("locket", pk)
+    if aid == "spotify":
+        return db.is_product_enabled("spotify") and db.is_plan_enabled("spotify", pk)
+    if aid in ("combo", "locket_spotify"):
+        return db.is_product_enabled("locket_spotify") and db.is_plan_enabled("locket_spotify", pk)
+    return db.is_product_enabled(f"locket_bundle_{aid}") and db.is_plan_enabled(f"locket_bundle_{aid}", pk)
+
+
 def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tuple[dict | None, str]:
-    """Tính giá gốc gói (+ chế độ mua riêng Meitu/Wink/YouTube qua mục 3day) và app đi kèm dùng chung cho /api/check_coupon & /api/create_order."""
+    """Tính giá gốc gói (+ chế độ ALL IN ONE / mua riêng Meitu/YouTube/Spotify) và app đi kèm dùng chung cho /api/check_coupon & /api/create_order."""
     try:
         db.apply_custom_prices()
     except Exception:
         pass
-    pv = config.PRODUCTS.get(product)
+    is_aio_req = bool((body or {}).get("all_in_one")) or str(product or "").strip().lower() == "all_in_one"
+    eff_product = "locket" if is_aio_req else product
+    pv = config.PRODUCTS.get(eff_product)
     if not pv or plan not in pv.get("plans", {}):
         return None, "Gói cước không hợp lệ"
     plnv = pv["plans"][plan]
     pkg_code = str(plnv.get("packageCode") or "")
+
+    if is_aio_req:
+        if config.is_test_trial_plan(plan, pkg_code):
+            return None, "Gói ALL IN ONE chỉ áp dụng cho thời hạn 6 Tháng, 1 Năm hoặc Vĩnh Viễn."
+        raw_aio_apps = (body or {}).get("all_in_one_apps")
+        if raw_aio_apps is None:
+            raw_aio_apps = (body or {}).get("selected_apps")
+        aio_res = config.calc_all_in_one_pricing(
+            raw_aio_apps,
+            plan=plan,
+            combo_cfg=db.get_addon_combo_config(),
+            is_enabled_fn=_is_aio_component_enabled,
+        )
+        if not aio_res.get("ok"):
+            return None, str(aio_res.get("error") or "Gói ALL IN ONE không hợp lệ.")
+        chosen_apps = list(aio_res["chosen_apps"])
+        includes_locket = bool(aio_res["includes_locket"])
+        aio_standalone = "" if includes_locket else chosen_apps[0]
+        extra_non_locket = [a for a in chosen_apps if a != "locket"]
+        apps_with_gift = list(extra_non_locket)
+        if "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in apps_with_gift:
+            apps_with_gift.append("wink")
+        all_apps_norm = config.normalize_addon_apps(
+            apps_with_gift,
+            product="locket",
+            plan=plan,
+            package_code=pkg_code,
+        ) or apps_with_gift
+        final_p = int(aio_res["final_price"])
+        aio_bundle_meta = {
+            "apps": extra_non_locket,
+            "raw_price": int(aio_res["raw_price"]),
+            "discount_amount": int(aio_res["discount_amount"]),
+            "final_price": final_p,
+            "combo_applied": int(aio_res["discount_amount"]) > 0,
+            "discount_percent": int(aio_res["discount_percent"]),
+            "min_apps": 2,
+            "has_apps_addon": True,
+        }
+        return {
+            "pv": pv,
+            "plnv": plnv,
+            "is_all_in_one": True,
+            "all_in_one_apps": chosen_apps,
+            "standalone_app": aio_standalone,
+            "standalone_obj": None,
+            "base_price": final_p,
+            "addon_bundle": aio_bundle_meta,
+            "extra_apps": extra_non_locket,
+            "all_apps": all_apps_norm,
+            "addon_plans": {},
+            "apps_addon_price": 0,
+            "has_apps_addon": True,
+            "orig_price": final_p,
+            "product_display_name": str(aio_res["display_name"]),
+            "extra_apps_label": config.format_addon_apps_label(all_apps_norm),
+        }, ""
+
     raw_standalone = str((body or {}).get("standalone_app") or "").strip().lower()
 
     standalone_app = ""
@@ -1174,7 +1250,7 @@ def dispatch_admin_order_alert(order_id: str, pv: dict, plnv: dict, display_name
         svc_key = pv.get("service", "locket")
         norm_addons = config.normalize_addon_apps(addon_apps, product=svc_key, legacy_has_addon=bool(has_apps_addon and not addon_apps))
         if standalone_app:
-            app_lbl = config.format_addon_apps_label([standalone_app]) or standalone_app
+            app_lbl = config.format_addon_apps_label(norm_addons or [standalone_app]) or standalone_app
             addon_line = f"\n• Chế độ DNS: <b>✨ Chỉ bật {_html_esc(app_lbl)} (Tắt Locket Gold)</b>"
         elif norm_addons:
             lbl_str = config.format_addon_apps_label(norm_addons) or "App VIP"
@@ -2388,6 +2464,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     ]
                 ),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "all_in_one_catalog": config.build_all_in_one_public_catalog(_is_aio_component_enabled),
                 "locket_pair_bundle_prices": db.get_locket_pair_bundle_config(),
                 "locket_bundles": {
                     bid: {
@@ -3635,6 +3712,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "products": db.get_all_admin_pricing(),
                 "custom_prices": db.get_custom_prices(),
                 "addon_combo_discount": db.get_addon_combo_config(),
+                "all_in_one_catalog": config.build_all_in_one_public_catalog(_is_aio_component_enabled),
                 "locket_pair_bundle_prices": db.get_locket_pair_bundle_config(),
                 "disabled_products": sys_cfg.get("disabled_products", []),
                 "banner": db.get_banner_config(),
@@ -6301,7 +6379,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(403, {"ok": False, "error": "Tính năng áp dụng mã giảm giá hiện đang tạm khóa."})
                 return
             code = str(body.get("code", "")).strip().upper()
-            product = str(body.get("product", "locket"))
+            raw_prod_chk = str(body.get("product", "locket")).strip().lower()
+            if raw_prod_chk == "all_in_one":
+                body = {**body, "all_in_one": True}
+                product = "locket"
+            else:
+                product = raw_prod_chk or "locket"
             plan = str(body.get("plan", "ltm"))
             user_key = str(body.get("identifier") or body.get("uid") or "").strip()
 
@@ -6378,6 +6461,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"ok": False, "error": "Gói VIP ALL-IN-ONE hiện đang tạm đóng. Quý khách vui lòng chọn gói Locket Gold VIP hoặc Combo Duo VIP!"})
                     return
 
+                if str(product or "").strip().lower() == "all_in_one":
+                    body = {**body, "all_in_one": True}
+                    product = "locket"
+
                 pricing_res, pricing_err = _resolve_order_pricing_and_addons(body, product, plan)
                 if not pricing_res:
                     self._send_json(400, {"ok": False, "error": pricing_err or "Gói cước không hợp lệ"})
@@ -6385,6 +6472,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
                 pv = pricing_res["pv"]
                 plnv = pricing_res["plnv"]
+                is_all_in_one = bool(pricing_res.get("is_all_in_one"))
+                all_in_one_apps = list(pricing_res.get("all_in_one_apps") or [])
                 standalone_app = pricing_res["standalone_app"]
                 addon_bundle = pricing_res["addon_bundle"]
                 addon_apps = pricing_res["all_apps"]
@@ -6484,6 +6573,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 and (od.get("spotify_uid") or "") == spotify_uid
                                 and (od.get("discount_code") or "") == applied_code
                                 and (od.get("standalone_app") or "") == standalone_app
+                                and bool(od.get("is_all_in_one", False)) == is_all_in_one
+                                and list(od.get("all_in_one_apps") or []) == all_in_one_apps
                                 and bool(od.get("has_apps_addon", False)) == has_apps_addon
                                 and od_addons == addon_apps
                                 and (od.get("apps_addon_plans") or {}) == addon_plans
@@ -6558,7 +6649,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "locket_uid": locket_uid_param,
                     "spotify_uid": spotify_uid,
                     "standalone_app": standalone_app,
-                    "standalone_app_name": product_display_name if standalone_app else "",
+                    "standalone_app_name": product_display_name if (standalone_app or is_all_in_one) else "",
+                    "is_all_in_one": is_all_in_one,
+                    "all_in_one_apps": all_in_one_apps,
                     "discount_code": applied_code,
                     "discount_amount": discount_amount,
                     "original_price": orig_price,
@@ -7455,7 +7548,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_clean = raw_sp.lower().strip()
             has_paid_sp = False
             for od in db.get_orders().values():
-                if od.get("status") == "done" and od.get("product") in ("spotify", "combo", "locket_spotify", "locket_ai"):
+                if od.get("status") != "done":
+                    continue
+                od_has_sp = (
+                    od.get("product") in ("spotify", "combo", "locket_spotify", "locket_ai")
+                    or str(od.get("standalone_app") or "").strip().lower() == "spotify"
+                    or "spotify" in [str(x).strip().lower() for x in (od.get("apps_addon_apps") or [])]
+                    or "spotify" in [str(x).strip().lower() for x in (od.get("all_in_one_apps") or [])]
+                )
+                if od_has_sp:
                     cands = {
                         str(od.get("uid", "")).lower().strip(),
                         str(od.get("spotify_uid", "")).lower().strip(),

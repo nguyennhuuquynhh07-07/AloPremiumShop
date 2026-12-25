@@ -8268,12 +8268,17 @@
         };
 
         function formatOrderAddonText(orderObj) {
+            const ids = Array.isArray(orderObj?.apps_addon_apps) ? orderObj.apps_addon_apps : [];
+            if (orderObj?.is_all_in_one) {
+                const aioIds = Array.isArray(orderObj?.all_in_one_apps) ? orderObj.all_in_one_apps : [];
+                const merged = Array.from(new Set([...aioIds, ...ids])).map(id => (UID_APP_META[String(id || '').toLowerCase()] || {}).label || id).filter(Boolean);
+                return `🔥 ALL IN ONE: ${merged.join(', ')}`;
+            }
             const stApp = String(orderObj?.standalone_app || '').trim().toLowerCase();
             if (stApp) {
-                const stName = (UID_APP_META[stApp] || {}).label || orderObj?.standalone_app_name || stApp;
-                return `✨ Chỉ bật ${stName} (Tắt Locket)`;
+                const mergedSt = Array.from(new Set([stApp, ...ids])).map(id => (UID_APP_META[String(id || '').toLowerCase()] || {}).label || id).filter(Boolean);
+                return `✨ Bật ${mergedSt.join(', ')} (Tắt Locket)`;
             }
-            const ids = Array.isArray(orderObj?.apps_addon_apps) ? orderObj.apps_addon_apps : [];
             const names = ids.map(id => (UID_APP_META[String(id || '').toLowerCase()] || {}).label || id).filter(Boolean);
             const fee = Number(orderObj?.apps_addon_price || 0);
             const feeStr = fee > 0 ? ` (+${formatVND(fee)})` : '';

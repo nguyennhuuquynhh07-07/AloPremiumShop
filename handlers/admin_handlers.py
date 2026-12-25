@@ -1340,11 +1340,12 @@ async def cb_admin_approve(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             pass
         # Gửi tin nhắn xác nhận mới (không có nút bấm)
         try:
-            disp_prod_name = (
-                f"{order.get('standalone_app_name')} (Mua riêng)"
-                if order.get("standalone_app") and order.get("standalone_app_name")
-                else str(pv["name"])
-            )
+            if order.get("is_all_in_one") and order.get("standalone_app_name"):
+                disp_prod_name = str(order.get("standalone_app_name"))
+            elif order.get("standalone_app") and order.get("standalone_app_name"):
+                disp_prod_name = f"{order.get('standalone_app_name')} (Mua riêng)"
+            else:
+                disp_prod_name = str(pv["name"])
             price_val = int(order.get("price") or 0)
             price_note = ""
             if price_val <= 0:
