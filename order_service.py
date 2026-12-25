@@ -207,6 +207,8 @@ async def _sync_uid_apps_for_order(
             entitled_apps.add("wink")
     elif standalone_app:
         entitled_apps = {standalone_app} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
+        if not is_trial_order and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+            entitled_apps.add("wink")
     else:
         entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
         if product_key in ("combo", "locket_spotify"):
@@ -221,6 +223,8 @@ async def _sync_uid_apps_for_order(
         required_enable_ids.add(standalone_app)
     if product_key in ("spotify", "combo", "locket_spotify"):
         required_enable_ids.add("spotify")
+    if not is_trial_order and product_key in ("locket", "spotify", "combo", "locket_spotify") and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+        required_enable_ids.add("wink")
 
     async def _enforce_standalone_state(res_obj: dict | None) -> dict | None:
         apps_list = (res_obj or {}).get("apps") if isinstance(res_obj, dict) else None

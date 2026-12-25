@@ -1085,6 +1085,8 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
             plan=plan,
             package_code=pkg_code,
         ) or [standalone_app]
+        if "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in all_apps_to_enable:
+            all_apps_to_enable.append("wink")
         return {
             "pv": pv,
             "plnv": plnv,
@@ -1112,6 +1114,14 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
         if addon_plans
         else config.format_addon_apps_label(extra_apps)
     )
+    all_apps_list = list(extra_apps)
+    if (
+        product in ("locket", "spotify", "combo", "locket_spotify")
+        and not config.is_test_trial_plan(plan, pkg_code)
+        and "wink" in getattr(config, "APPS_ADDON_MAP", {})
+        and "wink" not in all_apps_list
+    ):
+        all_apps_list.append("wink")
     return {
         "pv": pv,
         "plnv": plnv,
@@ -1120,7 +1130,7 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
         "base_price": base_price,
         "addon_bundle": addon_bundle,
         "extra_apps": extra_apps,
-        "all_apps": list(extra_apps),
+        "all_apps": all_apps_list,
         "addon_plans": addon_plans,
         "apps_addon_price": apps_addon_price,
         "has_apps_addon": bool(addon_bundle["has_apps_addon"]),
