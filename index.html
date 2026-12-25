@@ -6622,6 +6622,18 @@
                     'ltm': { label: 'Vĩnh Viễn', price: 189000 },
                 },
             },
+            spotify: {
+                id: 'spotify',
+                name: 'Spotify Premium',
+                full_name: 'Spotify Premium (Mua kèm)',
+                emoji: '🎵',
+                badge: 'Lossless',
+                plans: {
+                    '6m':  { label: '6 Tháng',   price: 40000 },
+                    '1y':  { label: '1 Năm',     price: 60000 },
+                    'ltm': { label: 'Vĩnh Viễn', price: 180000 },
+                },
+            },
         };
         window.locketBundles = window.locketBundles || DEFAULT_LOCKET_BUNDLES;
         window.locketPairBundlePrices = window.locketPairBundlePrices || {
@@ -6649,6 +6661,7 @@
             }
             if (
                 isLocketBundleMultiAddonMode()
+                && String(appId || '').trim().toLowerCase() !== 'spotify'
                 && dk === lkPlan
                 && lkPlan !== 'test'
                 && window.locketPairBundlePrices?.enabled !== false
@@ -6905,7 +6918,7 @@
             card.classList.toggle('hidden', !showCard);
             if (!showCard) return;
 
-            const orderedApps = ['meitu', 'wink', 'youtube'].filter(id => window.locketBundles?.[id]);
+            const orderedApps = ['meitu', 'wink', 'youtube', 'spotify'].filter(id => window.locketBundles?.[id]);
 
             if (isTestMode) {
                 if (titleEl) titleEl.textContent = 'Chọn gói trong mục 3 Ngày Locket';
@@ -6923,6 +6936,7 @@
                 }
 
                 const paidStandaloneApps = orderedApps.filter(aid => {
+                    if (aid === 'spotify') return false;
                     const plans = window.locketBundles?.[aid]?.plans || {};
                     return Object.values(plans).some(pl => Number(pl?.price || 0) > 0);
                 });
@@ -7002,13 +7016,13 @@
             const locketPlanObj = systemProducts?.locket?.plans?.[selectedPlan] || { label: selectedPlan, price: 0 };
             const locketPlanLbl = String(locketPlanObj.label || selectedPlan);
             const pickedIds = Object.keys(selectedBundleMultiAddons || {}).filter(aid => window.locketBundles?.[aid]);
-            const pairSample = getLocketBundleEffectiveTierObj(orderedApps[0] || 'meitu', selectedPlan);
-            if (titleEl) titleEl.textContent = 'Thêm Meitu VIP · Wink VIP · YouTube Premium vào Locket';
+            const pairSample = getLocketBundleEffectiveTierObj('meitu', selectedPlan);
+            if (titleEl) titleEl.textContent = 'Thêm Meitu VIP · Wink VIP · YouTube Premium · Spotify Premium vào Locket';
             if (descEl) {
                 if (pairSample.pairTotal > 0 && window.locketPairBundlePrices?.enabled !== false) {
-                    descEl.innerHTML = `Tích chọn thêm 1, 2 hoặc 3 app để tự động bật kèm <b>Locket ${escapeFeatureHtml(locketPlanLbl)}</b> — giá ưu đãi chỉ còn <b>${pairSample.pairTotal.toLocaleString('vi-VN')}đ</b> cho cặp Locket + 1 App cùng hạn (${escapeFeatureHtml(locketPlanLbl)}: +${pairSample.price.toLocaleString('vi-VN')}đ/app).`;
+                    descEl.innerHTML = `Tích chọn thêm 1 hoặc nhiều app để tự động bật kèm <b>Locket ${escapeFeatureHtml(locketPlanLbl)}</b> — giá ưu đãi chỉ còn <b>${pairSample.pairTotal.toLocaleString('vi-VN')}đ</b> cho cặp Locket + 1 App cùng hạn (${escapeFeatureHtml(locketPlanLbl)}: +${pairSample.price.toLocaleString('vi-VN')}đ/app).`;
                 } else {
-                    descEl.innerHTML = `Tích chọn thêm 1, 2 hoặc 3 app để tự động bật kèm cùng gói <b>Locket ${escapeFeatureHtml(locketPlanLbl)}</b> (mặc định khớp hạn ${escapeFeatureHtml(locketPlanLbl)}, bấm chọn hạn khác nếu muốn đổi riêng).`;
+                    descEl.innerHTML = `Tích chọn thêm 1 hoặc nhiều app để tự động bật kèm cùng gói <b>Locket ${escapeFeatureHtml(locketPlanLbl)}</b> (mặc định khớp hạn ${escapeFeatureHtml(locketPlanLbl)}, bấm chọn hạn khác nếu muốn đổi riêng).`;
                 }
             }
             if (plainBtn) {
@@ -7117,7 +7131,7 @@
 
         function getBundleMultiAddonIds() {
             if (!isLocketBundleMultiAddonMode()) return [];
-            const orderList = ['youtube', 'wink', 'meitu'];
+            const orderList = ['youtube', 'wink', 'meitu', 'spotify'];
             const keys = Object.keys(selectedBundleMultiAddons || {}).filter(id => window.locketBundles?.[id]);
             return [
                 ...orderList.filter(id => keys.includes(id)),

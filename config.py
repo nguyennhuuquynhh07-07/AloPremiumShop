@@ -296,6 +296,18 @@ _DEFAULT_LOCKET_BUNDLE_PLANS = {
             "ltm": {"label": "Vĩnh Viễn", "price": 189000, "packageCode": "BUNDLE_YOUTUBE_VV"},
         },
     },
+    "spotify": {
+        "id": "spotify",
+        "name": "Spotify Premium",
+        "full_name": "Spotify Premium (Mua kèm)",
+        "emoji": "🎵",
+        "badge": "Lossless",
+        "plans": {
+            "6m":  {"label": "6 Tháng",   "price": 40000,  "packageCode": "BUNDLE_SPOTIFY_6M"},
+            "1y":  {"label": "1 Năm",     "price": 60000,  "packageCode": "BUNDLE_SPOTIFY_1Y"},
+            "ltm": {"label": "Vĩnh Viễn", "price": 180000, "packageCode": "BUNDLE_SPOTIFY_VV"},
+        },
+    },
 }
 
 
@@ -568,7 +580,7 @@ def get_locket_pair_addon_price(
     aid = str(app_id or "").strip().lower()
     ap_k = str(addon_plan_key or "").strip().lower()
     lk_k = str(locket_plan_key or "").strip().lower()
-    if aid not in LOCKET_BUNDLE_PLANS:
+    if aid not in LOCKET_BUNDLE_PLANS or aid == "spotify":
         return None
     if not ap_k or not lk_k or lk_k == "test" or ap_k != lk_k:
         return None
