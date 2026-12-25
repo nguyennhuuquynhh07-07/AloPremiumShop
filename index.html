@@ -508,38 +508,39 @@
 
     <!-- TOP HEADER -->
     <header class="sticky top-0 z-50 bg-[#FFF5DB]/95 backdrop-blur-2xl border-b border-[#F0E0B8]">
-        <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
             <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <!-- Logo Locket VIP -->
-                <div id="headerBrandLogoWrap" class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#FFD24C] to-[#FF9B00] flex items-center justify-center text-lg sm:text-xl shadow-md border-2 border-[#FFB800] shrink-0 overflow-hidden transform hover:scale-110 hover:rotate-6 transition-all">
+                <div id="headerBrandLogoWrap" class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#FFD24C] to-[#FF9B00] flex items-center justify-center text-base sm:text-xl shadow-md border-2 border-[#FFB800] shrink-0 overflow-hidden transform hover:scale-110 hover:rotate-6 transition-all">
                     <span id="headerBrandLogoEmoji">💛</span>
                     <img id="headerBrandLogoImg" src="" alt="Brand Logo" class="hidden w-full h-full object-cover">
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 sm:gap-2">
-                        <span class="font-fredoka text-base sm:text-xl font-black tracking-tight text-[#1E1B18] truncate">AloPremium<span class="text-[#D97706]">.Shop</span></span>
-                        <span class="text-[9px] sm:text-[10px] font-fredoka font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-800 border border-emerald-600/30 flex items-center gap-1 shrink-0">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> <span class="hidden xs:inline">ONLINE</span> 24/7
+                        <span class="font-fredoka text-sm sm:text-xl font-black tracking-tight text-[#1E1B18] whitespace-nowrap">AloPremium<span class="hidden sm:inline text-[#D97706]">.Shop</span></span>
+                        <span class="hidden sm:inline-flex text-[10px] font-fredoka font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-800 border border-emerald-600/30 items-center gap-1 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> 24/7
                         </span>
+                        <span class="sm:hidden w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Online 24/7"></span>
                     </div>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[11px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+            <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
+                <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[10px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
                     <span>🤝</span> <span id="kbLocketHeaderLabel">KB Locket</span>
                 </button>
-                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
-                    <span>👥 Nhóm Zalo</span>
+                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[10px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
+                    <span>👥 <span class="hidden sm:inline">Nhóm </span>Zalo</span>
                 </button>
                 <a href="https://t.me/nguyennhuquynh28" target="_blank" class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-xs font-bold shadow-sm transition-all">
                     <span>✈️ Telegram</span>
                 </a>
-                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
-                    <span id="headerZaloText">💬 Zalo</span>
+                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[10px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    <span id="headerZaloText">💬 CSKH</span>
                 </a>
-                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[11px] sm:text-xs font-bold shadow-sm transition-all">
-                    <span>🤖 <span class="hidden sm:inline">Bot </span>Telegram</span>
+                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[10px] sm:text-xs font-bold shadow-sm transition-all">
+                    <span>🤖 <span class="hidden sm:inline">Bot Telegram</span><span class="sm:hidden">Bot</span></span>
                 </a>
             </div>
         </div>
@@ -561,9 +562,9 @@
         </div>
     </div>
 
-    <!-- NAVIGATION TABS (HIỂN THỊ ĐẦY ĐỦ 2 HÀNG TRÊN MOBILE, KHÔNG BỊ KHUẤT) -->
-    <div class="bg-[#FFF8E7]/95 border-b border-[#F0E0B8] sticky top-14 sm:top-16 z-40 backdrop-blur-md">
-        <div class="max-w-6xl mx-auto px-2.5 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 sm:overflow-x-auto py-2 sm:py-2.5 no-scrollbar">
+    <!-- NAVIGATION TABS (1 HÀNG VUỐT NGANG GỌN SANG TRÊN MOBILE, KHÔNG CHIẾM MÀN HÌNH) -->
+    <div class="bg-[#FFF8E7]/95 border-b border-[#F0E0B8] sticky top-12 sm:top-16 z-40 backdrop-blur-md">
+        <div id="topUtilityNavScroll" class="max-w-6xl mx-auto px-3 sm:px-6 flex flex-nowrap items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto py-1.5 sm:py-2.5 no-scrollbar scroll-smooth">
             <button onclick="switchMainTab('store')" id="tabBtn_store" class="tab-btn active locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer">
                 👑 Mua Gói VIP
             </button>
@@ -595,67 +596,59 @@
     </div>
 
     <!-- MAIN WRAPPER -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-3 sm:py-8">
 
         <!-- ============================================================ -->
         <!-- TAB 1: CỬA HÀNG MUA GÓI VIP (STORE)                          -->
         <!-- ============================================================ -->
-        <div id="section_store" class="space-y-8">
+        <div id="section_store" class="space-y-3.5 sm:space-y-8">
             
-            <!-- HERO BANNER WITH AUTHENTIC LOCKET.CAMERA & UPLOCKET MOTION -->
-            <div class="relative text-center max-w-5xl mx-auto pt-2 pb-2 sm:pt-6 sm:pb-6 px-2 overflow-hidden sm:overflow-visible rv">
-                
+            <!-- HERO BANNER WITH AUTHENTIC LOCKET.CAMERA & UPLOCKET MOTION (GỌN TRÊN MOBILE ĐỂ THẤY NGAY GÓI DỊCH VỤ) -->
+            <div class="relative text-center max-w-5xl mx-auto pt-0.5 pb-0.5 sm:pt-6 sm:pb-6 px-1 sm:px-2 overflow-hidden sm:overflow-visible rv">
 
-
-                <!-- 3. OFFICIAL 3D LOCKET STICKERS (Floating with physics) -->
-                <!-- Sticker Top Left: Best Friends First -->
+                <!-- 3. OFFICIAL 3D LOCKET STICKERS (Floating on Desktop) -->
                 <div class="hidden md:block absolute top-2 left-6 z-10 anim-ibob locket-sticker-interactive select-none" style="--rot: -10deg;">
                     <img src="/assets/index/stickers/bff.webp" alt="Best Friends First" class="w-24 sm:w-28 filter drop-shadow-[0_12px_20px_rgba(180,120,20,0.35)]">
                 </div>
-
-
-                <!-- Sticker Bottom Left: I Heart Locket -->
                 <div class="hidden md:block absolute -bottom-2 left-16 z-10 anim-ibob-rev locket-sticker-interactive select-none" style="--rot: 6deg;">
                     <img src="/assets/index/stickers/i-heart-locket.webp" alt="I Love Locket" class="w-20 sm:w-24 filter drop-shadow-[0_10px_18px_rgba(180,120,20,0.3)]">
                 </div>
-
-                <!-- Sticker Bottom Right: 3D Glossy Heart -->
                 <div class="hidden md:block absolute -bottom-1 right-20 z-10 anim-ibob locket-sticker-interactive select-none" style="--rot: -8deg;">
                     <img src="/assets/index/stickers/heart-3d.webp" alt="3D Heart" class="w-16 sm:w-20 filter drop-shadow-[0_12px_22px_rgba(217,119,6,0.4)]">
                 </div>
 
-                <!-- Main Locket Center Emblem with Metallic Sheen -->
-                <div class="relative inline-block mb-2 sm:mb-3">
-                    <div class="w-20 h-20 sm:w-32 sm:h-32 mx-auto rounded-[28px] sm:rounded-[36px] bg-gradient-to-tr from-[#FFD24C] via-[#FFB800] to-amber-500 p-1.5 sm:p-2 shadow-[0_16px_40px_rgba(255,184,0,0.45)] flex items-center justify-center locket-card-interactive cursor-pointer gold-sheen">
-                        <div class="w-full h-full rounded-[22px] sm:rounded-[28px] bg-[#FFA800] flex items-center justify-center relative overflow-hidden shadow-inner">
-                            <span class="text-4xl sm:text-6xl transform hover:scale-110 transition-transform">💛</span>
+                <!-- Mobile compact inline badge + Desktop large 3D emblem -->
+                <div class="hidden sm:inline-block relative mb-3">
+                    <div class="w-32 h-32 mx-auto rounded-[36px] bg-gradient-to-tr from-[#FFD24C] via-[#FFB800] to-amber-500 p-2 shadow-[0_16px_40px_rgba(255,184,0,0.45)] flex items-center justify-center locket-card-interactive cursor-pointer gold-sheen">
+                        <div class="w-full h-full rounded-[28px] bg-[#FFA800] flex items-center justify-center relative overflow-hidden shadow-inner">
+                            <span class="text-6xl transform hover:scale-110 transition-transform">💛</span>
                         </div>
                     </div>
-                    <!-- Mini Crown on emblem with bounce -->
-                    <div class="absolute -top-3 -right-2 text-2xl sm:text-3xl anim-twinkle">👑</div>
+                    <div class="absolute -top-3 -right-2 text-3xl anim-twinkle">👑</div>
                 </div>
 
-                <!-- Headline in Locket Chunky Bold Font -->
-                <h1 class="font-fredoka text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#1E1B18] leading-tight">
-                    Nâng Cấp <span class="text-[#D97706] underline decoration-[#FFB800]/70">Locket Gold</span> VIP
+                <!-- Headline: Compact 1-line with emblem on Mobile, Chunky Hero on Desktop -->
+                <h1 class="font-fredoka text-xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#1E1B18] leading-tight flex sm:block items-center justify-center gap-2">
+                    <span class="sm:hidden inline-flex w-8 h-8 rounded-xl bg-gradient-to-tr from-[#FFD24C] to-amber-500 items-center justify-center text-base shadow-sm shrink-0">💛</span>
+                    <span>Nâng Cấp <span class="text-[#D97706] underline decoration-[#FFB800]/70">Locket Gold</span> VIP</span>
                 </h1>
 
-                <!-- Quick Highlights Badges with radar pulse -->
-                <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 mt-3.5 sm:mt-4">
-                    <span class="px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[11px] sm:text-xs font-bold shadow-xs flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 radar-pulse"></span>
-                        <span>Không Cần Mật Khẩu</span>
+                <!-- Quick Highlights Badges: 1 sleek swipeable row on Mobile, centered wrap on Desktop -->
+                <div class="flex sm:flex-wrap items-center sm:justify-center gap-1.5 sm:gap-2.5 mt-2 sm:mt-4 overflow-x-auto no-scrollbar -mx-2 px-2 sm:mx-0 sm:px-0">
+                    <span class="shrink-0 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[10px] sm:text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 radar-pulse"></span>
+                        <span>Không Mật Khẩu</span>
                     </span>
-                    <span class="px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[11px] sm:text-xs font-bold shadow-xs">☁️ Không Đụng iCloud</span>
-                    <span class="px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[11px] sm:text-xs font-bold shadow-xs">📵 Không Cài App Lạ</span>
-                    <span class="px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FFB800]/25 border border-[#FFB800]/60 text-[#92400E] text-[11px] sm:text-xs font-black shadow-xs flex items-center gap-1">
-                        <span>⚡</span> Tự Động 30 Giây
+                    <span class="shrink-0 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FFB800]/25 border border-[#FFB800]/60 text-[#92400E] text-[10px] sm:text-xs font-black shadow-2xs flex items-center gap-1 whitespace-nowrap">
+                        <span>⚡</span> Tự Động 30s
                     </span>
+                    <span class="shrink-0 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[10px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">☁️ Không Đụng iCloud</span>
+                    <span class="shrink-0 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 border border-[#E8D8B0] text-[#6E6659] text-[10px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">📵 Không App Lạ</span>
                 </div>
             </div>
 
-            <!-- 5. INFINITE MARQUEE TICKER (Authentic Locket.com / uplocket style) -->
-            <div class="w-full overflow-hidden py-3 bg-[#FFF3D6] border-y-2 border-[#FFE29A] my-4 select-none rounded-2xl shadow-xs">
+            <!-- 5. INFINITE MARQUEE TICKER (Hidden on small mobile to bring Package Cards right into Screen 1, visible on sm+) -->
+            <div class="hidden sm:block w-full overflow-hidden py-3 bg-[#FFF3D6] border-y-2 border-[#FFE29A] my-4 select-none rounded-2xl shadow-xs">
                 <div class="marquee-track flex items-center text-xs sm:text-sm font-fredoka font-black text-[#8A5B00]">
                     <div class="flex items-center gap-6 sm:gap-8 whitespace-nowrap pr-6 sm:pr-8">
                         <span>💛 LOCKET GOLD VIP TRỌN ĐỜI</span>
@@ -738,17 +731,17 @@
 
                 <!-- CAROUSEL CUỘN NGANG TRÊN MOBILE / GRID 4 CỘT TRÊN DESKTOP -->
                 
-                <!-- BANNER NHAN GOI FREE 0D -->
-                <div id="freePromoBanner" class="hidden mb-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">🎁</span>
-                        <div>
-                            <p class="text-xs sm:text-sm font-bold text-[#1E1B18]">Bạn muốn trải nghiệm Locket Gold hoàn toàn miễn phí?</p>
-                            <p class="text-[11px] sm:text-xs text-[#6E6659]">Cài đặt cấu hình DNS Free 0đ, trải nghiệm ngay các tính năng VIP cơ bản</p>
+                <!-- BANNER NHAN GOI FREE 0D (Gọn 1 dòng trên Mobile) -->
+                <div id="freePromoBanner" class="hidden mb-2.5 sm:mb-4 p-2.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200 flex items-center justify-between gap-2 sm:gap-3 shadow-2xs">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <span class="text-lg sm:text-2xl shrink-0">🎁</span>
+                        <div class="min-w-0">
+                            <p class="text-[11px] sm:text-sm font-bold text-[#1E1B18] truncate">Trải nghiệm Locket Gold Free 0đ?</p>
+                            <p class="hidden sm:block text-xs text-[#6E6659]">Cài đặt cấu hình DNS Free 0đ, trải nghiệm ngay các tính năng VIP cơ bản</p>
                         </div>
                     </div>
-                    <button type="button" onclick="switchMainTab('free')" class="px-4 py-2 rounded-xl bg-white hover:bg-amber-100 text-[#1E1B18] font-fredoka font-bold text-xs border border-amber-300 shadow-xs transition-all shrink-0 cursor-pointer">
-                        Bấm Nhận Gói Free 0đ →
+                    <button type="button" onclick="switchMainTab('free')" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white hover:bg-amber-100 text-[#1E1B18] font-fredoka font-black text-[11px] sm:text-xs border border-amber-300 shadow-2xs transition-all shrink-0 cursor-pointer">
+                        Nhận Free 0đ →
                     </button>
                 </div>
 
@@ -1060,7 +1053,7 @@
             </div>
 
             <!-- BƯỚC 2: CHỌN THỜI HẠN & NHẬP THÔNG TIN TÀI KHOẢN -->
-            <div id="step2Section" class="bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-8 shadow-xl border-2 border-[#FFE29A] relative overflow-hidden">
+            <div id="step2Section" class="scroll-mt-28 sm:scroll-mt-36 bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-8 shadow-xl border-2 border-[#FFE29A] relative overflow-hidden">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
                     <h2 class="font-fredoka text-lg sm:text-2xl font-black text-[#1E1B18] flex items-center gap-2">
                         <span class="w-7 h-7 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xs font-black shadow-md shrink-0">2</span>
@@ -1084,7 +1077,7 @@
                 </div>
 
                 <!-- BỘ TỰ CHỌN ĐA ỨNG DỤNG CHO GÓI ALL IN ONE (locket.2707226.xyz) -->
-                <div id="allInOneBuilderCard" class="hidden mb-5 p-3.5 sm:p-5 rounded-2xl border-2 border-orange-400/80 bg-gradient-to-br from-[#FFFDF7] via-[#FFF8EB] to-rose-50/40 shadow-sm space-y-3.5">
+                <div id="allInOneBuilderCard" class="scroll-mt-28 sm:scroll-mt-36 hidden mb-5 p-3.5 sm:p-5 rounded-2xl border-2 border-orange-400/80 bg-gradient-to-br from-[#FFFDF7] via-[#FFF8EB] to-rose-50/40 shadow-sm space-y-3.5">
                     <div class="flex items-start justify-between gap-2 flex-wrap">
                         <div>
                             <div class="font-fredoka font-black text-sm sm:text-base text-[#1E1B18] flex items-center gap-1.5">
@@ -8426,12 +8419,31 @@
                     const cleanedFeats = pk === 'spotify'
                         ? cfg.features.filter(x => !/locket\s*3\s*day/i.test(String(x || '')))
                         : cfg.features;
-                    featUl.innerHTML = cleanedFeats.map(item => `
-                        <li class="flex items-center gap-2.5">
+                    featUl.innerHTML = cleanedFeats.map((item, idx) => {
+                        const isExtraLocket = (pk === 'locket' && idx >= 5);
+                        const liVisCls = isExtraLocket
+                            ? ((typeof locketMobileFeaturesExpanded !== 'undefined' && locketMobileFeaturesExpanded) ? 'flex locket-extra-feat' : 'hidden sm:flex locket-extra-feat')
+                            : 'flex';
+                        return `
+                        <li class="${liVisCls} items-center gap-2.5">
                             <span class="w-4 h-4 rounded-full ${cls} flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                             <span class="font-semibold text-[#1E1B18]">${escapeFeatureHtml(String(item || ''))}</span>
                         </li>
-                    `).join('');
+                        `;
+                    }).join('');
+                    if (pk === 'locket') {
+                        const tBtn = document.getElementById('toggleFeat_locket');
+                        if (tBtn) {
+                            if (cleanedFeats.length > 5) {
+                                tBtn.classList.remove('hidden');
+                                tBtn.textContent = (typeof locketMobileFeaturesExpanded !== 'undefined' && locketMobileFeaturesExpanded)
+                                    ? '▲ Thu gọn tính năng'
+                                    : `📋 Xem đầy đủ ${cleanedFeats.length} tính năng`;
+                            } else {
+                                tBtn.classList.add('hidden');
+                            }
+                        }
+                    }
                 }
 
                 const qtTitle = document.getElementById('quickTabTitle_' + pk);
