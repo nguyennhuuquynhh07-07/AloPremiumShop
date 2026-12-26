@@ -4817,8 +4817,9 @@
                                 <p class="text-[10px] text-[#6E6659] font-mono">UID: ${escapeFeatureHtml(connectedAccount.uid)} · ${escapeFeatureHtml(connectedAccount.package_name)}</p>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="font-bold text-[#1E1B18]">${isVip ? `${customerFramesLive.length} khung riêng · ${customerCaptionsLive.length}/${captionQuotaState.total} caption` : 'Chưa mở khóa Tính Năng VIP'}</span>
+                            ${isVip && data.duplicate_frames ? `<button type="button" onclick="cleanupDuplicateFrames(this)" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 border border-amber-600 text-amber-950 text-[11px] font-black cursor-pointer">🧹 Dọn ${Math.max(1, (data.exclusive_frame_count || customerFramesLive.length) - 1)} khung dư (Giữ mới nhất)</button>` : ''}
                             ${!isVip ? `<button type="button" onclick="switchMainTab('store')" class="px-2.5 py-1 rounded-lg bg-[#FFD84D] border border-[#1E1B18] text-[11px] font-black cursor-pointer">👑 Mua VIP từ 5K</button>` : ''}
                         </div>
                     `;
@@ -5021,12 +5022,51 @@
                 showToast('🎉 ' + (data.message || 'Nạp khung thành công! Mở lại app Locket để thấy thay đổi.'));
                 closeTryFrameModal();
                 await connectFeatureAccount(true);
+                if (typeof loadStudioFramesCatalog === 'function') loadStudioFramesCatalog(false);
             } catch (err) {
                 alert('❌ ' + err.message);
             } finally {
                 if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origText; }
             }
         }
+
+        async function cleanupDuplicateFrames(triggerBtn = null) {
+            const ident = connectedAccount ? connectedAccount.username : (document.getElementById('featureUsernameInput')?.value || '').trim();
+            if (!ident) return;
+            const orig = triggerBtn ? triggerBtn.innerHTML : '';
+            if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.innerHTML = '⏳ Đang dọn...'; }
+            try {
+                const res = await fetch('/api/features/cleanup_frames', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier: ident })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể dọn khung trùng');
+                showToast('✅ ' + (data.message || 'Đã dọn sạch khung cũ dư!'));
+                await connectFeatureAccount(true);
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = orig; }
+            }
+        }
+
+        let _lastStudioTabAutoSyncTs = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            const featSec = document.getElementById('section_features');
+            if (!featSec || featSec.classList.contains('hidden')) return;
+            const now = Date.now();
+            if (now - _lastStudioTabAutoSyncTs < 15000) return;
+            _lastStudioTabAutoSyncTs = now;
+            if (connectedAccount && connectedAccount.username && typeof connectFeatureAccount === 'function') {
+                connectFeatureAccount(true);
+            }
+            if (typeof loadStudioFramesCatalog === 'function') {
+                loadStudioFramesCatalog(false);
+            }
+        });
 
         function applyModalFrameToLocket() {
             if (!currentModalFrame) return;

@@ -1014,10 +1014,11 @@ def ctv_get_frames(force_refresh: bool = False) -> dict:
     """
     GET /api/v1/ctv/frames
     Lấy toàn bộ khung widget mà CTV đã cấu hình cho khách hàng hoặc cá nhân hóa theo UID.
+    Cache ngắn 5 giây để đồng bộ gần như tức thì khi chỉnh sửa từ web liên kết khác.
     """
     global _frames_cache, _frames_cache_time
     now = time.time()
-    if not force_refresh and _frames_cache is not None and (now - _frames_cache_time < 30):
+    if not force_refresh and _frames_cache is not None and (now - _frames_cache_time < 5):
         return _frames_cache
 
     url = f"{API_BASE_URL}/api/v1/ctv/frames"
@@ -1042,7 +1043,7 @@ def ctv_save_frame(
     POST /api/v1/ctv/frames
     Tạo mới hoặc chỉnh sửa khung widget tùy biến (ALL hoặc danh sách UID chỉ định).
     """
-    global _frames_cache_time
+    global _frames_cache, _frames_cache_time
     endpoint = f"{API_BASE_URL}/api/v1/ctv/frames"
     payload: dict = {
         "url": url_img.strip(),
@@ -1062,6 +1063,7 @@ def ctv_save_frame(
     resp = _client.post(endpoint, json=payload, headers=_headers(), timeout=20)
     if resp.is_error:
         raise Exception(parse_api_error(resp))
+    _frames_cache = None
     _frames_cache_time = 0.0
     return resp.json()
 
@@ -1071,7 +1073,7 @@ def ctv_delete_frame(frame_id: str) -> dict:
     DELETE /api/v1/ctv/frames?id=...
     Xóa khung widget trên máy chủ locket.2707226.xyz theo ID.
     """
-    global _frames_cache_time
+    global _frames_cache, _frames_cache_time
     fid = (frame_id or "").strip()
     if not fid:
         raise ValueError("Thiếu ID khung cần xóa")
@@ -1086,6 +1088,7 @@ def ctv_delete_frame(frame_id: str) -> dict:
     )
     if resp.is_error:
         raise Exception(parse_api_error(resp))
+    _frames_cache = None
     _frames_cache_time = 0.0
     return resp.json()
 

@@ -2636,7 +2636,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "library_source": lib_source,
                 "synced_at": synced_at,
                 "frames": all_frames,
-            })
+            }, cache_control="no-cache, no-store, must-revalidate")
             return
 
         # 3.02 API Thư viện 449 Apple SF Symbols (Yêu cầu VIP/Admin)
@@ -5865,12 +5865,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
             try:
                 fr_res = api.ctv_get_frames(force_refresh=True)
                 v_keys_low = {s.lower().lstrip("@") for s in (verified_uid, verified_uname) if s}
-                for fr in (fr_res.get("frames", []) or []):
+                raw_fr_list = fr_res.get("frames", []) or []
+                for idx_fr, fr in enumerate(raw_fr_list):
                     if not isinstance(fr, dict) or not fr.get("active", True):
                         continue
                     t_list_low = {x.lower().lstrip("@") for x in _extract_frame_targets(fr)}
                     if t_list_low & v_keys_low:
                         masked_u = _proxy_media_url(fr.get("url"))
+                        ts_sort = str(fr.get("updatedAt") or fr.get("createdAt") or f"{idx_fr:06d}")
                         customer_frames.append({
                             "id": fr.get("id"),
                             "name": fr.get("name") or "Khung Của Bạn",
@@ -5880,10 +5882,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             "rawImage": masked_u,
                             "badge": "Đã Gán Tài Khoản",
                             "source": "customer_assigned",
+                            "is_exclusive": _is_user_exclusive_frame(fr, verified_uid, verified_uname),
+                            "_sort_key": ts_sort,
                         })
+                customer_frames.sort(key=lambda x: x.get("_sort_key", ""), reverse=True)
+                for cf in customer_frames:
+                    cf.pop("_sort_key", None)
             except Exception:
                 pass
 
+            exclusive_frame_count = sum(1 for cf in customer_frames if cf.get("is_exclusive"))
             q_info = db.get_caption_quota_info(verified_uid, verified_uname)
             used_cap = len(masked_captions)
             total_cap = int(q_info.get("total_quota", free_q))
@@ -5893,6 +5901,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "account": info,
                 "customer_captions": masked_captions,
                 "customer_frames": customer_frames,
+                "exclusive_frame_count": exclusive_frame_count,
+                "duplicate_frames": exclusive_frame_count > 1,
                 "frame_limit": 1,
                 "caption_quota": {
                     "free": q_info.get("free_quota", free_q),
@@ -6031,6 +6041,79 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "message": "Đã xóa khung cá nhân khỏi tài khoản Locket!"})
             except Exception as e_df:
                 self._send_json(400, {"ok": False, "error": str(e_df)})
+            return
+
+        # 1.2c API Dọn khung cá nhân bị trùng trên locket.2707226.xyz (giữ khung mới nhất hoặc khung chỉ định)
+        if path == "/api/features/cleanup_frames":
+            raw_id = str(body.get("identifier", "") or body.get("username", "") or body.get("uid", "")).strip()
+            keep_id = str(body.get("keep_frame_id") or "").strip()
+            if not raw_id:
+                self._send_json(400, {"ok": False, "error": "Thiếu Username Locket!"})
+                return
+
+            is_vip, info = self._verify_customer_locket_vip(raw_id)
+            if "error" in info:
+                self._send_json(400, {"ok": False, "error": info["error"]})
+                return
+            if not is_vip:
+                self._send_json(403, {"ok": False, "error": f"Tài khoản @{info['username']} chưa kích hoạt Locket Gold VIP!"})
+                return
+
+            verified_uid = info["uid"]
+            verified_uname = info["username"]
+            try:
+                cur_frames_res = api.ctv_get_frames(force_refresh=True)
+                allowed_low = {s.lower().lstrip("@") for s in (verified_uid, verified_uname) if s}
+                own_frames = []
+                for idx_fr, fr in enumerate(cur_frames_res.get("frames", []) or []):
+                    if not isinstance(fr, dict) or not fr.get("id") or not fr.get("active", True):
+                        continue
+                    raw_t = str(fr.get("targetUid") or "")
+                    t_list = [x.strip() for x in raw_t.split(",") if x.strip()] + [
+                        str(x).strip() for x in (fr.get("targetUids") or []) if str(x).strip()
+                    ]
+                    t_low = {x.lower().lstrip("@") for x in t_list}
+                    if t_low and "all" not in t_low and t_low.issubset(allowed_low):
+                        ts_sort = str(fr.get("updatedAt") or fr.get("createdAt") or f"{idx_fr:06d}")
+                        own_frames.append((ts_sort, fr))
+                own_frames.sort(key=lambda item: item[0], reverse=True)
+                if len(own_frames) <= 1:
+                    self._send_json(200, {
+                        "ok": True,
+                        "deleted_count": 0,
+                        "message": "Tài khoản chỉ đang có 1 khung chuẩn — không có khung dư cần dọn!",
+                    })
+                    return
+
+                kept_fr = None
+                if keep_id:
+                    for _, fr in own_frames:
+                        if str(fr.get("id") or "") == keep_id:
+                            kept_fr = fr
+                            break
+                if kept_fr is None:
+                    kept_fr = own_frames[0][1]
+                kept_id_final = str(kept_fr.get("id") or "")
+
+                deleted_cnt = 0
+                for _, fr in own_frames:
+                    fid = str(fr.get("id") or "")
+                    if not fid or fid == kept_id_final:
+                        continue
+                    try:
+                        api.ctv_delete_frame(fid)
+                        deleted_cnt += 1
+                    except Exception as e_cleanup:
+                        logger.warning(f"Cleanup duplicate frame {fid} failed: {e_cleanup}")
+
+                self._send_json(200, {
+                    "ok": True,
+                    "deleted_count": deleted_cnt,
+                    "kept_frame": kept_fr,
+                    "message": f"Đã giữ lại khung '{kept_fr.get('name') or 'mới nhất'}' và dọn sạch {deleted_cnt} khung cũ bị trùng!",
+                })
+            except Exception as e_cf:
+                self._send_json(400, {"ok": False, "error": str(e_cf)})
             return
 
         # 1.3 API Khách hàng VIP lưu & gửi Caption SF Symbol lên tài khoản Locket của chính mình
