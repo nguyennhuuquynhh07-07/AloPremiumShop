@@ -3029,8 +3029,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         exact_dl = f"/api/download_profile?order_id={oid}&mode=file" if is_done else None
 
                     exp_val = od.get("expires_at") or (od.get("jayteam_expires_at") if prod_k == "jayteam_ext" else None)
-                    if is_done and not exp_val and prod_k in ("locket", "spotify", "combo", "locket_spotify"):
-                        chk_svc = "spotify" if prod_k == "spotify" else "locket"
+                    if is_done and not exp_val and (
+                        prod_k in ("locket", "spotify", "combo", "locket_spotify", "all_in_one", "apps_upgrade")
+                        or od.get("is_all_in_one")
+                        or od.get("standalone_app")
+                    ):
+                        chk_svc = "spotify" if (prod_k == "spotify" and not od.get("standalone_app")) else "locket"
                         chk_target = (
                             str(od.get("spotify_uid") or od.get("uid") or "").strip()
                             if chk_svc == "spotify"
@@ -7544,10 +7548,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập UID hoặc Link Profile Spotify cần reset"})
                 return
             sp_uid = utils.extract_spotify_uid(raw_sp) or raw_sp
-            sp_clean = sp_uid.lower().strip()
-            raw_clean = raw_sp.lower().strip()
-            has_paid_sp = False
-            for od in db.get_orders().values():
+            sp_clean = sp_uid.lower().strip().lstrip("@")
+            raw_clean = raw_sp.lower().strip().lstrip("@")
+            matched_sp_oid = None
+            matched_sp_order = None
+            all_orders_items = list(db.get_orders().items())
+            for oid, od in reversed(all_orders_items):
                 if od.get("status") != "done":
                     continue
                 od_has_sp = (
@@ -7558,15 +7564,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 )
                 if od_has_sp:
                     cands = {
-                        str(od.get("uid", "")).lower().strip(),
-                        str(od.get("spotify_uid", "")).lower().strip(),
-                        str(od.get("identifier", "")).lower().strip(),
-                        str(od.get("account_target", "")).lower().strip(),
-                        str(od.get("display_name", "")).lower().strip(),
+                        oid.lower().strip(),
+                        str(od.get("uid", "")).lower().strip().lstrip("@"),
+                        str(od.get("spotify_uid", "")).lower().strip().lstrip("@"),
+                        str(od.get("identifier", "")).lower().strip().lstrip("@"),
+                        str(od.get("account_target", "")).lower().strip().lstrip("@"),
+                        str(od.get("locket_username", "")).lower().strip().lstrip("@"),
+                        str(od.get("display_name", "")).lower().strip().lstrip("@"),
                     }
+                    cands.discard("")
                     if sp_clean in cands or raw_clean in cands:
-                        has_paid_sp = True
+                        matched_sp_oid = oid
+                        matched_sp_order = od
+                        if od.get("spotify_uid"):
+                            sp_uid = str(od.get("spotify_uid")).strip()
                         break
+            has_paid_sp = matched_sp_order is not None
             if not has_paid_sp:
                 try:
                     sp_chk = api.check_uid_details(sp_uid, "spotify")
@@ -7578,7 +7591,43 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not has_paid_sp:
                 self._send_json(403, {
                     "ok": False,
-                    "error": "Tài khoản Spotify này chưa từng mua gói Spotify Premium tại cửa hàng hoặc chưa kích hoạt!"
+                    "error": "Tài khoản Spotify / Username Locket này chưa từng mua gói Spotify Premium tại cửa hàng hoặc chưa kích hoạt!"
+                })
+                return
+
+            # Nếu đơn mua Spotify qua DNS UserLocket (không có spotify_uid riêng) -> trả hướng dẫn & link tải DNS Locket/UserLocket
+            is_userlocket_sp = bool(
+                matched_sp_order
+                and not matched_sp_order.get("spotify_uid")
+                and matched_sp_order.get("product") != "spotify"
+            )
+            if is_userlocket_sp:
+                locket_target = str(
+                    matched_sp_order.get("locket_username")
+                    or matched_sp_order.get("account_target")
+                    or matched_sp_order.get("display_name")
+                    or raw_sp
+                ).strip().lstrip("@")
+                self._send_json(200, {
+                    "ok": True,
+                    "action": action,
+                    "via_userlocket": True,
+                    "already_free": True,
+                    "download_url": f"/api/download_profile?order_id={matched_sp_oid}",
+                    "locket_username": locket_target,
+                    "session": {
+                        "uid": locket_target,
+                        "username": locket_target,
+                        "active": True,
+                        "is_bound": False,
+                        "package_name": matched_sp_order.get("standalone_app_name") or "Spotify Premium (UserLocket DNS V2)",
+                        "expires_at": matched_sp_order.get("expires_at"),
+                        "expires_label": _format_expiry_vn(matched_sp_order.get("expires_at")),
+                    },
+                    "message": (
+                        f"Gói Spotify của @{locket_target} đang chạy qua cấu hình DNS UserLocket "
+                        "(không bị khóa IP Spotify riêng). Bấm Tải lại DNS bên dưới để cài sang iPhone mới!"
+                    ),
                 })
                 return
 
@@ -7670,32 +7719,48 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e)})
             return
 
-        # 3.1. API Reset / Đổi máy Locket Gold (BẢO MẬT: BẮT BUỘC ĐÃ TỪNG MUA GÓI BẢN QUYỀN)
+        # 3.1. API Reset / Đổi máy Locket Gold & Các App DNS (BẢO MẬT: BẮT BUỘC ĐÃ TỪNG MUA GÓI BẢN QUYỀN)
         if path == "/api/reset_locket":
             if not db.is_feature_enabled("reset_device") or db.get_system_settings().get("maintenance_mode", False):
                 self._send_json(403, {"ok": False, "error": "Tính năng Đổi máy / Reset thiết bị hiện đang tạm khóa bởi Quản trị viên."})
                 return
             raw_id = str(body.get("username", "") or body.get("identifier", "")).strip()
             if not raw_id:
-                self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username hoặc Link Locket cần chuyển máy"})
+                self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket hoặc Mã đơn cần chuyển máy"})
                 return
             cleaned = utils.clean_input(raw_id)
             cleaned_l = cleaned.lower().lstrip("@")
+            raw_l = raw_id.lower().strip().lstrip("@")
+            extracted_oid = (utils.extract_order_id(raw_id) or "").lower().strip()
             try:
-                # Kiểm tra tài khoản này đã từng mua gói bản quyền Locket hợp lệ chưa (gồm cả locket_spotify)
-                has_paid_order = False
-                for od in db.get_orders().values():
-                    if od.get("product") in ("locket", "combo", "locket_spotify", "locket_ai") and od.get("status") == "done":
-                        cands = {
-                            str(od.get("identifier", "")).lower().lstrip("@"),
-                            str(od.get("uid", "")).lower().lstrip("@"),
-                            str(od.get("display_name", "")).lower().lstrip("@"),
-                            str(od.get("account_target", "")).lower().lstrip("@"),
-                            str(od.get("locket_username", "")).lower().lstrip("@"),
-                        }
-                        if cleaned_l in cands:
-                            has_paid_order = True
-                            break
+                # Hỗ trợ toàn bộ đơn đã kích hoạt: Locket, Combo, Locket+Spotify, ALL IN ONE, Standalone App (Meitu/YT/Spotify), Apps Upgrade, JayTeam Ext
+                eligible_products = ("locket", "combo", "locket_spotify", "locket_ai", "all_in_one", "apps_upgrade", "jayteam_ext")
+                matched_oid = None
+                matched_order = None
+                orders_list = list(db.get_orders().items())
+                for oid, od in reversed(orders_list):
+                    if od.get("status") != "done":
+                        continue
+                    pk = od.get("product") or ""
+                    if pk not in eligible_products and not od.get("is_all_in_one") and not od.get("standalone_app"):
+                        continue
+                    oid_l = oid.lower().strip()
+                    cands = {
+                        oid_l,
+                        str(od.get("identifier", "")).lower().strip().lstrip("@"),
+                        str(od.get("uid", "")).lower().strip().lstrip("@"),
+                        str(od.get("display_name", "")).lower().strip().lstrip("@"),
+                        str(od.get("account_target", "")).lower().strip().lstrip("@"),
+                        str(od.get("locket_username", "")).lower().strip().lstrip("@"),
+                        str(od.get("username", "")).lower().strip().lstrip("@"),
+                    }
+                    cands.discard("")
+                    if cleaned_l in cands or raw_l in cands or (extracted_oid and oid_l == extracted_oid):
+                        matched_oid = oid
+                        matched_order = od
+                        break
+
+                has_paid_order = matched_order is not None
 
                 if not has_paid_order:
                     is_vip, _ = self._verify_customer_locket_vip(cleaned)
@@ -7704,28 +7769,76 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if not has_paid_order:
                     self._send_json(403, {
                         "ok": False,
-                        "error": f"Tài khoản '{cleaned}' chưa từng mua gói Locket Gold VIP tại cửa hàng hoặc chưa thanh toán! Vui lòng đặt mua gói trước khi đổi máy."
+                        "error": f"Tài khoản '{cleaned}' chưa từng mua gói Locket / App VIP tại cửa hàng hoặc chưa thanh toán! Vui lòng đặt mua gói trước khi đổi máy."
                     })
                     return
 
-                display_name = cleaned
-                uid = cleaned
+                # Nếu khớp đơn JayTeam (Android / Extension) -> trả trực tiếp link DNS / APK JayTeam
+                if matched_order and matched_order.get("product") == "jayteam_ext":
+                    jt_dns = str(matched_order.get("dns_link") or "").strip()
+                    jt_apk = str(matched_order.get("apk_download_url") or "").strip()
+                    jt_is_android = bool(matched_order.get("is_android") or matched_order.get("jayteam_platform") == "android")
+                    dl_url = jt_apk if (jt_is_android and jt_apk) else (jt_dns or jt_apk or f"/api/download_profile?order_id={matched_oid}")
+                    disp = str(matched_order.get("display_name") or matched_order.get("account_target") or cleaned).strip()
+                    pkg_label = str(matched_order.get("plan_label") or "Gói Mở Rộng JayTeam").strip()
+                    self._send_json(200, {
+                        "ok": True,
+                        "service": "jayteam_ext",
+                        "order_id": matched_oid,
+                        "uid": str(matched_order.get("uid") or disp),
+                        "display_name": disp,
+                        "package_name": pkg_label,
+                        "is_jayteam_ext": True,
+                        "is_android": jt_is_android,
+                        "apk_download_url": jt_apk,
+                        "dns_link": jt_dns,
+                        "download_url": dl_url,
+                        "message": f"Gói {pkg_label} cho {disp} đã sẵn sàng cài đặt sang máy mới!"
+                    })
+                    return
+
+                target_user = cleaned
+                if matched_order:
+                    cand_target = str(
+                        matched_order.get("locket_username")
+                        or matched_order.get("account_target")
+                        or matched_order.get("display_name")
+                        or ""
+                    ).strip().lstrip("@")
+                    if cand_target and len(cand_target) >= 3 and " | " not in cand_target:
+                        target_user = cand_target
+
+                display_name = (matched_order or {}).get("display_name") or target_user
+                uid = (matched_order or {}).get("uid") or target_user
                 try:
-                    res = api.locket_resolve(cleaned)
+                    res = api.locket_resolve(target_user)
                     data = res.get("data") if isinstance(res.get("data"), dict) else res
-                    uid = data.get("uid") or data.get("id") or cleaned
-                    display_name = data.get("displayName") or data.get("username") or cleaned
+                    uid = data.get("uid") or data.get("id") or uid
+                    display_name = data.get("displayName") or data.get("username") or display_name
                 except Exception:
                     pass
 
-                download_url = f"/api/download_profile?username={urllib.parse.quote(cleaned)}"
+                download_url = (
+                    f"/api/download_profile?order_id={matched_oid}"
+                    if matched_oid
+                    else f"/api/download_profile?username={urllib.parse.quote(target_user)}"
+                )
+                pkg_label = ""
+                if matched_order:
+                    pkg_label = str(
+                        matched_order.get("standalone_app_name")
+                        or matched_order.get("plan_label")
+                        or ("ALL IN ONE" if matched_order.get("is_all_in_one") else "")
+                    ).strip()
                 self._send_json(200, {
                     "ok": True,
                     "service": "locket",
+                    "order_id": matched_oid,
                     "uid": uid,
                     "display_name": display_name,
+                    "package_name": pkg_label,
                     "download_url": download_url,
-                    "message": f"Tài khoản Locket: {display_name} đã sẵn sàng cài đặt sang iPhone mới!"
+                    "message": f"Tài khoản @{display_name}{' (' + pkg_label + ')' if pkg_label else ''} đã sẵn sàng cài đặt DNS sang iPhone mới!"
                 })
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": str(e)})

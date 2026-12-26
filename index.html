@@ -569,7 +569,7 @@
                 👑 Mua Gói VIP
             </button>
             <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
-                <span>🚀 <span id="tabLabel_ext">Gói Mở Rộng</span></span>
+                <span>🚀 <span id="tabLabel_ext">Android &amp; 10 App</span></span>
                 <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">iOS/APK</span>
             </button>
             <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
@@ -589,8 +589,8 @@
                 <span>👥 Nhóm Hỗ Trợ Zalo</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider">Mới</span>
             </button>
-            <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
-                🚫 Gói Free (Tạm đóng)
+            <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn hidden locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
+                🎁 Gói Free (0đ)
             </button>
         </div>
     </div>
@@ -1034,7 +1034,7 @@
                     <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         <button type="button" id="quickAddonUpgradeShortcutBtn" onclick="openAddonUpgradeModal()" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-[#FFF6DC] hover:bg-[#FFE6A6] border-2 border-[#FFB800]/70 text-xs font-fredoka font-black text-[#92400E] shadow-2xs transition-all cursor-pointer">
-                            ➕ Thêm Meitu · YT
+                            🔄 Đã có Locket? Mua thêm app
                         </button>
                         <button type="button" id="quickResetShortcutBtn" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🔄 Cài lại DNS / Đổi máy
@@ -1242,9 +1242,14 @@
                         </div>
 
                         <div id="accountInputBox">
-                            <label id="accountInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
-                                Nhập Username Locket:
-                            </label>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <label id="accountInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18]">
+                                    Nhập Username Locket:
+                                </label>
+                                <button type="button" onclick="openUsernameGuideModal()" class="text-[11px] font-fredoka font-bold text-[#B45309] hover:text-[#92400E] underline underline-offset-2 cursor-pointer shrink-0">
+                                    ❓ Cách lấy @username (10s)
+                                </button>
+                            </div>
                             <div class="relative">
                                 <input type="text" id="accountInput" oninput="invalidateAccountCheck()"
                                        onkeydown="if(event.key === 'Enter') checkAccount();"
@@ -2851,32 +2856,32 @@
             <div class="bg-white rounded-[32px] p-6 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
                 <div class="flex items-center gap-3 mb-2">
                     <span class="text-3xl">🔄</span>
-                    <h2 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Đổi Máy & Reset Thiết Bị (Locket Gold & Spotify)</h2>
+                    <h2 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Đổi Máy & Tải Lại DNS / APK (Tất Cả Gói)</h2>
                 </div>
                 <p class="text-xs sm:text-sm text-[#6E6659] mb-6">
-                    Khi bạn đổi sang điện thoại iPhone mới hoặc đổi mạng Wi-Fi, hãy chọn dịch vụ bên dưới để cài lại Locket Gold hoặc gỡ khoá IP Spotify hoàn toàn tự động miễn phí.
+                    Khi đổi sang máy mới, hãy nhập <b>Username Locket</b> hoặc <b>Mã đơn (VD: ALO123)</b> để lấy lại DNS Locket, Meitu, YouTube, ALL IN ONE, JayTeam APK hoặc gỡ khoá IP Spotify.
                 </p>
 
-                <!-- SERVICE SWITCHER (LOCKET / SPOTIFY) -->
-                <div class="flex items-center gap-3 mb-6">
+                <!-- SERVICE SWITCHER (DNS LOCKET/APP / SPOTIFY IP) -->
+                <div class="flex flex-wrap items-center gap-2.5 mb-6">
                     <button type="button" onclick="switchResetTab('locket')" id="btnResetTab_locket"
-                            class="locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md">
-                        <span>💛</span> Locket Gold (Cài sang máy mới)
+                            class="locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md">
+                        <span>💛</span> Locket &amp; App DNS (Cài máy mới)
                     </button>
                     <button type="button" onclick="switchResetTab('spotify')" id="btnResetTab_spotify"
-                            class="locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
-                        <span>🎵</span> Spotify Premium (Gỡ khoá IP)
+                            class="locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <span>🎵</span> Spotify (Gỡ IP / Tải lại)
                     </button>
                 </div>
 
                 <!-- FORM INPUT -->
                 <div class="max-w-xl">
                     <label id="resetInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
-                        Nhập Username Locket hoặc Link Profile:
+                        Nhập Username Locket hoặc Mã đơn (VD: conlaigii, ALO123):
                     </label>
                     <div class="flex flex-col sm:flex-row gap-2.5">
                         <div class="relative flex-1">
-                            <input type="text" id="resetAccountInput" placeholder="VD: conlaigii hoặc https://locket.cam/conlaigii"
+                            <input type="text" id="resetAccountInput" placeholder="VD: conlaigii hoặc ALO123"
                                    class="w-full px-4 py-3.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                             <button type="button" onclick="pasteResetInput()" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
                                 📋 Dán
@@ -3592,7 +3597,7 @@
 
     
     <!-- FLOATING SUPPORT WIDGET (ZALO & TELEGRAM) -->
-    <div class="fixed bottom-5 right-4 sm:right-5 z-40 flex flex-col items-end gap-2.5">
+    <div id="floatingSupportWidget" class="fixed bottom-4 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2 transition-opacity duration-200">
         <div id="supportOptions" class="hidden flex flex-col gap-2 items-end transition-all transform duration-300">
             <button type="button" onclick="switchMainTab('zalo_group'); toggleSupportWidget(); window.scrollTo({top: 0, behavior: 'smooth'});"
                class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xl hover:scale-105 transition-all cursor-pointer">
@@ -3608,7 +3613,7 @@
             </a>
         </div>
         <button type="button" onclick="toggleSupportWidget()" id="btnMainSupport"
-                class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] flex items-center justify-center text-xl sm:text-2xl shadow-[0_8px_25px_rgba(255,184,0,0.45)] border-2 border-white hover:scale-110 active:scale-95 transition-all cursor-pointer pulse-gold">
+                class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] flex items-center justify-center text-lg sm:text-2xl shadow-[0_8px_25px_rgba(255,184,0,0.45)] border-2 border-white hover:scale-110 active:scale-95 transition-all cursor-pointer pulse-gold">
             🎧
         </button>
     </div>
@@ -3616,6 +3621,27 @@
     <!-- GLOBAL TOAST NOTIFICATION -->
     <div id="globalToast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B18] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
         Đã sao chép vào bộ nhớ tạm ✓
+    </div>
+
+    <!-- MODAL HƯỚNG DẪN LẤY @USERNAME LOCKET TRONG 10 GIÂY -->
+    <div id="usernameGuideModal" onclick="closeUsernameGuideModal(event)" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-5 space-y-3.5" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📱</span>
+                    <h3 class="font-fredoka text-base font-black text-[#1E1B18]">Cách lấy @username Locket (10s)</h3>
+                </div>
+                <button type="button" onclick="closeUsernameGuideModal()" class="w-7 h-7 rounded-full bg-amber-100 text-[#92400E] font-black text-sm flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <ol class="space-y-2 text-xs text-[#1E1B18] leading-relaxed">
+                <li class="p-2.5 rounded-xl bg-[#FFF8E5] border border-[#FFE29A]"><b>1.</b> Mở ứng dụng <b>Locket</b> trên điện thoại của bạn.</li>
+                <li class="p-2.5 rounded-xl bg-[#FFF8E5] border border-[#FFE29A]"><b>2.</b> Chạm vào <b>ảnh đại diện (Avatar)</b> ở góc trên cùng.</li>
+                <li class="p-2.5 rounded-xl bg-[#FFF8E5] border border-[#FFE29A]"><b>3.</b> Nhìn ngay dưới tên hiển thị sẽ thấy dòng <b>@username</b> (VD: <code class="px-1 py-0.5 rounded bg-white border font-bold">conlaigii</code>). Chỉ cần nhập đúng phần chữ đó, không cần dấu @ và không dán link.</li>
+            </ol>
+            <button type="button" onclick="closeUsernameGuideModal()" class="w-full py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-md cursor-pointer">
+                ✅ Đã hiểu, nhập ngay
+            </button>
+        </div>
     </div>
 
     <!-- MODAL MUA BỔ SUNG APP ĐI KÈM CHO KHÁCH ĐÃ CÓ LOCKET -->
@@ -3864,7 +3890,10 @@
             jtExtConfig = cfg;
             if (tabBtn) tabBtn.classList.remove('hidden');
             const tabLbl = document.getElementById('tabLabel_ext');
-            if (tabLbl && cfg.tab_label) tabLbl.textContent = cfg.tab_label;
+            if (tabLbl) {
+                const customLbl = String(cfg.tab_label || '').trim();
+                tabLbl.textContent = (customLbl && customLbl !== 'Gói Mở Rộng') ? customLbl : 'Android & 10 App';
+            }
             const badgeEl = document.getElementById('jtExtBadge');
             if (badgeEl && cfg.badge) badgeEl.textContent = cfg.badge;
             const titleEl = document.getElementById('jtExtTitle');
@@ -5828,11 +5857,19 @@
             if (!bar) return;
             const list = Array.isArray(window.publicCouponsList) ? window.publicCouponsList : [];
             const prodNorm = String(selectedProduct || '').toLowerCase();
+            const paidAddons = Array.isArray(selectedAddonApps)
+                ? selectedAddonApps.filter(a => String(a || '').toLowerCase() !== 'wink')
+                : [];
+            const aioApps = Array.isArray(selectedAllInOneApps) ? selectedAllInOneApps : [];
             const matching = list.filter(c => {
-                const apps = Array.isArray(c.applicable_products) ? c.applicable_products : [];
+                const apps = Array.isArray(c.applicable_products) ? c.applicable_products.map(x => String(x || '').toLowerCase()) : [];
                 if (!apps.length || !prodNorm) return true;
                 if (apps.includes(prodNorm)) return true;
-                if ((prodNorm === 'combo' || prodNorm === 'locket_spotify') && (apps.includes('combo') || apps.includes('locket_spotify'))) return true;
+                if ((prodNorm === 'combo' || prodNorm === 'locket_spotify') && (apps.includes('combo') || apps.includes('locket_spotify') || apps.includes('spotify'))) return true;
+                if (prodNorm === 'spotify' && (apps.includes('spotify') || apps.includes('locket_spotify') || apps.includes('combo') || apps.includes('locket_with_addon') || apps.includes('apps_upgrade'))) return true;
+                if ((prodNorm === 'meitu' || prodNorm === 'youtube') && (apps.includes(prodNorm) || apps.includes(`locket_${prodNorm}`) || apps.includes('locket_with_addon') || apps.includes('apps_upgrade') || apps.includes('locket'))) return true;
+                if (prodNorm === 'all_in_one' && (apps.includes('all_in_one') || apps.includes('locket_with_addon') || apps.includes('apps_upgrade') || apps.includes('locket') || aioApps.some(a => apps.includes(String(a || '').toLowerCase())))) return true;
+                if (prodNorm === 'locket' && paidAddons.length > 0 && (apps.includes('locket_with_addon') || apps.includes('apps_upgrade') || paidAddons.some(a => apps.includes(`locket_${a}`)))) return true;
                 return false;
             });
             bar.innerHTML = '';
@@ -5840,6 +5877,10 @@
                 bar.classList.add('hidden');
                 return;
             }
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[11px] font-fredoka font-bold text-[#6E6659] shrink-0 self-center mr-0.5';
+            lbl.textContent = '🎟️ Bấm áp nhanh:';
+            bar.appendChild(lbl);
             matching.forEach(c => {
                 const pill = document.createElement('button');
                 pill.type = 'button';
@@ -6348,7 +6389,10 @@
         function syncFreeTierUI(enabled) {
             const isOn = Boolean(enabled);
             const tabBtn = document.getElementById('tabBtn_free');
-            if (tabBtn) tabBtn.textContent = isOn ? '🎁 Gói Free (0đ)' : '🚫 Gói Free (Tạm đóng)';
+            if (tabBtn) {
+                tabBtn.classList.toggle('hidden', !isOn);
+                if (isOn) tabBtn.textContent = '🎁 Gói Free (0đ)';
+            }
 
             const promoBanner = document.getElementById('freePromoBanner');
             if (promoBanner) promoBanner.classList.toggle('hidden', !isOn);
@@ -7041,7 +7085,7 @@
                 if (reminderTitle) reminderTitle.textContent = `Vui lòng điền Username Locket để kích hoạt ${targetTitle}!`;
                 if (reminderDesc) reminderDesc.innerHTML = `Gói <b>${escapeFeatureHtml(targetTitle)}</b> kích hoạt đồng bộ tự động qua 1 cấu hình DNS duy nhất của tài khoản Locket — <b>không cần mật khẩu app riêng</b>. Hãy nhập đúng <b>Username Locket</b> (VD: <code class="px-1 py-0.5 rounded bg-white border border-[#E8D8B0] font-bold">conlaigii</code>) bên dưới rồi bấm <b>Kiểm Tra Tài Khoản</b>.<br><span class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-violet-100 border border-violet-300 text-violet-900 font-fredoka font-black text-[10px]">🎁 Đã tự động tặng kèm & bật sẵn Wink VIP 0đ!</span>`;
                 if (inputLabel) inputLabel.textContent = `Nhập Username Locket (để kích hoạt ${targetTitle}):`;
-                if (inputEl) inputEl.placeholder = 'VD: conlaigii (Username Locket của bạn)';
+                if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else if (prodKey === 'locket_spotify' || prodKey === 'combo') {
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii';
@@ -10378,19 +10422,19 @@
             document.getElementById('resetGeneralStatus').classList.add('hidden');
 
             if (serviceKey === 'locket') {
-                btnLocket.className = 'locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnSpotify.className = 'locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
-                label.textContent = 'Nhập Username Locket hoặc Link Profile:';
-                input.placeholder = 'VD: conlaigii hoặc https://locket.cam/conlaigii';
+                btnLocket.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
+                btnSpotify.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
+                label.textContent = 'Nhập Username Locket hoặc Mã đơn (VD: conlaigii, ALO123):';
+                input.placeholder = 'VD: conlaigii hoặc ALO123';
                 btnText.textContent = '⚡ Lấy Cấu Hình Máy Mới';
                 if (btnCheckSp) btnCheckSp.classList.add('hidden');
                 if (hintSp) hintSp.classList.add('hidden');
             } else {
-                btnSpotify.className = 'locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnLocket.className = 'locket-pill-interactive px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
-                label.textContent = 'Nhập UID Spotify hoặc Link Profile Spotify của bạn:';
-                input.placeholder = 'VD: 31xxxxxxxxxx hoặc https://open.spotify.com/user/...';
-                btnText.textContent = '🔄 Reset Gỡ Khoá IP';
+                btnSpotify.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
+                btnLocket.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
+                label.textContent = 'Nhập Username Locket (nếu mua qua UserLocket) hoặc Link/UID Spotify:';
+                input.placeholder = 'VD: conlaigii hoặc https://open.spotify.com/user/...';
+                btnText.textContent = '🔄 Kiểm Tra / Reset Spotify';
                 if (btnCheckSp) btnCheckSp.classList.remove('hidden');
                 if (hintSp) hintSp.classList.remove('hidden');
             }
@@ -10446,7 +10490,10 @@
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể kiểm tra tài khoản Spotify');
                 statusBox.className = 'mt-4 p-4 rounded-2xl bg-[#FFF9ED] border border-[#FFE29A] text-[#1E1B18] text-xs font-semibold max-w-xl';
-                statusBox.innerHTML = renderSpotifySessionHtml(data.message || 'Thông tin phiên Spotify', data.session, true);
+                const dlBtnHtml = (data.via_userlocket && data.download_url)
+                    ? `<div class="mt-3"><a href="${escapeFeatureHtml(data.download_url)}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-md">📲 Tải lại DNS UserLocket (@${escapeFeatureHtml(data.locket_username || '')})</a></div>`
+                    : '';
+                statusBox.innerHTML = renderSpotifySessionHtml(data.message || 'Thông tin phiên Spotify', data.session, true) + dlBtnHtml;
                 statusBox.classList.remove('hidden');
             } catch (err) {
                 statusBox.className = 'mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold max-w-xl';
@@ -10466,6 +10513,38 @@
                 alert('Vui lòng dán thủ công bằng tay.');
             }
         }
+
+        function openUsernameGuideModal() {
+            const m = document.getElementById('usernameGuideModal');
+            if (m) m.classList.remove('hidden');
+        }
+        function closeUsernameGuideModal(e) {
+            if (e && e.target && e.target.id !== 'usernameGuideModal') return;
+            const m = document.getElementById('usernameGuideModal');
+            if (m) m.classList.add('hidden');
+            const inp = document.getElementById('accountInput');
+            if (inp) inp.focus();
+        }
+        (function setupMobileFloatingSupportAutoHide() {
+            let blurTimer = null;
+            document.addEventListener('focusin', (e) => {
+                const tag = (e.target && e.target.tagName || '').toUpperCase();
+                if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+                if (window.innerWidth >= 640) return;
+                if (blurTimer) clearTimeout(blurTimer);
+                const w = document.getElementById('floatingSupportWidget');
+                if (w) w.classList.add('opacity-0', 'pointer-events-none');
+            });
+            document.addEventListener('focusout', () => {
+                if (blurTimer) clearTimeout(blurTimer);
+                blurTimer = setTimeout(() => {
+                    const activeTag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+                    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+                    const w = document.getElementById('floatingSupportWidget');
+                    if (w) w.classList.remove('opacity-0', 'pointer-events-none');
+                }, 150);
+            });
+        })();
 
         async function executeDeviceReset() {
             const raw = document.getElementById('resetAccountInput').value.trim();
@@ -10495,12 +10574,18 @@
                     const data = await res.json();
                     if (!res.ok || !data.ok) throw new Error(data.error || 'Không tìm thấy tài khoản Locket');
 
-                    // Show Locket reinstall card
-                    document.getElementById('resetLocketTitle').textContent = `Đã Sẵn Sàng Cài Vào iPhone Mới!`;
-                    document.getElementById('resetLocketSub').textContent = `Tài khoản: ${data.display_name} (UID: ${data.uid})`;
+                    // Show Locket / App VIP / JayTeam reinstall card
+                    const pkgNote = data.package_name ? ` · Gói: ${data.package_name}` : '';
+                    document.getElementById('resetLocketTitle').textContent = data.is_android
+                        ? 'Đã Sẵn Sàng Tải Locket APK Cho Android!'
+                        : 'Đã Sẵn Sàng Cài Vào iPhone Mới!';
+                    document.getElementById('resetLocketSub').textContent = `Tài khoản: ${data.display_name} (UID: ${data.uid})${pkgNote}`;
 
-                    const fullDl = window.location.origin + data.download_url;
-                    document.getElementById('btnResetLocketDownload').href = fullDl;
+                    const rawDl = String(data.download_url || '');
+                    const fullDl = rawDl.startsWith('http') ? rawDl : (window.location.origin + rawDl);
+                    const dlBtnEl = document.getElementById('btnResetLocketDownload');
+                    dlBtnEl.href = fullDl;
+                    dlBtnEl.textContent = data.is_android ? '🤖 TẢI LOCKET APK CHO ANDROID NGAY' : '📲 CÀI ĐẶT TRỰC TIẾP VÀO MÁY MỚI';
                     document.getElementById('resetLocketQrImg').src = `/api/qr?data=${encodeURIComponent(fullDl)}`;
 
                     locketCard.classList.remove('hidden');
@@ -10514,7 +10599,10 @@
                     if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi khi reset Spotify');
 
                     statusBox.className = 'mt-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold max-w-xl';
-                    statusBox.innerHTML = renderSpotifySessionHtml(data.message, data.session, true);
+                    const spDlHtml = (data.via_userlocket && data.download_url)
+                        ? `<div class="mt-3"><a href="${escapeFeatureHtml(data.download_url)}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-md">📲 Tải lại DNS UserLocket (@${escapeFeatureHtml(data.locket_username || '')})</a></div>`
+                        : '';
+                    statusBox.innerHTML = renderSpotifySessionHtml(data.message, data.session, true) + spDlHtml;
                     statusBox.classList.remove('hidden');
                 }
             } catch (err) {

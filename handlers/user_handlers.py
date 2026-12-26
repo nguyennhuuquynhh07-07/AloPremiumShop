@@ -25,7 +25,7 @@ import config
 from config import PRODUCTS, SUPPORT_USERNAME, DNS_BASE_URL, DNS_SLUG
 from keyboards import (
     main_menu_kb, plan_kb, confirm_buy_kb, back_main_kb,
-    payment_kb, admin_approval_kb, back_to_plan_kb, vip_pkg_detail_kb,
+    payment_kb, admin_approval_kb, back_to_plan_kb, vip_pkg_detail_kb, all_in_one_builder_kb,
     success_kb, pending_approval_kb, orders_kb, support_kb, account_kb, language_kb,
     apidocs_kb, apierrors_kb, locket_ai_ask_studio_kb, locket_ai_success_kb, studio_success_kb
 )
@@ -627,10 +627,10 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         latest = sorted(done_orders, key=lambda x: x.get("created_at") or "", reverse=True)[0]
         prod_key = latest.get("product", "locket")
         pv = PRODUCTS.get(prod_key, {})
-        prod_name = pv.get("name", "Dịch vụ Premium")
+        prod_name = latest.get("standalone_app_name") or pv.get("name", "Dịch vụ Premium")
         uid_name = latest.get("display_name") or latest.get("uid") or user.first_name
         is_spotify = (prod_key == "spotify")
-        svc_label = "Spotify" if is_spotify else "Locket"
+        svc_label = "Spotify" if is_spotify else (latest.get("standalone_app") or "Locket").capitalize()
         if prod_key in ("combo", "locket_spotify"):
             target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
             prod_name = "Combo Duo VIP"
@@ -678,11 +678,54 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 #  BƯỚC 1: Chọn sản phẩm & Gói (Callback)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def _is_aio_component_enabled_tg(aid: str, pk: str) -> bool:
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    if aid == "locket":
+        return db.is_product_enabled("locket") and db.is_plan_enabled("locket", pk)
+    if aid == "spotify":
+        return db.is_product_enabled("spotify") and db.is_plan_enabled("spotify", pk)
+    if aid == "locket_spotify":
+        return db.is_product_enabled("locket_spotify") and db.is_plan_enabled("locket_spotify", pk)
+    if aid in bundles:
+        return db.is_plan_enabled(f"locket_bundle_{aid}", pk)
+    return False
+
+
 async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     ctx.user_data.pop("preselect_addon_app", None)
     product_key = query.data.split(":")[1]
+
+    if product_key == "all_in_one":
+        if not db.is_product_enabled("locket"):
+            await query.message.reply_text("🚫 Gói ALL IN ONE hiện đang tạm đóng để bảo trì.", reply_markup=main_menu_kb())
+            return
+        ctx.user_data["product"] = "all_in_one"
+        ctx.user_data["aio_plan"] = ctx.user_data.get("aio_plan") or "6m"
+        if not ctx.user_data.get("aio_apps"):
+            ctx.user_data["aio_apps"] = ["locket", "youtube"]
+        text = utils.build_all_in_one_text(ctx.user_data["aio_apps"], ctx.user_data["aio_plan"])
+        kb = all_in_one_builder_kb(ctx.user_data["aio_apps"], ctx.user_data["aio_plan"])
+        try:
+            await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+        except Exception:
+            await query.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+        return
+
+    if product_key in ("meitu", "youtube"):
+        has_any = any(db.is_plan_enabled(f"locket_bundle_{product_key}", k) for k in ("6m", "1y", "ltm"))
+        if not has_any:
+            await query.message.reply_text("🚫 Gói này hiện đang tạm đóng.", reply_markup=main_menu_kb())
+            return
+        ctx.user_data["product"] = product_key
+        text = utils.build_plan_text(product_key)
+        try:
+            await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=plan_kb(product_key))
+        except Exception:
+            await query.message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=plan_kb(product_key))
+        return
+
     if product_key == "locket_ai" or not db.is_product_enabled(product_key):
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("👑 Xem Bảng Giá Locket Gold VIP", callback_data="product:locket")],
@@ -690,9 +733,9 @@ async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("🏠 Menu Chính", callback_data="back_main")],
         ])
         closed_msg = (
-            "🚫 <b>THÔNG BÁO: GÓI VIP ALL-IN-ONE ĐANG TẠM ĐÓNG</b>\n\n"
-            "⚠️ Gói <b>VIP ALL-IN-ONE</b> hiện đang tạm ngưng nhận đơn mới để bảo trì nâng cấp hệ thống.\n\n"
-            "👉 Quý khách vui lòng chọn gói <b>Locket Gold VIP</b> hoặc <b>Combo Duo VIP (Locket + Spotify)</b> kích hoạt tự động trong 30 giây bên dưới nhé!"
+            "🚫 <b>THÔNG BÁO: DỊCH VỤ ĐANG TẠM ĐÓNG</b>\n\n"
+            "⚠️ Gói bạn chọn hiện đang tạm ngưng nhận đơn mới.\n\n"
+            "👉 Quý khách vui lòng chọn gói <b>Locket Gold VIP</b>, <b>ALL IN ONE</b> hoặc <b>Combo Duo VIP</b> kích hoạt tự động trong 30 giây bên dưới nhé!"
         )
         try:
             await query.edit_message_text(closed_msg, parse_mode=ParseMode.HTML, reply_markup=kb)
@@ -712,6 +755,83 @@ async def cb_product(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             text, parse_mode=ParseMode.HTML,
             reply_markup=plan_kb(product_key)
         )
+
+
+async def cb_aio_action(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Xử lý chọn App / Thời hạn / Tổ hợp cho gói ALL IN ONE trên Telegram."""
+    query = update.callback_query
+    data = query.data or ""
+    parts = data.split(":", 1)
+    action = parts[0]
+    arg = parts[1].strip().lower() if len(parts) > 1 else ""
+
+    plan_key = ctx.user_data.get("aio_plan") or "6m"
+    selected = list(ctx.user_data.get("aio_apps") or ["locket", "youtube"])
+
+    if action == "aio_dur" and arg in ("6m", "1y", "ltm"):
+        plan_key = arg
+        ctx.user_data["aio_plan"] = plan_key
+    elif action == "aio_pick" and arg:
+        if arg in selected:
+            selected = [a for a in selected if a != arg]
+        else:
+            selected.append(arg)
+        ctx.user_data["aio_apps"] = selected
+    elif action == "aio_preset":
+        if arg == "locket_yt":
+            selected = ["locket", "youtube"]
+        elif arg == "locket_meitu":
+            selected = ["locket", "meitu"]
+        elif arg == "all":
+            selected = [
+                aid
+                for aid in getattr(config, "ALL_IN_ONE_SELECTABLE_APPS", ("locket", "meitu", "youtube", "spotify", "duolingo"))
+                if _is_aio_component_enabled_tg(aid, plan_key)
+            ]
+        ctx.user_data["aio_apps"] = selected
+    elif action == "aio_confirm":
+        aio_res = config.calc_all_in_one_pricing(
+            selected,
+            plan=plan_key,
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+            is_enabled_fn=_is_aio_component_enabled_tg,
+        )
+        if not aio_res.get("ok"):
+            await query.answer(str(aio_res.get("error") or "Vui lòng chọn ít nhất 1 App!"), show_alert=True)
+            return ConversationHandler.END
+        await query.answer()
+        ctx.user_data["product"] = "all_in_one"
+        ctx.user_data["plan"] = plan_key
+        ctx.user_data["aio_apps"] = list(aio_res["chosen_apps"])
+        summary_apps = " + ".join(
+            getattr(config, "ALL_IN_ONE_APP_META", {}).get(a, {}).get("short", a)
+            for a in aio_res["chosen_apps"]
+        )
+        prompt = (
+            f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> 🔥 <b>{escape(aio_res['display_name'])} — {aio_res['plan_label']}</b>\n"
+            f"✨ <b>Bao gồm:</b> {escape(summary_apps)} + <b>Wink VIP (Tặng 0đ)</b>\n"
+            f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(aio_res['final_price'])}</code>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"📌 <b>BƯỚC 1: GỬI USERNAME LOCKET CỦA BẠN (KHÔNG DÁN LINK)</b>\n"
+            f"• Hệ thống dùng chung Username Locket để tạo 1 cấu hình DNS Profile duy nhất cho toàn bộ App đã chọn.\n"
+            f"• Mở Locket → Avatar góc trên → xem phần <b>@username</b> (VD: <code>conlaigii</code>)\n\n"
+            f"👇 <b>Gửi Username Locket vào ô chat bên dưới:</b>\n"
+            f"💡 <i>(Có thể gửi kèm mã giảm giá, VD: <code>conlaigii NOEL2026</code>)</i>"
+        )
+        try:
+            await query.edit_message_text(prompt, parse_mode=ParseMode.HTML, reply_markup=back_to_plan_kb("all_in_one"))
+        except Exception:
+            await query.message.reply_text(prompt, parse_mode=ParseMode.HTML, reply_markup=back_to_plan_kb("all_in_one"))
+        return WAITING_IDENTIFIER
+
+    await query.answer()
+    text = utils.build_all_in_one_text(selected, plan_key)
+    kb = all_in_one_builder_kb(selected, plan_key)
+    try:
+        await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+    except Exception:
+        pass
+    return None
 
 
 async def cb_vip_pkg(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -763,7 +883,7 @@ async def cb_locket_with_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """
-    Người dùng chọn gói → lưu product/plan vào user_data → hỏi identifier.
+    Người dùng chọn gói → lưu product/plan vào user_data → hỏi Username Locket (thống nhất mọi gói).
     """
     query = update.callback_query
     await query.answer()
@@ -775,9 +895,16 @@ async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             reply_markup=main_menu_kb(),
         )
         return
-    if product_key == "locket_ai" or not db.is_plan_enabled(product_key, plan_key):
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    is_bundle_standalone = product_key in ("meitu", "youtube") and product_key in bundles
+    plan_ok = (
+        db.is_plan_enabled(f"locket_bundle_{product_key}", plan_key)
+        if is_bundle_standalone
+        else db.is_plan_enabled(product_key, plan_key)
+    )
+    if product_key == "locket_ai" or not plan_ok:
         await query.message.reply_text(
-            "🚫 Gói <b>VIP ALL-IN-ONE</b> hiện đang tạm đóng. Vui lòng chọn gói <b>Locket Gold VIP</b> hoặc <b>Combo Duo VIP</b>!",
+            "🚫 Gói này hiện đang tạm đóng. Vui lòng chọn gói <b>Locket Gold VIP</b>, <b>ALL IN ONE</b> hoặc <b>Combo Duo VIP</b>!",
             parse_mode=ParseMode.HTML,
             reply_markup=main_menu_kb(),
         )
@@ -787,73 +914,40 @@ async def cb_plan(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     ctx.user_data["plan"]    = plan_key
 
     prods = getattr(utils, "get_dynamic_products", lambda: PRODUCTS)()
-    pv    = prods.get(product_key, PRODUCTS[product_key])
-    plnv  = pv["plans"][plan_key]
+    if is_bundle_standalone:
+        bpv = bundles[product_key]
+        plnv = bpv["plans"][plan_key]
+        pkg_header = f"{bpv['emoji']} <b>{bpv['name']} — {plnv['label']}</b>"
+        extra_gift_note = "🎁 <b>Đã bao gồm:</b> <b>✨ Wink Video VIP (Tặng kèm 0đ)</b> · Nâng qua UserLocket\n"
+    else:
+        pv = prods.get(product_key, PRODUCTS[product_key])
+        plnv = pv["plans"][plan_key]
+        pkg_header = f"{pv['emoji']} <b>{pv['name']} — {plnv['label']}</b>"
+        extra_gift_note = (
+            "🎁 <b>Đã bao gồm:</b> <b>✨ Wink Video VIP (Tặng kèm 0đ)</b>\n"
+            if not config.is_test_trial_plan(plan_key, str(plnv.get("packageCode") or ""))
+            else ""
+        )
 
+    service_hint = ""
     if product_key == "spotify":
-        prompt = (
-            f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> {pv['emoji']} <b>{pv['name']} — {plnv['label']}</b>\n"
-            f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(plnv['price'])}</code>\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
-            f"📌 <b>BƯỚC 1: GỬI LINK PROFILE SPOTIFY (BẮT BUỘC DẠNG LINK)</b>\n\n"
-            f"<b>Cách lấy liên kết Spotify cá nhân:</b>\n"
-            f"  1️⃣ Mở app Spotify → Bấm <b>Cài đặt (hoặc Avatar)</b>\n"
-            f"  2️⃣ Chọn <b>Hồ sơ cá nhân</b> → Bấm <b>Chia sẻ</b> → <b>Sao chép liên kết</b>\n\n"
-            f"• Link URL mẫu: <code>https://open.spotify.com/user/31t3tcqt...</code>\n\n"
-            f"👇 <b>Dán Link Profile Spotify vào ô chat bên dưới:</b>\n"
-            f"💡 <i>(Nếu có mã giảm giá, bạn có thể gửi kèm, ví dụ: <code>link MÃ_GIẢM_GIÁ</code> hoặc bấm nút nhập mã sau khi hoá đơn xuất hiện)</i>"
-        )
-    elif product_key == "locket_ai":
-        prompt = (
-            f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> {pv['emoji']} <b>{pv['name']} — {plnv['label']}</b>\n"
-            f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(plnv['price'])}</code>\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
-            f"🎁 <b>ĐẶC QUYỀN MỞ KHÓA TRỌN BỘ:</b>\n"
-            f"👑 <b>Locket Gold:</b> Viền vàng Avatar VIP, Video 60s, Kho 38 khung viền, Tải ảnh 4K.\n"
-            f"🎭 <b>AI Filters Mới:</b> Mở full 8 danh mục bộ lọc (Events, Goofy, Looks, Celebrate...).\n"
-            f"✨ <b>Nút [✨ Tạo diện mạo]:</b> Tự do nhập prompt sáng tạo diện mạo AI cá nhân.\n"
-            f"🎨 <b>Tặng kèm Studio Cá Nhân:</b> Link chỉnh chú thích & đổi 38 khung viền không giới hạn.\n"
-            f"🎵 <b>Spotify Premium:</b> Chặn 100% Ads quảng cáo, Next bài vô hạn, Âm thanh 320kbps.\n"
-            f"🟠 <b>SoundCloud Go+:</b> Mở khóa SoundCloud Go+ (Plus), Tải nghe Offline, Âm thanh HQ Audio.\n"
-            f"🎬 <b>YouTube Premium:</b> Chặn 100% Ads video, Phát âm thanh tắt màn hình & Hình trong hình (PiP).\n"
-            f"━━━━━━━━━━━━━━━━━━\n\n"
-            f"📌 <b>BƯỚC 1: GỬI USERNAME LOCKET CỦA BẠN (CHỈ ĐIỀN USER, KHÔNG DÁN LINK)</b>\n\n"
-            f"<b>Hướng dẫn:</b>\n"
-            f"  Mở app Locket → Bấm Avatar góc trên → Xem phần <b>@username</b>\n\n"
-            f"<i>Ví dụ:</i> <code>conlaigii</code>\n\n"
-            f"👇 <b>Gửi Username Locket của bạn vào ô chat bên dưới:</b>\n"
-            f"💡 <i>(Nếu có mã giảm giá, bạn có thể gửi kèm, ví dụ: <code>username MÃ_GIẢM_GIÁ</code>)</i>"
-        )
+        service_hint = "🎵 <i>Spotify Premium được kích hoạt tự động qua DNS UserLocket (không cần gửi link Spotify).</i>\n\n"
     elif product_key in ("combo", "locket_spotify"):
-        prompt = (
-            f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> 👑 <b>Combo Duo VIP — {plnv['label']}</b>\n"
-            f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(plnv['price'])}</code> <i>(Tiết kiệm tới 81.000đ)</i>\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
-            f"✨ <b>TÍNH NĂNG NỔI BẬT:</b>\n"
-            f"• Trọn bộ tính năng Locket Gold VIP (Viền vàng, 60s, 4K gốc)\n"
-            f"• Spotify nghe nhạc không quảng cáo, Lossless 320kbps\n"
-            f"• Chuyển bài không giới hạn, phát nhạc theo thứ tự tuỳ thích\n"
-            f"• Kích hoạt đồng thời cả 2 tài khoản qua 1 DNS chính chủ duy nhất!\n\n"
-            f"📌 <b>BƯỚC 1: GỬI THÔNG TIN 2 DÒNG (LOCKET & SPOTIFY)</b>\n\n"
-            f"<b>Vui lòng gửi tin nhắn gồm 2 dòng:</b>\n"
-            f"1️⃣ <b>Dòng 1:</b> Username Locket (Chỉ điền Username, không dán link — VD: <code>conlaigii</code>)\n"
-            f"2️⃣ <b>Dòng 2:</b> Link Profile Spotify (Bắt buộc dạng Link — VD: <code>https://open.spotify.com/user/...</code>)\n\n"
-            f"<i>Ví dụ gửi đúng mẫu:</i>\n"
-            f"<pre>conlaigii\nhttps://open.spotify.com/user/31xxxxxxxxxx</pre>\n\n"
-            f"👇 <b>Gửi 2 dòng thông tin vào ô chat bên dưới:</b>"
-        )
-    else:  # locket
-        prompt = (
-            f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> {pv['emoji']} <b>{pv['name']} — {plnv['label']}</b>\n"
-            f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(plnv['price'])}</code>\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
-            f"📌 <b>BƯỚC 1: GỬI USERNAME LOCKET (CHỈ ĐIỀN USER, KHÔNG DÁN LINK)</b>\n\n"
-            f"<b>Hướng dẫn:</b>\n"
-            f"  Mở app Locket → Bấm Avatar góc trên → Xem phần <b>@username</b>\n\n"
-            f"<i>Ví dụ:</i> <code>conlaigii</code>\n\n"
-            f"👇 <b>Gửi Username Locket của bạn vào ô chat bên dưới:</b>\n"
-            f"💡 <i>(Nếu có mã giảm giá, bạn có thể gửi kèm, ví dụ: <code>username MÃ_GIẢM_GIÁ</code> hoặc bấm nút nhập mã sau khi hoá đơn xuất hiện)</i>"
-        )
+        service_hint = "👑 <i>Combo Duo VIP (Locket Gold + Spotify Premium) kích hoạt chung qua 1 Username Locket duy nhất!</i>\n\n"
+
+    prompt = (
+        f"📦 <b>DỊCH VỤ ĐÃ CHỌN:</b> {pkg_header}\n"
+        f"{extra_gift_note}"
+        f"💰 <b>Giá thanh toán:</b> <code>{utils.fmt_price(plnv['price'])}</code>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"{service_hint}"
+        f"📌 <b>BƯỚC 1: GỬI USERNAME LOCKET CỦA BẠN (CHỈ ĐIỀN USER, KHÔNG DÁN LINK)</b>\n\n"
+        f"<b>Hướng dẫn lấy @username (10 giây):</b>\n"
+        f"  Mở app Locket → Bấm <b>Avatar</b> góc trên → Xem dòng <b>@username</b>\n\n"
+        f"<i>Ví dụ:</i> <code>conlaigii</code>\n\n"
+        f"👇 <b>Gửi Username Locket của bạn vào ô chat bên dưới:</b>\n"
+        f"💡 <i>(Nếu có mã giảm giá, bạn có thể gửi kèm, ví dụ: <code>conlaigii NOEL2026</code> hoặc bấm nút nhập mã sau khi hoá đơn xuất hiện)</i>"
+    )
 
     try:
         await query.edit_message_text(
@@ -883,13 +977,30 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     product_key_pre = ctx.user_data.get("product")
     plan_key_pre = ctx.user_data.get("plan")
     prods = getattr(utils, "get_dynamic_products", lambda: PRODUCTS)()
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
     base_price = 0
-    if product_key_pre and plan_key_pre:
+    if product_key_pre == "all_in_one" and plan_key_pre:
+        _pre_aio = config.calc_all_in_one_pricing(
+            ctx.user_data.get("aio_apps") or ["locket", "youtube"],
+            plan=plan_key_pre,
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+            is_enabled_fn=_is_aio_component_enabled_tg,
+        )
+        base_price = int(_pre_aio.get("final_price") or 0)
+    elif product_key_pre in ("meitu", "youtube") and plan_key_pre and product_key_pre in bundles:
+        base_price = int(((bundles[product_key_pre].get("plans") or {}).get(plan_key_pre) or {}).get("price") or 0)
+    elif product_key_pre and plan_key_pre:
         base_price = prods.get(product_key_pre, {}).get("plans", {}).get(plan_key_pre, {}).get("price", 0)
 
     if len(tokens) >= 2 and base_price > 0:
         potential = tokens[-1].strip().upper()
-        chk = utils.check_and_apply_coupon(potential, base_price, product=product_key_pre or "")
+        _chk_prod = "locket" if product_key_pre in ("all_in_one", "meitu", "youtube", "spotify") else (product_key_pre or "")
+        chk = utils.check_and_apply_coupon(
+            potential,
+            base_price,
+            product=_chk_prod,
+            standalone_app=product_key_pre if product_key_pre in ("meitu", "youtube", "spotify") else "",
+        )
         if chk.get("ok"):
             coupon_candidate = chk
             raw_identifier = " ".join(tokens[:-1]).strip()
@@ -907,249 +1018,171 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         )
         return ConversationHandler.END
 
-    pv   = prods.get(product_key, PRODUCTS[product_key])
-    plnv = pv["plans"][plan_key]
+    is_aio = (product_key == "all_in_one")
+    is_bundle_standalone = (product_key in ("meitu", "youtube") and product_key in bundles)
+    if is_aio:
+        pv = prods.get("locket", PRODUCTS["locket"])
+        plnv = dict(pv["plans"].get(plan_key) or {"label": config.UPGRADE_DURATION_LABELS.get(plan_key, plan_key), "price": 0})
+        aio_res = config.calc_all_in_one_pricing(
+            ctx.user_data.get("aio_apps") or ["locket", "youtube"],
+            plan=plan_key,
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+            is_enabled_fn=_is_aio_component_enabled_tg,
+        )
+        if not aio_res.get("ok"):
+            await update.message.reply_text(f"❌ {aio_res.get('error', 'Gói ALL IN ONE không hợp lệ.')}", reply_markup=main_menu_kb())
+            return ConversationHandler.END
+        plnv["price"] = int(aio_res["final_price"])
+        plnv["label"] = aio_res["plan_label"]
+        service_title = aio_res["display_name"]
+    elif is_bundle_standalone:
+        bpv = bundles[product_key]
+        pv = prods.get("locket", PRODUCTS["locket"])
+        plnv = dict(bpv["plans"][plan_key])
+        service_title = bpv["name"]
+    elif product_key == "spotify":
+        sp_meta = prods.get("spotify", PRODUCTS["spotify"])
+        pv = prods.get("locket", PRODUCTS["locket"])
+        plnv = dict(sp_meta["plans"][plan_key])
+        service_title = sp_meta["name"]
+    else:
+        pv = prods.get(product_key, PRODUCTS[product_key])
+        plnv = pv["plans"][plan_key]
+        service_title = pv["name"]
 
     checking_msg = await update.message.reply_text(
-        f"🔍 <b>Đang kiểm tra tài khoản & Profile {pv['name']} trên hệ thống…</b>\nVui lòng chờ trong giây lát.",
+        f"🔍 <b>Đang kiểm tra tài khoản Locket cho {escape(service_title)}…</b>\nVui lòng chờ trong giây lát.",
         parse_mode=ParseMode.HTML
     )
 
     try:
         avatar_url = None
         spotify_extra_info = ""
-
         extra_order_fields = {}
         import re
-        if product_key in ("combo", "locket_spotify"):
-            # Yêu cầu gửi cả 2 thông tin: Dòng 1 Locket Username, Dòng 2 Link Profile Spotify
-            lines = [l.strip() for l in raw_identifier.splitlines() if l.strip()]
-            locket_part = ""
-            spotify_part = ""
 
-            if len(lines) >= 2:
-                if re.search(r"spotify\.com", lines[1], re.I):
-                    locket_part = lines[0]
-                    spotify_part = lines[1]
-                elif re.search(r"spotify\.com", lines[0], re.I):
-                    spotify_part = lines[0]
-                    locket_part = lines[1]
-                else:
-                    locket_part = lines[0]
-                    spotify_part = lines[1]
-            else:
-                parts = raw_identifier.split()
-                if len(parts) >= 2:
-                    if re.search(r"spotify\.com", parts[1], re.I):
-                        locket_part = parts[0]
-                        spotify_part = parts[1]
-                    elif re.search(r"spotify\.com", parts[0], re.I):
-                        spotify_part = parts[0]
-                        locket_part = parts[1]
-                    else:
-                        locket_part = parts[0]
-                        spotify_part = parts[1]
-                else:
-                    raise ValueError(
-                        "Gói Combo Duo VIP yêu cầu gửi đủ 2 dòng thông tin:\n"
-                        "• Dòng 1: Username Locket (chỉ điền User, không dán link)\n"
-                        "• Dòng 2: Link Profile Spotify (VD: https://open.spotify.com/user/...)\n\n"
-                        "Vui lòng gửi lại đúng theo cú pháp 2 dòng trên!"
-                    )
+        if re.search(r"(https?://|/|spotify\.com|locket\.cam)", raw_identifier, re.I):
+            raise ValueError("Chỉ cần nhập Username Locket (VD: conlaigii), không dán đường link!")
+        cleaned_username = utils.clean_input(raw_identifier)
+        if len(cleaned_username) < 2:
+            raise ValueError("Username Locket quá ngắn. Vui lòng nhập chính xác @username của bạn!")
 
-            # 1. Xác thực Locket
-            if re.search(r"(https?://|/|spotify\.com|locket\.cam)", locket_part, re.I):
-                raise ValueError("Dòng 1 (Locket) chỉ được điền Username Locket (VD: conlaigii), tuyệt đối không dán đường link!")
-            cleaned_username = utils.clean_input(locket_part)
-            res_lk = await asyncio.to_thread(api.locket_resolve, cleaned_username)
-            data_lk = res_lk.get("data") if isinstance(res_lk.get("data"), dict) else res_lk
-            locket_username = data_lk.get("username") or cleaned_username
-            locket_uid = str(data_lk.get("uid") or data_lk.get("id") or locket_username).strip()
-            locket_avatar = data_lk.get("avatar") or data_lk.get("avatarUrl")
+        res = await asyncio.to_thread(api.locket_resolve, cleaned_username)
+        data = res.get("data") if isinstance(res.get("data"), dict) else res
+        locket_username = data.get("username") or cleaned_username
+        uid = str(data.get("uid") or data.get("id") or locket_username).strip()
+        display = locket_username
+        avatar_url = data.get("avatar") or data.get("avatarUrl")
 
+        lk_uid_info = {}
+        try:
+            lk_chk = await asyncio.to_thread(api.check_uid_details, locket_username, "locket")
+            lk_uid_info = api.parse_uid_check_data(lk_chk)
+        except Exception:
             lk_uid_info = {}
-            try:
-                lk_chk = await asyncio.to_thread(api.check_uid_details, locket_username, "locket")
-                lk_uid_info = api.parse_uid_check_data(lk_chk)
-            except Exception:
-                lk_uid_info = {}
-            if lk_uid_info.get("active") and lk_uid_info.get("is_mine") is False:
-                exp_lk = _format_exp_vn(lk_uid_info.get("expires_at"))
-                exp_note = f" (hạn tới {exp_lk})" if exp_lk else ""
-                raise ValueError(
-                    f"Tài khoản Locket @{locket_username} đang dùng gói từ đại lý/CTV khác{exp_note}. "
-                    "Hệ thống tạm chặn mua đè để tránh lỗi giao dịch (HTTP 409)!"
-                )
-
-            # 2. Xác thực Spotify
-            if not re.search(r"spotify\.com/user/[a-zA-Z0-9._-]+", spotify_part, re.I):
-                raise ValueError("Dòng 2 (Spotify) bắt buộc phải dán đúng Link Profile Spotify (VD: https://open.spotify.com/user/...)!")
-            cleaned_sp = utils.extract_spotify_uid(spotify_part)
-            res_sp = await asyncio.to_thread(api.spotify_check, spotify_part)
-            sp_info = api.parse_spotify_check_data(res_sp)
-            sp_uid = sp_info["uid"] or cleaned_sp
-            sp_display = sp_info["username"] or sp_uid
-            sp_avatar = sp_info["avatar_url"]
-
-            if sp_info["active"] and sp_info["is_mine"] is False:
-                exp_sp = _format_exp_vn(sp_info.get("expires_at"))
-                exp_note = f" (hạn tới {exp_sp})" if exp_sp else ""
-                raise ValueError(
-                    f"Tài khoản Spotify này đang dùng gói từ đại lý/CTV khác{exp_note}. "
-                    "Hệ thống tạm chặn mua đè để tránh lỗi giao dịch (HTTP 409)!"
-                )
-
-            sp_uid_info = {}
-            try:
-                sp_chk = await asyncio.to_thread(api.check_uid_details, sp_uid, "spotify")
-                sp_uid_info = api.parse_uid_check_data(sp_chk)
-            except Exception:
-                sp_uid_info = {}
-            if sp_uid_info.get("active") and sp_uid_info.get("is_mine") is False:
-                raise ValueError("Tài khoản Spotify này đang dùng gói từ đại lý/CTV khác — vui lòng đợi hết hạn hoặc nhắn Admin!")
-
-            sp_plan = sp_uid_info.get("package_name") or ("Đang VIP" if sp_info["active"] else "Free")
-            sp_exp = _format_exp_vn(sp_info.get("expires_at") or sp_uid_info.get("expires_at"))
-            lk_exp = _format_exp_vn(lk_uid_info.get("expires_at"))
-            lk_status_note = f" (Đang {lk_uid_info.get('package_name') or 'VIP'}" + (f", hạn {lk_exp}" if lk_exp else "") + ")" if lk_uid_info.get("active") else ""
-            sp_status_note = f" (Hạn {sp_exp})" if (sp_info["active"] and sp_exp) else ""
-
-            uid = f"{locket_username} | {sp_uid}"
-            display = f"Locket: @{locket_username} | Spotify: {sp_display}"
-            avatar_url = locket_avatar or sp_avatar
-            spotify_extra_info = (
-                f"🟡 <b>Locket Username:</b> <code>@{locket_username}</code>{lk_status_note}\n"
-                f"🎵 <b>Spotify Profile:</b> <code>{sp_display}</code> (UID: <code>{sp_uid}</code>)\n"
-                f"🏷 <b>Gói Spotify hiện tại:</b> <code>{sp_plan}</code>{sp_status_note}\n"
+        if product_key != "locket_ai" and lk_uid_info.get("active") and lk_uid_info.get("is_mine") is False:
+            exp_lk = _format_exp_vn(lk_uid_info.get("expires_at"))
+            exp_note = f" (hạn tới {exp_lk})" if exp_lk else ""
+            raise ValueError(
+                f"Tài khoản Locket @{locket_username} đang dùng gói từ đại lý/CTV khác{exp_note}. "
+                "Hệ thống tạm chặn mua đè để tránh lỗi giao dịch (HTTP 409)!"
             )
-            extra_order_fields = {
-                "account_target": locket_username,
-                "locket_username": locket_username,
-                "locket_uid": locket_uid,
-                "spotify_uid": sp_uid,
-                "avatar": avatar_url,
-            }
-        elif product_key == "spotify":
-            if not re.search(r"spotify\.com/user/[a-zA-Z0-9._-]+", raw_identifier, re.I):
-                raise ValueError("Phần Spotify chỉ nhận Link Profile Spotify (VD: https://open.spotify.com/user/...). Vui lòng sao chép liên kết hồ sơ từ ứng dụng Spotify!")
-            cleaned_sp = utils.extract_spotify_uid(raw_identifier)
-            res = await asyncio.to_thread(api.spotify_check, raw_identifier)
-            sp_info = api.parse_spotify_check_data(res)
-            uid = sp_info["uid"] or cleaned_sp
-            display = sp_info["username"] or uid
-            avatar_url = sp_info["avatar_url"]
-            is_bound = sp_info["is_bound"]
+        if lk_uid_info.get("active"):
+            exp_lk = _format_exp_vn(lk_uid_info.get("expires_at"))
+            pkg_lbl = lk_uid_info.get("package_name") or "Locket Gold VIP"
+            spotify_extra_info = f"👑 <b>Trạng thái hiện tại:</b> <code>{escape(pkg_lbl)}</code>" + (f" (Hạn: <code>{exp_lk}</code>)" if exp_lk else "") + "\n"
 
-            if sp_info["active"] and sp_info["is_mine"] is False:
-                exp_sp = _format_exp_vn(sp_info.get("expires_at"))
-                exp_note = f" (hạn tới {exp_sp})" if exp_sp else ""
-                raise ValueError(
-                    f"Tài khoản Spotify này đang được kích hoạt bởi đại lý/CTV khác{exp_note}. "
-                    "Hệ thống tạm chặn mua đè để tránh lỗi giao dịch (HTTP 409)!"
-                )
+        extra_order_fields = {
+            "account_target": locket_username,
+            "locket_username": locket_username,
+            "locket_uid": uid,
+            "avatar": avatar_url,
+        }
 
-            sp_uid_info = {}
-            try:
-                sp_chk = await asyncio.to_thread(api.check_uid_details, uid, "spotify")
-                sp_uid_info = api.parse_uid_check_data(sp_chk)
-            except Exception:
-                sp_uid_info = {}
-            if sp_uid_info.get("active") and sp_uid_info.get("is_mine") is False:
-                raise ValueError("Tài khoản Spotify này đang dùng gói từ đại lý/CTV khác — vui lòng đợi hết hạn hoặc nhắn Admin!")
-
-            current_plan = sp_uid_info.get("package_name") or ("Đang VIP" if sp_info["active"] else "Free")
-            exp_sp = _format_exp_vn(sp_info.get("expires_at") or sp_uid_info.get("expires_at"))
-            bound_text = (
-                f"Đã khóa IP ({sp_info['device_sig']})" if (is_bound and sp_info["device_sig"])
-                else ("Đã kết nối IP thiết bị" if is_bound else "Chưa khoá IP (sẵn sàng)")
-            )
-
-            exp_line = f"📅 <b>Hạn dùng hiện tại:</b> <code>{exp_sp}</code>\n" if (sp_info["active"] and exp_sp) else ""
-            spotify_extra_info = (
-                f"🏷 <b>Gói hiện tại:</b> <code>{current_plan}</code>\n"
-                f"{exp_line}"
-                f"📶 <b>Phiên IP:</b> <i>{bound_text}</i>\n"
-            )
-            extra_order_fields = {
-                "account_target": uid or cleaned_sp,
-                "spotify_uid": uid or cleaned_sp,
-                "avatar": avatar_url,
-            }
-        else:
-            if re.search(r"(https?://|/|spotify\.com|locket\.cam)", raw_identifier, re.I):
-                raise ValueError("Phần Locket chỉ cho phép điền Username Locket (VD: conlaigii), tuyệt đối không dán đường link!")
-            cleaned_username = utils.clean_input(raw_identifier)
-            res = await asyncio.to_thread(api.locket_resolve, cleaned_username)
-            data = res.get("data") if isinstance(res.get("data"), dict) else res
-            locket_username = data.get("username") or cleaned_username
-            uid = data.get("uid") or data.get("id") or locket_username
-            display = locket_username
-            avatar_url = data.get("avatar") or data.get("avatarUrl")
-
-            lk_uid_info = {}
-            try:
-                lk_chk = await asyncio.to_thread(api.check_uid_details, locket_username, "locket")
-                lk_uid_info = api.parse_uid_check_data(lk_chk)
-            except Exception:
-                lk_uid_info = {}
-            if product_key != "locket_ai" and lk_uid_info.get("active") and lk_uid_info.get("is_mine") is False:
-                exp_lk = _format_exp_vn(lk_uid_info.get("expires_at"))
-                exp_note = f" (hạn tới {exp_lk})" if exp_lk else ""
-                raise ValueError(
-                    f"Tài khoản Locket @{locket_username} đang dùng gói từ đại lý/CTV khác{exp_note}. "
-                    "Hệ thống tạm chặn mua đè để tránh lỗi giao dịch (HTTP 409)!"
-                )
-            if lk_uid_info.get("active"):
-                exp_lk = _format_exp_vn(lk_uid_info.get("expires_at"))
-                pkg_lbl = lk_uid_info.get("package_name") or "Locket Gold VIP"
-                spotify_extra_info = f"👑 <b>Gói hiện tại:</b> <code>{pkg_lbl}</code>" + (f" (Hạn: <code>{exp_lk}</code>)" if exp_lk else "") + "\n"
-
-            extra_order_fields = {
-                "account_target": locket_username,
-                "locket_username": locket_username,
-                "locket_uid": uid,
-                "avatar": avatar_url,
-            }
+        pkg_code = str(plnv.get("packageCode") or "")
+        is_test_plan = config.is_test_trial_plan(plan_key, pkg_code)
 
         # Chặn dùng thử Test 3 Ngày lần 2 trên cùng một tài khoản
-        if plan_key == "test" or str(plnv.get("packageCode") or "").upper() in ("LKGT3D", "SPT"):
-            trial_cands = [
-                uid, raw_identifier, display,
-                extra_order_fields.get("locket_username", ""),
-                extra_order_fields.get("spotify_uid", ""),
-                extra_order_fields.get("account_target", ""),
-            ]
-            if utils.has_used_test_trial(product_key, trial_cands):
+        if is_test_plan:
+            trial_cands = [uid, raw_identifier, display, locket_username]
+            check_prod_trial = "locket" if product_key in ("meitu", "youtube", "all_in_one") else product_key
+            if utils.has_used_test_trial(check_prod_trial, trial_cands):
                 raise ValueError("Mỗi tài khoản chỉ được dùng thử gói Test 3 Ngày 1 lần! Tài khoản này đã dùng thử trước đó — vui lòng bấm Quay lại để chọn gói 6 Tháng, 1 Năm hoặc Vĩnh Viễn.")
 
-        pre_addon = str(ctx.user_data.pop("preselect_addon_app", "") or "").strip().lower()
-        can_addon = (
-            product_key in ("locket", "combo", "locket_spotify")
-            and not config.is_test_trial_plan(plan_key, str(plnv.get("packageCode") or ""))
-        )
-        init_addons: list[str] = []
-        init_addon_bundle: dict = {"raw_price": 0, "discount_amount": 0, "final_price": 0, "combo_applied": False}
-        if (
-            can_addon
-            and pre_addon
-            and pre_addon in getattr(config, "APPS_ADDON_MAP", {})
-            and db.is_product_enabled("apps_addon")
-            and db.is_plan_enabled("apps_addon", pre_addon)
-        ):
-            init_addons = config.normalize_addon_apps(
-                [pre_addon],
-                product=product_key,
-                plan=plan_key,
-                package_code=str(plnv.get("packageCode") or ""),
+        # Chuẩn hóa product, standalone_app, is_all_in_one & addons giống hệt Website
+        if is_aio:
+            order_product = "locket"
+            chosen_aio = list(aio_res["chosen_apps"])
+            standalone_app_val = "" if aio_res["includes_locket"] else chosen_aio[0]
+            standalone_app_name = aio_res["display_name"]
+            all_apps_to_save = list(aio_res["all_enabled_apps"])
+            can_addon = False
+            init_addons = all_apps_to_save
+            init_addon_bundle = {
+                "raw_price": int(aio_res["raw_price"]),
+                "discount_amount": int(aio_res["discount_amount"]),
+                "final_price": 0,
+                "combo_applied": int(aio_res["discount_amount"]) > 0,
+            }
+            extra_order_fields.update({
+                "is_all_in_one": True,
+                "all_in_one_apps": chosen_aio,
+                "standalone_app": standalone_app_val,
+                "standalone_app_name": standalone_app_name,
+            })
+        elif is_bundle_standalone or product_key == "spotify":
+            order_product = "locket"
+            standalone_app_val = product_key
+            standalone_app_name = service_title
+            all_apps_to_save = config.normalize_addon_apps([product_key], product="locket", plan=plan_key, package_code=pkg_code) or [product_key]
+            if not is_test_plan and "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in all_apps_to_save:
+                all_apps_to_save.append("wink")
+            can_addon = False
+            init_addons = all_apps_to_save
+            init_addon_bundle = {"raw_price": 0, "discount_amount": 0, "final_price": 0, "combo_applied": False}
+            extra_order_fields.update({
+                "standalone_app": standalone_app_val,
+                "standalone_app_name": standalone_app_name,
+            })
+        else:
+            order_product = product_key
+            standalone_app_val = ""
+            standalone_app_name = ""
+            pre_addon = str(ctx.user_data.pop("preselect_addon_app", "") or "").strip().lower()
+            can_addon = (
+                order_product in ("locket", "combo", "locket_spotify")
+                and not is_test_plan
             )
-            if init_addons:
-                init_addon_bundle = config.calc_addon_bundle_pricing(
-                    init_addons,
-                    product=product_key,
+            init_addons: list[str] = []
+            init_addon_bundle: dict = {"raw_price": 0, "discount_amount": 0, "final_price": 0, "combo_applied": False}
+            seed_addons = []
+            if (
+                can_addon
+                and pre_addon
+                and pre_addon in getattr(config, "APPS_ADDON_MAP", {})
+                and db.is_product_enabled("apps_addon")
+                and db.is_plan_enabled("apps_addon", pre_addon)
+            ):
+                seed_addons.append(pre_addon)
+            # Tự động tặng kèm Wink VIP (0đ) cho mọi gói trả phí chính (Locket / Combo Duo VIP)
+            if not is_test_plan and order_product in ("locket", "combo", "locket_spotify") and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+                if "wink" not in seed_addons:
+                    seed_addons.append("wink")
+            if seed_addons:
+                init_addons = config.normalize_addon_apps(
+                    seed_addons,
+                    product=order_product,
                     plan=plan_key,
-                    package_code=str(plnv.get("packageCode") or ""),
-                    combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+                    package_code=pkg_code,
                 )
+                if init_addons:
+                    init_addon_bundle = config.calc_addon_bundle_pricing(
+                        init_addons,
+                        product=order_product,
+                        plan=plan_key,
+                        package_code=pkg_code,
+                        combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+                    )
         init_addon_price = int(init_addon_bundle.get("final_price") or 0)
 
         # Tính toán giá sau giảm nếu khách gửi kèm mã giảm giá
@@ -1163,8 +1196,10 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             rechk = utils.check_and_apply_coupon(
                 coupon_candidate["code"],
                 orig_price,
-                product=product_key,
+                product=order_product,
                 user_key=str(uid or ""),
+                addon_apps=init_addons,
+                standalone_app=standalone_app_val,
             )
             if rechk.get("ok"):
                 final_price = int(rechk["final_price"])
@@ -1182,21 +1217,55 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             extra_order_fields["addon_raw_price"] = int(init_addon_bundle.get("raw_price") or init_addon_price)
             extra_order_fields["addon_combo_discount"] = int(init_addon_bundle.get("discount_amount") or 0)
 
-        # Tạo đơn hàng vào cơ sở dữ liệu
-        order_id = utils.gen_order_id()
-        user     = update.effective_user
-        db.create_order(
-            order_id=order_id,
-            user_id=user.id,
-            username=user.username or user.first_name,
-            product=product_key,
-            plan=plan_key,
-            price=final_price,
-            uid=uid,
-            display_name=display,
-            **extra_order_fields
-        )
-        db.update_order(order_id, expected_statuses=("pending",), status="waiting_payment")
+        user = update.effective_user
+
+        # Tái sử dụng đơn chờ thanh toán còn hạn nếu trùng y hệt tài khoản & cấu hình gói
+        from order_service import payment_deadline
+        import time as _time_mod
+        reused_order_id = None
+        for prev_od in sorted(db.get_user_orders(user.id), key=lambda o: o.get("created_at") or "", reverse=True):
+            if prev_od.get("status") not in ("waiting_payment", "pending"):
+                continue
+            dl_ts = payment_deadline(prev_od)
+            if dl_ts is not None and _time_mod.time() >= dl_ts:
+                continue
+            if (
+                prev_od.get("product") == order_product
+                and prev_od.get("plan") == plan_key
+                and str(prev_od.get("standalone_app") or "") == standalone_app_val
+                and bool(prev_od.get("is_all_in_one", False)) == bool(is_aio)
+                and list(prev_od.get("all_in_one_apps") or []) == list(extra_order_fields.get("all_in_one_apps") or [])
+                and str(prev_od.get("locket_username") or prev_od.get("account_target") or "").lower().lstrip("@") == locket_username.lower().lstrip("@")
+            ):
+                reused_order_id = prev_od["order_id"]
+                break
+
+        if reused_order_id:
+            order_id = reused_order_id
+            db.update_order(
+                order_id,
+                price=final_price,
+                original_price=orig_price,
+                discount_code=applied_coupon_code,
+                discount_amount=discount_amount,
+                apps_addon_apps=init_addons,
+                apps_addon_price=init_addon_price,
+                has_apps_addon=bool(init_addons),
+            )
+        else:
+            order_id = utils.gen_order_id()
+            db.create_order(
+                order_id=order_id,
+                user_id=user.id,
+                username=user.username or user.first_name,
+                product=order_product,
+                plan=plan_key,
+                price=final_price,
+                uid=uid,
+                display_name=display,
+                **extra_order_fields
+            )
+            db.update_order(order_id, expected_statuses=("pending",), status="waiting_payment")
         ctx.user_data["order_id"] = order_id
 
         await checking_msg.delete()
@@ -1218,20 +1287,25 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             price_line = f"💵 <b>Số tiền:</b> <b>{utils.fmt_price(final_price)}</b>\n"
 
         apps_addon_hint = (
-            "💡 <i>Tuỳ chọn: Bấm nút từng app bên dưới (YouTube, Wink VIP, Meitu VIP, Spotify, Duolingo) để tự động bật kèm ngay sau khi thanh toán!</i>\n"
+            "💡 <i>Tuỳ chọn: Bấm nút từng app bên dưới (Meitu, YouTube, Spotify, Duolingo) để tự động bật kèm ngay sau khi thanh toán!</i>\n"
             if can_addon else ""
         )
+        paid_extra_addons = [a for a in init_addons if not (a == "wink" and init_addon_price == 0)]
+        gift_wink_line = "🎁 <b>Quà tặng:</b> ✨ Wink Video VIP (0đ)\n" if ("wink" in init_addons and not is_test_plan) else ""
         init_addon_line = (
-            f"✨ <b>App đi kèm:</b> <b>{escape(config.format_addon_apps_label(init_addons))} (+{utils.fmt_price(init_addon_price)})</b>\n"
-            if init_addons else ""
+            f"✨ <b>App kích hoạt:</b> <b>{escape(config.format_addon_apps_label(init_addons))}</b>"
+            + (f" (+{utils.fmt_price(init_addon_price)})" if init_addon_price > 0 else "")
+            + "\n"
+            if (paid_extra_addons or is_aio or standalone_app_val) else gift_wink_line
         )
+        display_pkg_emoji = "🔥" if is_aio else ("🪄" if product_key == "meitu" else ("▶️" if product_key == "youtube" else ("🎵" if product_key == "spotify" else pv["emoji"])))
         caption = (
             f"🧾 <b>HOÁ ĐƠN THANH TOÁN #{order_id}</b>\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"📦 <b>Dịch vụ:</b> {pv['emoji']} {pv['name']} — {plnv['label']}\n"
+            f"📦 <b>Dịch vụ:</b> {display_pkg_emoji} {escape(service_title)} — {escape(str(plnv['label']))}\n"
             f"{init_addon_line}"
-            f"👤 <b>Tài khoản:</b> <b>{display}</b>\n"
-            f"🆔 <b>UID:</b> <code>{uid}</code>\n"
+            f"👤 <b>Locket:</b> <b>@{escape(str(display))}</b>\n"
+            f"🆔 <b>UID:</b> <code>{escape(str(uid))}</code>\n"
             f"{spotify_extra_info}"
             f"{price_line}"
             f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1253,7 +1327,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             show_apps_addon=can_addon,
             has_apps_addon=bool(init_addons),
             addon_apps=init_addons,
-            product_key=product_key,
+            product_key=order_product,
         )
         try:
             await update.message.reply_photo(
@@ -1564,15 +1638,16 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
             f"   👉 <code>{dns_link}</code>"
         )
     else:
+        target_app_lbl = str(order.get("standalone_app_name") or pv.get("name") or "Locket Gold").strip()
         step4 = (
-            f"📌 <b>BƯỚC CÀI ĐẶT CẤU HÌNH DNS PROFILE:</b>\n"
+            f"📌 <b>BƯỚC CÀI ĐẶT CẤU HÌNH DNS PROFILE ({escape(target_app_lbl)}):</b>\n"
             f"1️⃣ Mở trình duyệt <b>Safari</b> trên iPhone và truy cập link:\n"
             f"   👉 <code>{dns_link}</code>\n"
             f"2️⃣ Bấm <b>Cho phép tải về hồ sơ cấu hình</b>\n"
             f"3️⃣ Mở <b>Cài đặt iPhone</b> → <b>Đã tải về hồ sơ</b> → Bấm <b>Cài đặt</b>\n"
-            f"4️⃣ Vào <b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>Giới thiệu</b> → Kéo xuống cuối → Bấm <b>Cài đặt tin cậy chứng nhận</b> → Bật <b>LocketGold</b>\n"
-            f"5️⃣ Mở app Locket và tận hưởng full tính năng Locket Gold! 🎉\n"
-            f"6️⃣ <b>Nếu chưa lên full tính năng:</b> Hãy <b>xóa Locket đi tải lại</b>, đồng thời vào <i>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</i> <b>xóa toàn bộ DNS của bên khác</b>, chỉ để lại DNS của shop nhé!\n\n"
+            f"4️⃣ Vào <b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>Giới thiệu</b> → Kéo xuống cuối → Bấm <b>Cài đặt tin cậy chứng nhận</b> → Bật tin cậy chứng chỉ <b>LocketGold / UserLocket</b>\n"
+            f"5️⃣ Mở app và tận hưởng trọn bộ tính năng VIP! 🎉\n"
+            f"6️⃣ <b>Nếu chưa lên full tính năng:</b> Hãy <b>xóa app đi tải lại</b>, đồng thời vào <i>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</i> <b>xóa toàn bộ DNS của bên khác</b>, chỉ để lại DNS của shop nhé!\n\n"
             f"{duration_note}"
         )
 
@@ -1581,6 +1656,8 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
         product=order.get("product") or "locket",
         legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
     )
+    pkg_display_name = str(order.get("standalone_app_name") or pv.get("name") or "Locket Gold VIP").strip()
+    pkg_display_emoji = "🔥" if order.get("is_all_in_one") else pv.get("emoji", "💛")
     apps_addon_line = (
         f"✨ <b>App VIP tự động bật:</b> <b>{escape(config.format_addon_apps_label(order_addons) or 'App VIP')}</b>\n"
         if order_addons else ""
@@ -1588,7 +1665,7 @@ def _build_success_message(order, pv, plnv, dns_link: str) -> str:
     return (
         f"🎉 <b>ĐƠN HÀNG ĐÃ ĐƯỢC KÍCH HOẠT THÀNH CÔNG!</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"📦 <b>Gói:</b> {pv['emoji']} {escape(str(pv['name']))} — {escape(str(plnv['label']))}\n"
+        f"📦 <b>Gói:</b> {pkg_display_emoji} {escape(pkg_display_name)} — {escape(str(plnv.get('label') or order.get('plan_label') or ''))}\n"
         f"{apps_addon_line}"
         f"👤 <b>Tài khoản:</b> <b>{escape(str(order.get('display_name') or ''))}</b>\n"
         f"🆔 <b>UID:</b> <code>{escape(str(order.get('uid') or ''))}</code>\n"
@@ -1671,7 +1748,7 @@ def render_customer_orders(user_id: int):
     for order in orders:
         order_id = order["order_id"]
         product = PRODUCTS.get(order.get("product"), {})
-        name = product.get("name", "Studio" if order.get("product") == "studio_caption" else "Dịch vụ")
+        name = order.get("standalone_app_name") or product.get("name", "Studio" if order.get("product") == "studio_caption" else "Dịch vụ")
         memo_code = utils.format_bank_memo(order_id) or order_id
         lines.append(
             f"<b>{escape(memo_code)}</b> · {escape(name)} · {utils.fmt_price(order.get('price', 0))}\n"
@@ -2007,6 +2084,28 @@ async def check_account_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     msg = await update.message.reply_text("⏳ Đang kiểm tra tài khoản trên máy chủ...", parse_mode=ParseMode.HTML)
     try:
+        # Cho phép tra nhanh theo Mã đơn hàng (/check ALO123)
+        ext_oid = utils.extract_order_id(raw_target)
+        if ext_oid and ext_oid in db.get_orders():
+            od = db.get_order(ext_oid)
+            pv_od = PRODUCTS.get(od.get("product"), {})
+            pkg_od = od.get("standalone_app_name") or pv_od.get("name") or od.get("product") or "Dịch vụ VIP"
+            st_lbl = customer_order_status(od)
+            web_u = getattr(config, "WEBSITE_URL", "https://alopremium.shop").rstrip("/")
+            dl_link = f"{web_u}/api/download_profile?order_id={ext_oid}" if od.get("status") == "done" else None
+            kb_od = InlineKeyboardMarkup([[InlineKeyboardButton("🌐 Tải DNS Profile", url=dl_link)]]) if dl_link else None
+            await msg.edit_text(
+                f"🧾 <b>TRA CỨU ĐƠN HÀNG #{escape(ext_oid)}</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📦 <b>Gói:</b> <b>{escape(str(pkg_od))}</b> ({escape(str(od.get('plan_label') or od.get('plan') or ''))})\n"
+                f"👤 <b>Tài khoản:</b> <code>@{escape(str(od.get('display_name') or od.get('account_target') or od.get('uid') or ''))}</code>\n"
+                f"💰 <b>Số tiền:</b> <b>{utils.fmt_price(od.get('price', 0))}</b>\n"
+                f"⚡ <b>Trạng thái:</b> <b>{escape(st_lbl)}</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━━━━",
+                parse_mode=ParseMode.HTML,
+                reply_markup=kb_od,
+            )
+            return
         if is_spotify:
             sp_uid = utils.extract_spotify_uid(raw_target) or raw_target
             sp_res = await asyncio.to_thread(api.spotify_check, raw_target, True)
@@ -2097,17 +2196,27 @@ async def check_account_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 def _has_paid_spotify_access(sp_uid: str, raw_target: str = "") -> bool:
-    sp_l = (sp_uid or "").lower().strip()
-    raw_l = (raw_target or "").lower().strip()
+    sp_l = (sp_uid or "").lower().strip().lstrip("@")
+    raw_l = (raw_target or "").lower().strip().lstrip("@")
     for od in db.get_orders().values():
-        if od.get("status") == "done" and od.get("product") in ("spotify", "combo", "locket_spotify", "locket_ai"):
+        if od.get("status") != "done":
+            continue
+        od_has_sp = (
+            od.get("product") in ("spotify", "combo", "locket_spotify", "locket_ai")
+            or str(od.get("standalone_app") or "").strip().lower() == "spotify"
+            or "spotify" in [str(x).strip().lower() for x in (od.get("apps_addon_apps") or [])]
+            or "spotify" in [str(x).strip().lower() for x in (od.get("all_in_one_apps") or [])]
+        )
+        if od_has_sp:
             cands = {
-                str(od.get("uid", "")).lower().strip(),
-                str(od.get("spotify_uid", "")).lower().strip(),
-                str(od.get("identifier", "")).lower().strip(),
-                str(od.get("account_target", "")).lower().strip(),
-                str(od.get("display_name", "")).lower().strip(),
+                str(od.get("uid", "")).lower().strip().lstrip("@"),
+                str(od.get("spotify_uid", "")).lower().strip().lstrip("@"),
+                str(od.get("identifier", "")).lower().strip().lstrip("@"),
+                str(od.get("account_target", "")).lower().strip().lstrip("@"),
+                str(od.get("locket_username", "")).lower().strip().lstrip("@"),
+                str(od.get("display_name", "")).lower().strip().lstrip("@"),
             }
+            cands.discard("")
             if (sp_l and sp_l in cands) or (raw_l and raw_l in cands):
                 return True
     try:
@@ -2464,6 +2573,8 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
         orig_price,
         product=order.get("product") or "",
         user_key=str(order.get("uid") or ""),
+        addon_apps=order.get("apps_addon_apps"),
+        standalone_app=order.get("standalone_app") or "",
     )
     if not chk.get("ok"):
         await update.message.reply_text(

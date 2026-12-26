@@ -301,55 +301,151 @@ def plan_info(product_key: str, plan_key: str) -> dict:
 
 def build_product_menu_text() -> str:
     prods = get_dynamic_products()
-    banner_line = ""
     try:
         import database as db
         b = db.get_banner_config()
-        if b and b.get("enabled", True) and b.get("text"):
-            badge = b.get("tag") or b.get("badge") or "✨ UY TÍN"
-            banner_line = f"🎉 <b>[{badge}]</b> {b.get('text')}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
     except Exception:
-        pass
+        b = None
+    banner_line = ""
+    if b and b.get("enabled", True) and b.get("text"):
+        badge = b.get("tag") or b.get("badge") or "✨ UY TÍN"
+        banner_line = f"🎉 <b>[{badge}]</b> {b.get('text')}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n"
 
     lines = [
         "✨ <b>HỆ THỐNG ALOPREMIUM.SHOP TỰ ĐỘNG</b> ✨",
         "━━━━━━━━━━━━━━━━━━━━━━━━━",
         banner_line + "⚡ <b>Kích hoạt siêu tốc qua DNS Profile</b>",
         "🛡 <b>Bảo hành trọn gói — Không cần mật khẩu</b>",
-        "💎 <b>Ổn định, mượt mà trên mọi thiết bị iOS</b>",
+        "📱 <b>Dùng chung Username Locket cho mọi gói VIP</b>",
         f"🌐 <b>Website chính thức:</b> <a href='{getattr(config, 'WEBSITE_URL', 'https://alopremium.shop')}'>AloPremium.Shop</a>",
         "━━━━━━━━━━━━━━━━━━━━━━━━━\n",
-        "🛒 <b>DANH SÁCH DỊCH VỤ NỔI BẬT:</b>\n"
+        "🛒 <b>6 GÓI DỊCH VỤ ĐANG MỞ BÁN:</b>\n",
     ]
-    for pk, pv in prods.items():
-        lines.append(f"{pv['emoji']} <b>{pv['name'].upper()}</b>")
-        lines.append(f"   └ <i>{pv['description']}</i>\n")
-    vip_infos = getattr(config, "VIP_INFO_PACKAGES", ())
-    if vip_infos:
-        lines.append("✨ <b>CÁC GÓI ỨNG DỤNG VIP KHÁC (DÙNG KÈM LOCKET GOLD):</b>")
-        for vp in vip_infos:
-            lines.append(f"• {vp['emoji']} <b>{vp['name']}</b> — <i>{vp['subtitle']}</i>")
-        lines.append("")
-    lines.append("👇 <i>Chọn dịch vụ bạn muốn đăng ký hoặc xem chi tiết bên dưới:</i>")
+
+    locket_pv = prods.get("locket", {})
+    spotify_pv = prods.get("spotify", {})
+    combo_pv = prods.get("locket_spotify", {})
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    meitu_pv = bundles.get("meitu", {})
+    yt_pv = bundles.get("youtube", {})
+
+    lines.append(f"{locket_pv.get('emoji', '💛')} <b>{locket_pv.get('name', 'Locket Gold VIP').upper()}</b>")
+    lines.append(f"   └ <i>{locket_pv.get('description', 'Mở khóa full tính năng Locket Gold + chọn thêm App VIP')}</i>\n")
+
+    lines.append("🔥 <b>ALL IN ONE — TỰ CHỌN ĐA ỨNG DỤNG</b>")
+    lines.append("   └ <i>Tự chọn Locket · Meitu · YouTube · Spotify · Duolingo (giảm 8–15%)</i>\n")
+
+    lines.append(f"{spotify_pv.get('emoji', '🎵')} <b>{spotify_pv.get('name', 'Spotify Premium').upper()}</b>")
+    lines.append("   └ <i>Nâng qua UserLocket · Lossless không quảng cáo</i>\n")
+
+    lines.append(f"{combo_pv.get('emoji', '👑')} <b>{combo_pv.get('name', 'Combo Duo VIP').upper()}</b>")
+    lines.append(f"   └ <i>{combo_pv.get('description', 'Locket Gold + Spotify Premium siêu tiết kiệm')}</i>\n")
+
+    if meitu_pv:
+        lines.append(f"{meitu_pv.get('emoji', '🪄')} <b>MEITU VIP</b>")
+        lines.append("   └ <i>Chỉnh ảnh & làm đẹp AI · Nâng qua UserLocket</i>\n")
+
+    if yt_pv:
+        lines.append(f"{yt_pv.get('emoji', '▶️')} <b>YOUTUBE PREMIUM</b>")
+        lines.append("   └ <i>Xem video không Ads & phát nhạc tắt màn hình · Nâng qua UserLocket</i>\n")
+
+    lines.append("🎁 <b>QUÀ TẶNG TỰ ĐỘNG 0Đ:</b> Mọi gói từ 6 Tháng trở lên tự động bật kèm <b>✨ Wink Video VIP (0đ)</b>!")
+    lines.append("👇 <i>Chọn dịch vụ bạn muốn đăng ký hoặc xem bảng giá bên dưới:</i>")
     return "\n".join(lines)
 
 
 def build_plan_text(product_key: str) -> str:
     prods = get_dynamic_products()
+    import database as db
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    if product_key in ("meitu", "youtube") and product_key in bundles:
+        bpv = bundles[product_key]
+        lines = [
+            f"{bpv['emoji']} <b>BẢNG GIÁ {bpv['name'].upper()} (QUA USERLOCKET)</b>",
+            "━━━━━━━━━━━━━━━━━━━━━━━━━",
+            f"📋 <i>Kích hoạt tự động bằng Username Locket — Tự động tặng kèm ✨ Wink VIP (0đ)!</i>\n",
+            "💎 <b>CÁC GÓI ĐANG MỞ BÁN:</b>",
+        ]
+        for pk, pln in (bpv.get("plans") or {}).items():
+            if not db.is_plan_enabled(f"locket_bundle_{product_key}", pk):
+                continue
+            lines.append(f"  • <b>{pln['label']:10s}</b> ➔ <code>{fmt_price(pln['price'])}</code>")
+        lines.extend([
+            "\n━━━━━━━━━━━━━━━━━━━━━━━━━",
+            "🔒 <b>Cam kết:</b> Bảo hành 1 đổi 1 · Cài 1 cấu hình DNS Profile cho cả máy.",
+            "👇 <i>Chọn gói thời hạn bạn muốn mua bên dưới:</i>",
+        ])
+        return "\n".join(lines)
+
     pv = prods.get(product_key, PRODUCTS[product_key])
     lines = [
         f"{pv['emoji']} <b>BẢNG GIÁ {pv['name'].upper()}</b>",
         "━━━━━━━━━━━━━━━━━━━━━━━━━",
-        f"📋 <i>{pv['description']}</i>\n",
-        "💎 <b>CÁC GÓI ĐANG MỞ BÁN:</b>"
+        f"📋 <i>{pv['description']}</i>",
+        "🎁 <i>Các gói từ 6 Tháng trở lên tự động tặng kèm ✨ Wink Video VIP (0đ).</i>\n",
+        "💎 <b>CÁC GÓI ĐANG MỞ BÁN:</b>",
     ]
     for pk, pln in pv["plans"].items():
+        if product_key == "spotify" and config.is_test_trial_plan(pk, str(pln.get("packageCode") or "")):
+            continue
+        if not db.is_plan_enabled(product_key, pk):
+            continue
         lines.append(f"  • <b>{pln['label']:10s}</b> ➔ <code>{fmt_price(pln['price'])}</code>")
+    if product_key == "spotify":
+        lines.append("\n💡 <i>Gói Spotify Test 3 Ngày (5.000đ) nằm bên mục Locket Gold → Test 3 Ngày.</i>")
     lines.extend([
         "\n━━━━━━━━━━━━━━━━━━━━━━━━━",
         "🔒 <b>Cam kết:</b> Bảo hành 1 đổi 1 trong suốt thời gian sử dụng.",
-        "👇 <i>Chọn gói thời hạn bạn muốn mua bên dưới:</i>"
+        "👇 <i>Chọn gói thời hạn bạn muốn mua bên dưới:</i>",
     ])
+    return "\n".join(lines)
+
+
+def build_all_in_one_text(selected_apps: list[str] | tuple[str, ...], plan_key: str = "6m") -> str:
+    """Tạo nội dung giao diện chọn tổ hợp App linh hoạt cho gói ALL IN ONE trên Telegram."""
+    import database as db
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    dur_label = getattr(config, "UPGRADE_DURATION_LABELS", {}).get(plan_key, plan_key)
+
+    def _is_aio_comp_enabled(aid: str, pk: str) -> bool:
+        if aid == "locket":
+            return db.is_product_enabled("locket") and db.is_plan_enabled("locket", pk)
+        if aid == "spotify":
+            return db.is_product_enabled("spotify") and db.is_plan_enabled("spotify", pk)
+        if aid == "locket_spotify":
+            return db.is_product_enabled("locket_spotify") and db.is_plan_enabled("locket_spotify", pk)
+        if aid in bundles:
+            return db.is_plan_enabled(f"locket_bundle_{aid}", pk)
+        return False
+
+    res = config.calc_all_in_one_pricing(
+        selected_apps,
+        plan=plan_key,
+        combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+        is_enabled_fn=_is_aio_comp_enabled,
+    )
+    meta_map = getattr(config, "ALL_IN_ONE_APP_META", {})
+    lines = [
+        "🔥 <b>GÓI ALL IN ONE — TỰ CHỌN APP LINH HOẠT</b>",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━",
+        f"⏱ <b>Thời hạn đang chọn:</b> <b>{dur_label}</b>",
+        "📱 <i>Chỉ cần nhập 1 Username Locket — Bật đồng thời mọi App đã chọn + Tặng kèm ✨ Wink VIP (0đ)!</i>\n",
+    ]
+    if res.get("ok"):
+        lines.append("✅ <b>CÁC ỨNG DỤNG ĐÃ CHỌN:</b>")
+        for aid in res["chosen_apps"]:
+            m = meta_map.get(aid, {})
+            p_val = res["item_prices"].get(aid, 0)
+            lines.append(f"  • {m.get('emoji', '✨')} <b>{m.get('name', aid)}</b>: <code>{fmt_price(p_val)}</code>")
+        lines.append("  • ✨ <b>Wink Video VIP</b>: <code>0đ (Tặng kèm)</code>")
+        lines.append("")
+        if res["discount_amount"] > 0:
+            lines.append(f"💵 Tổng lẻ: <s>{fmt_price(res['raw_price'])}</s>")
+            lines.append(f"🏷 <b>Ưu đãi gộp ({res['discount_percent']}%):</b> <b>-{fmt_price(res['discount_amount'])}</b>")
+        lines.append(f"🔥 <b>TỔNG THANH TOÁN:</b> <code>{fmt_price(res['final_price'])}</code>")
+    else:
+        lines.append("⚠️ <i>Vui lòng bấm chọn ít nhất 1 ứng dụng bên dưới để xem tổng giá!</i>")
+    lines.append("\n👇 <i>Bấm từng App để Thêm/Bớt hoặc chọn nhanh tổ hợp gợi ý:</i>")
     return "\n".join(lines)
 
 

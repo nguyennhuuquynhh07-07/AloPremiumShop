@@ -110,17 +110,18 @@ def _build_main_menu_text(display_name: str = "", is_group: bool = False) -> str
         "\n💡 Trong nhóm Zalo: hãy Trả lời (Reply) tin nhắn này hoặc tag @AloPremiumShop + lệnh `/`."
         if is_group else ""
     )
+    free_line = "• /3 hoặc /free — Nhận Locket Gold Free 0đ (kèm QR quét Camera)\n" if db.is_free_tier_enabled() else ""
     return (
         f"👑 ALOPREMIUM.SHOP — MENU LỆNH NHANH (/)\n"
         f"{greet}Chỉ cần nhắn `/` hoặc chọn các lệnh bên dưới ngay tại Zalo (không cần vào web):\n\n"
-        "• /1 hoặc /guide — Hướng dẫn cài đặt Locket Gold & Spotify (3 bước Safari)\n"
+        "• /1 hoặc /guide — Hướng dẫn cài đặt Locket Gold & App VIP (3 bước Safari)\n"
         "• /2 hoặc /fix — Khắc phục lỗi cài rồi chưa lên Gold / không bật được DNS\n"
-        "• /3 hoặc /free — Nhận Locket Gold Free 0đ (kèm QR quét Camera)\n"
-        "• /4 hoặc /gia — Xem bảng giá gói VIP hiện hành\n"
-        "• /5 hoặc /uid — Cách lấy @username Locket / link Spotify\n"
-        "• /check <username> — Kiểm tra gói VIP & ngày hết hạn\n"
+        f"{free_line}"
+        "• /4 hoặc /gia — Xem bảng giá 6 gói VIP (Locket, ALL IN ONE, Spotify, Combo, Meitu, YouTube)\n"
+        "• /5 hoặc /uid — Cách lấy @username Locket trong 10 giây\n"
+        "• /check <username hoặc mã_đơn> — Kiểm tra gói VIP & ngày hết hạn\n"
         "• /dns <username hoặc mã_đơn> — Lấy lại link & QR cài DNS\n"
-        "• /mua <locket|spotify|combo> <test|6m|1y|ltm> <username> — Tạo đơn & nhận VietQR ngay trong Zalo\n"
+        "• /mua <locket|spotify|combo|meitu|youtube|aio> <6m|1y|ltm> <username_locket> — Tạo đơn & nhận VietQR ngay\n"
         "• /7 hoặc /admin — Liên hệ Admin & Nhóm hỗ trợ Zalo"
         f"{group_note}"
     )
@@ -197,11 +198,14 @@ def _build_pricing_text() -> str:
     dis_prods = set(cfg.get("disabled_products") or [])
     dis_plans = set(cfg.get("disabled_plans") or [])
     lines = ["💎 BẢNG GIÁ DỊCH VỤ ALOPREMIUM.SHOP", "━━━━━━━━━━━━━━━━━━━━"]
-    for pk, pv in config.PRODUCTS.items():
-        if pk in dis_prods:
+    for pk in ("locket", "spotify", "locket_spotify"):
+        pv = config.PRODUCTS.get(pk)
+        if not pv or pk in dis_prods:
             continue
         plan_lines = []
         for plk, plv in (pv.get("plans") or {}).items():
+            if pk == "spotify" and config.is_test_trial_plan(plk, str(plv.get("packageCode") or "")):
+                continue
             if f"{pk}:{plk}" in dis_plans:
                 continue
             p_val = int(plv.get("price") or 0)
@@ -211,23 +215,40 @@ def _build_pricing_text() -> str:
             cmd_alias = "combo" if pk == "locket_spotify" else pk
             lines.append(f"{pv.get('emoji', '📦')} {pv.get('name', pk)} (lệnh: {cmd_alias}):")
             lines.extend(plan_lines)
+
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    for bk in ("meitu", "youtube"):
+        bpv = bundles.get(bk)
+        if not bpv:
+            continue
+        b_lines = []
+        for plk, plv in (bpv.get("plans") or {}).items():
+            if f"locket_bundle_{bk}:{plk}" in dis_plans:
+                continue
+            b_lines.append(f"  • {plv.get('label', plk)} (mã: {plk}): {utils.fmt_price(int(plv.get('price') or 0))}")
+        if b_lines:
+            lines.append(f"{bpv.get('emoji', '✨')} {bpv.get('name', bk)} (lệnh: {bk}):")
+            lines.extend(b_lines)
+
+    lines.append("🔥 ALL IN ONE Tự chọn đa App (lệnh: aio):")
+    lines.append("  • Chọn tự do Locket · Meitu · YouTube · Spotify · Duolingo (giảm 8–15%)")
+    lines.append("  • VD: /mua aio 6m locket+meitu <username>")
     lines.append("")
-    lines.append("🛒 Mua nhanh ngay tại Zalo:")
+    lines.append("🎁 Tặng kèm tự động ✨ Wink VIP (0đ) trên mọi gói từ 6 Tháng trở lên!")
+    lines.append("🛒 Mua nhanh bằng Username Locket:")
     lines.append("   /mua locket 1y <username>")
-    lines.append(f"🌐 Hoặc đặt trên Web: {_web_base()}")
+    lines.append("   /mua meitu 6m <username>")
+    lines.append(f"🌐 Hoặc chọn trực quan trên Web: {_web_base()}")
     return "\n".join(lines)
 
 
 def _build_uid_guide_text() -> str:
     return (
-        "🪪 CÁCH LẤY USERNAME LOCKET & LINK SPOTIFY\n"
+        "🪪 CÁCH LẤY @USERNAME LOCKET TRONG 10 GIÂY\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
-        "💛 Với Locket:\n"
-        "• Mở app Locket → chạm vào biểu tượng Hồ sơ cá nhân (góc trên bên trái).\n"
-        "• Ngay dưới tên của bạn có chữ @username (ví dụ: @nguyenquynh) → lấy phần tên này.\n\n"
-        "🎵 Với Spotify:\n"
-        "• Mở app Spotify → Cài đặt / Hồ sơ → bấm Chia sẻ (Share) → Sao chép liên kết.\n"
-        "• Link có dạng open.spotify.com/user/... → gửi nguyên link đó cho shop.\n\n"
+        "📱 Mở app Locket → chạm vào biểu tượng Hồ sơ cá nhân (Avatar góc trên).\n"
+        "• Ngay dưới tên của bạn có chữ @username (ví dụ: @conlaigii) → gửi phần chữ này (không cần dấu @).\n\n"
+        "✨ Tất cả các gói (Locket, Spotify, Combo, Meitu, YouTube, ALL IN ONE) đều kích hoạt chung bằng 1 Username Locket duy nhất!\n\n"
         "💡 Muốn kiểm tra tài khoản đã có VIP chưa, nhắn: /check <username>"
     )
 
@@ -290,9 +311,10 @@ def _build_check_account_text(target_raw: str) -> str:
         done_od = _find_done_order_by_query(target_raw)
         if done_od:
             found_any = True
+            od_name = done_od.get("standalone_app_name") or (config.PRODUCTS.get(done_od.get("product"), {}) or {}).get("name") or done_od.get("product") or "VIP"
             lines.append(
                 f"✅ Đơn {utils.format_bank_memo(done_od.get('order_id', ''))}: "
-                f"{done_od.get('plan_label') or done_od.get('plan')} (Đã kích hoạt)"
+                f"{od_name} — {done_od.get('plan_label') or done_od.get('plan')} (Đã kích hoạt)"
             )
 
     if not found_any:
@@ -377,10 +399,16 @@ def _watch_zalo_order_activation(order_id: str, chat_id: str) -> None:
             if st == "done":
                 dl_url = f"{_web_base()}/api/download_profile?order_id={order_id}"
                 prod_k = str(od.get("product") or "locket").lower()
+                pkg_lbl = str(
+                    od.get("standalone_app_name")
+                    or (config.PRODUCTS.get(prod_k) or {}).get("name")
+                    or "Gói VIP"
+                ).strip()
                 if prod_k in ("locket_ai", "filter_topup", "caption_pack", "studio_caption"):
                     send_zalo_message(
                         chat_id,
                         f"🎉 ĐÃ KÍCH HOẠT THÀNH CÔNG ĐƠN {utils.format_bank_memo(order_id)}!\n"
+                        f"• Gói: {pkg_lbl}\n"
                         f"• Tài khoản: @{od.get('display_name') or od.get('uid')}\n"
                         "👉 Nhắn /7 nếu bạn cần Admin hướng dẫn thêm.",
                     )
@@ -388,12 +416,13 @@ def _watch_zalo_order_activation(order_id: str, chat_id: str) -> None:
                     send_zalo_photo(
                         chat_id,
                         _qr_image_url(dl_url),
-                        f"🎉 KÍCH HOẠT THÀNH CÔNG ĐƠN {utils.format_bank_memo(order_id)}! Quét QR bằng Camera iPhone để cài DNS.",
+                        f"🎉 KÍCH HOẠT THÀNH CÔNG {pkg_lbl} ({utils.format_bank_memo(order_id)})! Quét QR bằng Camera iPhone để cài DNS.",
                     )
                     send_zalo_message(
                         chat_id,
                         f"🎉 THANH TOÁN & KÍCH HOẠT THÀNH CÔNG!\n"
                         f"• Mã đơn: {utils.format_bank_memo(order_id)}\n"
+                        f"• Gói: {pkg_lbl}\n"
                         f"• Tài khoản: @{od.get('display_name') or od.get('uid')}\n"
                         f"• Link cài Safari: {dl_url}\n\n"
                         "👉 Gõ /1 để xem hướng dẫn cài 3 bước trên iPhone.",
@@ -413,13 +442,15 @@ def _watch_zalo_order_activation(order_id: str, chat_id: str) -> None:
 def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") -> tuple[str, str | None, str]:
     usage = (
         "🛒 CÚ PHÁP TẠO ĐƠN & NHẬN VIETQR NGAY TRONG ZALO:\n"
-        "• /mua <dịch_vụ> <gói> <tên_tài_khoản>\n\n"
+        "• /mua <dịch_vụ> <gói> <username_locket>\n\n"
         "Ví dụ:\n"
-        "• /mua locket test minhtruong  (Test 3 Ngày)\n"
-        "• /mua locket 1y minhtruong    (Locket Gold 1 Năm)\n"
-        "• /mua locket 6m minhtruong    (Locket Gold 6 Tháng)\n"
-        "• /mua locket ltm minhtruong   (Locket Gold Vĩnh Viễn)\n"
-        "• /mua spotify 1y https://open.spotify.com/user/...\n\n"
+        "• /mua locket test minhtruong   (Test 3 Ngày)\n"
+        "• /mua locket 6m minhtruong     (Locket Gold 6 Tháng)\n"
+        "• /mua spotify 1y minhtruong    (Spotify qua UserLocket + Wink 0đ)\n"
+        "• /mua meitu 6m minhtruong      (Meitu VIP + Wink 0đ)\n"
+        "• /mua youtube 1y minhtruong    (YouTube VIP + Wink 0đ)\n"
+        "• /mua combo 1y minhtruong      (Combo Duo VIP + Wink 0đ)\n"
+        "• /mua aio 6m locket+meitu minhtruong  (ALL IN ONE tự chọn)\n\n"
         "👉 Nhắn /4 để xem đầy đủ mã gói & giá."
     )
     parts = str(arg_str or "").strip().split()
@@ -438,9 +469,17 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         "combo": "locket_spotify",
         "locket_spotify": "locket_spotify",
         "cb": "locket_spotify",
+        "meitu": "meitu",
+        "mt": "meitu",
+        "youtube": "youtube",
+        "yt": "youtube",
+        "ytb": "youtube",
+        "aio": "all_in_one",
+        "all_in_one": "all_in_one",
+        "allinone": "all_in_one",
     }
-    product = prod_alias.get(parts[0].lower())
-    if not product or product not in config.PRODUCTS:
+    svc_key = prod_alias.get(parts[0].lower())
+    if not svc_key:
         return f"❌ Dịch vụ '{parts[0]}' không hợp lệ.\n\n{usage}", None, ""
 
     plan_alias = {
@@ -460,45 +499,158 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         db.apply_custom_prices()
     except Exception:
         pass
-    pv = config.PRODUCTS.get(product, {})
-    plnv = (pv.get("plans") or {}).get(plan)
     dis_prods = set(sys_cfg.get("disabled_products") or [])
     dis_plans = set(sys_cfg.get("disabled_plans") or [])
-    if not plnv or product in dis_prods or f"{product}:{plan}" in dis_plans:
-        return f"❌ Gói '{parts[1]}' hiện chưa mở bán hoặc không tồn tại.\n\n{usage}", None, ""
 
-    target_raw = " ".join(parts[2:]).strip()
-    if product == "spotify":
-        identifier = utils.extract_spotify_uid(target_raw) or utils.clean_input(target_raw)
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    is_aio = (svc_key == "all_in_one")
+    is_standalone = (svc_key in ("meitu", "youtube", "spotify"))
+
+    if is_aio:
+        if "locket" in dis_prods:
+            return "🚫 Gói ALL IN ONE hiện đang tạm đóng.", None, ""
+        # Hỗ trợ /mua aio <gói> <app1+app2> <username> hoặc /mua aio <gói> <username>
+        if len(parts) >= 4 and ("+" in parts[2] or "," in parts[2] or parts[2].lower() in ("all", "full")):
+            raw_spec = parts[2].lower()
+            aio_selected = (
+                list(getattr(config, "ALL_IN_ONE_SELECTABLE_APPS", ("locket", "meitu", "youtube", "spotify", "duolingo")))
+                if raw_spec in ("all", "full")
+                else [x.strip() for x in re.split(r"[+,]+", raw_spec) if x.strip()]
+            )
+            target_raw = " ".join(parts[3:]).strip()
+        else:
+            aio_selected = list(getattr(config, "ALL_IN_ONE_SELECTABLE_APPS", ("locket", "meitu", "youtube", "spotify", "duolingo")))
+            target_raw = " ".join(parts[2:]).strip()
+
+        def _zalo_aio_enabled(aid: str, pk: str) -> bool:
+            if aid == "locket":
+                return "locket" not in dis_prods and f"locket:{pk}" not in dis_plans
+            if aid == "spotify":
+                return "spotify" not in dis_prods and f"spotify:{pk}" not in dis_plans
+            if aid in bundles:
+                return f"locket_bundle_{aid}:{pk}" not in dis_plans
+            return False
+
+        aio_res = config.calc_all_in_one_pricing(
+            aio_selected,
+            plan=plan,
+            combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+            is_enabled_fn=_zalo_aio_enabled,
+        )
+        if not aio_res.get("ok"):
+            return f"❌ {aio_res.get('error', 'Tổ hợp ALL IN ONE không hợp lệ.')}\n\n{usage}", None, ""
+        order_product = "locket"
+        pv = config.PRODUCTS.get("locket", {})
+        plnv = {"label": aio_res["plan_label"], "price": int(aio_res["final_price"])}
+        price = int(aio_res["final_price"])
+        chosen_aio = list(aio_res["chosen_apps"])
+        standalone_app_val = "" if aio_res["includes_locket"] else chosen_aio[0]
+        standalone_app_name = aio_res["display_name"]
+        addon_apps_list = list(aio_res["all_enabled_apps"])
+        display_service_name = aio_res["display_name"]
+    elif is_standalone:
+        if svc_key == "spotify":
+            if "spotify" in dis_prods or f"spotify:{plan}" in dis_plans or plan == "test":
+                return f"❌ Gói Spotify '{parts[1]}' hiện chưa mở bán (chỉ hỗ trợ 6m, 1y, ltm).\n\n{usage}", None, ""
+            plnv = (config.PRODUCTS.get("spotify", {}).get("plans") or {}).get(plan)
+            if not plnv:
+                return f"❌ Gói '{parts[1]}' không hợp lệ.\n\n{usage}", None, ""
+            display_service_name = "Spotify Premium (UserLocket)"
+        else:
+            bpv = bundles.get(svc_key, {})
+            plnv = (bpv.get("plans") or {}).get(plan)
+            if not plnv or f"locket_bundle_{svc_key}:{plan}" in dis_plans:
+                return f"❌ Gói '{svc_key} {parts[1]}' hiện chưa mở bán.\n\n{usage}", None, ""
+            display_service_name = str(bpv.get("name") or svc_key)
+        order_product = "locket"
+        pv = config.PRODUCTS.get("locket", {})
+        price = int(plnv.get("price") or 0)
+        chosen_aio = []
+        standalone_app_val = svc_key
+        standalone_app_name = display_service_name
+        addon_apps_list = [svc_key]
+        if "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in addon_apps_list:
+            addon_apps_list.append("wink")
+        target_raw = " ".join(parts[2:]).strip()
     else:
-        identifier = utils.clean_input(target_raw).lstrip("@")
-    if len(identifier) < 2:
-        return "❌ Tên tài khoản / UID không hợp lệ.", None, ""
+        order_product = svc_key
+        pv = config.PRODUCTS.get(order_product, {})
+        plnv = (pv.get("plans") or {}).get(plan)
+        if not plnv or order_product in dis_prods or f"{order_product}:{plan}" in dis_plans:
+            return f"❌ Gói '{parts[1]}' hiện chưa mở bán hoặc không tồn tại.\n\n{usage}", None, ""
+        price = int(plnv.get("price") or 0)
+        chosen_aio = []
+        standalone_app_val = ""
+        standalone_app_name = ""
+        is_test_pl = config.is_test_trial_plan(plan, str(plnv.get("packageCode") or ""))
+        addon_apps_list = ["wink"] if (not is_test_pl and "wink" in getattr(config, "APPS_ADDON_MAP", {})) else []
+        display_service_name = pv.get("name", order_product)
+        target_raw = " ".join(parts[2:]).strip()
 
-    price = int(plnv.get("price") or 0)
     if price <= 0:
         return "🎁 Gói này miễn phí (0đ), nhắn /3 để nhận hướng dẫn cài đặt.", None, ""
+
+    if re.search(r"(https?://|/|spotify\.com|locket\.cam)", target_raw, re.I):
+        return "❌ Tất cả gói trên AloPremiumShop đều dùng Username Locket (VD: minhtruong), không cần dán đường link!", None, ""
+    identifier = utils.clean_input(target_raw).lstrip("@")
+    if len(identifier) < 2:
+        return "❌ Username Locket không hợp lệ.", None, ""
+
+    # Xác thực tài khoản Locket trước khi xuất QR + chống ghi đè đơn CTV khác (HTTP 409)
+    resolved_uid = identifier
+    resolved_avatar = None
+    try:
+        res_lk = api_client.locket_resolve(identifier)
+        dt_lk = res_lk.get("data") if isinstance(res_lk.get("data"), dict) else res_lk
+        identifier = dt_lk.get("username") or identifier
+        resolved_uid = str(dt_lk.get("uid") or dt_lk.get("id") or identifier).strip()
+        resolved_avatar = dt_lk.get("avatar") or dt_lk.get("avatarUrl")
+    except Exception as e_res:
+        return f"❌ Không tìm thấy tài khoản Locket '@{identifier}' ({e_res}). Vui lòng kiểm tra lại đúng @username!", None, ""
+
+    try:
+        chk_lk = api_client.parse_uid_check_data(api_client.check_uid_details(identifier, "locket"))
+        if chk_lk.get("active") and chk_lk.get("is_mine") is False:
+            return (
+                f"⚠️ Tài khoản Locket @{identifier} đang dùng gói từ đại lý/CTV khác. "
+                "Hệ thống tạm chặn mua đè để tránh lỗi! Nhắn /7 gặp Admin để được hỗ trợ."
+            ), None, ""
+    except Exception:
+        pass
 
     order_id = utils.gen_order_id()
     db.create_order(
         order_id=order_id,
         user_id=0,
         username=f"zalo_{(sender_name or identifier)[:18]}",
-        product=product,
+        product=order_product,
         plan=plan,
         price=price,
-        uid=identifier,
+        uid=resolved_uid,
         display_name=identifier,
         source="zalo",
         account_target=identifier,
-        locket_username=identifier if product in ("locket", "combo", "locket_spotify") else "",
-        spotify_uid=identifier if product == "spotify" else "",
+        locket_username=identifier,
+        locket_uid=resolved_uid,
+        avatar=resolved_avatar,
+        standalone_app=standalone_app_val,
+        standalone_app_name=standalone_app_name,
+        is_all_in_one=is_aio,
+        all_in_one_apps=chosen_aio,
+        apps_addon_apps=addon_apps_list,
+        has_apps_addon=bool(addon_apps_list),
         zalo_chat_id=str(chat_id),
     )
 
     try:
         import web_server
-        web_server.dispatch_admin_order_alert(order_id, pv, plnv, identifier, identifier, price, price, "", 0)
+        web_server.dispatch_admin_order_alert(
+            order_id, pv, plnv, identifier, identifier, price, price, "", 0,
+            has_apps_addon=bool(addon_apps_list),
+            addon_apps=addon_apps_list,
+            product_name_override=display_service_name,
+            standalone_app=standalone_app_val,
+        )
     except Exception as e_adm:
         logger.warning("Zalo order admin alert failed: %s", e_adm)
 
@@ -506,11 +658,12 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
     qr_url = f"{_web_base()}{utils.get_vietqr_url(amount=price, add_info=memo)}"
     threading.Thread(target=_watch_zalo_order_activation, args=(order_id, str(chat_id)), daemon=True).start()
 
+    gift_txt = " (+ Wink VIP 0đ)" if "wink" in addon_apps_list else ""
     txt = (
         f"💳 ĐƠN HÀNG VIETQR #{memo}\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
-        f"• Dịch vụ: {pv.get('name', product)} ({plnv.get('label', plan)})\n"
-        f"• Tài khoản: @{identifier}\n"
+        f"• Dịch vụ: {display_service_name} ({plnv.get('label', plan)}){gift_txt}\n"
+        f"• Locket: @{identifier}\n"
         f"• Số tiền: {utils.fmt_price(price)}\n"
         f"• Ngân hàng: {getattr(config, 'BANK_NAME', 'ACB') or 'ACB'} - {getattr(config, 'ACCOUNT_NO', '')}\n"
         f"• Chủ TK: {getattr(config, 'ACCOUNT_NAME', '')}\n"

@@ -127,7 +127,7 @@ if cb_toggle_apps_addon is None:
         await query.answer("Hệ thống đang đồng bộ tùy chọn App VIP, vui lòng thử lại sau giây lát!", show_alert=True)
 
 try:
-    from handlers.user_handlers import cb_vip_pkg, cb_locket_with_addon
+    from handlers.user_handlers import cb_vip_pkg, cb_locket_with_addon, cb_aio_action
 except (ImportError, AttributeError):
     async def cb_vip_pkg(update, ctx):
         query = update.callback_query
@@ -136,6 +136,10 @@ except (ImportError, AttributeError):
     async def cb_locket_with_addon(update, ctx):
         query = update.callback_query
         await query.answer("Đang cập nhật luồng chọn kèm Locket Gold!", show_alert=True)
+
+    async def cb_aio_action(update, ctx):
+        query = update.callback_query
+        await query.answer("Đang cập nhật gói ALL IN ONE!", show_alert=True)
 
 from handlers.admin_handlers import (
     admin_cmd, cb_admin,
@@ -348,13 +352,15 @@ def main():
     buy_conv = ConversationHandler(
         entry_points=[
             CallbackQueryHandler(cb_plan, pattern=r"^plan:"),
+            CallbackQueryHandler(cb_aio_action, pattern=r"^aio_confirm$"),
         ],
         states={
             WAITING_IDENTIFIER: [
                 CallbackQueryHandler(cb_plan, pattern=r"^plan:"),
+                CallbackQueryHandler(cb_aio_action, pattern=r"^aio_(dur|pick|preset|confirm)"),
                 CallbackQueryHandler(cb_product, pattern=r"^product:"),
-            CallbackQueryHandler(cb_vip_pkg, pattern=r"^vip_pkg:"),
-            CallbackQueryHandler(cb_locket_with_addon, pattern=r"^locket_addon:"),
+                CallbackQueryHandler(cb_vip_pkg, pattern=r"^vip_pkg:"),
+                CallbackQueryHandler(cb_locket_with_addon, pattern=r"^locket_addon:"),
                 CallbackQueryHandler(cb_back_products, pattern=r"^back_products$"),
                 CallbackQueryHandler(cb_back_main, pattern=r"^back_main$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, receive_identifier),
@@ -373,6 +379,7 @@ def main():
             CommandHandler("support", support_cmd),
             CommandHandler("cancel", cancel_conv),
             CallbackQueryHandler(cb_plan, pattern=r"^plan:"),
+            CallbackQueryHandler(cb_aio_action, pattern=r"^aio_(dur|pick|preset|confirm)"),
             CallbackQueryHandler(cb_back_main, pattern=r"^back_main$"),
             CallbackQueryHandler(cb_back_products, pattern=r"^back_products$"),
             CallbackQueryHandler(cb_product, pattern=r"^product:"),
@@ -452,6 +459,7 @@ def main():
     app.add_handler(CallbackQueryHandler(cb_coupon,        pattern=r"^coupon:"))
     app.add_handler(CallbackQueryHandler(cb_coupon_info,   pattern=r"^coupon_info:"))
     app.add_handler(CallbackQueryHandler(cb_product,       pattern=r"^product:"))
+    app.add_handler(CallbackQueryHandler(cb_aio_action,    pattern=r"^aio_(dur|pick|preset|confirm)"))
     app.add_handler(CallbackQueryHandler(cb_vip_pkg,       pattern=r"^vip_pkg:"))
     app.add_handler(CallbackQueryHandler(cb_locket_with_addon, pattern=r"^locket_addon:"))
     app.add_handler(CallbackQueryHandler(cb_ai_studio_opt,     pattern=r"^ai_studio_opt:"))

@@ -15,34 +15,47 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     import utils
     prods = getattr(utils, "get_dynamic_products", lambda: PRODUCTS)()
     web_url = getattr(config, "WEBSITE_URL", "https://alopremium.shop")
-    free_label = "🎁 Gói FREE (0đ)" if db.is_free_tier_enabled() else "🚫 Gói FREE (Đã tắt)"
-    rows = [
-        [
-            InlineKeyboardButton("🌐 Mở Website Mua Hàng", url=web_url),
-            InlineKeyboardButton(free_label, callback_data="free_locket")
-        ]
-    ]
-    for pk, pv in prods.items():
-        if pk == "combo":
-            continue
-        if pk == "locket_ai" or not db.is_product_enabled(pk):
-            btn_text = f"🚫 {pv['name']} (Tạm đóng)"
-        else:
-            btn_text = f"{pv['emoji']} {pv['name']} (Xem bảng giá)"
+    top_row = [InlineKeyboardButton("🌐 Mở Website Mua Hàng", url=web_url)]
+    if db.is_free_tier_enabled():
+        top_row.append(InlineKeyboardButton("🎁 Gói FREE (0đ)", callback_data="free_locket"))
+    rows = [top_row]
+
+    locket_pv = prods.get("locket", {})
+    if db.is_product_enabled("locket"):
         rows.append([InlineKeyboardButton(
-            btn_text,
-            callback_data=f"product:{pk}"
+            f"{locket_pv.get('emoji', '💛')} {locket_pv.get('name', 'Locket Gold VIP')} (Xem bảng giá)",
+            callback_data="product:locket",
         )])
-    vip_infos = getattr(config, "VIP_INFO_PACKAGES", ())
-    vip_btns = [
-        InlineKeyboardButton(
-            f"{vp['emoji']} {vp['name']}",
-            callback_data=f"vip_pkg:{vp['id']}",
-        )
-        for vp in vip_infos
-    ]
-    for i in range(0, len(vip_btns), 2):
-        rows.append(vip_btns[i:i + 2])
+        rows.append([InlineKeyboardButton(
+            "🔥 ALL IN ONE (Tự chọn nhiều App · Giảm 8–15%)",
+            callback_data="product:all_in_one",
+        )])
+
+    row_pair_1 = []
+    if db.is_product_enabled("spotify"):
+        sp_pv = prods.get("spotify", {})
+        row_pair_1.append(InlineKeyboardButton(
+            f"{sp_pv.get('emoji', '🎵')} Spotify (UserLocket)",
+            callback_data="product:spotify",
+        ))
+    if db.is_product_enabled("locket_spotify"):
+        cb_pv = prods.get("locket_spotify", {})
+        row_pair_1.append(InlineKeyboardButton(
+            f"{cb_pv.get('emoji', '👑')} Combo Duo VIP",
+            callback_data="product:locket_spotify",
+        ))
+    if row_pair_1:
+        rows.append(row_pair_1)
+
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    row_pair_2 = []
+    if "meitu" in bundles and any(db.is_plan_enabled("locket_bundle_meitu", k) for k in ("6m", "1y", "ltm")):
+        row_pair_2.append(InlineKeyboardButton("🪄 Meitu VIP (+Wink 0đ)", callback_data="product:meitu"))
+    if "youtube" in bundles and any(db.is_plan_enabled("locket_bundle_youtube", k) for k in ("6m", "1y", "ltm")):
+        row_pair_2.append(InlineKeyboardButton("▶️ YouTube VIP (+Wink 0đ)", callback_data="product:youtube"))
+    if row_pair_2:
+        rows.append(row_pair_2)
+
     rows.append([
         InlineKeyboardButton("👤 Tài khoản của tôi", callback_data="my_account"),
         InlineKeyboardButton("📦 Đơn hàng của tôi",  callback_data="my_orders"),
@@ -71,10 +84,20 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
     import utils
     from utils import fmt_price
     prods = getattr(utils, "get_dynamic_products", lambda: PRODUCTS)()
-    plans = prods.get(product_key, PRODUCTS[product_key])["plans"]
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    is_bundle_standalone = product_key in ("meitu", "youtube") and product_key in bundles
+    if is_bundle_standalone:
+        plans = bundles[product_key].get("plans") or {}
+    else:
+        plans = prods.get(product_key, PRODUCTS[product_key])["plans"]
     rows = []
     for pk, pv in plans.items():
-        if not db.is_plan_enabled(product_key, pk):
+        if product_key == "spotify" and config.is_test_trial_plan(pk, str(pv.get("packageCode") or "")):
+            continue
+        if is_bundle_standalone:
+            if not db.is_plan_enabled(f"locket_bundle_{product_key}", pk):
+                continue
+        elif not db.is_plan_enabled(product_key, pk):
             continue
         if pk == "6m":
             label_txt = f"🔥 {pv['label']} (Khuyên dùng) ➔ {fmt_price(pv['price'])}"
@@ -91,6 +114,80 @@ def plan_kb(product_key: str) -> InlineKeyboardMarkup:
     rows.append([
         InlineKeyboardButton("🔙 Đổi dịch vụ khác", callback_data="back_products"),
         InlineKeyboardButton("🏠 Về trang chủ",      callback_data="back_main")
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
+def all_in_one_builder_kb(selected_apps: list[str] | tuple[str, ...], plan_key: str = "6m") -> InlineKeyboardMarkup:
+    """Bàn phím tương tác chọn các App trong gói ALL IN ONE trên Telegram."""
+    import database as db
+    from utils import fmt_price
+    bundles = getattr(config, "LOCKET_BUNDLE_PLANS", {})
+    sel_set = {str(a).strip().lower() for a in (selected_apps or ()) if str(a).strip()}
+
+    def _is_aio_comp_enabled(aid: str, pk: str) -> bool:
+        if aid == "locket":
+            return db.is_product_enabled("locket") and db.is_plan_enabled("locket", pk)
+        if aid == "spotify":
+            return db.is_product_enabled("spotify") and db.is_plan_enabled("spotify", pk)
+        if aid == "locket_spotify":
+            return db.is_product_enabled("locket_spotify") and db.is_plan_enabled("locket_spotify", pk)
+        if aid in bundles:
+            return db.is_plan_enabled(f"locket_bundle_{aid}", pk)
+        return False
+
+    dur_btns = []
+    for dk, dlabel in (("6m", "6 Tháng"), ("1y", "1 Năm"), ("ltm", "Vĩnh Viễn")):
+        mark = "✅ " if dk == plan_key else ""
+        dur_btns.append(InlineKeyboardButton(f"{mark}{dlabel}", callback_data=f"aio_dur:{dk}"))
+
+    rows = [
+        dur_btns,
+        [
+            InlineKeyboardButton("⚡ Locket + YT", callback_data="aio_preset:locket_yt"),
+            InlineKeyboardButton("⚡ Locket + Meitu", callback_data="aio_preset:locket_meitu"),
+            InlineKeyboardButton("👑 Full Tất Cả", callback_data="aio_preset:all"),
+        ],
+    ]
+
+    meta_map = getattr(config, "ALL_IN_ONE_APP_META", {})
+    app_btns = []
+    for aid in getattr(config, "ALL_IN_ONE_SELECTABLE_APPS", ("locket", "meitu", "youtube", "spotify", "duolingo")):
+        if not _is_aio_comp_enabled(aid, plan_key):
+            continue
+        pl = config.get_all_in_one_app_plan_obj(aid, plan_key)
+        p_val = int((pl or {}).get("price", 0) or 0)
+        if p_val <= 0:
+            continue
+        m = meta_map.get(aid, {})
+        prefix = "✅" if aid in sel_set else "➕"
+        p_k = f"{p_val // 1000}k" if p_val % 1000 == 0 else fmt_price(p_val)
+        app_btns.append(InlineKeyboardButton(
+            f"{prefix} {m.get('short', aid)} ({p_k})",
+            callback_data=f"aio_pick:{aid}",
+        ))
+    for i in range(0, len(app_btns), 2):
+        rows.append(app_btns[i:i + 2])
+
+    res = config.calc_all_in_one_pricing(
+        list(sel_set),
+        plan=plan_key,
+        combo_cfg=db.get_addon_combo_config() if hasattr(db, "get_addon_combo_config") else None,
+        is_enabled_fn=_is_aio_comp_enabled,
+    )
+    if res.get("ok"):
+        rows.append([InlineKeyboardButton(
+            f"➡️ Tiếp tục ({fmt_price(res['final_price'])}) — Nhập Locket",
+            callback_data="aio_confirm",
+        )])
+    else:
+        rows.append([InlineKeyboardButton(
+            "⚠️ Hãy chọn ít nhất 1 App ở trên",
+            callback_data="aio_preset:all",
+        )])
+    rows.append([
+        InlineKeyboardButton("🔙 Đổi dịch vụ khác", callback_data="back_products"),
+        InlineKeyboardButton("🏠 Về trang chủ",      callback_data="back_main"),
     ])
     return InlineKeyboardMarkup(rows)
 
@@ -177,6 +274,9 @@ def payment_kb(
             aid = item["id"]
             if aid in excluded:
                 continue
+            # Wink 0đ được tự động tặng kèm trên hóa đơn, không cần nút bấm bật/tắt rườm rà
+            if aid == "wink" and int(item.get("price", 0) or 0) == 0:
+                continue
             if aid not in selected and not db.is_plan_enabled("apps_addon", aid):
                 continue
             p_val = int(item["price"])
@@ -193,7 +293,9 @@ def payment_kb(
         visible_ids = [
             item["id"]
             for item in getattr(config, "APPS_ADDON_CATALOG", ())
-            if item["id"] not in excluded and (item["id"] in selected or db.is_plan_enabled("apps_addon", item["id"]))
+            if item["id"] not in excluded
+            and not (item["id"] == "wink" and int(item.get("price", 0) or 0) == 0)
+            and (item["id"] in selected or db.is_plan_enabled("apps_addon", item["id"]))
         ]
         if len(visible_ids) >= 2:
             all_selected = all(aid in selected for aid in visible_ids)
