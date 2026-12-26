@@ -279,9 +279,16 @@
         ::-webkit-scrollbar-thumb { background: #E5D6B8; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #FFB800; }
         
-        /* Ẩn scrollbar cho carousel ngang mobile */
+        /* Ẩn scrollbar & gợi ý mép cuộn ngang trên mobile */
         .no-scrollbar::-webkit-scrollbar { display: none !important; }
         .no-scrollbar { -ms-overflow-style: none !important; scrollbar-width: none !important; }
+        @media (max-width: 639px) {
+            .scroll-fade-r {
+                -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+                mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+                padding-right: 1.5rem !important;
+            }
+        }
     
         /* ═══════════════════════════════════════════════════════════════
            UPLOCKET & LOCKET.CAMERA SIGNATURE MOTION ENGINE
@@ -530,16 +537,16 @@
                 <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[10px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
                     <span>🤝</span> <span id="kbLocketHeaderLabel">KB Locket</span>
                 </button>
-                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[10px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
+                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
                     <span>👥 <span class="hidden sm:inline">Nhóm </span>Zalo</span>
                 </button>
                 <a href="https://t.me/nguyennhuquynh28" target="_blank" class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-xs font-bold shadow-sm transition-all">
                     <span>✈️ Telegram</span>
                 </a>
-                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[10px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
                     <span id="headerZaloText">💬 CSKH</span>
                 </a>
-                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[10px] sm:text-xs font-bold shadow-sm transition-all">
+                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[11px] sm:text-xs font-bold shadow-sm transition-all">
                     <span>🤖 <span class="hidden sm:inline">Bot Telegram</span><span class="sm:hidden">Bot</span></span>
                 </a>
             </div>
@@ -564,7 +571,7 @@
 
     <!-- NAVIGATION TABS (1 HÀNG VUỐT NGANG GỌN SANG TRÊN MOBILE, KHÔNG CHIẾM MÀN HÌNH) -->
     <div class="bg-[#FFF8E7]/95 border-b border-[#F0E0B8] sticky top-12 sm:top-16 z-40 backdrop-blur-md">
-        <div id="topUtilityNavScroll" class="max-w-6xl mx-auto px-3 sm:px-6 flex flex-nowrap items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto py-1.5 sm:py-2.5 no-scrollbar scroll-smooth">
+        <div id="topUtilityNavScroll" class="max-w-6xl mx-auto px-3 sm:px-6 flex flex-nowrap items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto py-2 sm:py-2.5 no-scrollbar scroll-smooth scroll-fade-r">
             <button onclick="switchMainTab('store')" id="tabBtn_store" class="tab-btn active locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer">
                 👑 Mua Gói VIP
             </button>
@@ -745,7 +752,7 @@
                     </button>
                 </div>
 
-                <div id="productCardsContainer" onscroll="handleProductCarouselScroll()" class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3.5 pb-4 pt-5 -mx-4 pl-4 pr-[14vw] sm:mx-0 sm:px-0 sm:pt-3 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-5 sm:overflow-visible scroll-smooth">
+                <div id="productCardsContainer" onscroll="handleProductCarouselScroll()" class="flex items-start sm:items-stretch overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3.5 pb-4 pt-5 -mx-4 pl-4 pr-[14vw] sm:mx-0 sm:px-0 sm:pt-3 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-5 sm:overflow-visible scroll-smooth">
                     
                     <!-- CARD 1: LOCKET GOLD VIP -->
                     <div onclick="selectProduct('locket', false, { scrollStep2OnMobile: true })" id="card_locket" 
@@ -851,6 +858,10 @@
                                 <li class="flex items-start gap-2.5">
                                     <span class="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">1 cấu hình DNS duy nhất · Tự bật 100% app đã chọn</span>
+                                </li>
+                                <li class="flex items-start gap-2.5">
+                                    <span class="w-4 h-4 rounded-full bg-violet-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                                    <span class="font-bold text-violet-800">Luôn tặng kèm ✨ Wink Video VIP (0đ)</span>
                                 </li>
                             </ul>
                         </div>
@@ -1033,19 +1044,19 @@
                 <div class="mt-4 pt-3 border-t border-[#F0E4C8]">
                     <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        <button type="button" id="quickAddonUpgradeShortcutBtn" onclick="openAddonUpgradeModal()" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-[#FFF6DC] hover:bg-[#FFE6A6] border-2 border-[#FFB800]/70 text-xs font-fredoka font-black text-[#92400E] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" id="quickAddonUpgradeShortcutBtn" onclick="openAddonUpgradeModal()" class="col-span-2 sm:col-span-1 px-3 py-2.5 min-h-[40px] rounded-xl bg-[#FFF6DC] hover:bg-[#FFE6A6] border-2 border-[#FFB800]/70 text-xs font-fredoka font-black text-[#92400E] shadow-2xs transition-all cursor-pointer">
                             🔄 Đã có Locket? Mua thêm app
                         </button>
-                        <button type="button" id="quickResetShortcutBtn" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" id="quickResetShortcutBtn" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🔄 Cài lại DNS / Đổi máy
                         </button>
-                        <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🎨 Đổi khung viền
                         </button>
-                        <button type="button" onclick="switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" onclick="switchMainTab('guide'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             📖 Hướng dẫn cài
                         </button>
-                        <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
+                        <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🔍 Tra cứu đơn
                         </button>
                     </div>
@@ -1091,25 +1102,25 @@
                     </div>
 
                     <!-- Các nút chọn tổ hợp phổ biến 1 chạm -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1 scroll-fade-r">
                         <button type="button" onclick="applyAllInOnePreset(['locket','meitu','youtube','spotify','duolingo'])"
-                                class="shrink-0 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-fredoka font-black text-[11px] shadow-2xs cursor-pointer hover:opacity-95 transition-all">
+                                class="shrink-0 px-3 py-2 min-h-[36px] rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-fredoka font-black text-[11px] shadow-2xs cursor-pointer hover:opacity-95 transition-all">
                             ⚡ Chọn Tất Cả App (-15%)
                         </button>
                         <button type="button" onclick="applyAllInOnePreset(['locket','meitu'])"
-                                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
+                                class="shrink-0 px-3 py-2 min-h-[36px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
                             💛+🪄 Locket + Meitu
                         </button>
                         <button type="button" onclick="applyAllInOnePreset(['locket','youtube'])"
-                                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
+                                class="shrink-0 px-3 py-2 min-h-[36px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
                             💛+▶️ Locket + YouTube
                         </button>
                         <button type="button" onclick="applyAllInOnePreset(['locket','spotify'])"
-                                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
+                                class="shrink-0 px-3 py-2 min-h-[36px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
                             💛+🎵 Locket + Spotify
                         </button>
                         <button type="button" onclick="applyAllInOnePreset(['meitu','youtube'])"
-                                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
+                                class="shrink-0 px-3 py-2 min-h-[36px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-[#1E1B18] font-fredoka font-bold text-[11px] cursor-pointer transition-all">
                             🪄+▶️ Meitu + YouTube
                         </button>
                     </div>
@@ -1140,7 +1151,7 @@
                                 <span id="locketBundleCardTitle">Chọn gói trong mục 3 Ngày Locket</span>
                             </div>
                             <p id="locketBundleCardDesc" class="text-[11px] sm:text-xs text-[#6E6659] mt-0.5">
-                                Dùng thử Locket Gold 3 ngày (5.000đ) hoặc chọn mua riêng ứng dụng có phí bên dưới (<b>Wink VIP</b> tặng miễn phí 0đ khi mua kèm gói chính), <b>Spotify Premium</b> theo thời hạn bên dưới.
+                                Dùng thử Locket 3 ngày (5.000đ) hoặc chọn mua lẻ App VIP (từ 6 Tháng tặng <b>Wink VIP 0đ</b>).
                             </p>
                         </div>
                         <button type="button" id="btnChoosePlain3DayLocket" onclick="clearLocketBundleAction()"
@@ -1768,8 +1779,8 @@
                         <p id="jtExtSubtitle" class="text-xs sm:text-sm text-[#6E6659] mt-1">iOS 4in1 nền + 6 App chọn thêm (DNS) · Locket Gold Android (APK) · Quét QR tự duyệt</p>
                     </div>
                     <div class="inline-flex p-1 rounded-2xl bg-[#FFF8E7] border border-[#F0E0B8] gap-1">
-                        <button type="button" id="jtPlatBtn_ios" onclick="selectJtExtPlatform('ios')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold bg-[#FFB800] text-[#1E1B18] shadow-xs cursor-pointer transition-all">🍎 iOS (DNS)</button>
-                        <button type="button" id="jtPlatBtn_android" onclick="selectJtExtPlatform('android')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-display font-extrabold text-[#6E6659] hover:text-[#1E1B18] cursor-pointer transition-all">🤖 Android (APK)</button>
+                        <button type="button" id="jtPlatBtn_ios" onclick="selectJtExtPlatform('ios')" class="px-3.5 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-display font-extrabold bg-[#FFB800] text-[#1E1B18] shadow-xs cursor-pointer transition-all">🍎 iOS (DNS)</button>
+                        <button type="button" id="jtPlatBtn_android" onclick="selectJtExtPlatform('android')" class="px-3.5 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-display font-extrabold text-[#6E6659] hover:text-[#1E1B18] cursor-pointer transition-all">🤖 Android (APK)</button>
                     </div>
                 </div>
 
@@ -1794,8 +1805,8 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                             <h3 class="font-display text-base sm:text-lg font-extrabold text-[#1E1B18]">2. Chọn thêm App mở rộng <span id="jtExtAddonPriceBadge" class="text-xs font-bold text-[#B45309]">(+5.000đ/app)</span></h3>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="selectAllJtExtAddons(true)" class="px-2.5 py-1 rounded-lg bg-[#FFF8E7] hover:bg-[#FFE29A] border border-[#F0E0B8] text-[11px] font-bold text-[#1E1B18] cursor-pointer">Chọn hết 6 App</button>
-                                <button type="button" onclick="selectAllJtExtAddons(false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-[#6E6659] cursor-pointer">Bỏ chọn</button>
+                                <button type="button" onclick="selectAllJtExtAddons(true)" class="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#FFF8E7] hover:bg-[#FFE29A] border border-[#F0E0B8] text-[11px] font-bold text-[#1E1B18] cursor-pointer">Chọn hết 6 App</button>
+                                <button type="button" onclick="selectAllJtExtAddons(false)" class="px-3 py-1.5 min-h-[36px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-[#6E6659] cursor-pointer">Bỏ chọn</button>
                             </div>
                         </div>
                         <div id="jtExtAddonAppsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
@@ -1825,7 +1836,7 @@
                         <div class="flex gap-2">
                             <input id="jtExtUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
                                    onblur="checkJtExtLegacyUser(false)"
-                                   placeholder="VD: nguyennhuquynh (không dán link)"
+                                   placeholder="VD: conlaigii"
                                    class="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-[#E6D5B0] bg-[#FFFDF7] focus:border-[#FFB800] focus:outline-none text-base font-semibold text-[#1E1B18]">
                             <button type="button" id="jtExtCheckLegacyBtn" onclick="checkJtExtLegacyUser(true)"
                                     class="shrink-0 px-3.5 py-3 rounded-2xl bg-[#FFF8E7] hover:bg-[#FFE29A] border-2 border-[#E6D5B0] text-xs font-display font-extrabold text-[#1E1B18] cursor-pointer whitespace-nowrap">
@@ -1833,7 +1844,7 @@
                             </button>
                         </div>
                         <div id="jtExtLegacyBadge" class="hidden mt-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold"></div>
-                        <p id="jtExtDeliveryNote" class="text-[11px] text-[#6E6659] mt-1">Chuyển khoản đúng nội dung QR → tự duyệt &amp; nhận link cài DNS iOS ngay.</p>
+                        <p id="jtExtDeliveryNote" class="text-[11px] text-[#6E6659] mt-1">Chỉ nhập @username (không dán link). Chuyển khoản QR → tự duyệt &amp; nhận DNS iOS ngay.</p>
                     </div>
                     <div class="lg:col-span-3 bg-[#FFF8E7] border border-[#F0E0B8] rounded-2xl px-4 py-3">
                         <div class="text-[11px] font-bold text-[#6E6659] uppercase">Tạm tính thanh toán</div>
@@ -2863,13 +2874,13 @@
                 </p>
 
                 <!-- SERVICE SWITCHER (DNS LOCKET/APP / SPOTIFY IP) -->
-                <div class="flex flex-wrap items-center gap-2.5 mb-6">
+                <div class="grid grid-cols-1 sm:inline-flex gap-2.5 mb-6">
                     <button type="button" onclick="switchResetTab('locket')" id="btnResetTab_locket"
-                            class="locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md">
+                            class="locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md">
                         <span>💛</span> Locket &amp; App DNS (Cài máy mới)
                     </button>
                     <button type="button" onclick="switchResetTab('spotify')" id="btnResetTab_spotify"
-                            class="locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                            class="locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
                         <span>🎵</span> Spotify (Gỡ IP / Tải lại)
                     </button>
                 </div>
@@ -2883,7 +2894,7 @@
                         <div class="relative flex-1">
                             <input type="text" id="resetAccountInput" placeholder="VD: conlaigii hoặc ALO123"
                                    class="w-full px-4 py-3.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
-                            <button type="button" onclick="pasteResetInput()" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
+                            <button type="button" onclick="pasteResetInput()" class="absolute right-2 top-1/2 -translate-y-1/2 px-3.5 py-2 min-h-[36px] rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
                                 📋 Dán
                             </button>
                         </div>
@@ -3596,8 +3607,8 @@
     </div>
 
     
-    <!-- FLOATING SUPPORT WIDGET (ZALO & TELEGRAM) -->
-    <div id="floatingSupportWidget" class="fixed bottom-4 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2 transition-opacity duration-200">
+    <!-- FLOATING SUPPORT WIDGET (ZALO & TELEGRAM - DESKTOP ONLY TO AVOID MOBILE OVERLAP) -->
+    <div id="floatingSupportWidget" class="hidden sm:flex fixed bottom-5 right-5 z-40 flex-col items-end gap-2.5 transition-opacity duration-200">
         <div id="supportOptions" class="hidden flex flex-col gap-2 items-end transition-all transform duration-300">
             <button type="button" onclick="switchMainTab('zalo_group'); toggleSupportWidget(); window.scrollTo({top: 0, behavior: 'smooth'});"
                class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xl hover:scale-105 transition-all cursor-pointer">
@@ -3787,7 +3798,7 @@
     </div>
 
     <!-- FOOTER -->
-    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] py-8 text-center text-xs text-[#6E6659]">
+    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] pt-7 pb-10 sm:py-8 px-4 text-center text-xs text-[#6E6659]">
         <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
         <div id="footerMenuLinks" class="hidden mt-2 flex flex-wrap items-center justify-center gap-3 text-xs"></div>
         <p class="mt-1.5">
@@ -4231,7 +4242,13 @@
                 const sec = document.getElementById('section_' + k);
                 const btn = document.getElementById('tabBtn_' + k);
                 if (sec) sec.classList.toggle('hidden', k !== tabKey);
-                if (btn) btn.classList.toggle('active', k === tabKey);
+                if (btn) {
+                    const isActive = (k === tabKey);
+                    btn.classList.toggle('active', isActive);
+                    if (isActive && typeof btn.scrollIntoView === 'function') {
+                        try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(_) { btn.scrollIntoView(); }
+                    }
+                }
             });
             if (tabKey === 'features') {
                 if (typeof initFeaturesSection === 'function') {
@@ -7082,9 +7099,9 @@
 
             if ((isMainSt || isAio) && !blockStandaloneZero) {
                 const targetTitle = isAio ? prodNames.all_in_one : prodNames[prodKey];
-                if (reminderTitle) reminderTitle.textContent = `Vui lòng điền Username Locket để kích hoạt ${targetTitle}!`;
-                if (reminderDesc) reminderDesc.innerHTML = `Gói <b>${escapeFeatureHtml(targetTitle)}</b> kích hoạt đồng bộ tự động qua 1 cấu hình DNS duy nhất của tài khoản Locket — <b>không cần mật khẩu app riêng</b>. Hãy nhập đúng <b>Username Locket</b> (VD: <code class="px-1 py-0.5 rounded bg-white border border-[#E8D8B0] font-bold">conlaigii</code>) bên dưới rồi bấm <b>Kiểm Tra Tài Khoản</b>.<br><span class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full bg-violet-100 border border-violet-300 text-violet-900 font-fredoka font-black text-[10px]">🎁 Đã tự động tặng kèm & bật sẵn Wink VIP 0đ!</span>`;
-                if (inputLabel) inputLabel.textContent = `Nhập Username Locket (để kích hoạt ${targetTitle}):`;
+                if (reminderTitle) reminderTitle.textContent = `Điền Username Locket để bật ${targetTitle}`;
+                if (reminderDesc) reminderDesc.innerHTML = `Kích hoạt qua 1 hồ sơ DNS duy nhất — <b>không cần mật khẩu app riêng</b>.<br><span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-violet-100 border border-violet-300 text-violet-900 font-fredoka font-black text-[10px]">🎁 Tự động bật kèm Wink VIP 0đ!</span>`;
+                if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
                 if (inputEl) inputEl.placeholder = 'VD: conlaigii';
             } else if (prodKey === 'locket_spotify' || prodKey === 'combo') {
                 if (inputLabel) inputLabel.textContent = 'Nhập Username Locket:';
@@ -7119,6 +7136,9 @@
                 pillsBox.innerHTML = '';
                 
                 const planKeys = Object.keys(pv.plans);
+                pillsBox.className = planKeys.length === 3
+                    ? 'grid grid-cols-3 gap-2 sm:gap-2.5 pt-3 pb-1'
+                    : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 pb-1';
                 if (!keepPlan && planKeys.includes('6m')) {
                     selectedPlan = '6m';
                 } else {
@@ -7145,11 +7165,11 @@
                         ? String(pl.badge || '').trim()
                         : (isBest6m ? '🔥 Phổ biến nhất' : (isBest1y ? '🔥 Tiết kiệm hơn' : ''));
                     const badgeHtml = resolvedBadge
-                        ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">${escapeFeatureHtml(resolvedBadge)}</span>`
+                        ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 sm:px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[8px] sm:text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">${escapeFeatureHtml(resolvedBadge)}</span>`
                         : '';
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `relative w-full p-3 sm:p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all locket-pill-interactive ${
+                    btn.className = `relative w-full p-2.5 sm:p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all locket-pill-interactive ${
                         pk === selectedPlan 
                         ? 'border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black shadow-md ring-2 ring-[#FFB800]/40' 
                         : (isFeaturedPlan ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
@@ -10422,16 +10442,16 @@
             document.getElementById('resetGeneralStatus').classList.add('hidden');
 
             if (serviceKey === 'locket') {
-                btnLocket.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnSpotify.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
+                btnLocket.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
+                btnSpotify.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
                 label.textContent = 'Nhập Username Locket hoặc Mã đơn (VD: conlaigii, ALO123):';
                 input.placeholder = 'VD: conlaigii hoặc ALO123';
                 btnText.textContent = '⚡ Lấy Cấu Hình Máy Mới';
                 if (btnCheckSp) btnCheckSp.classList.add('hidden');
                 if (hintSp) hintSp.classList.add('hidden');
             } else {
-                btnSpotify.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnLocket.className = 'locket-pill-interactive px-4 sm:px-5 py-2.5 rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
+                btnSpotify.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
+                btnLocket.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
                 label.textContent = 'Nhập Username Locket (nếu mua qua UserLocket) hoặc Link/UID Spotify:';
                 input.placeholder = 'VD: conlaigii hoặc https://open.spotify.com/user/...';
                 btnText.textContent = '🔄 Kiểm Tra / Reset Spotify';
