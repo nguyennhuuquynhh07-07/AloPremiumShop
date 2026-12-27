@@ -303,7 +303,7 @@ def compute_expected_apps_for_account(
     Tính chính xác danh sách App được PHÉP BẬT dựa trên:
       1. Toàn bộ đơn hoàn tất trong Bot/Web (orders.json) còn hiệu lực.
       2. Nếu là tài khoản tạo trực tiếp trên Web Chính / Admin thủ công (chỉ có bản ghi CTV_),
-         suy luận chuẩn theo gói (Test 3 ngày chỉ bật Locket; Paid Locket bật Locket + Wink 0đ).
+         suy luận chuẩn theo gói (bật đúng app gói chính + Wink VIP 0đ tặng kèm cho toàn bộ khách).
     Trả về (desired_apps_dict, entitled_set, matched_shop_order_ids).
     """
     controllable_ids = _controllable_app_ids()
@@ -356,32 +356,32 @@ def compute_expected_apps_for_account(
                 if aid in valid_ids:
                     entitled.add(aid)
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
         elif st_app:
             if st_app in valid_ids:
                 entitled.add(st_app)
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
         elif prod == "apps_upgrade":
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
         elif prod == "spotify":
             entitled.add("spotify")
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
         elif prod in ("combo", "locket_spotify"):
             entitled.update(("locket", "spotify"))
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
         elif prod == "locket":
             entitled.add("locket")
             entitled.update(a for a in addons if a in valid_ids)
-            if not is_trial and has_wink_in_catalog:
+            if has_wink_in_catalog:
                 entitled.add("wink")
 
     if not entitled:
@@ -392,35 +392,28 @@ def compute_expected_apps_for_account(
         if src_items:
             for it in src_items:
                 svc = str(it.get("service") or "locket").strip().lower()
-                pkg = it.get("package") or {}
-                pkg_code = str(pkg.get("code") or "").strip().upper()
-                pkg_name = str(pkg.get("name") or "").strip()
-                plan_k = _infer_plan_key_from_pkg(pkg_code, pkg_name)
-                is_trial = config.is_test_trial_plan(plan_k, pkg_code)
                 if svc in ("combo", "locket_spotify"):
                     entitled.update(("locket", "spotify"))
-                    if not is_trial and has_wink_in_catalog:
+                    if has_wink_in_catalog:
                         entitled.add("wink")
                 elif svc == "spotify":
                     entitled.add("spotify")
-                    if not is_trial and has_wink_in_catalog:
+                    if has_wink_in_catalog:
                         entitled.add("wink")
                 else:
                     entitled.add("locket")
-                    if not is_trial and has_wink_in_catalog:
+                    if has_wink_in_catalog:
                         entitled.add("wink")
         elif matched_ctv:
             for _, od in matched_ctv:
                 svc = str(od.get("product") or "locket").strip().lower()
-                plan_k = str(od.get("plan") or "").strip().lower()
-                is_trial = config.is_test_trial_plan(plan_k, "")
                 if svc in ("combo", "locket_spotify"):
                     entitled.update(("locket", "spotify"))
                 elif svc == "spotify":
                     entitled.add("spotify")
                 else:
                     entitled.add("locket")
-                if not is_trial and has_wink_in_catalog:
+                if has_wink_in_catalog:
                     entitled.add("wink")
 
     desired_apps = {aid: (aid in entitled) for aid in controllable_ids}
@@ -476,7 +469,7 @@ def reconcile_single_uid_apps(
 def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True, max_items: int = 0) -> dict:
     """
     Quét toàn bộ tài khoản trên Web Chính (/api/uid/list) đối chiếu với đơn Bot + Web (db.get_orders()):
-      - Bật đủ mọi App khách đã mua (+ Wink VIP 0đ nếu gói từ 6 Tháng trở lên).
+      - Bật đủ mọi App khách đã mua (+ Wink VIP 0đ tặng kèm cho toàn bộ khách hàng).
       - Tự động TẮT toàn bộ các App khách chưa mua đang bị bật nhầm mặc định.
     """
     uids = api.get_activated_uids(force_refresh=True) or []
@@ -686,35 +679,35 @@ async def _sync_uid_apps_for_order(
 
     if is_aio_order and aio_chosen:
         entitled_apps: set[str] = set(aio_chosen) | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             entitled_apps.add("wink")
         required_enable_ids = set(aio_chosen) | set(selected_addons)
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             required_enable_ids.add("wink")
     elif product_key == "spotify":
         entitled_apps = {"spotify"} | set(prior_apps) | upstream_enabled_apps
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             entitled_apps.add("wink")
         required_enable_ids = {"spotify"} | set(selected_addons)
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             required_enable_ids.add("wink")
     elif standalone_app:
         entitled_apps = {standalone_app} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             entitled_apps.add("wink")
         required_enable_ids = {standalone_app} | set(selected_addons)
-        if not is_trial_order and has_wink_in_catalog:
+        if has_wink_in_catalog:
             required_enable_ids.add("wink")
     else:
         entitled_apps = {"locket"} | set(selected_addons) | set(prior_apps) | upstream_enabled_apps
         if product_key in ("combo", "locket_spotify"):
             entitled_apps.add("spotify")
-        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order and has_wink_in_catalog:
+        if product_key in ("locket", "combo", "locket_spotify") and has_wink_in_catalog:
             entitled_apps.add("wink")
         required_enable_ids = {"locket"} | set(selected_addons)
         if product_key in ("combo", "locket_spotify"):
             required_enable_ids.add("spotify")
-        if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order and has_wink_in_catalog:
+        if product_key in ("locket", "combo", "locket_spotify") and has_wink_in_catalog:
             required_enable_ids.add("wink")
 
     controllable_ids = _controllable_app_ids()

@@ -582,8 +582,7 @@ def _handle_zalo_buy_command(arg_str: str, chat_id: str, sender_name: str = "") 
         chosen_aio = []
         standalone_app_val = ""
         standalone_app_name = ""
-        is_test_pl = config.is_test_trial_plan(plan, str(plnv.get("packageCode") or ""))
-        addon_apps_list = ["wink"] if (not is_test_pl and "wink" in getattr(config, "APPS_ADDON_MAP", {})) else []
+        addon_apps_list = ["wink"] if ("wink" in getattr(config, "APPS_ADDON_MAP", {})) else []
         display_service_name = pv.get("name", order_product)
         target_raw = " ".join(parts[2:]).strip()
 

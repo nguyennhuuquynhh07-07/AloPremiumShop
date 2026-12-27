@@ -1146,7 +1146,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             standalone_app_val = product_key
             standalone_app_name = service_title
             all_apps_to_save = config.normalize_addon_apps([product_key], product="locket", plan=plan_key, package_code=pkg_code) or [product_key]
-            if not is_test_plan and "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in all_apps_to_save:
+            if "wink" in getattr(config, "APPS_ADDON_MAP", {}) and "wink" not in all_apps_to_save:
                 all_apps_to_save.append("wink")
             can_addon = False
             init_addons = all_apps_to_save
@@ -1175,8 +1175,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 and db.is_plan_enabled("apps_addon", pre_addon)
             ):
                 seed_addons.append(pre_addon)
-            # Tự động tặng kèm Wink VIP (0đ) cho mọi gói trả phí chính (Locket / Combo Duo VIP)
-            if not is_test_plan and order_product in ("locket", "combo", "locket_spotify") and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+            # Tự động tặng kèm Wink VIP (0đ) cho toàn bộ đơn (kể cả Test 3 Ngày / Locket / Combo)
+            if order_product in ("locket", "combo", "locket_spotify") and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
                 if "wink" not in seed_addons:
                     seed_addons.append("wink")
             if seed_addons:
@@ -1302,7 +1302,7 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             if can_addon else ""
         )
         paid_extra_addons = [a for a in init_addons if not (a == "wink" and init_addon_price == 0)]
-        gift_wink_line = "🎁 <b>Quà tặng:</b> ✨ Wink Video VIP (0đ)\n" if ("wink" in init_addons and not is_test_plan) else ""
+        gift_wink_line = "🎁 <b>Quà tặng:</b> ✨ Wink Video VIP (0đ)\n" if "wink" in init_addons else ""
         init_addon_line = (
             f"✨ <b>App kích hoạt:</b> <b>{escape(config.format_addon_apps_label(init_addons))}</b>"
             + (f" (+{utils.fmt_price(init_addon_price)})" if init_addon_price > 0 else "")

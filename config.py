@@ -496,7 +496,14 @@ def normalize_addon_apps(
     if prod not in ("locket", "combo", "locket_spotify", "apps_upgrade"):
         return []
     if prod != "apps_upgrade" and is_test_trial_plan(plan, package_code):
-        return []
+        if isinstance(raw_apps, (list, tuple, set)):
+            has_w = any(str(x or "").strip().lower() == "wink" for x in raw_apps)
+        elif isinstance(raw_apps, str):
+            has_w = any(str(x or "").strip().lower() == "wink" for x in raw_apps.split(","))
+        else:
+            has_w = False
+        ex_set = {str(x or "").strip().lower() for x in (excluded_apps or []) if str(x or "").strip()}
+        return ["wink"] if (has_w and "wink" in APPS_ADDON_MAP and "wink" not in ex_set) else []
     excluded = {"spotify"} if prod in ("combo", "locket_spotify") else set()
     if excluded_apps:
         excluded |= {str(x or "").strip().lower() for x in excluded_apps if str(x or "").strip()}
@@ -967,12 +974,12 @@ def resolve_upgrade_addon_selection(
                 )
                 if pair_addon_price is not None:
                     picked_price = pair_addon_price
-            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify") and not is_test_trial_plan(plan, package_code):
+            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify"):
                 picked_price = 0
             resolved_prices[aid] = picked_price
         else:
             p_def = int((APPS_ADDON_MAP.get(aid) or {}).get("price", 0) or 0)
-            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify") and not is_test_trial_plan(plan, package_code):
+            if aid == "wink" and str(product or "").strip().lower() in ("locket", "spotify", "combo", "locket_spotify"):
                 p_def = 0
             resolved_prices[aid] = p_def
     return ordered_ids, resolved_plans, resolved_prices

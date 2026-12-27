@@ -1194,7 +1194,6 @@ def _resolve_order_pricing_and_addons(body: dict, product: str, plan: str) -> tu
     all_apps_list = list(extra_apps)
     if (
         product in ("locket", "spotify", "combo", "locket_spotify")
-        and not config.is_test_trial_plan(plan, pkg_code)
         and "wink" in getattr(config, "APPS_ADDON_MAP", {})
         and "wink" not in all_apps_list
     ):
@@ -4964,10 +4963,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         import order_service
                         m_u_obj = ((res.get("data") or {}).get("uid") or {}) if isinstance(res, dict) else {}
                         m_uid_s = str(m_u_obj.get("uidString") or m_u_obj.get("uid") or "").strip()
-                        is_tr_m = config.is_test_trial_plan("", package_code)
                         if m_uid_s or v2_tok:
                             ent_m = {"spotify"} if service == "spotify" else {"locket"}
-                            if not is_tr_m and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+                            if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
                                 ent_m.add("wink")
                             desired_m = {aid: (aid in ent_m) for aid in order_service._controllable_app_ids()}
                             order_service._enforce_uid_apps_blocking(m_uid_s, desired_m, ent_m, v2_tok=v2_tok, settle_delay=0.6)
@@ -5015,6 +5013,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     try:
                         import order_service
                         ent_tr = {"spotify"} if service == "spotify" else {"locket"}
+                        if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+                            ent_tr.add("wink")
                         desired_tr = {aid: (aid in ent_tr) for aid in order_service._controllable_app_ids()}
                         order_service._enforce_uid_apps_blocking(uid_final, desired_tr, ent_tr, v2_tok=v2_tok, settle_delay=0.6)
                     except Exception:
@@ -8129,9 +8129,9 @@ def start_web_server(bot=None, loop=None, port=None):
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
 
-    # Tự động rà soát chuẩn hóa 1 lần sau khi deploy để tắt mọi App chưa mua bị bật nhầm mặc định trên DNS V2
+    # Tự động rà soát chuẩn hóa 1 lần sau khi deploy để bật Wink cho toàn bộ khách & tắt App chưa mua
     def _startup_reconcile_uid_apps_once():
-        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227.json")
+        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227_wink_all.json")
         if os.path.exists(marker_file):
             return
         time.sleep(12.0)
