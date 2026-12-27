@@ -2268,7 +2268,7 @@ def calc_jayteam_ext_price(
     import config
     c = cfg if isinstance(cfg, dict) else get_jayteam_ext_config(public_only=False)
     plat = str(platform or "ios").strip().lower()
-    dur_raw = str(duration or "30d").strip()
+    dur_raw = str(duration or "180d").strip()
     apply_legacy = bool(legacy_active and c.get("legacy_migration_enabled", True))
     base_legacy_fee = max(0, int(c.get("legacy_migration_fee", 10000))) if apply_legacy else 0
     up_fees_map = c.get("legacy_upgrade_fees") if isinstance(c.get("legacy_upgrade_fees"), dict) else {}

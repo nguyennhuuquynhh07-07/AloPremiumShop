@@ -212,9 +212,9 @@ JAYTEAM_EXT_DEFAULT_CONFIG = {
         for item in JAYTEAM_EXT_APPS
     },
     "durations": {
-        "7d": {"label": "7 Ngày", "days": 7, "enabled": True, "multiplier": 0.4, "package_code": "VIP_7DAYS"},
-        "30d": {"label": "1 Tháng", "days": 30, "enabled": True, "multiplier": 1.0, "package_code": "VIP_1MONTH"},
-        "90d": {"label": "3 Tháng", "days": 90, "enabled": True, "multiplier": 2.5, "package_code": "VIP_3MONTHS"},
+        "7d": {"label": "7 Ngày", "days": 7, "enabled": False, "multiplier": 0.4, "package_code": "VIP_7DAYS"},
+        "30d": {"label": "1 Tháng", "days": 30, "enabled": False, "multiplier": 1.0, "package_code": "VIP_1MONTH"},
+        "90d": {"label": "3 Tháng", "days": 90, "enabled": False, "multiplier": 2.5, "package_code": "VIP_3MONTHS"},
         "180d": {"label": "6 Tháng", "days": 180, "enabled": True, "multiplier": 4.5, "package_code": "VIP_6MONTHS"},
         "365d": {"label": "1 Năm", "days": 365, "enabled": True, "multiplier": 8.0, "package_code": "VIP_1YEAR"},
         "lifetime": {"label": "Vĩnh Viễn", "days": 0, "enabled": True, "multiplier": 15.0, "package_code": "VIP_LIFETIME"},

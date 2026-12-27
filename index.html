@@ -3902,7 +3902,7 @@
         let jtExtIosMode = '4in1';
         let jtExtSelectedStandaloneApp = '';
         let jtExtSelectedAddons = new Set();
-        let jtExtSelectedDuration = '30d';
+        let jtExtSelectedDuration = '180d';
         let jtExtSelectedAndroidPkg = 'ANDROID_365D';
         let jtExtLegacyState = { username: '', is_legacy: false, fee: 10000, package: '', plan_key: '', plan_rank: 0 };
         const JT_LEGACY_RANKS = { '7d': 1, '30d': 2, '90d': 3, '180d': 4, '365d': 5, 'lifetime': 6 };
@@ -3949,7 +3949,7 @@
             const durs = cfg.durations || {};
             const durKeys = Object.keys(durs).filter(k => durs[k] && durs[k].enabled !== false);
             if (!durKeys.includes(jtExtSelectedDuration) && durKeys.length) {
-                jtExtSelectedDuration = durKeys.includes('30d') ? '30d' : durKeys[0];
+                jtExtSelectedDuration = durKeys.includes('180d') ? '180d' : durKeys[0];
             }
             const andPkgs = cfg.android_packages || {};
             const andKeys = Object.keys(andPkgs).filter(k => andPkgs[k] && andPkgs[k].enabled !== false);
@@ -4047,11 +4047,11 @@
             });
             const box = document.getElementById('jtExtStandaloneBox');
             if (box) box.classList.toggle('hidden', visibleApps.length === 0);
-            const curDk = jtExtSelectedDuration || '30d';
+            const curDk = jtExtSelectedDuration || '180d';
             grid.innerHTML = visibleApps.map(app => {
                 const st = stMap[app.id] || {};
                 const prMap = st.prices || {};
-                const curP = Number(prMap[curDk] ?? prMap['30d'] ?? 29000);
+                const curP = Number(prMap[curDk] ?? prMap['180d'] ?? prMap['365d'] ?? 59000);
                 const isSel = (jtExtIosMode === 'standalone' && jtExtSelectedStandaloneApp === app.id);
                 const cls = isSel
                     ? 'border-[#FFB800] bg-[#FFF8E7] shadow-md ring-2 ring-[#FFB800]/30'
@@ -4348,7 +4348,7 @@
             const isStandalone = (jtExtIosMode === 'standalone' && jtExtSelectedStandaloneApp);
             if (isStandalone) {
                 const stObj = (jtExtConfig.standalone_apps || {})[jtExtSelectedStandaloneApp] || {};
-                const unitP = Math.max(minP, Number((stObj.prices || {})[jtExtSelectedDuration] ?? (stObj.prices || {})['30d'] ?? 29000));
+                const unitP = Math.max(minP, Number((stObj.prices || {})[jtExtSelectedDuration] ?? (stObj.prices || {})['180d'] ?? 59000));
                 const allowLeg = (jtExtSelectedStandaloneApp === 'locket');
                 const legS = allowLeg ? getJtLegacyCalc(jtExtSelectedDuration) : { isLeg: false };
                 const finalS = legS.isLeg ? legS.totalFee : unitP;

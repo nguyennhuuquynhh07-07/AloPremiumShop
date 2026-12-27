@@ -3520,7 +3520,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         if path == "/api/jayteam/ext-quote":
             raw_apps = str(params.get("apps", [""])[0] or "").strip()
-            dur = str(params.get("duration", ["30d"])[0] or "30d").strip()
+            dur = str(params.get("duration", ["180d"])[0] or "180d").strip()
             plat = str(params.get("platform", ["ios"])[0] or "ios").strip()
             uname = str(params.get("username", [""])[0] or "").strip().lstrip("@")
             jt_cfg = db.get_jayteam_ext_config(public_only=False)
@@ -7616,7 +7616,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 parsed_apps_in = [str(x or "").strip().lower() for x in raw_apps if str(x or "").strip()]
             else:
                 parsed_apps_in = []
-            duration = str(body.get("duration") or body.get("plan") or body.get("package_code") or "30d").strip()
+            duration = str(body.get("duration") or body.get("plan") or body.get("package_code") or "180d").strip()
             platform = str(body.get("platform") or "ios").strip().lower()
             ios_mode = str(body.get("ios_mode") or "4in1").strip().lower()
             raw_ident = str(body.get("username") or body.get("identifier") or body.get("account_target") or "").strip().lstrip("@")
@@ -8138,6 +8138,25 @@ def start_web_server(bot=None, loop=None, port=None):
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     logger.info(f"🌐 Web App & API Server đã khởi động thành công trên cổng {port}!")
+    # Tự động tắt 7N (7d), 1M (30d / ANDROID_1M), 3M (90d) trong cấu hình JayTeam đã lưu (chạy 1 lần)
+    try:
+        _jt_raw = dict(db.get_system_settings().get("jayteam_ext_package") or {})
+        if not _jt_raw.get("_short_durs_off_20261227"):
+            _jt_cur = db.get_jayteam_ext_config(public_only=False)
+            _durs = {dk: dict(dv) for dk, dv in (_jt_cur.get("durations") or {}).items()}
+            for _off_k in ("7d", "30d", "90d"):
+                if _off_k in _durs:
+                    _durs[_off_k]["enabled"] = False
+            _and_pkgs = {pk: dict(pv) for pk, pv in (_jt_cur.get("android_packages") or {}).items()}
+            if "ANDROID_1M" in _and_pkgs:
+                _and_pkgs["ANDROID_1M"]["enabled"] = False
+            db.save_jayteam_ext_config({"durations": _durs, "android_packages": _and_pkgs})
+            _jt_after = dict(db.get_system_settings().get("jayteam_ext_package") or {})
+            _jt_after["_short_durs_off_20261227"] = True
+            db.update_system_settings({"jayteam_ext_package": _jt_after})
+    except Exception as e_jt_mig:
+        logger.warning(f"JayTeam short durations migration failed: {e_jt_mig}")
+
     try:
         from order_service import sync_all_upstream_features
         threading.Thread(
