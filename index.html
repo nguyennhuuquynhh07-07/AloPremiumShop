@@ -3653,6 +3653,74 @@
         Đã sao chép vào bộ nhớ tạm ✓
     </div>
 
+    <!-- MODAL XÁC NHẬN ĐÃ XEM HƯỚNG DẪN TRƯỚC KHI CHUYỂN KHOẢN & CÀI DNS -->
+    <div id="guidePrecheckModal" onclick="closeGuidePrecheckModal(false, event)" class="fixed inset-0 z-[97] hidden flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="w-full max-w-md rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-5 sm:p-6 space-y-4 my-auto" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xl shadow-sm shrink-0">📖</span>
+                    <div>
+                        <h3 class="font-fredoka text-base sm:text-lg font-black text-[#1E1B18] leading-snug">Bạn đã xem phần Hướng Dẫn chưa?</h3>
+                        <p id="guidePrecheckPkgLabel" class="text-[11px] font-bold text-[#B45309] mt-0.5">Kiểm tra nhanh 10 giây trước khi chuyển khoản &amp; cài đặt</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeGuidePrecheckModal(false)" class="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-[#92400E] font-black text-sm flex items-center justify-center cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <!-- Lưu ý ngắn gọn theo iOS DNS / Android APK -->
+            <div id="guidePrecheckChecklistIos" class="rounded-2xl bg-amber-50/90 border border-[#FFE29A] p-3.5 text-xs text-[#423C32] space-y-2 leading-relaxed">
+                <div class="font-fredoka font-black text-[#92400E]">⚠️ Lưu ý quan trọng trước khi chuyển khoản &amp; cài DNS iOS:</div>
+                <ul class="space-y-1.5 list-disc list-inside">
+                    <li>Dùng trình duyệt <strong>Safari</strong> trên iPhone (không mở trong TikTok / Zalo / Telegram).</li>
+                    <li>Nếu máy đang cài <strong>DNS cũ / VPN khác</strong> (1.1.1.1, AdGuard, DNS shop cũ...) → cần <strong>XÓA DNS cũ trước</strong> rồi mới cài hồ sơ mới.</li>
+                    <li>Chuyển khoản đúng nội dung QR (~5–15 giây tự duyệt) → hiện ngay nút cài đặt cấu hình DNS.</li>
+                </ul>
+            </div>
+            <div id="guidePrecheckChecklistAndroid" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-950 space-y-2 leading-relaxed">
+                <div class="font-fredoka font-black text-emerald-800">🤖 Lưu ý quan trọng cho gói Locket Android (APK):</div>
+                <ul class="space-y-1.5 list-disc list-inside">
+                    <li>Chuyển khoản xong sẽ nhận <strong>link tải file APK</strong> (không dùng hồ sơ DNS).</li>
+                    <li>Nếu máy báo cài đặt bị chặn, bật quyền <strong>"Cho phép cài đặt ứng dụng từ nguồn này"</strong>.</li>
+                    <li>Đăng nhập đúng tài khoản <strong>@username Locket</strong> vừa kích hoạt để mở khóa VIP.</li>
+                </ul>
+            </div>
+
+            <!-- Khối Hướng dẫn nhanh mở rộng ngay tại chỗ -->
+            <div id="guidePrecheckInlineDetails" class="hidden rounded-2xl bg-white border border-[#E8D8B0] p-3.5 text-xs text-[#1E1B18] space-y-2.5 max-h-56 overflow-y-auto">
+                <div class="font-fredoka font-black text-sm text-[#1E1B18]">📌 4 Bước Cài Đặt Nhanh Trên iPhone (Safari)</div>
+                <ol class="space-y-1.5 list-decimal list-inside text-[#423C32] leading-relaxed">
+                    <li>Sau khi thanh toán QR xong → bấm nút <strong>"Cài Đặt Trực Tiếp Qua Safari"</strong> → chọn <strong>Cho phép</strong>.</li>
+                    <li>Vào <strong>Cài đặt iPhone</strong> → mục <strong>Đã tải về hồ sơ</strong> (hoặc <em>Cài đặt chung → VPN &amp; Quản lý thiết bị</em>) → bấm <strong>Cài đặt</strong>.</li>
+                    <li>Đảm bảo chỉ bật duy nhất 1 DNS của Shop (xóa VPN/DNS khác nếu có).</li>
+                    <li>Vuốt tắt hẳn app khỏi đa nhiệm rồi mở lại để nhận VIP ngay!</li>
+                </ol>
+                <div class="pt-1 flex flex-wrap items-center gap-2">
+                    <a href="/huong-dan" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFE29A] text-[#92400E] font-bold text-[11px]">
+                        🎬 Xem Video &amp; Hướng Dẫn Đầy Đủ ↗
+                    </a>
+                    <button type="button" onclick="openGuideTabFromPrecheck()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] cursor-pointer">
+                        📖 Chuyển sang Tab Hướng Dẫn
+                    </button>
+                </div>
+            </div>
+
+            <!-- Các nút hành động -->
+            <div class="space-y-2 pt-1">
+                <button type="button" onclick="closeGuidePrecheckModal(true)" class="w-full py-3.5 px-4 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm shadow-md transition-all cursor-pointer">
+                    ✅ Tôi Đã Xem &amp; Hiểu — Tạo Mã QR Thanh Toán
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btnToggleInlineGuidePrecheck" onclick="toggleInlineGuidePrecheck()" class="py-2.5 px-3 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#92400E] font-fredoka font-bold text-xs cursor-pointer">
+                        📖 Xem Hướng Dẫn Tại Đây
+                    </button>
+                    <button type="button" onclick="closeGuidePrecheckModal(false)" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 font-fredoka font-bold text-xs cursor-pointer">
+                        ← Quay Lại
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL HƯỚNG DẪN LẤY @USERNAME LOCKET TRONG 10 GIÂY -->
     <div id="usernameGuideModal" onclick="closeUsernameGuideModal(event)" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
         <div class="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-5 space-y-3.5" onclick="event.stopPropagation()">
@@ -4395,6 +4463,16 @@
                 if (userInput) userInput.focus();
                 return;
             }
+            const jtPkgLbl = jtExtPlatform === 'android'
+                ? 'Locket Gold Android (APK)'
+                : (jtExtIosMode === 'standalone' && jtExtSelectedStandaloneApp
+                    ? `Mua lẻ ${jtExtSelectedStandaloneApp.toUpperCase()} (DNS iOS)`
+                    : 'ComBo VIP Đa Ứng Dụng (DNS iOS)');
+            const guideOkJt = await confirmGuideBeforeCheckout({
+                isAndroid: jtExtPlatform === 'android',
+                packageLabel: jtPkgLbl,
+            });
+            if (!guideOkJt) return;
             let payload;
             if (jtExtPlatform === 'android') {
                 payload = { platform: 'android', duration: jtExtSelectedAndroidPkg, apps: ['locket'], username };
@@ -9509,6 +9587,49 @@
             }
         }
 
+        let _guidePrecheckResolver = null;
+        function confirmGuideBeforeCheckout({ isAndroid = false, packageLabel = '' } = {}) {
+            const modal = document.getElementById('guidePrecheckModal');
+            if (!modal) return Promise.resolve(true);
+            const lbl = document.getElementById('guidePrecheckPkgLabel');
+            const iosBox = document.getElementById('guidePrecheckChecklistIos');
+            const andBox = document.getElementById('guidePrecheckChecklistAndroid');
+            const detailsBox = document.getElementById('guidePrecheckInlineDetails');
+            const toggleBtn = document.getElementById('btnToggleInlineGuidePrecheck');
+            if (lbl) lbl.textContent = packageLabel ? `Gói đang chọn: ${packageLabel}` : 'Kiểm tra nhanh 10 giây trước khi chuyển khoản & cài đặt';
+            if (iosBox) iosBox.classList.toggle('hidden', !!isAndroid);
+            if (andBox) andBox.classList.toggle('hidden', !isAndroid);
+            if (detailsBox) detailsBox.classList.add('hidden');
+            if (toggleBtn) toggleBtn.textContent = '📖 Xem Hướng Dẫn Tại Đây';
+            modal.classList.remove('hidden');
+            return new Promise((resolve) => {
+                _guidePrecheckResolver = resolve;
+            });
+        }
+
+        function closeGuidePrecheckModal(confirmed, ev) {
+            if (ev && ev.target && ev.target !== document.getElementById('guidePrecheckModal')) return;
+            const modal = document.getElementById('guidePrecheckModal');
+            if (modal) modal.classList.add('hidden');
+            const r = _guidePrecheckResolver;
+            _guidePrecheckResolver = null;
+            if (typeof r === 'function') r(Boolean(confirmed));
+        }
+
+        function toggleInlineGuidePrecheck() {
+            const box = document.getElementById('guidePrecheckInlineDetails');
+            const btn = document.getElementById('btnToggleInlineGuidePrecheck');
+            if (!box) return;
+            const nowHidden = box.classList.toggle('hidden');
+            if (btn) btn.textContent = nowHidden ? '📖 Xem Hướng Dẫn Tại Đây' : '🔼 Thu gọn Hướng Dẫn';
+        }
+
+        function openGuideTabFromPrecheck() {
+            closeGuidePrecheckModal(false);
+            if (typeof switchMainTab === 'function') switchMainTab('guide');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         // Mở Modal Thanh Toán
         async function openPaymentModal() {
             if (window.websiteMetaConfig?.payments_enabled === false) {
@@ -9528,6 +9649,11 @@
                 alert('Vui lòng bấm nút Kiểm tra tài khoản trước khi thanh toán!');
                 return;
             }
+            const guideOkMain = await confirmGuideBeforeCheckout({
+                isAndroid: false,
+                packageLabel: preSpec.product_name || preSpec.standalone_app_name || 'Gói VIP (DNS iOS)',
+            });
+            if (!guideOkMain) return;
 
             const btnPay = document.getElementById('btnOpenPayment');
             if (btnPay && btnPay.dataset.loading === 'true') return;
@@ -11620,6 +11746,11 @@
 
         async function submitAddonUpgradeOrder({ ident, selectedIds, addonPlans, defaultPlan, btnEl, errEl, loadingText, onSuccess, onError }) {
             if (!ident || !Array.isArray(selectedIds) || !selectedIds.length) return;
+            const guideOkUp = await confirmGuideBeforeCheckout({
+                isAndroid: false,
+                packageLabel: 'Nâng cấp thêm App VIP (DNS iOS)',
+            });
+            if (!guideOkUp) return;
             if (errEl) errEl.classList.add('hidden');
             const origBtnText = btnEl ? btnEl.textContent : '';
             if (btnEl) {
