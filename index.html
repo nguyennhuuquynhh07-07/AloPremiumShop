@@ -266,8 +266,9 @@
         }
 
         .tab-btn.active {
-            background: #1E1B18;
-            color: #FFFFFF;
+            background: #1E1B18 !important;
+            color: #FFFFFF !important;
+            border-color: #1E1B18 !important;
             font-family: 'Nunito', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             font-weight: 700;
             box-shadow: 0 4px 15px rgba(30, 27, 24, 0.25);
@@ -569,34 +570,34 @@
         </div>
     </div>
 
-    <!-- NAVIGATION TABS (1 HÀNG VUỐT NGANG GỌN SANG TRÊN MOBILE, KHÔNG CHIẾM MÀN HÌNH) -->
+    <!-- NAVIGATION TABS (HIỂN THỊ ĐẦY ĐỦ 2 HÀNG TRÊN MOBILE, KHÔNG BỊ KHUẤT) -->
     <div class="bg-[#FFF8E7]/95 border-b border-[#F0E0B8] sticky top-12 sm:top-16 z-40 backdrop-blur-md">
-        <div id="topUtilityNavScroll" class="max-w-6xl mx-auto px-3 sm:px-6 flex flex-nowrap items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto py-2 sm:py-2.5 no-scrollbar scroll-smooth scroll-fade-r">
-            <button onclick="switchMainTab('store')" id="tabBtn_store" class="tab-btn active locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold whitespace-nowrap cursor-pointer">
+        <div id="topUtilityNavScroll" class="max-w-6xl mx-auto px-2.5 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 sm:overflow-x-auto py-2 sm:py-2.5 no-scrollbar">
+            <button onclick="switchMainTab('store')" id="tabBtn_store" class="tab-btn active locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold border border-[#1E1B18] sm:border-transparent whitespace-nowrap cursor-pointer">
                 👑 Mua Gói VIP
             </button>
-            <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
+            <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>🚀 <span id="tabLabel_ext">Android &amp; 10 App</span></span>
                 <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">iOS/APK</span>
             </button>
-            <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
+            <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>🎨 Tính Năng VIP</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1E1B18] text-[10px] font-black uppercase tracking-wider shadow-xs">Mới</span>
             </button>
-            <button onclick="switchMainTab('lookup')" id="tabBtn_lookup" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
+            <button onclick="switchMainTab('lookup')" id="tabBtn_lookup" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🔍 Tra Cứu
             </button>
-            <button onclick="switchMainTab('spotify_reset')" id="tabBtn_spotify_reset" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
+            <button onclick="switchMainTab('spotify_reset')" id="tabBtn_spotify_reset" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🔄 Đổi Máy
             </button>
-            <button onclick="switchMainTab('guide')" id="tabBtn_guide" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
+            <button onclick="switchMainTab('guide')" id="tabBtn_guide" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 📖 Hướng Dẫn
             </button>
-            <button onclick="switchMainTab('zalo_group')" id="tabBtn_zalo_group" class="tab-btn locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1">
+            <button onclick="switchMainTab('zalo_group')" id="tabBtn_zalo_group" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>👥 Nhóm Hỗ Trợ Zalo</span>
                 <span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider">Mới</span>
             </button>
-            <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn hidden locket-btn-interactive px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer">
+            <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn hidden locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🎁 Gói Free (0đ)
             </button>
         </div>
