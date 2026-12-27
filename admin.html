@@ -562,6 +562,10 @@
                 <button onclick="switchTab('website')" id="tabBtn_website" data-module="website" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🌐</span> <span>Quản lý Website</span></span>
                 </button>
+                <button onclick="switchTab('mobile_preview')" id="tabBtn_mobile_preview" data-module="website" class="sidebar-nav-btn">
+                    <span class="flex items-center gap-2.5"><span>📱</span> <span>Giả lập Điện thoại</span></span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">LIVE</span>
+                </button>
                 <button onclick="switchTab('bot')" id="tabBtn_bot" data-module="bot_view" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🤖</span> <span>Quản lý Bot</span></span>
                 </button>
@@ -625,6 +629,10 @@
                     <button onclick="refreshCurrentTab()" title="Làm mới dữ liệu"
                         class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-all cursor-pointer flex items-center gap-1.5">
                         <span>🔄</span> <span class="hidden sm:inline">Làm mới</span>
+                    </button>
+                    <button type="button" onclick="switchTab('mobile_preview')" title="Mở giả lập giao diện trên điện thoại"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-xs">
+                        📱 <span class="hidden sm:inline">Giả lập ĐT</span>
                     </button>
                     <a href="/" target="_blank"
                         class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition-all">
@@ -2919,6 +2927,118 @@
         </div>
 
         <!-- ============================================================ -->
+        <!-- TAB: GIẢ LẬP ĐIỆN THOẠI (LIVE MOBILE PREVIEW)                -->
+        <!-- ============================================================ -->
+        <div id="tabContent_mobile_preview" class="admin-light-panel space-y-5 hidden">
+            <div class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-6 items-start">
+                <!-- Cột điều khiển thiết bị & điều hướng nhanh -->
+                <div class="bg-slate-900/95 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-5 text-xs">
+                    <div class="border-b border-slate-800 pb-3">
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>📱</span> <span>Giả Lập Điện Thoại Live</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Xem và bấm thử trực tiếp website thật của bạn đúng kích thước màn hình điện thoại ngay tại đây.</p>
+                    </div>
+
+                    <!-- Dòng máy -->
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-2">1. Kích thước máy:</label>
+                        <div class="grid grid-cols-2 gap-2" id="emuDeviceBtns">
+                            <button type="button" onclick="setEmulatorDevice(390, 844, 'iPhone 15 / 16 (390×844)', this)" class="emu-dev-btn px-3 py-2 rounded-xl border border-amber-400 bg-amber-400/15 text-amber-300 font-bold text-left cursor-pointer">
+                                <div>iPhone 15 / 16</div>
+                                <div class="text-[10px] opacity-75">390 × 844 px</div>
+                            </button>
+                            <button type="button" onclick="setEmulatorDevice(375, 667, 'iPhone SE nhỏ (375×667)', this)" class="emu-dev-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 font-bold text-left cursor-pointer">
+                                <div>iPhone SE nhỏ</div>
+                                <div class="text-[10px] opacity-75">375 × 667 px</div>
+                            </button>
+                            <button type="button" onclick="setEmulatorDevice(430, 932, 'iPhone Pro Max (430×932)', this)" class="emu-dev-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 font-bold text-left cursor-pointer">
+                                <div>iPhone Pro Max</div>
+                                <div class="text-[10px] opacity-75">430 × 932 px</div>
+                            </button>
+                            <button type="button" onclick="setEmulatorDevice(360, 800, 'Android phổ thông (360×800)', this)" class="emu-dev-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 font-bold text-left cursor-pointer">
+                                <div>Android nhỏ</div>
+                                <div class="text-[10px] opacity-75">360 × 800 px</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tỷ lệ Zoom -->
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-2">2. Tỷ lệ hiển thị (Zoom khung máy):</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="setEmulatorScale(0.75, this)" class="emu-scale-btn py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold cursor-pointer">75%</button>
+                            <button type="button" onclick="setEmulatorScale(0.88, this)" class="emu-scale-btn py-2 rounded-xl border border-amber-400 bg-amber-400/15 text-amber-300 font-black cursor-pointer">88% (Vừa)</button>
+                            <button type="button" onclick="setEmulatorScale(1.0, this)" class="emu-scale-btn py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold cursor-pointer">100%</button>
+                        </div>
+                    </div>
+
+                    <!-- Chuyển nhanh Tab trong Web Mobile -->
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-2">3. Mở nhanh tiện ích để kiểm tra:</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="emulatorGoTab('store')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-left cursor-pointer">👑 Trang Chủ VIP</button>
+                            <button type="button" onclick="emulatorGoTab('features')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold text-left cursor-pointer">🎨 Đổi Khung Viền</button>
+                            <button type="button" onclick="emulatorGoTab('lookup')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-bold text-left cursor-pointer">🔍 Tra Cứu Đơn</button>
+                            <button type="button" onclick="emulatorGoTab('spotify_reset')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold text-left cursor-pointer">🔄 Đổi Máy / DNS</button>
+                            <button type="button" onclick="emulatorGoTab('ext')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-left cursor-pointer">🚀 ComBo / 10 App</button>
+                            <button type="button" onclick="emulatorGoTab('guide')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-left cursor-pointer">📖 Hướng Dẫn Cài</button>
+                        </div>
+                    </div>
+
+                    <!-- Hành động nhanh -->
+                    <div class="pt-2 border-t border-slate-800 space-y-2">
+                        <button type="button" onclick="reloadMobileEmulator()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black cursor-pointer">
+                            🔄 Tải Lại Web Trong Máy (Mới Nhất)
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="switchTab('sale')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">🔥 Sửa Giá / Sale</button>
+                            <button type="button" onclick="switchTab('website')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">🌐 Sửa Website</button>
+                        </div>
+                        <a href="/" target="_blank" class="block text-center py-2 px-3 rounded-xl bg-slate-800/60 hover:bg-slate-700 text-slate-300 font-semibold">
+                            ↗️ Mở Website ở Tab Mới
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Sân khấu Khung iPhone Mockup -->
+                <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col items-center justify-start overflow-auto">
+                    <div class="flex items-center justify-between w-full max-w-[520px] mb-3 px-2 text-xs text-slate-400">
+                        <span id="emuStatusLabel" class="font-bold text-amber-300">📱 iPhone 15 / 16 (390×844) • Zoom 88%</span>
+                        <span id="emuLoadBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]">Sẵn sàng tương tác</span>
+                    </div>
+
+                    <!-- Khung ngoài co giãn đúng theo scale để không chiếm thừa diện tích -->
+                    <div id="emuPhoneOuterSizer" class="relative mx-auto transition-all duration-200" style="width: 363px; height: 790px;">
+                        <div id="emuPhoneShell" class="origin-top-left rounded-[46px] bg-[#141417] p-[11px] border-[3px] border-[#3a3a42] shadow-[0_25px_70px_rgba(0,0,0,0.65)] transition-all duration-200"
+                             style="width: 412px; transform: scale(0.88);">
+                            <!-- Màn hình bên trong -->
+                            <div class="bg-white rounded-[36px] overflow-hidden relative flex flex-col" id="emuScreenBox" style="width: 390px; height: 876px;">
+                                <!-- Status Bar + Dynamic Island -->
+                                <div class="h-8 bg-[#FFF5DB] px-5 flex items-center justify-between text-[11px] font-black text-[#1E1B18] select-none shrink-0 relative border-b border-[#F0E0B8]/50">
+                                    <span>9:41</span>
+                                    <div class="w-24 h-5 rounded-full bg-[#111113] flex items-center justify-end pr-2 shadow-inner">
+                                        <span class="w-2 h-2 rounded-full bg-slate-800 border border-slate-700"></span>
+                                    </div>
+                                    <span class="text-[10px] font-extrabold">5G 🔋</span>
+                                </div>
+                                <!-- Thanh URL giả lập Safari -->
+                                <div class="h-7 bg-[#FFF8E7] px-3 flex items-center justify-between border-b border-[#F0E0B8] text-[10px] text-[#6E6659] shrink-0">
+                                    <span class="truncate font-bold text-[#1E1B18]">🔒 <span id="emuUrlText">alopremium.shop</span></span>
+                                    <button type="button" onclick="reloadMobileEmulator()" class="px-1.5 py-0.5 rounded hover:bg-[#FFE8B5] text-[#1E1B18] font-black cursor-pointer" title="Tải lại">↻</button>
+                                </div>
+                                <!-- Live Website Iframe -->
+                                <iframe id="mobileEmulatorFrame" src="about:blank" title="AloPremiumShop Mobile Emulator"
+                                    class="w-full flex-1 border-0 bg-[#FFF9ED]"
+                                    onload="onMobileEmulatorLoaded()"></iframe>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
         <!-- TAB: QUẢN LÝ BOT TELEGRAM TOÀN QUYỀN (BOT MANAGEMENT)         -->
         <!-- ============================================================ -->
         <div id="tabContent_bot" class="admin-light-panel space-y-6 hidden">
@@ -3624,6 +3744,7 @@
             ['prices', 'prices'],
             ['codes', 'codes'],
             ['website', 'website'],
+            ['mobile_preview', 'website'],
             ['bot', 'bot_view'],
             ['api', 'api_ops'],
             ['database', 'db_manage'],
@@ -3812,6 +3933,7 @@
             prices: ['Sản phẩm & bảng giá', 'Đồng bộ giá bán Web + Bot Telegram, banner & gói Free 0đ'],
             codes: ['Mã giảm giá', 'Tạo, theo dõi lượt sử dụng và quản lý mã khuyến mãi'],
             website: ['Quản lý Website', 'Chỉnh SEO, nội dung Footer/Hero, bật/tắt sản phẩm & bảo trì trang web'],
+            mobile_preview: ['Giả lập Điện thoại (Live Preview)', 'Xem trước và bấm thử trực tiếp website trên màn hình điện thoại ngay trong Admin'],
             bot: ['Quản lý Bot Telegram', 'Giám sát Online/Offline, log bot, auto-reply và bật/tắt Bot an toàn'],
             api: ['API & Đồng bộ', 'Coin CTV, kích hoạt tay, telemetry request & đồng bộ locket.2707226.xyz'],
             database: ['Database & Backup', 'Thống kê bảng JSON, tạo backup .zip & khôi phục đa bước an toàn'],
@@ -3958,7 +4080,7 @@
 
         function switchTab(tab, subFilter) {
             currentTab = tab;
-            const tabs = ['analytics', 'orders', 'users', 'sale', 'codes', 'prices', 'website', 'bot', 'api', 'database', 'logs', 'system'];
+            const tabs = ['analytics', 'orders', 'users', 'sale', 'codes', 'prices', 'website', 'mobile_preview', 'bot', 'api', 'database', 'logs', 'system'];
 
             tabs.forEach(t => {
                 const btn = document.getElementById(`tabBtn_${t}`);
@@ -3991,6 +4113,7 @@
             if (tab === 'sale') loadSaleHub();
             if (tab === 'prices') loadAdminPrices();
             if (tab === 'website') loadWebsiteConfig();
+            if (tab === 'mobile_preview') initMobileEmulator();
             if (tab === 'bot') loadBotManagement();
             if (tab === 'api') { syncApiData(); loadIntegrationsPanel(); loadCtvStudioOverview(); loadJayteamOverview(); }
             if (tab === 'database') loadDatabaseOverview();
@@ -9659,6 +9782,112 @@
                 showAdminToast('✅ ' + data.message);
                 loadUsers();
             } catch (err) { alert('❌ ' + err.message); }
+        }
+
+        // ── GIẢ LẬP ĐIỆN THOẠI (MOBILE EMULATOR) ──
+        let emuWidth = 390;
+        let emuHeight = 844;
+        let emuScale = 0.88;
+        let emuDeviceName = 'iPhone 15 / 16 (390×844)';
+        let emuInitialized = false;
+
+        function applyEmulatorGeometry() {
+            const screenBox = document.getElementById('emuScreenBox');
+            const shell = document.getElementById('emuPhoneShell');
+            const outer = document.getElementById('emuPhoneOuterSizer');
+            const lbl = document.getElementById('emuStatusLabel');
+            const headerH = 60; // 32px status bar + 28px url bar
+            const bezelPad = 28; // 11px*2 + 3px*2
+            const totalScreenH = emuHeight + headerH;
+            const totalShellW = emuWidth + bezelPad;
+            const totalShellH = totalScreenH + bezelPad;
+            if (screenBox) {
+                screenBox.style.width = emuWidth + 'px';
+                screenBox.style.height = totalScreenH + 'px';
+            }
+            if (shell) {
+                shell.style.width = totalShellW + 'px';
+                shell.style.transform = `scale(${emuScale})`;
+            }
+            if (outer) {
+                outer.style.width = Math.round(totalShellW * emuScale) + 'px';
+                outer.style.height = Math.round(totalShellH * emuScale) + 'px';
+            }
+            if (lbl) {
+                lbl.textContent = `📱 ${emuDeviceName} • Zoom ${Math.round(emuScale * 100)}%`;
+            }
+        }
+
+        function initMobileEmulator() {
+            applyEmulatorGeometry();
+            const frame = document.getElementById('mobileEmulatorFrame');
+            if (!frame) return;
+            if (!emuInitialized || !frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') {
+                reloadMobileEmulator();
+            }
+        }
+
+        function reloadMobileEmulator(hashTarget) {
+            const frame = document.getElementById('mobileEmulatorFrame');
+            const badge = document.getElementById('emuLoadBadge');
+            if (!frame) return;
+            emuInitialized = true;
+            if (badge) {
+                badge.textContent = '⏳ Đang tải...';
+                badge.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px]';
+            }
+            const ts = Date.now();
+            const h = hashTarget ? ('#' + hashTarget) : '';
+            frame.src = `/?_mobile_preview=${ts}${h}`;
+            const urlTxt = document.getElementById('emuUrlText');
+            if (urlTxt) urlTxt.textContent = (window.location.host || 'alopremium.shop') + (h || '/');
+        }
+
+        function onMobileEmulatorLoaded() {
+            const badge = document.getElementById('emuLoadBadge');
+            if (badge) {
+                badge.textContent = '✅ Đang chạy Live';
+                badge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]';
+            }
+        }
+
+        function setEmulatorDevice(w, h, label, btnEl) {
+            emuWidth = w;
+            emuHeight = h;
+            emuDeviceName = label;
+            document.querySelectorAll('.emu-dev-btn').forEach(b => {
+                b.className = 'emu-dev-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 font-bold text-left cursor-pointer';
+            });
+            if (btnEl) {
+                btnEl.className = 'emu-dev-btn px-3 py-2 rounded-xl border border-amber-400 bg-amber-400/15 text-amber-300 font-bold text-left cursor-pointer';
+            }
+            applyEmulatorGeometry();
+        }
+
+        function setEmulatorScale(sc, btnEl) {
+            emuScale = sc;
+            document.querySelectorAll('.emu-scale-btn').forEach(b => {
+                b.className = 'emu-scale-btn py-2 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold cursor-pointer';
+            });
+            if (btnEl) {
+                btnEl.className = 'emu-scale-btn py-2 rounded-xl border border-amber-400 bg-amber-400/15 text-amber-300 font-black cursor-pointer';
+            }
+            applyEmulatorGeometry();
+        }
+
+        function emulatorGoTab(tabKey) {
+            const frame = document.getElementById('mobileEmulatorFrame');
+            const urlTxt = document.getElementById('emuUrlText');
+            if (!frame) return;
+            try {
+                if (frame.contentWindow && typeof frame.contentWindow.switchMainTab === 'function') {
+                    frame.contentWindow.switchMainTab(tabKey);
+                    frame.contentWindow.scrollTo({ top: 0, behavior: 'smooth' });
+                    if (urlTxt) urlTxt.textContent = (window.location.host || 'alopremium.shop') + '/#' + tabKey;
+                    return;
+                }
+            } catch (_) {}
+            reloadMobileEmulator(tabKey);
         }
 
         // ── WEBSITE MANAGEMENT ──

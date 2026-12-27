@@ -10428,6 +10428,10 @@
             const hash = window.location.hash.toLowerCase().replace('#', '');
             if (hash === 'free' || hash === 'pricing') {
                 switchMainTab('free');
+            } else if (hash === 'features' || hash === 'frame' || hash === 'studio') {
+                switchMainTab('features');
+            } else if (hash === 'ext') {
+                switchMainTab('ext');
             } else if (hash === 'lookup') {
                 switchMainTab('lookup');
             } else if (hash === 'reset' || hash === 'spotify_reset') {
@@ -10441,6 +10445,8 @@
             window.addEventListener('hashchange', () => {
                 const h = window.location.hash.toLowerCase().replace('#', '');
                 if (h === 'free' || h === 'pricing') switchMainTab('free');
+                else if (h === 'features' || h === 'frame' || h === 'studio') switchMainTab('features');
+                else if (h === 'ext') switchMainTab('ext');
                 else if (h === 'lookup') switchMainTab('lookup');
                 else if (h === 'reset' || h === 'spotify_reset') switchMainTab('spotify_reset');
                 else if (h === 'guide') switchMainTab('guide');
