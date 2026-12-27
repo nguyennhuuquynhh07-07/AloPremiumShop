@@ -85,6 +85,7 @@ def build_admin_menu_text() -> tuple[str, int]:
         "/setprice       Chỉnh sửa bảng giá Web & Bot\n"
         "/grantcaption   Xem/Cấp lượt Caption VIP\n"
         "/sync           Đồng bộ UID từ web chủ\n"
+        "/syncapps       Rà soát Bật/Tắt đúng App khách mua\n"
         "/clearcache     Xóa bộ nhớ đệm API 30s\n"
         "/tokens /coin   Kiểm tra số dư Coin CTV API\n"
         "/packages       Bảng giá gói sỉ từ máy chủ\n"
@@ -1649,6 +1650,36 @@ async def sync_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("🔕 Đã xem", callback_data="admin:dismiss_upstream_alert")],
         ])
     await msg.edit_text(_format_upstream_sync_tg_summary(rep), parse_mode=ParseMode.HTML, reply_markup=kb)
+
+
+async def syncapps_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Admin gõ /syncapps để đối chiếu đơn Bot+Web với Web Chính và tự động BẬT đúng app đã mua / TẮT app chưa mua."""
+    if not is_admin(update.effective_user.id):
+        return
+    msg = await update.message.reply_text("⏳ Đang đối chiếu toàn bộ đơn hàng Bot + Web và trạng thái App trên DNS V2...")
+    from order_service import reconcile_all_uid_apps
+    rep = await asyncio.to_thread(reconcile_all_uid_apps, True, True)
+    lines = [
+        "🛡 <b>KẾT QUẢ CHUẨN HÓA BẬT / TẮT APP KHÁCH HÀNG</b>",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━",
+        f"• Tổng UID ACTIVE đã quét: <b>{rep.get('checked', 0)}</b>",
+        f"• Đã đúng sẵn từ trước: <b>{rep.get('already_ok', 0)}</b>",
+        f"• Vừa chuẩn hóa (bật/tắt lại cho chuẩn): <b>{rep.get('fixed', 0)}</b>",
+        f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>",
+    ]
+    details = rep.get("details") or []
+    if details:
+        lines.append("\n📋 <b>Một số tài khoản vừa xử lý:</b>")
+        for row in details[:12]:
+            u_name = escape(str(row.get("username") or row.get("uid") or ""))
+            pkg = escape(str(row.get("package") or ""))
+            if row.get("status") == "fixed":
+                on_txt = ", ".join(row.get("desired_on") or []) or "—"
+                off_txt = ", ".join(row.get("turned_off") or []) or "—"
+                lines.append(f"• <b>@{u_name}</b> ({pkg}): giữ BẬT [<code>{escape(on_txt)}</code>] · đã TẮT [<code>{escape(off_txt)}</code>]")
+            else:
+                lines.append(f"• ⚠️ <b>@{u_name}</b>: {escape(str(row.get('error') or 'lỗi'))}")
+    await msg.edit_text("\n".join(lines)[:4000], parse_mode=ParseMode.HTML)
 
 
 async def clearcache_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

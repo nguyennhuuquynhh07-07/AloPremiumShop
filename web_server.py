@@ -4925,6 +4925,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     sp_tok, sp_v2_url = api.extract_dns_v2_from_response(res_sp)
                     v2_tok = lk_tok or sp_tok
                     v2_url = lk_v2_url or sp_v2_url
+                    try:
+                        import order_service
+                        lk_u_obj = ((res_lk.get("data") or {}).get("uid") or {}) if isinstance(res_lk, dict) else {}
+                        lk_uid_s = str(lk_u_obj.get("uidString") or lk_u_obj.get("uid") or "").strip()
+                        if lk_uid_s or lk_tok:
+                            desired_cb = {aid: (aid in ("locket", "spotify", "wink")) for aid in order_service._controllable_app_ids()}
+                            order_service._enforce_uid_apps_blocking(lk_uid_s, desired_cb, {"locket", "spotify"}, v2_tok=lk_tok, settle_delay=0.6)
+                    except Exception:
+                        pass
                     _log_admin_activation_coin(res_lk, "locket", lk_pkg, lk_target, f"Admin kích hoạt thủ công Combo ({lk_pkg})")
                     _log_admin_activation_coin(res_sp, "spotify", sp_pkg, sp_target, f"Admin kích hoạt thủ công Combo ({sp_pkg})")
                     self._audit_admin(
@@ -4951,6 +4960,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         note=note or f"Admin manual activation for {clean_target}"
                     )
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
+                    try:
+                        import order_service
+                        m_u_obj = ((res.get("data") or {}).get("uid") or {}) if isinstance(res, dict) else {}
+                        m_uid_s = str(m_u_obj.get("uidString") or m_u_obj.get("uid") or "").strip()
+                        is_tr_m = config.is_test_trial_plan("", package_code)
+                        if m_uid_s or v2_tok:
+                            ent_m = {"spotify"} if service == "spotify" else {"locket"}
+                            if not is_tr_m and "wink" in getattr(config, "APPS_ADDON_MAP", {}):
+                                ent_m.add("wink")
+                            desired_m = {aid: (aid in ent_m) for aid in order_service._controllable_app_ids()}
+                            order_service._enforce_uid_apps_blocking(m_uid_s, desired_m, ent_m, v2_tok=v2_tok, settle_delay=0.6)
+                    except Exception:
+                        pass
                     _log_admin_activation_coin(res, service, package_code, clean_target, note or f"Admin kích hoạt thủ công {package_code}")
                     self._audit_admin(
                         "manual_activate", "api_ops", clean_target,
@@ -4990,6 +5012,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     api.invalidate_uid_cache(uid_final, service)
+                    try:
+                        import order_service
+                        ent_tr = {"spotify"} if service == "spotify" else {"locket"}
+                        desired_tr = {aid: (aid in ent_tr) for aid in order_service._controllable_app_ids()}
+                        order_service._enforce_uid_apps_blocking(uid_final, desired_tr, ent_tr, v2_tok=v2_tok, settle_delay=0.6)
+                    except Exception:
+                        pass
                     _log_admin_activation_coin(res, service, pkg_code, dt.get("username") or target_raw, f"Admin cấp Slot Dùng Thử 3 Ngày ({pkg_code})", source="manual_admin")
                     self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code, "dns_v2_token": v2_tok})
                     self._send_json(200, {
@@ -5006,6 +5035,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 uid_str = str(body.get("uid_string") or body.get("uid") or target_raw).strip()
                 try:
                     res = api.reactivate_uid(uid_str)
+                    try:
+                        import order_service
+                        order_service.reconcile_single_uid_apps(uid_string=uid_str, username=target_raw)
+                    except Exception:
+                        pass
                     self._audit_admin("uid_reactivate", "api_ops", uid_str, {"service": service})
                     msg = (res.get("message") if isinstance(res, dict) else "") or f"Đã kích hoạt lại miễn phí UID {uid_str}!"
                     self._send_json(200, {"ok": True, "data": res, "message": msg})
@@ -5139,6 +5173,34 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 )
                 sc = getattr(e_app, "status_code", None)
                 self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
+            return
+
+        # API Admin: Rà soát & chuẩn hóa Bật/Tắt App hàng loạt dựa theo đơn Bot + Web + Web Chính
+        if path == "/api/admin/reconcile_uid_apps":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            dry_run = bool(body.get("dry_run", False))
+            active_only = bool(body.get("active_only", True))
+            try:
+                max_items = int(body.get("max_items", 0) or 0)
+            except (TypeError, ValueError):
+                max_items = 0
+            try:
+                import order_service
+                rep = order_service.reconcile_all_uid_apps(
+                    apply_changes=not dry_run,
+                    active_only=active_only,
+                    max_items=max_items,
+                )
+                self._audit_admin(
+                    "reconcile_uid_apps",
+                    "api_ops",
+                    "all_active_uids",
+                    {"dry_run": dry_run, "checked": rep.get("checked"), "fixed": rep.get("fixed"), "failed": rep.get("failed")},
+                )
+                self._send_json(200, rep)
+            except Exception as e_rec:
+                self._send_json(500, {"ok": False, "error": str(e_rec)})
             return
 
         # API Admin: Duyệt đơn và kích hoạt tự động 1-chạm
@@ -8066,6 +8128,55 @@ def start_web_server(bot=None, loop=None, port=None):
         ).start()
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
+
+    # Tự động rà soát chuẩn hóa 1 lần sau khi deploy để tắt mọi App chưa mua bị bật nhầm mặc định trên DNS V2
+    def _startup_reconcile_uid_apps_once():
+        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227.json")
+        if os.path.exists(marker_file):
+            return
+        time.sleep(12.0)
+        if os.path.exists(marker_file):
+            return
+        try:
+            import order_service
+            rep = order_service.reconcile_all_uid_apps(apply_changes=True, active_only=True)
+            logger.info(
+                "🛡 [RECONCILE UID APPS] checked=%s already_ok=%s fixed=%s failed=%s",
+                rep.get("checked"), rep.get("already_ok"), rep.get("fixed"), rep.get("failed"),
+            )
+            if int(rep.get("checked", 0) or 0) > 0 and int(rep.get("failed", 0) or 0) == 0:
+                try:
+                    with open(marker_file, "w", encoding="utf-8") as mf:
+                        json.dump({"done_at": datetime.now().isoformat(), **{k: rep.get(k) for k in ("checked", "already_ok", "fixed", "failed")}}, mf, ensure_ascii=False)
+                except Exception:
+                    pass
+            if BOT_INSTANCE and (int(rep.get("fixed", 0) or 0) > 0 or int(rep.get("failed", 0) or 0) > 0):
+                sample_lines = []
+                for row in (rep.get("details") or [])[:10]:
+                    u_disp = row.get("username") or row.get("uid", "")[:10]
+                    off_lbl = ",".join(row.get("turned_off") or []) or "0"
+                    on_lbl = ",".join(row.get("desired_on") or []) or "0"
+                    sample_lines.append(f"• @{u_disp}: giữ BẬT [{on_lbl}] · tắt [{off_lbl}]")
+                summary_msg = (
+                    f"🛡 <b>ĐÃ TỰ ĐỘNG RÀ SOÁT &amp; CHUẨN HÓA APP DNS V2</b>\n"
+                    f"• Tổng UID Active đã kiểm tra: <b>{rep.get('checked', 0)}</b>\n"
+                    f"• Đã chuẩn sẵn: <b>{rep.get('already_ok', 0)}</b>\n"
+                    f"• Vừa tự sửa (bật đúng/tắt app chưa mua): <b>{rep.get('fixed', 0)}</b>\n"
+                    f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>\n"
+                    + ("\n" + "\n".join(sample_lines) if sample_lines else "")
+                )
+                async def _notify_admins_reconcile():
+                    for aid in getattr(config, "ADMIN_IDS", []):
+                        try:
+                            await BOT_INSTANCE.send_message(chat_id=aid, text=summary_msg, parse_mode="HTML")
+                        except Exception:
+                            pass
+                if MAIN_LOOP:
+                    asyncio.run_coroutine_threadsafe(_notify_admins_reconcile(), MAIN_LOOP)
+        except Exception as e_rec_boot:
+            logger.warning("Startup uid_apps reconcile failed: %s", e_rec_boot)
+
+    threading.Thread(target=_startup_reconcile_uid_apps_once, daemon=True).start()
     # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng ThueAPIBank autobank dự phòng
     if bot is None and getattr(config, "THUEAPIBANK_TOKEN", ""):
         def _standalone_bank_worker():

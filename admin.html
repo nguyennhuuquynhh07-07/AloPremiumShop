@@ -2389,6 +2389,10 @@
                             class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold cursor-pointer">
                             🔄 Đồng Bộ Về DB Web
                         </button>
+                        <button type="button" onclick="reconcileAllUidApps()" id="btnReconcileUidApps"
+                            class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold cursor-pointer">
+                            🛡 Chuẩn Hóa Bật/Tắt App
+                        </button>
                         <span id="activatedUidsCountBadge"
                             class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">0 tài khoản</span>
                     </div>
@@ -8918,6 +8922,27 @@
                 alert('❌ ' + err.message);
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = '🔄 Đồng Bộ Về DB Web'; }
+            }
+        }
+
+        async function reconcileAllUidApps() {
+            const btn = document.getElementById('btnReconcileUidApps');
+            if (!confirm('Quét toàn bộ UID đang ACTIVE trên Web Chính, đối chiếu đơn Bot + Web để tự động BẬT đúng App đã mua và TẮT toàn bộ App chưa mua?')) return;
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang rà soát & sửa...'; }
+            try {
+                const res = await fetch('/api/admin/reconcile_uid_apps', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ dry_run: false, active_only: true }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Chuẩn hóa thất bại');
+                showAdminToast(`✅ Đã quét ${data.checked} UID: đúng sẵn ${data.already_ok}, vừa sửa ${data.fixed}, lỗi ${data.failed}`);
+                syncApiData();
+            } catch (err) {
+                alert('❌ ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🛡 Chuẩn Hóa Bật/Tắt App'; }
             }
         }
 

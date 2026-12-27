@@ -10,7 +10,9 @@ import asyncio
 import httpx
 import re
 import threading
+import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 try:
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
@@ -139,6 +141,473 @@ def _find_customer_prior_locket_dns(candidate_accounts: list[str], uid_str: str 
 _UPSTREAM_KNOWN_APP_IDS = frozenset({"locket", "youtube", "wink", "meitu", "spotify", "duolingo", "rc-unlock", "capcut"})
 
 
+def _extract_uid_apps_state_map(res_obj: dict | None) -> dict[str, bool]:
+    """Chuyển đổi payload /api/uid/apps thành dict {appId: bool} chuẩn hóa."""
+    out: dict[str, bool] = {}
+    apps_list = (res_obj or {}).get("apps") if isinstance(res_obj, dict) else None
+    for a in (apps_list or []):
+        if isinstance(a, dict) and str(a.get("appId") or "").strip():
+            out[str(a["appId"]).strip().lower()] = bool(a.get("enabled"))
+    return out
+
+
+def _enforce_uid_apps_blocking(
+    target_uid: str,
+    desired_apps: dict[str, bool],
+    required_enable_ids: set[str],
+    v2_tok: str = "",
+    settle_delay: float = 0.0,
+) -> dict:
+    """Thực thi bật/tắt App DNS V2 với retry 5xx, kiểm tra chéo cả chiều BẬT lẫn chiều TẮT."""
+    if settle_delay > 0:
+        time.sleep(settle_delay)
+
+    def _verify_and_patch(res_obj: dict | None) -> tuple[dict | None, dict[str, bool]]:
+        state_map = _extract_uid_apps_state_map(res_obj)
+        if not state_map:
+            try:
+                probed = api.get_uid_apps(uid_string=target_uid, token=v2_tok)
+                state_map = _extract_uid_apps_state_map(probed)
+                if state_map:
+                    res_obj = probed
+            except Exception:
+                pass
+        if not state_map:
+            return res_obj, {}
+        updated_res = res_obj
+        for aid, want_on in desired_apps.items():
+            if state_map.get(aid) is not bool(want_on):
+                try:
+                    updated_res = api.set_uid_apps(
+                        uid_string=target_uid, app_id=aid, enabled=bool(want_on), token=v2_tok
+                    )
+                    state_map = _extract_uid_apps_state_map(updated_res) or state_map
+                    state_map[aid] = bool(want_on)
+                except Exception:
+                    pass
+        return updated_res, state_map
+
+    def _all_matched(smap: dict[str, bool]) -> bool:
+        return bool(smap) and all(smap.get(k) is bool(v) for k, v in desired_apps.items())
+
+    last_err: Exception | None = None
+    # 1. Thử bulk set tối đa 2 lần (cách 1s nếu API gốc vừa tạo UID bị race HTTP 500)
+    for attempt in range(2):
+        if attempt > 0:
+            time.sleep(1.1)
+        try:
+            res = api.set_uid_apps(uid_string=target_uid, apps=desired_apps, token=v2_tok)
+            res, smap = _verify_and_patch(res)
+            if _all_matched(smap) or all(aid in smap and smap[aid] for aid in required_enable_ids):
+                enabled_list = [k for k, v in desired_apps.items() if smap.get(k, v)]
+                return {
+                    "apps_addon_synced": True,
+                    "apps_enabled": enabled_list,
+                    "apps_sync_error": "",
+                }
+        except Exception as e_bulk:
+            last_err = e_bulk
+            sc = getattr(e_bulk, "status_code", None)
+            if sc is not None and 400 <= sc < 500 and sc != 429:
+                break
+
+    # 2. Thử bản lọc theo danh sách appId phổ biến nếu upstream từ chối key mới
+    filtered_desired = {k: v for k, v in desired_apps.items() if k in _UPSTREAM_KNOWN_APP_IDS}
+    if filtered_desired and len(filtered_desired) < len(desired_apps):
+        try:
+            res_f = api.set_uid_apps(uid_string=target_uid, apps=filtered_desired, token=v2_tok)
+            res_f, smap_f = _verify_and_patch(res_f)
+            if smap_f:
+                enabled_list = [k for k in filtered_desired if smap_f.get(k, filtered_desired[k])]
+                return {
+                    "apps_addon_synced": True,
+                    "apps_enabled": enabled_list,
+                    "apps_sync_error": "",
+                }
+        except Exception as e_filt:
+            last_err = e_filt
+
+    # 3. Fallback từng app một cho CẢ BẬT lẫn TẮT (mỗi app lỗi thử lại 1 lần sau 0.8s)
+    failed_items: list[tuple[str, bool]] = []
+    for aid, want_on in desired_apps.items():
+        try:
+            api.set_uid_apps(uid_string=target_uid, app_id=aid, enabled=bool(want_on), token=v2_tok)
+        except Exception as e_single:
+            last_err = e_single
+            failed_items.append((aid, bool(want_on)))
+
+    if failed_items:
+        time.sleep(0.8)
+        for aid, want_on in failed_items:
+            try:
+                api.set_uid_apps(uid_string=target_uid, app_id=aid, enabled=want_on, token=v2_tok)
+            except Exception as e_retry:
+                last_err = e_retry
+
+    # 4. Đối soát trạng thái thực tế cuối cùng qua GET /api/uid/apps (tránh báo lỗi oan khi fallback đã khớp)
+    final_map: dict[str, bool] = {}
+    try:
+        probed_final = api.get_uid_apps(uid_string=target_uid, token=v2_tok)
+        final_map = _extract_uid_apps_state_map(probed_final)
+    except Exception:
+        final_map = {}
+
+    if final_map and _all_matched(final_map):
+        return {
+            "apps_addon_synced": True,
+            "apps_enabled": [k for k, v in desired_apps.items() if v],
+            "apps_sync_error": "",
+        }
+
+    enabled_actual = [k for k in desired_apps if final_map.get(k) is True]
+    req_ok = bool(final_map) and all(final_map.get(aid) is True for aid in required_enable_ids)
+    off_ok = bool(final_map) and all(final_map.get(aid) is False for aid, v in desired_apps.items() if not v)
+    if req_ok and off_ok:
+        return {
+            "apps_addon_synced": True,
+            "apps_enabled": enabled_actual,
+            "apps_sync_error": "",
+        }
+    return {
+        "apps_addon_synced": False,
+        "apps_enabled": enabled_actual,
+        "apps_sync_error": str(last_err or "Chưa đồng bộ đủ trạng thái Bật/Tắt App trên DNS V2")[:180],
+    }
+
+
+def _controllable_app_ids() -> tuple[str, ...]:
+    return tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
+
+
+def _is_order_still_active(od: dict, now_utc: datetime) -> bool:
+    """Kiểm tra đơn hàng chưa hết hạn (ưu tiên expires_at; nếu thiếu ngày hết hạn vẫn coi là còn hiệu lực)."""
+    exp_raw = str(od.get("expires_at") or "").strip()
+    if not exp_raw:
+        return True
+    try:
+        dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt > now_utc
+    except Exception:
+        return True
+
+
+def compute_expected_apps_for_account(
+    orders: dict,
+    needles: set[str],
+    upstream_item: dict | None = None,
+    related_upstream_items: list[dict] | None = None,
+) -> tuple[dict[str, bool], set[str], list[str]]:
+    """
+    Tính chính xác danh sách App được PHÉP BẬT dựa trên:
+      1. Toàn bộ đơn hoàn tất trong Bot/Web (orders.json) còn hiệu lực.
+      2. Nếu là tài khoản tạo trực tiếp trên Web Chính / Admin thủ công (chỉ có bản ghi CTV_),
+         suy luận chuẩn theo gói (Test 3 ngày chỉ bật Locket; Paid Locket bật Locket + Wink 0đ).
+    Trả về (desired_apps_dict, entitled_set, matched_shop_order_ids).
+    """
+    controllable_ids = _controllable_app_ids()
+    valid_ids = set(controllable_ids) | {"locket", "spotify"}
+    has_wink_in_catalog = "wink" in getattr(config, "APPS_ADDON_MAP", {})
+    now_utc = datetime.now(timezone.utc)
+
+    matched_shop: list[tuple[str, dict]] = []
+    matched_ctv: list[tuple[str, dict]] = []
+    for oid, od in (orders or {}).items():
+        if not isinstance(od, dict) or od.get("status") != "done":
+            continue
+        od_keys = {
+            str(od.get(k) or "").strip().lower().lstrip("@")
+            for k in (
+                "uid", "locket_uid", "upstream_uid", "spotify_uid",
+                "account_target", "locket_username", "display_name", "username", "identifier",
+            )
+            if od.get(k)
+        }
+        if not (needles & od_keys):
+            continue
+        if str(oid).startswith("CTV_") or od.get("source") == "web_chu":
+            matched_ctv.append((oid, od))
+        else:
+            matched_shop.append((oid, od))
+
+    # Nếu khách có ít nhất 1 đơn shop đang còn hạn, loại các đơn shop cũ đã hết hạn (vd: từng dùng Test 3 Ngày trước đây)
+    active_shop = [(oid, od) for oid, od in matched_shop if _is_order_still_active(od, now_utc)]
+    effective_shop = active_shop if active_shop else matched_shop
+
+    entitled: set[str] = set()
+    for _, od in effective_shop:
+        prod = str(od.get("product") or "").strip().lower()
+        plan_val = str(od.get("plan") or "").strip().lower()
+        pkg_hint = str(od.get("package_code") or "").strip().upper()
+        is_trial = config.is_test_trial_plan(plan_val, pkg_hint)
+        st_app = str(od.get("standalone_app") or "").strip().lower()
+        addons = config.normalize_addon_apps(
+            od.get("apps_addon_apps"),
+            product=prod,
+            legacy_has_addon=bool(od.get("has_apps_addon") and not od.get("apps_addon_apps")),
+            plan=plan_val,
+        )
+        if prod == "locket_ai":
+            entitled.update(valid_ids)
+        elif od.get("is_all_in_one") and isinstance(od.get("all_in_one_apps"), (list, tuple, set)):
+            for raw_aid in od.get("all_in_one_apps"):
+                aid = str(raw_aid or "").strip().lower()
+                if aid in valid_ids:
+                    entitled.add(aid)
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+        elif st_app:
+            if st_app in valid_ids:
+                entitled.add(st_app)
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+        elif prod == "apps_upgrade":
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+        elif prod == "spotify":
+            entitled.add("spotify")
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+        elif prod in ("combo", "locket_spotify"):
+            entitled.update(("locket", "spotify"))
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+        elif prod == "locket":
+            entitled.add("locket")
+            entitled.update(a for a in addons if a in valid_ids)
+            if not is_trial and has_wink_in_catalog:
+                entitled.add("wink")
+
+    if not entitled:
+        # Không có đơn web/bot nội bộ -> suy luận chuẩn từ bản ghi Web Chính / CTV_*
+        src_items = list(related_upstream_items or [])
+        if upstream_item and upstream_item not in src_items:
+            src_items.insert(0, upstream_item)
+        if src_items:
+            for it in src_items:
+                svc = str(it.get("service") or "locket").strip().lower()
+                pkg = it.get("package") or {}
+                pkg_code = str(pkg.get("code") or "").strip().upper()
+                pkg_name = str(pkg.get("name") or "").strip()
+                plan_k = _infer_plan_key_from_pkg(pkg_code, pkg_name)
+                is_trial = config.is_test_trial_plan(plan_k, pkg_code)
+                if svc in ("combo", "locket_spotify"):
+                    entitled.update(("locket", "spotify"))
+                    if not is_trial and has_wink_in_catalog:
+                        entitled.add("wink")
+                elif svc == "spotify":
+                    entitled.add("spotify")
+                    if not is_trial and has_wink_in_catalog:
+                        entitled.add("wink")
+                else:
+                    entitled.add("locket")
+                    if not is_trial and has_wink_in_catalog:
+                        entitled.add("wink")
+        elif matched_ctv:
+            for _, od in matched_ctv:
+                svc = str(od.get("product") or "locket").strip().lower()
+                plan_k = str(od.get("plan") or "").strip().lower()
+                is_trial = config.is_test_trial_plan(plan_k, "")
+                if svc in ("combo", "locket_spotify"):
+                    entitled.update(("locket", "spotify"))
+                elif svc == "spotify":
+                    entitled.add("spotify")
+                else:
+                    entitled.add("locket")
+                if not is_trial and has_wink_in_catalog:
+                    entitled.add("wink")
+
+    desired_apps = {aid: (aid in entitled) for aid in controllable_ids}
+    return desired_apps, entitled, [oid for oid, _ in effective_shop]
+
+
+def reconcile_single_uid_apps(
+    uid_string: str = "",
+    username: str = "",
+    token: str = "",
+    upstream_item: dict | None = None,
+) -> dict:
+    """Đối soát & đồng bộ lại trạng thái Bật/Tắt App chuẩn xác cho 1 UID dựa theo đơn Bot/Web + Web Chính."""
+    uid_clean = str(uid_string or "").strip()
+    uname_clean = str(username or "").strip().lstrip("@")
+    if not uid_clean and uname_clean:
+        try:
+            looked = api.lookup_dns_v2_for_customer(uname_clean, "locket", force_refresh=True)
+            if looked:
+                uid_clean = str(looked.get("uid") or "").strip()
+                token = token or str(looked.get("dns_v2_token") or "").strip()
+        except Exception:
+            pass
+    if not uid_clean and not token:
+        return {"ok": False, "error": "Thiếu UID / Username để đồng bộ App"}
+
+    needles = {x.lower().lstrip("@") for x in (uid_clean, uname_clean) if x}
+    desired_apps, entitled, matched_oids = compute_expected_apps_for_account(
+        db.get_orders(), needles, upstream_item=upstream_item
+    )
+    if not entitled:
+        return {"ok": False, "error": "Không tìm thấy gói cước hợp lệ cho tài khoản này"}
+
+    sync_res = _enforce_uid_apps_blocking(
+        target_uid=uid_clean,
+        desired_apps=desired_apps,
+        required_enable_ids={k for k, v in desired_apps.items() if v},
+        v2_tok=token,
+    )
+    for oid in matched_oids:
+        try:
+            db.update_order(
+                oid,
+                apps_addon_synced=bool(sync_res.get("apps_addon_synced")),
+                apps_enabled=sync_res.get("apps_enabled") or [k for k, v in desired_apps.items() if v],
+                apps_sync_error=sync_res.get("apps_sync_error") or "",
+            )
+        except Exception:
+            pass
+    return {"ok": bool(sync_res.get("apps_addon_synced")), "desired": desired_apps, **sync_res}
+
+
+def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True, max_items: int = 0) -> dict:
+    """
+    Quét toàn bộ tài khoản trên Web Chính (/api/uid/list) đối chiếu với đơn Bot + Web (db.get_orders()):
+      - Bật đủ mọi App khách đã mua (+ Wink VIP 0đ nếu gói từ 6 Tháng trở lên).
+      - Tự động TẮT toàn bộ các App khách chưa mua đang bị bật nhầm mặc định.
+    """
+    uids = api.get_activated_uids(force_refresh=True) or []
+    orders = db.get_orders() or {}
+    now_utc = datetime.now(timezone.utc)
+
+    # Gom nhóm bản ghi cùng username để nhận biết khách có song song cả gói Locket và Spotify
+    by_uname: dict[str, list[dict]] = {}
+    for it in uids:
+        un_k = str(it.get("username") or "").strip().lower().lstrip("@")
+        if un_k:
+            by_uname.setdefault(un_k, []).append(it)
+
+    candidates: list[dict] = []
+    for it in sorted(uids, key=lambda x: str(x.get("createdAt") or ""), reverse=True):
+        uid_s = str(it.get("uidString") or it.get("uid") or "").strip()
+        if not uid_s:
+            continue
+        st_up = str(it.get("status") or "").strip().upper()
+        exp_raw = str(it.get("expiresAt") or "").strip()
+        is_active = (st_up == "ACTIVE")
+        if not is_active and exp_raw:
+            try:
+                dt_e = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+                if dt_e.tzinfo is None:
+                    dt_e = dt_e.replace(tzinfo=timezone.utc)
+                is_active = dt_e > now_utc
+            except Exception:
+                pass
+        if active_only and not is_active:
+            continue
+        candidates.append(it)
+        if max_items > 0 and len(candidates) >= max_items:
+            break
+
+    def _inspect_and_fix(it: dict) -> dict:
+        uid_s = str(it.get("uidString") or it.get("uid") or "").strip()
+        uname = str(it.get("username") or "").strip().lstrip("@")
+        tok = str(it.get("dnsV2Token") or "").strip()
+        pkg_code = str((it.get("package") or {}).get("code") or "").strip().upper()
+        un_low = uname.lower()
+        needles = {x for x in (uid_s.lower(), un_low) if x}
+        desired_apps, entitled, matched_oids = compute_expected_apps_for_account(
+            orders, needles, upstream_item=it, related_upstream_items=by_uname.get(un_low)
+        )
+        try:
+            cur_res = api.get_uid_apps(uid_string=uid_s, token=tok)
+            actual_map = _extract_uid_apps_state_map(cur_res)
+        except Exception as e_get:
+            return {
+                "uid": uid_s,
+                "username": uname,
+                "package": pkg_code,
+                "status": "error",
+                "error": str(e_get)[:140],
+            }
+
+        need_on = [k for k, v in desired_apps.items() if v and actual_map.get(k) is not True]
+        need_off = [k for k, v in desired_apps.items() if not v and actual_map.get(k) is True]
+        if not need_on and not need_off:
+            return {
+                "uid": uid_s,
+                "username": uname,
+                "package": pkg_code,
+                "status": "already_ok",
+                "desired_on": [k for k, v in desired_apps.items() if v],
+                "matched_orders": matched_oids,
+            }
+
+        if not apply_changes:
+            return {
+                "uid": uid_s,
+                "username": uname,
+                "package": pkg_code,
+                "status": "mismatch",
+                "need_on": need_on,
+                "need_off": need_off,
+                "desired_on": [k for k, v in desired_apps.items() if v],
+                "matched_orders": matched_oids,
+            }
+
+        sync_res = _enforce_uid_apps_blocking(
+            target_uid=uid_s,
+            desired_apps=desired_apps,
+            required_enable_ids={k for k, v in desired_apps.items() if v},
+            v2_tok=tok,
+        )
+        for oid in matched_oids:
+            try:
+                db.update_order(
+                    oid,
+                    apps_addon_synced=bool(sync_res.get("apps_addon_synced")),
+                    apps_enabled=sync_res.get("apps_enabled") or [k for k, v in desired_apps.items() if v],
+                    apps_sync_error=sync_res.get("apps_sync_error") or "",
+                )
+            except Exception:
+                pass
+        return {
+            "uid": uid_s,
+            "username": uname,
+            "package": pkg_code,
+            "status": "fixed" if sync_res.get("apps_addon_synced") else "error",
+            "turned_on": need_on,
+            "turned_off": need_off,
+            "desired_on": [k for k, v in desired_apps.items() if v],
+            "error": sync_res.get("apps_sync_error") or "",
+            "matched_orders": matched_oids,
+        }
+
+    results: list[dict] = []
+    if candidates:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(_inspect_and_fix, candidates))
+
+    already_ok = sum(1 for r in results if r["status"] == "already_ok")
+    fixed_cnt = sum(1 for r in results if r["status"] == "fixed")
+    mismatch_cnt = sum(1 for r in results if r["status"] == "mismatch")
+    failed_cnt = sum(1 for r in results if r["status"] == "error")
+    changed_rows = [r for r in results if r["status"] in ("fixed", "mismatch", "error")]
+    return {
+        "ok": True,
+        "apply_changes": apply_changes,
+        "checked": len(results),
+        "already_ok": already_ok,
+        "fixed": fixed_cnt,
+        "mismatched": mismatch_cnt if not apply_changes else (fixed_cnt + failed_cnt),
+        "failed": failed_cnt,
+        "details": changed_rows[:60],
+    }
+
+
 async def _sync_uid_apps_for_order(
     order_id: str,
     order: dict,
@@ -146,6 +615,7 @@ async def _sync_uid_apps_for_order(
     uid_str: str,
     v2_tok: str,
     candidate_accounts: list[str],
+    after_create: bool = True,
 ) -> dict:
     """Tự động bật đúng các App khách đã chọn (locket, wink, meitu, spotify, youtube, duolingo) lên DNS V2 sau thanh toán."""
     if product_key not in ("locket", "spotify", "combo", "locket_spotify", "apps_upgrade"):
@@ -247,105 +717,20 @@ async def _sync_uid_apps_for_order(
         if product_key in ("locket", "combo", "locket_spotify") and not is_trial_order and has_wink_in_catalog:
             required_enable_ids.add("wink")
 
-    controllable_ids = tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
+    controllable_ids = _controllable_app_ids()
     desired_apps = {aid: (aid in entitled_apps) for aid in controllable_ids}
 
-    async def _enforce_desired_apps_state(res_obj: dict | None) -> dict | None:
-        """Kiểm tra chéo trạng thái thực tế từ upstream sau lệnh bulk và bật/tắt bổ sung từng app bị lệch."""
-        apps_list = (res_obj or {}).get("apps") if isinstance(res_obj, dict) else None
-        if not apps_list:
-            try:
-                probed = await asyncio.to_thread(api.get_uid_apps, uid_string=target_uid, token=v2_tok)
-                if isinstance(probed, dict) and probed.get("apps"):
-                    res_obj = probed
-                    apps_list = probed.get("apps")
-            except Exception:
-                apps_list = None
-        if not apps_list:
-            return res_obj
-        state_map = {
-            str(a.get("appId") or "").strip().lower(): bool(a.get("enabled"))
-            for a in (apps_list or [])
-            if isinstance(a, dict) and str(a.get("appId") or "").strip()
-        }
-        updated_res = res_obj
-        # 1. Đảm bảo tất cả app khách mua + Wink 0đ tặng kèm đều BẬT
-        for aid, want_on in desired_apps.items():
-            if want_on and state_map.get(aid) is not True:
-                updated_res = await asyncio.to_thread(
-                    api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok
-                )
-                state_map[aid] = True
-        # 2. Đảm bảo các app không nằm trong quyền lợi của khách được TẮT (ví dụ mua lẻ Meitu+Wink thì tắt Locket)
-        for aid, want_on in desired_apps.items():
-            if not want_on and state_map.get(aid) is True:
-                updated_res = await asyncio.to_thread(
-                    api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=False, token=v2_tok
-                )
-                state_map[aid] = False
-        return updated_res
-
-    try:
-        res = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=desired_apps, token=v2_tok)
-        res = await _enforce_desired_apps_state(res)
-        enabled_from_api = [
-            str(a.get("appId") or "").strip().lower()
-            for a in (res.get("apps") or [])
-            if isinstance(a, dict) and a.get("enabled")
-        ]
-        final_enabled = sorted(set(enabled_from_api or []) | {k for k, v in desired_apps.items() if v and k in required_enable_ids})
-        return {
-            "apps_addon_synced": True,
-            "apps_enabled": final_enabled or [k for k, v in desired_apps.items() if v],
-            "apps_sync_error": "",
-        }
-    except Exception as e_app:
-        last_err = e_app
-        filtered_desired = {k: v for k, v in desired_apps.items() if k in _UPSTREAM_KNOWN_APP_IDS}
-        if filtered_desired and len(filtered_desired) < len(desired_apps):
-            try:
-                res_f = await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, apps=filtered_desired, token=v2_tok)
-                res_f = await _enforce_desired_apps_state(res_f)
-                enabled_from_api = [
-                    str(a.get("appId") or "").strip().lower()
-                    for a in (res_f.get("apps") or [])
-                    if isinstance(a, dict) and a.get("enabled")
-                ]
-                return {
-                    "apps_addon_synced": True,
-                    "apps_enabled": enabled_from_api or [k for k, v in filtered_desired.items() if v],
-                    "apps_sync_error": "",
-                }
-            except Exception as e_filt:
-                last_err = e_filt
-
-        # Fallback từng app một: bật đủ app khách mua (+ Wink 0đ) và tắt các app chưa mua
-        fallback_ok = []
-        for aid, want_on in desired_apps.items():
-            if want_on:
-                try:
-                    await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=True, token=v2_tok)
-                    fallback_ok.append(aid)
-                except Exception as e_single:
-                    last_err = e_single
-        for aid, want_on in desired_apps.items():
-            if not want_on:
-                try:
-                    await asyncio.to_thread(api.set_uid_apps, uid_string=target_uid, app_id=aid, enabled=False, token=v2_tok)
-                except Exception:
-                    pass
-        if fallback_ok and all(aid in fallback_ok for aid in required_enable_ids):
-            return {
-                "apps_addon_synced": True,
-                "apps_enabled": fallback_ok,
-                "apps_sync_error": "",
-            }
-        logger.warning("Auto set_uid_apps failed for %s (%s): %s", order_id, target_uid or v2_tok, last_err)
-        return {
-            "apps_addon_synced": False,
-            "apps_enabled": fallback_ok,
-            "apps_sync_error": str(last_err)[:180],
-        }
+    res_sync = await asyncio.to_thread(
+        _enforce_uid_apps_blocking,
+        target_uid,
+        desired_apps,
+        required_enable_ids,
+        v2_tok,
+        0.6 if after_create else 0.0,
+    )
+    if not res_sync.get("apps_addon_synced"):
+        logger.warning("Auto set_uid_apps failed for %s (%s): %s", order_id, target_uid or v2_tok, res_sync.get("apps_sync_error"))
+    return res_sync
 
 
 def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:

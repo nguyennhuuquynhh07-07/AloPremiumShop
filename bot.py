@@ -166,6 +166,11 @@ except ImportError:
         except Exception as e_s:
             await msg.edit_text(f"❌ Lỗi đồng bộ: {e_s}")
 
+try:
+    from handlers.admin_handlers import syncapps_cmd
+except ImportError:
+    syncapps_cmd = None
+
 import web_server
 
 
@@ -425,6 +430,8 @@ def main():
     app.add_handler(CommandHandler("setprice",     setprice_cmd))
     app.add_handler(CommandHandler("duyet",        duyet_cmd))
     app.add_handler(CommandHandler("sync",         sync_cmd))
+    if syncapps_cmd is not None:
+        app.add_handler(CommandHandler("syncapps", syncapps_cmd))
     app.add_handler(CommandHandler("clearcache",   clearcache_cmd))
     app.add_handler(CommandHandler("grantcaption", grantcaption_cmd))
     app.add_handler(CommandHandler("coin",      coin_cmd))
