@@ -1405,6 +1405,7 @@ def apply_bulk_sale(percent: int = 0, groups: list | None = None, restore: bool 
                     "ios_locket_only_price_30d": snap.get("ios_locket_only_price_30d", jt_cur["ios_locket_only_price_30d"]),
                     "ios_addon_price": snap.get("ios_addon_price", jt_cur["ios_addon_price"]),
                     "app_prices": dict(snap.get("app_prices") or jt_cur["app_prices"]),
+                    "standalone_apps": dict(snap.get("standalone_apps") or jt_cur.get("standalone_apps") or {}),
                     "android_packages": {
                         pid: {**jt_cur["android_packages"][pid], "price": int((snap.get("android_prices") or {}).get(pid, jt_cur["android_packages"][pid]["price"]))}
                         for pid in jt_cur["android_packages"]
@@ -1422,6 +1423,10 @@ def apply_bulk_sale(percent: int = 0, groups: list | None = None, restore: bool 
                     "ios_locket_only_price_30d": jt_cur["ios_locket_only_price_30d"],
                     "ios_addon_price": jt_cur["ios_addon_price"],
                     "app_prices": dict(jt_cur["app_prices"]),
+                    "standalone_apps": {
+                        aid: {"enabled": bool(av.get("enabled", True)), "prices": dict(av.get("prices") or {})}
+                        for aid, av in (jt_cur.get("standalone_apps") or {}).items()
+                    },
                     "android_prices": {pid: int(pv["price"]) for pid, pv in jt_cur["android_packages"].items()},
                 }
             def _disc(v: int) -> int:
@@ -1436,6 +1441,13 @@ def apply_bulk_sale(percent: int = 0, groups: list | None = None, restore: bool 
                 "app_prices": {
                     aid: (_disc(v) if int(v or 0) > 0 else 0)
                     for aid, v in (snap.get("app_prices") or {}).items()
+                },
+                "standalone_apps": {
+                    aid: {
+                        "enabled": bool(sv.get("enabled", True)),
+                        "prices": {dk: _disc(pv) for dk, pv in (sv.get("prices") or {}).items()},
+                    }
+                    for aid, sv in (snap.get("standalone_apps") or {}).items()
                 },
                 "android_packages": {
                     pid: {**jt_cur["android_packages"][pid], "price": _disc((snap.get("android_prices") or {}).get(pid, pv["price"]))}
@@ -1924,6 +1936,30 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
             "price": _safe_int(oa.get("price", item["default_price"]), item["default_price"], 1000),
         }
 
+    dft_st_prices = dict(getattr(config, "JAYTEAM_STANDALONE_DEFAULT_PRICES", {}) or {"7d": 15000, "30d": 29000, "90d": 49000, "180d": 59000, "365d": 79000, "lifetime": 119000})
+    ov_standalone = ov.get("standalone_apps") if isinstance(ov.get("standalone_apps"), dict) else {}
+    standalone_apps: dict[str, dict] = {}
+    for item in apps_meta:
+        aid = item["id"]
+        os_a = ov_standalone.get(aid) if isinstance(ov_standalone.get(aid), dict) else {}
+        os_prices = os_a.get("prices") if isinstance(os_a.get("prices"), dict) else {}
+        prices_out = {}
+        for dk in ("7d", "30d", "90d", "180d", "365d", "lifetime"):
+            def_p = int(dft_st_prices.get(dk, 29000))
+            if aid == "locket" and dk == "30d" and "standalone_apps" not in ov and "ios_locket_only_price_30d" in ov:
+                def_p = ios_locket_only_30d
+            prices_out[dk] = _safe_int(os_prices.get(dk, def_p), def_p, 1000)
+        standalone_apps[aid] = {
+            "id": aid,
+            "label": item["label"],
+            "short": item.get("short") or item["label"],
+            "emoji": item["emoji"],
+            "desc": item.get("desc") or "",
+            "group": item.get("group", "addon"),
+            "enabled": bool(os_a.get("enabled", True)),
+            "prices": prices_out,
+        }
+
     min_price = _safe_int(ov.get("min_order_price", dft.get("min_order_price", 10000)), 10000, 1000)
     combo_cap = _safe_int(ov.get("combo_cap_30d", dft.get("combo_cap_30d", 0)), 0, 0)
     legacy_enabled = bool(ov.get("legacy_migration_enabled", dft.get("legacy_migration_enabled", True)))
@@ -1954,13 +1990,16 @@ def get_jayteam_ext_config(public_only: bool = False) -> dict:
         "base_apps": list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud"))),
         "addon_apps": list(getattr(config, "JAYTEAM_ADDON_5_APPS", ("duolingo", "wink", "camscanner", "elsa", "alightmotion"))),
         "app_prices": app_prices,
+        "standalone_apps": standalone_apps,
         "durations": durations,
         "android_packages": android_packages,
         "apps": [
             {
                 "id": it["id"],
                 "label": it["label"],
+                "short": it.get("short") or it["label"],
                 "emoji": it["emoji"],
+                "desc": it.get("desc") or "",
                 "group": it.get("group", "addon"),
                 "addon_price": 0 if it.get("group") == "base" else app_prices[it["id"]],
                 "price_30d": 0 if it.get("group") == "base" else app_prices[it["id"]],
@@ -2007,6 +2046,10 @@ def save_jayteam_ext_config(payload: dict) -> dict:
         "ios_locket_only_price_30d": _upd_int(raw.get("ios_locket_only_price_30d"), cur.get("ios_locket_only_price_30d", 19000), 0),
         "ios_addon_price": _upd_int(raw.get("ios_addon_price"), cur["ios_addon_price"], 0),
         "app_prices": dict(cur["app_prices"]),
+        "standalone_apps": {
+            aid: {"enabled": bool(sv.get("enabled", True)), "prices": dict(sv.get("prices") or {})}
+            for aid, sv in (cur.get("standalone_apps") or {}).items()
+        },
         "durations": {dk: dict(dv) for dk, dv in cur["durations"].items()},
         "android_packages": {pk: dict(pv) for pk, pv in cur["android_packages"].items()},
     }
@@ -2018,6 +2061,19 @@ def save_jayteam_ext_config(payload: dict) -> dict:
         for aid in list(merged["app_prices"].keys()):
             if aid in raw["app_prices"]:
                 merged["app_prices"][aid] = _upd_int(raw["app_prices"][aid], merged["app_prices"][aid], 0)
+    if isinstance(raw.get("standalone_apps"), dict):
+        for aid in list(merged["standalone_apps"].keys()):
+            os_in = raw["standalone_apps"].get(aid)
+            if isinstance(os_in, dict):
+                if "enabled" in os_in:
+                    merged["standalone_apps"][aid]["enabled"] = bool(os_in["enabled"])
+                pr_in = os_in.get("prices")
+                if isinstance(pr_in, dict):
+                    for dk in list(merged["standalone_apps"][aid]["prices"].keys()):
+                        if dk in pr_in:
+                            merged["standalone_apps"][aid]["prices"][dk] = _upd_int(
+                                pr_in[dk], merged["standalone_apps"][aid]["prices"][dk], 1000
+                            )
     if isinstance(raw.get("durations"), dict):
         for dk in list(merged["durations"].keys()):
             od = raw["durations"].get(dk)
@@ -2295,7 +2351,8 @@ def calc_jayteam_ext_price(
             "price": final_price,
         }
 
-    mode_clean = "locket" if str(ios_mode or "4in1").strip().lower() in ("locket", "locket_only", "single") else "4in1"
+    raw_mode = str(ios_mode or "4in1").strip().lower()
+    mode_clean = "locket" if raw_mode in ("locket", "locket_only") else ("standalone" if raw_mode in ("standalone", "single") else "4in1")
     base_4 = list(getattr(config, "JAYTEAM_BASE_4_APPS", ("locket", "youtube", "spotify", "soundcloud")))
     addon_5 = list(getattr(config, "JAYTEAM_ADDON_5_APPS", ("duolingo", "wink", "camscanner", "elsa", "alightmotion", "meitu")))
     valid_map = getattr(config, "JAYTEAM_EXT_APP_MAP", {}) or {}
@@ -2306,6 +2363,62 @@ def calc_jayteam_ext_price(
     else:
         raw_list = []
 
+    dk = dur_raw.lower()
+    dur_obj = (c.get("durations") or {}).get(dk)
+    if not isinstance(dur_obj, dict) or not dur_obj.get("enabled", True):
+        return {"ok": False, "error": "Thời hạn đã chọn không khả dụng."}
+
+    mult = float(dur_obj.get("multiplier", 1.0) or 1.0)
+    min_price = max(1000, int(c.get("min_order_price") or 10000))
+    pkg_code = str(dur_obj.get("package_code") or getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}).get(dk) or "VIP_1MONTH")
+
+    if mode_clean == "standalone":
+        st_map = c.get("standalone_apps") if isinstance(c.get("standalone_apps"), dict) else {}
+        picked_aid = next((a for a in raw_list if a in valid_map), "")
+        if not picked_aid:
+            return {"ok": False, "error": "Vui lòng chọn ứng dụng muốn mua lẻ."}
+        st_entry = st_map.get(picked_aid)
+        if not isinstance(st_entry, dict) or not st_entry.get("enabled", True):
+            return {"ok": False, "error": f"Gói lẻ {picked_aid} hiện đang tạm tắt."}
+        allowed_apps = [picked_aid]
+        unit_p = int((st_entry.get("prices") or {}).get(dk) or c.get("ios_locket_only_price_30d", 29000))
+        normal_final = max(min_price, unit_p)
+        # Chỉ áp dụng ưu đãi chuyển khách cũ 2707226 khi mua gói có Locket
+        allow_legacy_st = apply_legacy and (picked_aid == "locket")
+        leg_fee, leg_up_fee, leg_mode = _compute_legacy_fees(dk) if allow_legacy_st else (0, 0, "none")
+        final_price = (leg_fee + leg_up_fee) if allow_legacy_st else normal_final
+        labels = [valid_map[picked_aid]["label"]]
+        service_tier = "locket" if picked_aid == "locket" else "custom"
+        return {
+            "ok": True,
+            "platform": "ios",
+            "is_android": False,
+            "ios_mode": "standalone",
+            "standalone_app": picked_aid,
+            "package_code": pkg_code,
+            "service_tier": service_tier,
+            "apps": allowed_apps,
+            "addon_apps": [],
+            "app_labels": labels,
+            "duration": dk,
+            "duration_label": dur_obj.get("label") or dk,
+            "duration_days": int(dur_obj.get("days", 30)),
+            "multiplier": mult,
+            "base_price": 0 if allow_legacy_st else normal_final,
+            "original_price": normal_final,
+            "is_legacy_customer": allow_legacy_st,
+            "legacy_plan_key": _normalize_legacy_plan_key(legacy_plan_key) if allow_legacy_st else "",
+            "legacy_mode": leg_mode,
+            "legacy_fee": leg_fee,
+            "legacy_upgrade_fee": leg_up_fee,
+            "legacy_total_fee": leg_fee + leg_up_fee,
+            "addon_unit_price": 0,
+            "addon_total": 0,
+            "combo_cap_applied": False,
+            "min_order_price": min_price,
+            "price": final_price,
+        }
+
     if mode_clean == "locket":
         selected_addons = []
         allowed_apps = ["locket"]
@@ -2313,12 +2426,6 @@ def calc_jayteam_ext_price(
         selected_addons = [aid for aid in addon_5 if aid in raw_list]
         allowed_apps = list(base_4) + selected_addons
 
-    dk = dur_raw.lower()
-    dur_obj = (c.get("durations") or {}).get(dk)
-    if not isinstance(dur_obj, dict) or not dur_obj.get("enabled", True):
-        return {"ok": False, "error": "Thời hạn đã chọn không khả dụng."}
-
-    mult = float(dur_obj.get("multiplier", 1.0) or 1.0)
     base_30d = max(
         0,
         int(c.get("ios_locket_only_price_30d", 19000) if mode_clean == "locket" else c.get("ios_base_4in1_price_30d", 29000)),
@@ -2338,11 +2445,9 @@ def calc_jayteam_ext_price(
         if raw_total > cap_scaled:
             raw_total = cap_scaled
             cap_applied = True
-    min_price = max(1000, int(c.get("min_order_price") or 10000))
     normal_final = max(min_price, raw_total)
     leg_fee, leg_up_fee, leg_mode = _compute_legacy_fees(dk)
     final_price = (leg_fee + leg_up_fee + addon_total) if apply_legacy else normal_final
-    pkg_code = str(dur_obj.get("package_code") or getattr(config, "JAYTEAM_IOS_PACKAGE_MAP", {}).get(dk) or "VIP_1MONTH")
     labels = [valid_map[aid]["label"] for aid in allowed_apps if aid in valid_map]
     service_tier = "locket" if mode_clean == "locket" else ("4in1" if len(selected_addons) in (0, len(addon_5)) else "custom")
 

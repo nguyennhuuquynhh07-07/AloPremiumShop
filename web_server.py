@@ -7610,21 +7610,33 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(403, {"ok": False, "error": "Gói Mở Rộng hiện đang tạm tắt bởi Quản trị viên."})
                 return
             raw_apps = body.get("apps") or body.get("selected_apps") or []
+            if isinstance(raw_apps, str):
+                parsed_apps_in = [x.strip().lower() for x in raw_apps.split(",") if x.strip()]
+            elif isinstance(raw_apps, (list, tuple, set)):
+                parsed_apps_in = [str(x or "").strip().lower() for x in raw_apps if str(x or "").strip()]
+            else:
+                parsed_apps_in = []
             duration = str(body.get("duration") or body.get("plan") or body.get("package_code") or "30d").strip()
             platform = str(body.get("platform") or "ios").strip().lower()
             ios_mode = str(body.get("ios_mode") or "4in1").strip().lower()
             raw_ident = str(body.get("username") or body.get("identifier") or body.get("account_target") or "").strip().lstrip("@")
-            if not raw_ident or len(raw_ident) < 2:
+            requires_locket_user = (
+                platform == "android"
+                or duration.upper().startswith("ANDROID_")
+                or ios_mode in ("4in1", "locket", "locket_only")
+                or ("locket" in parsed_apps_in)
+            )
+            if requires_locket_user and (not raw_ident or len(raw_ident) < 2):
                 self._send_json(400, {"ok": False, "error": "Vui lòng nhập Username Locket hợp lệ!"})
                 return
-            if re.search(r"(https?://|/|spotify\.com|locket\.cam|\s)", raw_ident, re.I):
-                self._send_json(400, {"ok": False, "error": "Chỉ nhập Username Locket viết liền, không dán link hoặc khoảng trắng!"})
+            if raw_ident and re.search(r"(https?://|/|spotify\.com|locket\.cam|\s)", raw_ident, re.I):
+                self._send_json(400, {"ok": False, "error": "Chỉ nhập Username viết liền, không dán link hoặc khoảng trắng!"})
                 return
             legacy_info = {"is_legacy": False, "source": "none"}
-            if jt_cfg.get("legacy_migration_enabled", True):
+            if raw_ident and requires_locket_user and jt_cfg.get("legacy_migration_enabled", True):
                 legacy_info = db.check_legacy_2707226_active(raw_ident)
             quote = db.calc_jayteam_ext_price(
-                raw_apps,
+                parsed_apps_in,
                 duration,
                 cfg=jt_cfg,
                 platform=platform,
@@ -7636,36 +7648,48 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông tin gói không hợp lệ."})
                 return
 
+            if not raw_ident:
+                import uuid as _uuid_mod
+                st_aid = str(quote.get("standalone_app") or (quote.get("apps") or ["app"])[0] or "app").lower()
+                raw_ident = f"st_{st_aid}_{_uuid_mod.uuid4().hex[:6]}"
+                is_auto_ident = True
+            else:
+                is_auto_ident = False
+
             from order_service import payment_deadline
             clean_ident = raw_ident.lower()
             existing_orders = db.get_orders()
             pending_same = None
             pending_count_user = 0
             apps_sorted = sorted(quote["apps"])
-            for od in existing_orders.values():
-                deadline = payment_deadline(od)
-                if od.get("status") in ("waiting_payment", "pending") and deadline is not None and time.time() < deadline:
-                    od_ident = str(od.get("uid", "")).lower().lstrip("@")
-                    od_target = str(od.get("account_target", "")).lower().lstrip("@")
-                    if clean_ident in (od_ident, od_target):
-                        pending_count_user += 1
-                        od_apps = sorted([str(x).lower() for x in (od.get("jayteam_apps") or [])])
-                        if (
-                            od.get("product") == "jayteam_ext"
-                            and od.get("plan") == quote["duration"]
-                            and str(od.get("jayteam_platform") or "ios").lower() == quote["platform"]
-                            and od_apps == apps_sorted
-                        ):
-                            pending_same = od
-            if pending_count_user >= 5 and not pending_same:
-                self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
-                return
+            if not is_auto_ident:
+                for od in existing_orders.values():
+                    deadline = payment_deadline(od)
+                    if od.get("status") in ("waiting_payment", "pending") and deadline is not None and time.time() < deadline:
+                        od_ident = str(od.get("uid", "")).lower().lstrip("@")
+                        od_target = str(od.get("account_target", "")).lower().lstrip("@")
+                        if clean_ident in (od_ident, od_target):
+                            pending_count_user += 1
+                            od_apps = sorted([str(x).lower() for x in (od.get("jayteam_apps") or [])])
+                            if (
+                                od.get("product") == "jayteam_ext"
+                                and od.get("plan") == quote["duration"]
+                                and str(od.get("jayteam_platform") or "ios").lower() == quote["platform"]
+                                and od_apps == apps_sorted
+                            ):
+                                pending_same = od
+                if pending_count_user >= 5 and not pending_same:
+                    self._send_json(429, {"ok": False, "error": "Bạn đang có nhiều đơn hàng chưa thanh toán! Vui lòng hoàn tất đơn trước hoặc chờ 20 phút."})
+                    return
 
             price = int(quote["price"])
             if quote["is_android"]:
                 plan_label = quote["duration_label"]
             elif quote.get("ios_mode") == "locket":
                 plan_label = f"{quote['duration_label']} · Locket Lẻ (iOS)"
+            elif quote.get("ios_mode") == "standalone":
+                st_lbl = (quote.get("app_labels") or quote.get("apps") or ["App Lẻ"])[0]
+                plan_label = f"{quote['duration_label']} · {st_lbl} (Lẻ iOS)"
             else:
                 plan_label = f"{quote['duration_label']} · {len(quote['apps'])} App iOS"
             if quote.get("is_legacy_customer"):

@@ -1411,16 +1411,26 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 )
                 return False, "Đơn đã nhận thanh toán nhưng chế độ tự kích hoạt Jayteam đang tắt. Vui lòng chờ Admin duyệt và cấp link cài."
             jt_service_tier = "locket" if jt_platform == "android" else str(order.get("jayteam_service_tier") or "")
-            if str(order.get("jayteam_ios_mode") or "").lower() == "locket":
+            jt_ios_mode = str(order.get("jayteam_ios_mode") or "").lower()
+            if jt_ios_mode == "locket":
                 jt_service_tier = "locket"
                 jt_apps = ["locket"]
+            elif jt_ios_mode == "standalone" and jt_apps:
+                jt_apps = [str(jt_apps[0]).strip().lower()]
+                jt_service_tier = "locket" if jt_apps[0] == "locket" else "custom"
+            # Nếu khách mua lẻ app ngoài Locket và không nhập username -> truyền chuỗi rỗng để JayTeam tự sinh <app>_<8hex>
+            api_username = jt_user
+            if jt_platform != "android" and "locket" not in jt_apps and (
+                not api_username or api_username.lower().startswith("kh_") or api_username.lower().startswith("st_")
+            ):
+                api_username = ""
             act_res = await asyncio.to_thread(
                 jayteam_client.activate_customer,
-                username=jt_user,
+                username=api_username,
                 apps=jt_apps,
                 package=jt_pkg_code,
                 service_tier=jt_service_tier,
-                merge_apps=bool(jt_cfg.get("merge_apps_default", True)) and jt_service_tier != "locket",
+                merge_apps=bool(jt_cfg.get("merge_apps_default", True)) and jt_ios_mode == "4in1",
                 platform=jt_platform,
                 allow_ai=bool(jt_cfg.get("allow_ai_default", True)),
                 action_mode="auto",
@@ -1437,8 +1447,14 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             jt_dns = str(act_res.get("dns_link") or "").strip()
             jt_apk = str(act_res.get("apk_download_url") or "").strip()
             jt_is_android = bool(act_res.get("is_android") or jt_platform == "android")
-            if not jt_dns and not jt_apk and jt_user:
-                lk_res = await asyncio.to_thread(jayteam_client.lookup_customer, jt_user)
+            returned_jt_user = ""
+            if isinstance(act_res.get("data"), dict):
+                _d_in = act_res["data"].get("data") if isinstance(act_res["data"].get("data"), dict) else act_res["data"]
+                if isinstance(_d_in, dict):
+                    returned_jt_user = str(_d_in.get("username") or "").strip().lstrip("@")
+            lookup_u = returned_jt_user or api_username or jt_user
+            if not jt_dns and not jt_apk and lookup_u:
+                lk_res = await asyncio.to_thread(jayteam_client.lookup_customer, lookup_u)
                 if lk_res.get("ok") and isinstance(lk_res.get("data"), dict):
                     lk_data = lk_res["data"]
                     jt_dns = jayteam_client._extract_dns_link(lk_data)
@@ -1446,6 +1462,13 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     if not jt_apk and isinstance(inner_lk, dict):
                         jt_apk = str(inner_lk.get("apk_download_url") or lk_data.get("apk_download_url") or "").strip()
             dns_link = jt_apk if (jt_is_android and jt_apk) else jt_dns
+            extra_user_upd = {}
+            if returned_jt_user and (not api_username or not jt_user or jt_user.lower().startswith("st_")):
+                extra_user_upd = {
+                    "locket_username": returned_jt_user,
+                    "account_target": returned_jt_user,
+                    "uid": returned_jt_user,
+                }
             db.update_order(
                 order_id,
                 status="done",
@@ -1459,6 +1482,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 jayteam_charge_mode=str(act_res.get("charge_mode") or ""),
                 requires_profile_reinstall=bool(act_res.get("requires_profile_reinstall")),
                 jayteam_error="",
+                **extra_user_upd,
             )
         elif product_key in ("combo", "locket_spotify"):
             # GÓI COMBO DUO CHÍNH CHỦ (LOCKET + SPOTIFY QUA API CTV locket.2707226.xyz)

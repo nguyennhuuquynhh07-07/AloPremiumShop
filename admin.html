@@ -7172,6 +7172,38 @@
                         </div>
                     </div>
                     <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[10px] font-bold text-sky-300 uppercase">Bảng Giá &amp; Bật/Tắt MUA LẺ TỪNG APP (10 App Riêng Lẻ - VNĐ)</span>
+                            <button type="button" onclick="applyDefaultJtStandalonePrices()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-200 cursor-pointer">
+                                Áp bảng chuẩn 29k / 59k / 79k / 119k
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            ${(Array.isArray(cfg.apps) ? cfg.apps : []).map(a => {
+                                const stObj = (cfg.standalone_apps || {})[a.id] || {};
+                                const prMap = stObj.prices || {};
+                                return `
+                                <div class="bg-slate-900/90 border border-sky-900/60 rounded-xl p-2.5 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="flex items-center gap-1.5 text-xs font-bold text-slate-100 cursor-pointer">
+                                            <input type="checkbox" data-jt-st-enabled="${escapeAdminHtml(a.id)}" ${stObj.enabled !== false ? 'checked' : ''} class="accent-sky-400">
+                                            <span>${escapeAdminHtml(a.emoji || '📱')} ${escapeAdminHtml(a.label || a.id)}</span>
+                                        </label>
+                                        <span class="text-[10px] text-slate-400">${escapeAdminHtml(a.id)}</span>
+                                    </div>
+                                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                                        ${[['7d','7N'],['30d','1M'],['90d','3M'],['180d','6M'],['365d','1Y'],['lifetime','VV']].map(([dk, lbl]) => `
+                                            <label class="block space-y-0.5">
+                                                <span class="text-[9px] text-slate-400 font-bold block">${lbl}</span>
+                                                <input type="number" min="1000" step="1000" data-jt-st-price="${escapeAdminHtml(a.id)}|${dk}" value="${Number(prMap[dk] ?? 29000)}"
+                                                       class="w-full px-1.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-bold text-sky-300 focus:border-sky-400 focus:outline-none">
+                                            </label>`).join('')}
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                    <div>
                         <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Thời hạn iOS (VIP_*) &amp; hệ số nhân so với giá 4in1 30 ngày</div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${durInputs}</div>
                     </div>
@@ -7198,6 +7230,15 @@
                     </div>
                 </div>
             `;
+        }
+
+        function applyDefaultJtStandalonePrices() {
+            const defMap = { '7d': 15000, '30d': 29000, '90d': 49000, '180d': 59000, '365d': 79000, 'lifetime': 119000 };
+            document.querySelectorAll('[data-jt-st-price]').forEach(el => {
+                const parts = String(el.getAttribute('data-jt-st-price') || '').split('|');
+                const dk = parts[1] || '30d';
+                if (defMap[dk]) el.value = String(defMap[dk]);
+            });
         }
 
         function applyFlatJtAddonPrice() {
@@ -7262,6 +7303,21 @@
                         m[el.getAttribute('data-jt-app-price')] = Math.max(0, Number(el.value || 0));
                     });
                     return m;
+                })(),
+                standalone_apps: (() => {
+                    const sm = {};
+                    document.querySelectorAll('[data-jt-st-enabled]').forEach(el => {
+                        const aid = el.getAttribute('data-jt-st-enabled');
+                        sm[aid] = sm[aid] || { enabled: true, prices: {} };
+                        sm[aid].enabled = !!el.checked;
+                    });
+                    document.querySelectorAll('[data-jt-st-price]').forEach(el => {
+                        const [aid, dk] = String(el.getAttribute('data-jt-st-price') || '').split('|');
+                        if (!aid || !dk) return;
+                        sm[aid] = sm[aid] || { enabled: true, prices: {} };
+                        sm[aid].prices[dk] = Math.max(1000, Number(el.value || 1000));
+                    });
+                    return sm;
                 })(),
                 android_packages: androidPackages,
             };

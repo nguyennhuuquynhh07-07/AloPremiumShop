@@ -143,17 +143,25 @@ JAYTEAM_API_KEY = (os.getenv("JAYTEAM_API_KEY", "") or "").strip()
 JAYTEAM_BASE_4_APPS = ("locket", "youtube", "spotify", "soundcloud")
 JAYTEAM_ADDON_5_APPS = ("duolingo", "wink", "camscanner", "elsa", "alightmotion", "meitu")
 JAYTEAM_EXT_APPS = (
-    {"id": "locket", "label": "Locket Gold VIP", "emoji": "💛", "group": "base", "default_price": 0},
-    {"id": "youtube", "label": "YouTube VIP (NoAds & PiP)", "emoji": "▶️", "group": "base", "default_price": 0},
-    {"id": "spotify", "label": "Spotify Premium VIP", "emoji": "🎵", "group": "base", "default_price": 0},
-    {"id": "soundcloud", "label": "SoundCloud Go+", "emoji": "🎧", "group": "base", "default_price": 0},
-    {"id": "duolingo", "label": "Duolingo Super / Max", "emoji": "🦉", "group": "addon", "default_price": 5000},
-    {"id": "wink", "label": "Wink Video VIP", "emoji": "✨", "group": "addon", "default_price": 5000},
-    {"id": "camscanner", "label": "CamScanner Pro (SVIP)", "emoji": "📄", "group": "addon", "default_price": 5000},
-    {"id": "elsa", "label": "ELSA Speak Pro", "emoji": "🗣️", "group": "addon", "default_price": 5000},
-    {"id": "alightmotion", "label": "Alight Motion Pro", "emoji": "🎬", "group": "addon", "default_price": 5000},
-    {"id": "meitu", "label": "Meitu VIP", "emoji": "🪄", "group": "addon", "default_price": 5000},
+    {"id": "locket", "label": "Locket Gold VIP", "short": "Locket Gold", "emoji": "💛", "group": "base", "default_price": 0, "desc": "Viền vàng · Video 60s · AI Filter"},
+    {"id": "youtube", "label": "YouTube VIP (NoAds & PiP)", "short": "YouTube VIP", "emoji": "▶️", "group": "base", "default_price": 0, "desc": "Chặn quảng cáo · Phát nền PiP"},
+    {"id": "spotify", "label": "Spotify Premium VIP", "short": "Spotify VIP", "emoji": "🎵", "group": "base", "default_price": 0, "desc": "Nghe nhạc không Ads · Chọn bài"},
+    {"id": "soundcloud", "label": "SoundCloud Go+", "short": "SoundCloud", "emoji": "🎧", "group": "base", "default_price": 0, "desc": "Nhạc chất lượng cao · Không Ads"},
+    {"id": "duolingo", "label": "Duolingo Super / Max", "short": "Duolingo VIP", "emoji": "🦉", "group": "addon", "default_price": 5000, "desc": "Tim vô hạn · Giải thích AI Max"},
+    {"id": "wink", "label": "Wink Video VIP", "short": "Wink VIP", "emoji": "✨", "group": "addon", "default_price": 5000, "desc": "Làm đẹp & nét video AI 4K"},
+    {"id": "camscanner", "label": "CamScanner Pro (SVIP)", "short": "CamScanner", "emoji": "📄", "group": "addon", "default_price": 5000, "desc": "Scan tài liệu HD · Xóa watermark"},
+    {"id": "elsa", "label": "ELSA Speak Pro", "short": "ELSA Pro", "emoji": "🗣️", "group": "addon", "default_price": 5000, "desc": "Luyện phát âm tiếng Anh AI"},
+    {"id": "alightmotion", "label": "Alight Motion Pro", "short": "Alight Motion", "emoji": "🎬", "group": "addon", "default_price": 5000, "desc": "Edit Motion Pro · Xuất 4K/XML"},
+    {"id": "meitu", "label": "Meitu VIP", "short": "Meitu VIP", "emoji": "🪄", "group": "addon", "default_price": 5000, "desc": "Bộ lọc ảnh & makeup AI VIP"},
 )
+JAYTEAM_STANDALONE_DEFAULT_PRICES = {
+    "7d": 15000,
+    "30d": 29000,
+    "90d": 49000,
+    "180d": 59000,
+    "365d": 79000,
+    "lifetime": 119000,
+}
 JAYTEAM_EXT_APP_MAP = {item["id"]: item for item in JAYTEAM_EXT_APPS}
 JAYTEAM_IOS_PACKAGE_MAP = {
     "7d": "VIP_7DAYS",
@@ -196,6 +204,13 @@ JAYTEAM_EXT_DEFAULT_CONFIG = {
     "ios_locket_only_price_30d": 19000,
     "ios_addon_price": 5000,
     "app_prices": {item["id"]: int(item["default_price"]) for item in JAYTEAM_EXT_APPS},
+    "standalone_apps": {
+        item["id"]: {
+            "enabled": True,
+            "prices": dict(JAYTEAM_STANDALONE_DEFAULT_PRICES),
+        }
+        for item in JAYTEAM_EXT_APPS
+    },
     "durations": {
         "7d": {"label": "7 Ngày", "days": 7, "enabled": True, "multiplier": 0.4, "package_code": "VIP_7DAYS"},
         "30d": {"label": "1 Tháng", "days": 30, "enabled": True, "multiplier": 1.0, "package_code": "VIP_1MONTH"},
