@@ -9991,7 +9991,7 @@
 
             let safariDnsUrl = '';
 
-            if (isLocketAi || isFilterTopup || isCaptionPack) {
+            if (isLocketAi || isFilterTopup || isCaptionPack || isStudioOnly) {
                 // GÓI VIP ALL-IN-ONE, NẠP LƯỢT FILTER AI HOẶC MUA THÊM CAPTION VIP
                 if (aiBox) aiBox.classList.remove('hidden');
                 if (btnToggleQr) btnToggleQr.classList.add('hidden');
@@ -10175,11 +10175,23 @@
                 }
             }
 
-            // Hiển thị mã QR tải cấu hình chuẩn Safari (chỉ cho các gói DNS)
+            // Hiển thị mã QR tải cấu hình chuẩn Safari (chỉ cho các gói có link cài đặt hợp lệ)
             const qrImg = document.getElementById('qrSuccessImg');
             if (qrImg) {
-                if (!isLocketAi && !isFilterTopup && !isCaptionPack && safariDnsUrl) {
-                    qrImg.src = `/api/qr?data=${encodeURIComponent(safariDnsUrl)}`;
+                if (!isLocketAi && !isFilterTopup && !isCaptionPack && !isStudioOnly && safariDnsUrl) {
+                    const qrEnc = encodeURIComponent(safariDnsUrl);
+                    qrImg.onerror = () => {
+                        if (!qrImg.dataset.fb) {
+                            qrImg.dataset.fb = '1';
+                            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrEnc}`;
+                        }
+                    };
+                    delete qrImg.dataset.fb;
+                    qrImg.src = `/api/qr?data=${qrEnc}`;
+                } else {
+                    qrImg.removeAttribute('src');
+                    if (btnToggleQr) btnToggleQr.classList.add('hidden');
+                    if (qrWrapper) qrWrapper.classList.add('hidden');
                 }
             }
 
@@ -10219,7 +10231,7 @@
 
             const inAppWarn = document.getElementById('inAppBrowserWarning');
             if (inAppWarn) {
-                if (!isLocketAi && !isFilterTopup && !isCaptionPack && isInAppBrowser()) inAppWarn.classList.remove('hidden');
+                if (!isLocketAi && !isFilterTopup && !isCaptionPack && !isStudioOnly && isInAppBrowser()) inAppWarn.classList.remove('hidden');
                 else inAppWarn.classList.add('hidden');
             }
 
@@ -10552,10 +10564,12 @@
                     else if (isAiProd) prodName = 'VIP ALL-IN-ONE (Locket & AI)';
                     else if (isJayteamExt) prodName = isJtAndroid ? 'Locket Gold Android (APK)' : 'VIP Đa Ứng Dụng iOS (Gói Mở Rộng)';
                     const prodEmoji = isJayteamExt ? (isJtAndroid ? '🤖' : '🚀') : (isAppsUpgrade ? '📱' : (isCaptionPack ? '💬' : (isFilterTopup ? '🎭' : (od.product === 'spotify' ? '🎵' : ((isCombo || isLocketSpotify) ? '👑' : (isAiProd ? '✨' : '💛'))))));
-                    const rawDlRel = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || ''), '#');
-                    const rawSafariRel = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || '')), '#');
+                    const fallbackProfileUrl = (!isJayteamExt && od.order_id) ? `/api/download_profile?order_id=${encodeURIComponent(od.order_id)}` : '';
+                    const rawDlRel = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || fallbackProfileUrl), '#');
+                    const rawSafariRel = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || fallbackProfileUrl)), '#');
                     const dlUrl = rawDlRel.startsWith('/') ? (window.location.origin + rawDlRel) : rawDlRel;
                     const safariUrl = rawSafariRel.startsWith('/') ? (window.location.origin + rawSafariRel) : rawSafariRel;
+                    const hasValidQrUrl = Boolean(safariUrl && safariUrl !== '#');
                     const studioUrl = safeHttpUrl(od.studio_url, '');
                     const avatarUrl = safeHttpUrl(od.avatar, 'logo.png');
 
@@ -10683,9 +10697,10 @@
                                     <a href="${safeDlUrl}" ${isJayteamExt ? 'target="_blank"' : ''} class="px-4 py-3 rounded-2xl bg-[#FFF8E5] hover:bg-[#FFECC0] text-[#1E1B18] font-fredoka font-black text-xs text-center border-2 border-[#FFE29A] flex items-center justify-center gap-1.5">
                                         <span>📥</span> ${isJtAndroid ? 'Link Tải APK Dự Phòng' : (isJayteamExt ? 'Tải Hồ Sơ DNS' : 'Tải File .mobileconfig')}
                                     </a>
+                                    ${hasValidQrUrl ? `
                                     <button type="button" onclick="toggleOrderQr('qr-box-${safeQrBoxId}')" class="px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 text-[#1E1B18] font-fredoka font-bold text-xs text-center border-2 border-[#E8D8B0] flex items-center justify-center gap-1.5 cursor-pointer">
                                         <span>📷</span> Hiện Mã QR
-                                    </button>
+                                    </button>` : ''}
                                 </div>
 
                                 ${upgradeCtaHtml}
@@ -10695,13 +10710,14 @@
                                     </a>
                                 ` : ''}
 
+                                ${hasValidQrUrl ? `
                                 <div id="qr-box-${safeQrBoxId}" class="hidden p-4 bg-[#FFF9ED] rounded-2xl border-2 border-[#FFE29A] text-center shadow-inner">
                                     <div class="bg-white p-3 rounded-2xl inline-block mx-auto mb-2 border border-[#E8D8B0] shadow-sm">
-                                        <img src="/api/qr?data=${encodeURIComponent(safariUrl)}" alt="QR Cài đặt" class="w-40 h-40 object-contain mx-auto" />
+                                        <img src="/api/qr?data=${encodeURIComponent(safariUrl)}" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(safariUrl)}';}" alt="QR Cài đặt" class="w-40 h-40 object-contain mx-auto" />
                                     </div>
                                     <p class="text-xs font-fredoka font-bold text-[#1E1B18]">Mở Camera iPhone quét mã để tải lại hồ sơ</p>
                                     <p class="text-[11px] text-[#6E6659] mt-0.5">Sau khi quét, chạm thông báo "Mở trong Safari"</p>
-                                </div>
+                                </div>` : ''}
 
                                 <!-- Box hướng dẫn khi cài lại sau khi xóa -->
                                 <div class="p-3.5 bg-amber-500/10 rounded-2xl border border-amber-500/20 text-xs text-[#1E1B18] space-y-1">
@@ -10965,7 +10981,13 @@
                     const dlBtnEl = document.getElementById('btnResetLocketDownload');
                     dlBtnEl.href = fullDl;
                     dlBtnEl.textContent = data.is_android ? '🤖 TẢI LOCKET APK CHO ANDROID NGAY' : '📲 CÀI ĐẶT TRỰC TIẾP VÀO MÁY MỚI';
-                    document.getElementById('resetLocketQrImg').src = `/api/qr?data=${encodeURIComponent(fullDl)}`;
+                    const _rQrEl = document.getElementById('resetLocketQrImg');
+                    if (_rQrEl) {
+                        const _rEnc = encodeURIComponent(fullDl);
+                        _rQrEl.onerror = () => { if (!_rQrEl.dataset.fb) { _rQrEl.dataset.fb = '1'; _rQrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${_rEnc}`; } };
+                        delete _rQrEl.dataset.fb;
+                        _rQrEl.src = `/api/qr?data=${_rEnc}`;
+                    }
 
                     locketCard.classList.remove('hidden');
                 } else {

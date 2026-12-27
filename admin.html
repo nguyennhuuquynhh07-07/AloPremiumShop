@@ -9924,7 +9924,7 @@
             try {
                 const res = await fetch('/api/admin/website/generate_qr', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ url }),
                 });
                 const data = await res.json();
