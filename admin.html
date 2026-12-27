@@ -706,10 +706,6 @@
                             </button>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <button type="button" onclick="toggleOrderSpeech()" id="btnToggleVoiceOrders"
-                                class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs cursor-pointer flex items-center gap-1.5 shadow-2xs">
-                                <span>🔊</span> <span id="voiceOrdersLabel">Đọc đơn bằng giọng nói</span>
-                            </button>
                             <button type="button" onclick="openQuickManualActivate()"
                                 class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-95 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1.5 shadow-sm">
                                 <span>⚡</span> <span>Kích hoạt tay cho khách</span>
@@ -1616,59 +1612,40 @@
                 <div id="saleBulkStatus" class="hidden text-xs font-bold p-2.5 rounded-xl"></div>
             </div>
 
-            <!-- 2. BANNER KHUYẾN MÃI + GIẢM GIÁ COMBO & CẶP -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-black text-amber-300">📣 Banner Khuyến Mãi Đầu Web</h4>
-                        <label class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 cursor-pointer">
-                            <input type="checkbox" id="saleBannerEnabled" class="accent-emerald-500 w-4 h-4">
-                            <span>Hiển thị</span>
+            <!-- 2. GIẢM GIÁ COMBO & CẶP LOCKET+APP (Banner đã gom về Quản lý Website) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-black text-emerald-300">🎁 Ưu Đãi Cặp Locket+App &amp; Gộp Nhiều App</h4>
+                    <button type="button" onclick="switchTab('website')" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-bold cursor-pointer">
+                        📢 Chỉnh Banner đầu Web ở Quản lý Website ➔
+                    </button>
+                </div>
+                <div class="space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="salePairEnabled" class="accent-emerald-500">
+                            <span>Bật giá ưu đãi cặp Locket+App</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="saleComboEnabled" class="accent-emerald-500">
+                            <span>Bật % giảm gộp nhiều App</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="saleComboHide" class="accent-amber-500">
+                            <span>Ẩn % giảm với khách</span>
                         </label>
                     </div>
-                    <div class="space-y-2 text-xs">
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nhãn Tag (VD: SALE NOEL)</label>
-                            <input id="saleBannerTag" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nội dung Banner</label>
-                            <textarea id="saleBannerText" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"></textarea>
-                        </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 6T (đ)</span><input id="salePair6m" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 1N (đ)</span><input id="salePair1y" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp VV (đ)</span><input id="salePairLtm" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 2 App (%)</span><input id="saleCombo2Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 3+ App (%)</span><input id="saleCombo3Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
                     </div>
-                    <button type="button" onclick="saveSaleBanner()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
-                        💾 Lưu Banner Sale
-                    </button>
                 </div>
-
-                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
-                    <h4 class="text-sm font-black text-emerald-300">🎁 Ưu Đãi Cặp Locket+App &amp; Gộp Nhiều App</h4>
-                    <div class="space-y-2.5 text-xs">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
-                                <input type="checkbox" id="salePairEnabled" class="accent-emerald-500">
-                                <span>Bật giá ưu đãi cặp Locket+App</span>
-                            </label>
-                            <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
-                                <input type="checkbox" id="saleComboEnabled" class="accent-emerald-500">
-                                <span>Bật % giảm gộp nhiều App</span>
-                            </label>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 6T (đ)</span><input id="salePair6m" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 1N (đ)</span><input id="salePair1y" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp VV (đ)</span><input id="salePairLtm" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 items-end">
-                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 2 App (%)</span><input id="saleCombo2Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
-                            <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 3+ App (%)</span><input id="saleCombo3Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
-                            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 pb-2 cursor-pointer"><input type="checkbox" id="saleComboHide" class="accent-amber-500"> <span>Ẩn % với khách</span></label>
-                        </div>
-                    </div>
-                    <button type="button" onclick="saveSalePairAndCombo()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
-                        💾 Lưu Ưu Đãi Cặp &amp; Combo
-                    </button>
-                </div>
+                <button type="button" onclick="saveSalePairAndCombo()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+                    💾 Lưu Ưu Đãi Cặp &amp; Combo
+                </button>
             </div>
 
             <!-- 3. BẢNG CHỈNH TOÀN BỘ GIÁ & GÓI WEB CHÍNH -->
@@ -1749,14 +1726,18 @@
                 </div>
             </div>
 
-            <!-- BẢNG QUẢN LÝ GÓI CƯỚC TỔNG HỢP -->
+            <!-- BẢNG QUẢN LÝ GÓI CƯỚC TỔNG HỢP (KÈM VỐN XU / LÃI RÒNG & THÊM APP) -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                        <h3 class="text-base font-black text-white">📋 Quản Lý Bảng Gói Cước</h3>
-                        <p class="text-xs text-slate-400">Chỉnh sửa tên hiển thị, giá bán lẻ, giá gốc (gạch ngang), mô tả tính năng &amp; bật/tắt hiển thị trên Website</p>
+                        <h3 class="text-base font-black text-white">📋 Quản Lý Bảng Gói Cước &amp; Lợi Nhuận</h3>
+                        <p class="text-xs text-slate-400">Chỉnh tên hiển thị, giá bán, giá gốc (gạch ngang), mô tả &amp; bật/tắt hiển thị trên Website (ưu đãi Cặp Locket &amp; giảm giá hàng loạt chỉnh gọn bên <b>Khu Vực Sale</b>).</p>
                     </div>
-                    <button type="button" onclick="loadAdminPrices()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải lại</button>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="switchTab('sale')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-black cursor-pointer">🔥 Giá Sale &amp; Cặp Locket</button>
+                        <button type="button" onclick="openAddonCatalogModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer">➕ Thêm App Đi Kèm</button>
+                        <button type="button" onclick="loadAdminPrices()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải lại</button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
                     <table class="w-full text-left text-xs border-collapse">
@@ -1767,7 +1748,7 @@
                                 <th class="py-3 px-3">Mã gói</th>
                                 <th class="py-3 px-3">Dịch vụ</th>
                                 <th class="py-3 px-3">Thời hạn</th>
-                                <th class="py-3 px-3 text-right">Giá bán lẻ</th>
+                                <th class="py-3 px-3 text-right">Giá bán &amp; Lãi CTV</th>
                                 <th class="py-3 px-3 text-right">Giá gốc</th>
                                 <th class="py-3 px-3 text-center">Tính năng mô tả</th>
                                 <th class="py-3 px-3 text-center">Hiển thị Web</th>
@@ -1779,92 +1760,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-
-            <!-- CẤU HÌNH GIÁ ƯU ĐÃI CẶP LOCKET + APP CÙNG THỜI HẠN (MEITU / WINK / YOUTUBE) -->
-            <div class="bg-slate-900/90 border border-amber-500/40 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between flex-wrap gap-3">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">🏷️</span>
-                        <div>
-                            <h3 class="text-base font-black text-white">Giá Ưu Đãi Mua Kèm Locket (Meitu · Wink · YouTube cùng hạn)</h3>
-                            <p class="text-xs text-slate-400">Chỉnh <b>tổng giá cặp (Locket + 1 App cùng thời hạn)</b>. Hệ thống tự trừ giá gói Locket đang bật để ra tiền cộng thêm mỗi app (mua 2 hoặc 3 app cũng nhân theo giá ưu đãi mới này; mua lẻ tại mục 3 Ngày &amp; Mua thêm sau giữ nguyên).</p>
-                        </div>
-                    </div>
-                    <label class="flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700">
-                        <input type="checkbox" id="adminLocketPairEnabled" checked onchange="updateLocketPairPreviewHints()" class="w-4 h-4 rounded text-amber-500 cursor-pointer">
-                        <span class="text-xs font-bold text-slate-200">Bật giá ưu đãi Cặp Locket</span>
-                    </label>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App 6 Tháng (VNĐ):</label>
-                        <input type="number" id="adminLocketPair6m" value="80000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
-                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_6m">Locket 40.000đ + mỗi app còn: 40.000đ</div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App 1 Năm (VNĐ):</label>
-                        <input type="number" id="adminLocketPair1y" value="135000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
-                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_1y">Locket 60.000đ + mỗi app còn: 75.000đ</div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Cặp Locket + App Vĩnh Viễn (VNĐ):</label>
-                        <input type="number" id="adminLocketPairLtm" value="340000" min="0" step="1000" oninput="updateLocketPairPreviewHints()"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-mono font-black focus:outline-none focus:border-amber-500">
-                        <div class="text-[11px] text-slate-400 mt-1" id="adminLocketPairHint_ltm">Locket 160.000đ + mỗi app còn: 180.000đ</div>
-                    </div>
-                    <div>
-                        <button type="button" onclick="saveAdminLocketPairPrices()" id="btnSaveLocketPairPrices"
-                            class="w-full px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
-                            💾 Lưu Giá Cặp Locket + App
-                        </button>
-                        <div class="text-[10px] text-slate-400 mt-1 text-center">Áp dụng cho Meitu · Wink · YouTube cùng hạn</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- CẤU HÌNH ƯU ĐÃI COMBO NHIỀU APP ĐI KÈM -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between flex-wrap gap-3">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl">🎁</span>
-                        <div>
-                            <h3 class="text-base font-black text-white">Ưu Đãi Combo Nhiều App Đi Kèm (Mua Thêm Sau Locket &amp; Bot)</h3>
-                            <p class="text-xs text-slate-400">Tự động giảm % tiền các app khi mua bổ sung ở mục <b>Mua Thêm App Đi Kèm</b> sau Locket (hoặc Bot Telegram). Không trừ chồng lên giá cặp Locket + App.</p>
-                        </div>
-                    </div>
-                    <label class="flex items-center gap-2 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700">
-                        <input type="checkbox" id="adminAddonComboEnabled" checked class="w-4 h-4 rounded text-emerald-500 cursor-pointer">
-                        <span class="text-xs font-bold text-slate-200">Bật giảm giá Combo App</span>
-                    </label>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Gộp 2 App giảm (%):</label>
-                        <input type="number" id="adminAddonComboTwoPct" value="8" min="0" max="80"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Gộp 3+ App giảm (%):</label>
-                        <input type="number" id="adminAddonComboPct" value="12" min="0" max="80"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-amber-500">
-                    </div>
-                    <label class="flex items-center gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                        <input type="checkbox" id="adminAddonComboHideCustomer" checked class="w-4 h-4 rounded text-amber-500 cursor-pointer">
-                        <span class="text-[11px] font-bold text-slate-200">🙈 Ẩn % giảm với khách</span>
-                    </label>
-                    <button type="button" onclick="saveAdminAddonCombo()" id="btnSaveAddonCombo"
-                        class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow-md transition-all">
-                        💾 Lưu Ưu Đãi Combo App
-                    </button>
-                </div>
-            </div>
-
-            <!-- 3 PRODUCT PRICE CARDS (Locket, Spotify, Combo) -->
-            <div id="adminPricesGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="p-8 text-center text-slate-500 col-span-3">Đang tải danh sách bảng giá...</div>
             </div>
 
             <!-- TÙY CHỈNH NỘI DUNG HIỂN THỊ CÁC GÓI TRÊN WEBSITE -->
@@ -2138,93 +2033,84 @@
                         <div id="trialSlotActionResult" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
                     </div>
 
-                    <div class="pt-3 border-t border-slate-800 space-y-3">
-                    <div>
-                        <h3 class="text-base font-black text-white flex items-center gap-2">
-                            <span>🔄 Giải Phóng Phiên IP Spotify Nhanh</span>
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Xóa IP lease tức thì khi khách đổi WiFi/4G hoặc chuyển máy (<code>POST /api/spotify/reset</code>)</p>
-                    </div>
-                    <div class="flex flex-col sm:flex-row gap-2.5">
-                        <input type="text" id="standaloneResetSpotifyInput" placeholder="Dán Link Profile hoặc UID Spotify..."
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400">
-                        <button type="button" onclick="submitStandaloneResetSpotify()" id="btnStandaloneResetSp"
-                            class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shrink-0">
-                            🔄 Reset IP Ngay
-                        </button>
-                    </div>
-                    <div id="standaloneResetResult" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
+                    <details class="pt-3 border-t border-slate-800 group">
+                        <summary class="list-none cursor-pointer flex items-center justify-between text-xs font-black text-slate-300 hover:text-white select-none">
+                            <span>🛠️ Công Cụ Phụ: Reset IP Spotify &amp; Bảng Mã Lỗi API CTV</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-400 group-open:hidden">Mở rộng ▾</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-[10px] font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                        </summary>
+                        <div class="mt-3 space-y-3">
+                            <div>
+                                <div class="text-xs font-black text-white">🔄 Giải Phóng Phiên IP Spotify Nhanh</div>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Xóa IP lease tức thì khi khách đổi WiFi/4G hoặc chuyển máy (<code>POST /api/spotify/reset</code>)</p>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <input type="text" id="standaloneResetSpotifyInput" placeholder="Dán Link Profile hoặc UID Spotify..."
+                                    class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400">
+                                <button type="button" onclick="submitStandaloneResetSpotify()" id="btnStandaloneResetSp"
+                                    class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shrink-0">
+                                    🔄 Reset IP Ngay
+                                </button>
+                            </div>
+                            <div id="standaloneResetResult" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
 
-                    <div class="pt-3 border-t border-slate-800 space-y-2">
-                        <div class="text-xs font-black text-amber-400">📚 Bảng Tra Nhanh Mã Lỗi API CTV</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-mono">
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">400</b> <span class="text-slate-400">Thiếu UID/sai JSON</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">401</b> <span class="text-slate-400">Sai Secret Key</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">402</b> <span class="text-slate-400">Thiếu Coin CTV</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">403</b> <span class="text-slate-400">Chưa nạp 150K</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">404</b> <span class="text-slate-400">Sai mã gói/UID</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-slate-300">409</b> <span class="text-slate-400">UID thuộc CTV khác</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">413</b> <span class="text-slate-400">File LUT &gt; 20MB</span></div>
-                            <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">429</b> <span class="text-slate-400">Vượt Rate Limit</span></div>
+                            <div class="pt-2 border-t border-slate-800 space-y-2">
+                                <div class="text-xs font-black text-amber-400">📚 Bảng Tra Nhanh Mã Lỗi API CTV</div>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-mono">
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">400</b> <span class="text-slate-400">Thiếu UID/sai JSON</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">401</b> <span class="text-slate-400">Sai Secret Key</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">402</b> <span class="text-slate-400">Thiếu Coin CTV</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">403</b> <span class="text-slate-400">Chưa nạp 150K</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">404</b> <span class="text-slate-400">Sai mã gói/UID</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-slate-300">409</b> <span class="text-slate-400">UID thuộc CTV khác</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-amber-400">413</b> <span class="text-slate-400">File LUT &gt; 20MB</span></div>
+                                    <div class="p-2 rounded-lg bg-slate-950 border border-slate-800"><b class="text-rose-400">429</b> <span class="text-slate-400">Vượt Rate Limit</span></div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    </div>
+                    </details>
                 </div>
             </div>
 
-            <!-- BẢNG DANH SÁCH GÓI CƯỚC TỪ API -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- BẢNG DANH SÁCH GÓI CƯỚC TỪ API (THU GỌN MẶC ĐỊNH) -->
+            <details class="group bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
                     <div>
                         <h3 class="text-base font-black text-white flex items-center gap-2">
                             <span>📦 Bảng Giá &amp; Mã Gói Cước Nhập Sỉ API</span>
+                            <span id="packageCountBadge" class="text-xs font-bold px-3 py-0.5 rounded-full bg-slate-800 text-slate-300">0 gói</span>
                         </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Đồng bộ từ
-                            <code>GET /api/packages?service=all|spotify|locket|filter</code> trên máy chủ CTV</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Bảng tham khảo mã gói gốc trên máy chủ CTV (bấm để mở rộng)</p>
                     </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <div
-                            class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs flex-wrap">
-                            <button onclick="syncApiData('all')" id="pkgFilter_all"
-                                class="px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer">Tất
-                                cả</button>
-                            <button onclick="syncApiData('spotify')" id="pkgFilter_spotify"
-                                class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎵
-                                Spotify</button>
-                            <button onclick="syncApiData('locket')" id="pkgFilter_locket"
-                                class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">💛
-                                Locket Gold</button>
-                            <button onclick="syncApiData('filter')" id="pkgFilter_filter"
-                                class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎭
-                                Filter AI</button>
-                        </div>
-                        <span id="packageCountBadge"
-                            class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">0 gói</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                </summary>
+                <div class="mt-4 space-y-4">
+                    <div class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs flex-wrap w-fit">
+                        <button onclick="syncApiData('all')" id="pkgFilter_all" class="px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer">Tất cả</button>
+                        <button onclick="syncApiData('spotify')" id="pkgFilter_spotify" class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎵 Spotify</button>
+                        <button onclick="syncApiData('locket')" id="pkgFilter_locket" class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">💛 Locket Gold</button>
+                        <button onclick="syncApiData('filter')" id="pkgFilter_filter" class="px-2.5 py-1 rounded-lg font-bold text-slate-400 hover:text-white cursor-pointer">🎭 Filter AI</button>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                                    <th class="py-3 px-4">Dịch Vụ</th>
+                                    <th class="py-3 px-4">Mã Gói (packageCode)</th>
+                                    <th class="py-3 px-4">Tên Gói Cước</th>
+                                    <th class="py-3 px-4 text-center">Thời Hạn</th>
+                                    <th class="py-3 px-4 text-right">Giá Coin</th>
+                                    <th class="py-3 px-4 text-right">Giá Sỉ Coin</th>
+                                </tr>
+                            </thead>
+                            <tbody id="packagesTableBody" class="divide-y divide-slate-800/60 font-medium">
+                                <tr><td colspan="6" class="py-8 text-center text-slate-500">Đang tải danh sách gói cước từ API...</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-
-                <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead>
-                            <tr
-                                class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                                <th class="py-3 px-4">Dịch Vụ</th>
-                                <th class="py-3 px-4">Mã Gói (packageCode)</th>
-                                <th class="py-3 px-4">Tên Gói Cước</th>
-                                <th class="py-3 px-4 text-center">Thời Hạn</th>
-                                <th class="py-3 px-4 text-right">Giá Coin</th>
-                                <th class="py-3 px-4 text-right">Giá Sỉ Coin</th>
-                            </tr>
-                        </thead>
-                        <tbody id="packagesTableBody" class="divide-y divide-slate-800/60 font-medium">
-                            <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-500">Đang tải danh sách gói cước từ
-                                    API...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            </details>
 
             <!-- LỊCH SỬ TRỪ & HOÀN COIN TRÊN WEB CHÍNH -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
@@ -2519,37 +2405,43 @@
                 </div>
             </div>
 
-            <!-- GIÁM SÁT TÍCH HỢP API & CẤU HÌNH TIMEOUT / RETRY -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- GIÁM SÁT TÍCH HỢP API & CẤU HÌNH TIMEOUT / RETRY (THU GỌN MẶC ĐỊNH) -->
+            <details class="group bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
                     <div>
-                        <h3 class="text-base font-black text-white">🔌 Giám Sát API Tích Hợp, Timeout &amp; Request Logs</h3>
-                        <p class="text-xs text-slate-400">Kiểm tra sức khỏe API ngoài (đã che Secret/Token) &amp; cấu hình Timeout / Retry thực tế.</p>
+                        <h3 class="text-base font-black text-white">🔌 Cấu Hình Timeout / Retry &amp; Giám Sát API (Nâng cao)</h3>
+                        <p class="text-xs text-slate-400">Thông số kỹ thuật API ngoài (API Logs cũng xem được bên tab Audit Logs).</p>
                     </div>
-                    <button type="button" onclick="loadIntegrationsPanel()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Làm Mới Monitor</button>
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                </summary>
+                <div class="mt-4 space-y-4">
+                    <div class="flex justify-end">
+                        <button type="button" onclick="loadIntegrationsPanel()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">🔄 Làm Mới Monitor</button>
+                    </div>
+                    <div id="integrationsHealthGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">API Timeout (giây):</label>
+                            <input type="number" id="cfgApiTimeout" min="3" max="60" value="12" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Số lần Retry GET:</label>
+                            <input type="number" id="cfgApiRetry" min="0" max="3" value="1" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit GET/phút:</label>
+                            <input type="number" id="cfgRlGet" min="10" max="600" value="60" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit POST/phút:</label>
+                            <input type="number" id="cfgRlPost" min="5" max="300" value="40" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                        </div>
+                        <button type="button" onclick="saveIntegrationConfig()" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Cấu Hình API</button>
+                    </div>
+                    <div id="integrationsCallLogs" class="overflow-x-auto custom-scrollbar max-h-64 text-xs"></div>
                 </div>
-                <div id="integrationsHealthGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs">
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 mb-1">API Timeout (giây):</label>
-                        <input type="number" id="cfgApiTimeout" min="3" max="60" value="12" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Số lần Retry GET:</label>
-                        <input type="number" id="cfgApiRetry" min="0" max="3" value="1" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit GET/phút:</label>
-                        <input type="number" id="cfgRlGet" min="10" max="600" value="60" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 mb-1">Rate Limit POST/phút:</label>
-                        <input type="number" id="cfgRlPost" min="5" max="300" value="40" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
-                    </div>
-                    <button type="button" onclick="saveIntegrationConfig()" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Cấu Hình API</button>
-                </div>
-                <div id="integrationsCallLogs" class="overflow-x-auto custom-scrollbar max-h-64 text-xs"></div>
-            </div>
+            </details>
         </div>
 
         <!-- ============================================================ -->
@@ -2815,16 +2707,23 @@
                 </div>
             </div>
 
-            <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <h3 class="text-base font-black text-white">📣 Popup Thông Báo Khi Khách Vào Web</h3>
-                    <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
-                        <input type="checkbox" id="wpEnabledCb" class="w-4 h-4 cursor-pointer">
-                        <span>Bật Popup</span>
-                    </label>
-                </div>
-                <div class="space-y-3 text-xs">
+            <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB (THU GỌN MẶC ĐỊNH) -->
+            <details class="group bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
+                    <div>
+                        <h3 class="text-base font-black text-white">📣 Popup Thông Báo Khi Khách Vào Web</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Popup hiện giữa màn hình khi khách vừa mở web (bấm để mở chỉnh)</p>
+                    </div>
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                </summary>
+                <div class="mt-4 pt-3 border-t border-slate-800 space-y-3 text-xs">
+                    <div class="flex items-center justify-end">
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="wpEnabledCb" class="w-4 h-4 cursor-pointer">
+                            <span>Bật Popup</span>
+                        </label>
+                    </div>
                     <div>
                         <label class="block font-bold text-slate-300 mb-1">Tiêu đề thông báo:</label>
                         <input type="text" id="wpTitleInput" placeholder="VD: Thông báo khuyến mãi hôm nay!" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
@@ -2859,7 +2758,7 @@
                         </button>
                     </div>
                 </div>
-            </div>
+            </details>
         </div>
 
         <!-- ============================================================ -->
@@ -3107,13 +3006,18 @@
                 <div id="systemSwitchesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
             </div>
 
-            <!-- QUẢN LÝ TÀI KHOẢN ADMIN & PHÂN QUYỀN RBAC (CHỈ SUPER_ADMIN) -->
-            <div id="rbacAdminsSection" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <!-- QUẢN LÝ TÀI KHOẢN ADMIN & PHÂN QUYỀN RBAC (THU GỌN MẶC ĐỊNH) -->
+            <details id="rbacAdminsSection" class="group bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <summary class="list-none cursor-pointer flex items-center justify-between gap-2 select-none">
                     <div>
-                        <h3 class="text-base font-black text-white">🔐 Quản Lý Tài Khoản &amp; Phân Quyền RBAC</h3>
-                        <p class="text-xs text-slate-400">Cấp quyền chi tiết cho ADMIN &amp; STAFF. Không ai có thể sửa/xóa tài khoản SUPER_ADMIN gốc.</p>
+                        <h3 class="text-base font-black text-white">🔐 Quản Lý Tài Khoản Phụ &amp; Phân Quyền RBAC</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Tạo tài khoản nhân viên STAFF / ADMIN (bấm để mở nếu cần thêm cộng tác viên trực đơn).</p>
                     </div>
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                </summary>
+                <div class="mt-4 pt-3 border-t border-slate-800 space-y-4">
+                <div class="flex justify-end">
                     <button type="button" onclick="loadRbacAdmins()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold cursor-pointer">🔄 Tải lại DS Admin</button>
                 </div>
 
@@ -3141,7 +3045,8 @@
                 </form>
 
                 <div id="rbacAdminsTableWrap" class="overflow-x-auto custom-scrollbar text-xs"></div>
-            </div>
+                </div>
+            </details>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Thông tin ngân hàng & thanh toán -->
                 <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
@@ -3214,10 +3119,6 @@
                         <span>🛠️</span> Bảo Trì Cache &amp; Kiểm Tra AutoBank Live
                     </h3>
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" onclick="toggleAdminFreeTier()" id="btnSysToggleFree"
-                            class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-black cursor-pointer">
-                            🎁 Gói Free 0đ: Đang ĐÓNG (Bấm để Mở)
-                        </button>
                         <button type="button" onclick="adminClearApiCache()" id="btnAdminClearCache"
                             class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-black cursor-pointer">
                             🧹 Xóa Cache API (30s) &amp; Làm Mới Giá
@@ -3230,10 +3131,15 @@
                     <div id="sysMaintenanceResult" class="hidden p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-2"></div>
                 </div>
 
-                <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4" id="tgSendPanel">
-                    <h3 class="text-base font-black text-white flex items-center gap-2 border-b border-slate-800 pb-3">
-                        <span>📢</span> Gửi Tin Nhắn / Broadcast Telegram Bot
-                    </h3>
+                <details class="group bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl" id="tgSendPanel">
+                    <summary class="list-none cursor-pointer flex items-center justify-between gap-2 select-none">
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>📢</span> Gửi Tin Nhắn / Broadcast Bot
+                        </h3>
+                        <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
+                        <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
+                    </summary>
+                    <div class="mt-4 pt-3 border-t border-slate-800 space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <select id="tgSendMode" onchange="onTgSendModeChange()"
                             class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold focus:outline-none focus:border-amber-400">
@@ -3253,7 +3159,8 @@
                         </button>
                     </div>
                     <div id="tgSendResult" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
-                </div>
+                    </div>
+                </details>
             </div>
         </div>
 
@@ -5643,14 +5550,14 @@
         }
 
         async function loadAdminPrices() {
-            const grid = document.getElementById('adminPricesGrid');
-            if (!grid) return;
+            const tbody = document.getElementById('adminPlansTableBody');
+            if (!tbody) return;
 
             try {
                 const res = await fetch('/api/admin/prices', { headers: adminHeaders() });
                 const data = await res.json();
                 if (!data.ok || !data.products) {
-                    grid.innerHTML = '<div class="p-8 text-center text-red-400 font-bold col-span-3">❌ Lỗi tải bảng giá: ' + escapeAdminHtml(data.error || 'Không thể lấy dữ liệu') + '</div>';
+                    tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-red-400 font-bold">❌ Lỗi tải bảng giá: ' + escapeAdminHtml(data.error || 'Không thể lấy dữ liệu') + '</td></tr>';
                     return;
                 }
 
@@ -5691,7 +5598,7 @@
                 }
             } catch (err) {
                 console.error(err);
-                grid.innerHTML = '<div class="p-8 text-center text-red-400 font-bold col-span-3">❌ Lỗi kết nối: ' + escapeAdminHtml(err.message) + '</div>';
+                tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-red-400 font-bold">❌ Lỗi kết nối: ' + escapeAdminHtml(err.message) + '</td></tr>';
             }
         }
 
@@ -5719,112 +5626,6 @@
         };
 
         function renderAdminPrices(products) {
-            const grid = document.getElementById('adminPricesGrid');
-            if (!grid) return;
-
-            const productKeys = Object.keys(products);
-            if (productKeys.length === 0) {
-                grid.innerHTML = '<div class="p-8 text-center text-slate-500 col-span-3">Chưa có gói cước nào trong hệ thống.</div>';
-                return;
-            }
-
-            grid.innerHTML = productKeys.map(prodKey => {
-                const prod = products[prodKey];
-                const plans = prod.plans || {};
-                const planKeys = Object.keys(plans);
-
-                const planRows = planKeys.map(planKey => {
-                    const plan = plans[planKey];
-                    const priceVal = plan.price !== undefined ? plan.price : 0;
-                    const pkgCode = plan.packageCode || planKey;
-                    const costMeta = CTV_PACKAGE_COST_META[String(pkgCode).toUpperCase()] || null;
-                    let costProfitHtml = '';
-                    if (costMeta) {
-                        const costVnd = costMeta.milestoneCoin * 1000;
-                        const baseVnd = costMeta.baseCoin * 1000;
-                        const profitVnd = priceVal - costVnd;
-                        const marginPct = priceVal > 0 ? Math.round((profitVnd / priceVal) * 100) : 0;
-                        const discNote = costMeta.milestoneCoin < costMeta.baseCoin
-                            ? ` <span class="text-slate-500 line-through">${costMeta.baseCoin} xu</span>`
-                            : '';
-                        costProfitHtml = `
-                            <div class="text-[11px] text-slate-400 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
-                                <span>Vốn CTV: <b class="text-cyan-400">${costMeta.milestoneCoin} xu (${formatVND(costVnd)})</b>${discNote}</span>
-                                <span>·</span>
-                                <span>Lãi ròng: <b class="${profitVnd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${profitVnd >= 0 ? '+' : ''}${formatVND(profitVnd)} (${marginPct}%)</b></span>
-                            </div>
-                        `;
-                    }
-
-                    const iconPrefix = (prodKey === 'apps_addon' && plan.icon) ? `<span>${escapeAdminHtml(plan.icon)}</span>` : '';
-                    const delAddonBtn = (prodKey === 'apps_addon' && plan.is_custom)
-                        ? `<button type="button" onclick="deleteCustomAddonApp('${escapeAdminJsAttr(planKey)}')" title="Xóa app tự thêm" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-black text-xs border border-rose-500/30 cursor-pointer">🗑️</button>`
-                        : '';
-                    return `
-                        <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between flex-wrap gap-3 hover:border-slate-700 transition-colors">
-                            <div class="min-w-[140px] flex-1">
-                                <div class="font-bold text-white text-xs flex items-center gap-1.5 flex-wrap">
-                                    ${iconPrefix}
-                                    <span>${escapeAdminHtml(plan.label || planKey)}</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">${escapeAdminHtml(pkgCode)}</span>
-                                    ${plan.badge ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">${escapeAdminHtml(plan.badge)}</span>` : ''}
-                                    ${plan.enabled === false ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-bold">Đang ẩn</span>' : ''}
-                                </div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">Mã gói: <code class="text-amber-400/80">${planKey}</code></div>
-                                ${costProfitHtml}
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="relative">
-                                    <input type="number" 
-                                           id="priceInput_${prodKey}_${planKey}" 
-                                           value="${priceVal}" 
-                                           step="1000" 
-                                           min="0"
-                                           class="w-32 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-amber-400 font-mono font-black text-xs text-right pr-7 focus:border-amber-400 focus:outline-none" />
-                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-xs pointer-events-none">đ</span>
-                                </div>
-                                <button onclick="saveSinglePrice('${prodKey}', '${planKey}')" 
-                                        id="btnSave_${prodKey}_${planKey}"
-                                        class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-black text-xs border border-amber-500/30 transition-all cursor-pointer">
-                                    Lưu
-                                </button>
-                                ${delAddonBtn}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                const isProdOn = prod.product_enabled !== false;
-                const jsPk = escapeAdminJsAttr(prodKey);
-                const addAddonBtn = prodKey === 'apps_addon'
-                    ? `<button type="button" onclick="openAddonCatalogModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer shrink-0">➕ Thêm App</button>`
-                    : '';
-                return `
-                    <div class="bg-slate-900/90 border ${isProdOn ? 'border-slate-800' : 'border-rose-500/40 opacity-75'} rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-4">
-                        <div>
-                            <div class="flex items-start justify-between gap-2 pb-4 border-b border-slate-800/80 mb-4">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <span class="text-3xl shrink-0">${prod.emoji || '📦'}</span>
-                                    <div class="min-w-0">
-                                        <h3 class="font-black text-white text-base truncate">${escapeAdminHtml(prod.name || prodKey)}</h3>
-                                        <p class="text-[11px] text-slate-400 mt-0.5">${escapeAdminHtml(prod.description || '')}</p>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    ${addAddonBtn}
-                                    <button type="button" onclick="toggleProductVisibility('${jsPk}', ${!isProdOn})"
-                                        class="px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer transition-all ${isProdOn ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30'}">
-                                        ${isProdOn ? '● Đang Hiện' : '○ Đang Ẩn Nhóm'}
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="space-y-2.5">
-                                ${planRows}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
             renderAdminPlansTable(products);
         }
 
@@ -5851,8 +5652,19 @@
                     const isEnabled = plan.enabled !== false;
                     const durText = prodKey === 'apps_addon' ? 'Theo gói Locket' : (planKey === 'test' ? '3 ngày' : (planKey === '6m' ? '180 ngày' : (planKey === '1y' ? '365 ngày' : (planKey === 'ltm' ? 'Vĩnh viễn' : (plan.durationDays ? `${plan.durationDays} ngày` : '---')))));
                     const isTestBadge = planKey === 'test' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-black">TEST</span>' : '';
+                    const costMeta = CTV_PACKAGE_COST_META[String(pkgCode).toUpperCase()] || null;
+                    let profitHint = '';
+                    if (costMeta) {
+                        const costVnd = costMeta.milestoneCoin * 1000;
+                        const profitVnd = priceVal - costVnd;
+                        const marginPct = priceVal > 0 ? Math.round((profitVnd / priceVal) * 100) : 0;
+                        profitHint = `<div class="text-[10px] font-normal text-slate-400 mt-0.5">Vốn ${costMeta.milestoneCoin} xu · Lãi <b class="${profitVnd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${profitVnd >= 0 ? '+' : ''}${formatVND(profitVnd)} (${marginPct}%)</b></div>`;
+                    }
                     const jsProd = escapeAdminJsAttr(prodKey);
                     const jsPlan = escapeAdminJsAttr(planKey);
+                    const delBtn = (prodKey === 'apps_addon' && plan.is_custom)
+                        ? `<button type="button" onclick="deleteCustomAddonApp('${jsPlan}')" title="Xóa app tự thêm" class="ml-1 px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold text-xs cursor-pointer">🗑️</button>`
+                        : '';
                     rows.push(`
                         <tr class="hover:bg-slate-800/40 transition-colors">
                             <td class="py-3 px-3 text-slate-400 font-mono">${stt++}</td>
@@ -5863,7 +5675,10 @@
                             <td class="py-3 px-3 font-mono font-bold text-amber-400">${escapeAdminHtml(pkgCode)}</td>
                             <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escapeAdminHtml(svcLabel)}</span></td>
                             <td class="py-3 px-3 text-slate-300">${escapeAdminHtml(durText)}</td>
-                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</td>
+                            <td class="py-3 px-3 text-right font-mono font-black ${priceVal === 0 ? 'text-emerald-400' : 'text-amber-400'}">
+                                <div>${priceVal === 0 ? 'Miễn phí (0đ)' : formatVND(priceVal)}</div>
+                                ${profitHint}
+                            </td>
                             <td class="py-3 px-3 text-right font-mono text-slate-400">${origVal > 0 ? `<span class="line-through">${formatVND(origVal)}</span>` : '—'}</td>
                             <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px]">${featCount} tính năng</span></td>
                             <td class="py-3 px-3 text-center">
@@ -5872,11 +5687,11 @@
                                     ${isEnabled ? '● Đang Bật' : '○ Đang Ẩn'}
                                 </button>
                             </td>
-                            <td class="py-3 px-3 text-right">
+                            <td class="py-3 px-3 text-right whitespace-nowrap">
                                 <button type="button" onclick="openPlanEditModal('${jsProd}', '${jsPlan}')"
                                     class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 font-bold text-xs cursor-pointer transition-all">
                                     ✏️ Sửa
-                                </button>
+                                </button>${delBtn}
                             </td>
                         </tr>
                     `);
@@ -6183,85 +5998,6 @@
                     btn.innerHTML = 'Lưu';
                     btn.disabled = false;
                 }
-            }
-        }
-
-        async function saveAllPrices() {
-            const btn = document.getElementById('btnSaveAllPrices');
-            if (btn) {
-                btn.innerHTML = '⏳ Đang lưu...';
-                btn.disabled = true;
-            }
-
-            const pricesMap = {};
-            for (const prodKey in cachedAdminProducts) {
-                pricesMap[prodKey] = {};
-                const plans = cachedAdminProducts[prodKey].plans || {};
-                for (const planKey in plans) {
-                    const input = document.getElementById('priceInput_' + prodKey + '_' + planKey);
-                    if (input) {
-                        const val = parseInt(input.value);
-                        if (!isNaN(val) && val >= 0) {
-                            pricesMap[prodKey][planKey] = val;
-                        }
-                    }
-                }
-            }
-
-            try {
-                const pairPayload = readLocketPairFormPayload();
-                const res = await fetch('/api/admin/update_all_prices', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        prices: pricesMap,
-                        locket_pair_bundle_prices: pairPayload
-                    })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    showAdminToast('🎉 Đã lưu toàn bộ bảng giá mới thành công! Đồng bộ tức thì với Web và Bot.');
-                    if (data.products) {
-                        cachedAdminProducts = data.products;
-                        renderAdminPrices(cachedAdminProducts);
-                    }
-                    if (data.locket_pair_bundle_prices) {
-                        applyLocketPairConfigToUI(data.locket_pair_bundle_prices);
-                    }
-                } else {
-                    alert('Lỗi: ' + (data.error || 'Không thể lưu bảng giá'));
-                }
-            } catch (err) {
-                alert('Lỗi kết nối: ' + err.message);
-            } finally {
-                if (btn) {
-                    btn.innerHTML = '💾 Lưu Toàn Bộ Bảng Giá';
-                    btn.disabled = false;
-                }
-            }
-        }
-
-        async function resetDefaultPrices() {
-            if (!confirm('Bạn có chắc chắn muốn khôi phục toàn bộ bảng giá về mặc định ban đầu không?')) {
-                return;
-            }
-
-            try {
-                showAdminToast('⏳ Đang khôi phục bảng giá mặc định...');
-                const res = await fetch('/api/admin/reset_prices', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({})
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    showAdminToast('✅ Đã khôi phục bảng giá về mặc định thành công!');
-                    loadAdminPrices();
-                } else {
-                    alert('Lỗi: ' + (data.error || 'Không thể khôi phục bảng giá'));
-                }
-            } catch (err) {
-                alert('Lỗi kết nối: ' + err.message);
             }
         }
 
