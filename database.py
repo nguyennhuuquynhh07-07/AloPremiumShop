@@ -286,13 +286,15 @@ def add_codes_batch(
     starts_at: str = "",
     expires_at: str = "",
     applicable_products: list | None = None,
+    excluded_products: list | None = None,
     is_gift: bool = False,
     gift_for_order: str = "",
 ) -> list:
     d_type = "fixed" if str(discount_type or "").lower() == "fixed" else "pct"
     d_val = int(discount_value if discount_value is not None else discount_pct)
     vis = "public" if str(visibility or "").lower() == "public" else "hidden"
-    app_prods = sorted({str(x).strip().lower() for x in (applicable_products or []) if str(x).strip()})
+    app_prods = _norm_coupon_scope(applicable_products)
+    excl_prods = _norm_coupon_scope(excluded_products)
     with _db_lock:
         codes = get_codes()
         created = []
@@ -315,6 +317,7 @@ def add_codes_batch(
                     "starts_at": str(starts_at or "").strip()[:32],
                     "expires_at": str(expires_at or "").strip()[:32],
                     "applicable_products": app_prods,
+                    "excluded_products": excl_prods,
                     "is_gift": bool(is_gift),
                     "gift_for_order": str(gift_for_order or "").strip(),
                     "created_at": now_iso,
@@ -342,12 +345,18 @@ def del_code(code: str) -> bool:
         return False
 
 
+def _norm_coupon_scope(val) -> list[str]:
+    """Chuẩn hóa danh sách phạm vi gói áp dụng / không áp dụng cho mã giảm giá."""
+    return sorted({str(x).strip().lower() for x in (val or []) if str(x).strip()})[:30]
+
+
 def update_code_limits(
     code: str,
     max_uses: int | None = None,
     max_uses_per_user: int | None = None,
     reset_used: bool = False,
     applicable_products: list | None = None,
+    excluded_products: list | None = None,
     discount_type: str | None = None,
     discount_value: int | None = None,
     max_discount_vnd: int | None = None,
@@ -392,7 +401,9 @@ def update_code_limits(
         if expires_at is not None:
             item["expires_at"] = str(expires_at).strip()[:32]
         if applicable_products is not None:
-            item["applicable_products"] = sorted({str(x).strip().lower() for x in applicable_products if str(x).strip()})[:20]
+            item["applicable_products"] = _norm_coupon_scope(applicable_products)
+        if excluded_products is not None:
+            item["excluded_products"] = _norm_coupon_scope(excluded_products)
         if reset_used:
             item["used_count"] = 0
             item["used_by"] = {}
@@ -446,7 +457,12 @@ def get_public_coupons(product: str = "") -> list[dict]:
         ex = utils._parse_dt_bound(item.get("expires_at", ""), end_of_day=True)
         if ex and now_dt > ex:
             continue
-        app_p = [str(p).strip().lower() for p in (item.get("applicable_products") or []) if str(p).strip()]
+        app_p = _norm_coupon_scope(item.get("applicable_products"))
+        excl_p = _norm_coupon_scope(item.get("excluded_products"))
+        if prod_norm and prod_norm in excl_p:
+            continue
+        if prod_norm in ("combo", "locket_spotify") and any(x in excl_p for x in ("combo", "locket_spotify")):
+            continue
         if app_p and prod_norm and prod_norm not in app_p:
             if not (prod_norm in ("combo", "locket_spotify") and any(x in app_p for x in ("combo", "locket_spotify"))):
                 continue
@@ -462,6 +478,7 @@ def get_public_coupons(product: str = "") -> list[dict]:
             "min_order_vnd": int(item.get("min_order_vnd", 0) or 0),
             "desc": desc,
             "applicable_products": app_p,
+            "excluded_products": excl_p,
             "expires_at": item.get("expires_at", ""),
         })
     return out
@@ -486,7 +503,12 @@ def issue_post_purchase_gift_coupon(order_id: str) -> dict | None:
             return None
 
         prod_key = str(order.get("product") or "").strip().lower()
-        app_prods = [str(p).strip().lower() for p in (gift_cfg.get("applicable_products") or []) if str(p).strip()]
+        app_prods = _norm_coupon_scope(gift_cfg.get("applicable_products"))
+        excl_prods_gift = _norm_coupon_scope(gift_cfg.get("excluded_products"))
+        if prod_key and prod_key in excl_prods_gift:
+            return None
+        if prod_key in ("combo", "locket_spotify") and any(x in excl_prods_gift for x in ("combo", "locket_spotify")):
+            return None
         if app_prods and prod_key:
             matched_prod = prod_key in app_prods or (
                 prod_key in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
@@ -549,6 +571,7 @@ def issue_post_purchase_gift_coupon(order_id: str) -> dict | None:
             visibility="hidden",
             expires_at=expires_at,
             applicable_products=app_prods,
+            excluded_products=excl_prods_gift,
             is_gift=True,
             gift_for_order=order_id,
         )
@@ -1621,6 +1644,7 @@ DEFAULT_SETTINGS = {
         "expiry_days": 7,
         "gift_title": "Một món quà dành cho bạn ♡",
         "applicable_products": [],
+        "excluded_products": [],
     },
     "addon_combo_discount": {
         "enabled": True,
@@ -2600,7 +2624,9 @@ def update_system_settings(updates: dict) -> dict:
             if "gift_title" in gp:
                 cur_gp["gift_title"] = str(gp["gift_title"] or "").strip()[:140] or "Một món quà dành cho bạn ♡"
             if isinstance(gp.get("applicable_products"), list):
-                cur_gp["applicable_products"] = sorted({str(x).strip().lower() for x in gp["applicable_products"] if str(x).strip()})[:20]
+                cur_gp["applicable_products"] = _norm_coupon_scope(gp["applicable_products"])
+            if isinstance(gp.get("excluded_products"), list):
+                cur_gp["excluded_products"] = _norm_coupon_scope(gp["excluded_products"])
             cfg["post_purchase_gift"] = cur_gp
 
         if "addon_combo_discount" in updates and isinstance(updates["addon_combo_discount"], dict):

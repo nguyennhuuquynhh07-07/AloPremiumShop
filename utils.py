@@ -87,6 +87,127 @@ def _parse_dt_bound(raw: str, end_of_day: bool = False):
         return None
 
 
+COUPON_SCOPE_LABELS = {
+    "test": "Gói Test 3 Ngày",
+    "locket": "Locket Gold VIP",
+    "all_in_one": "ALL IN ONE",
+    "locket_with_addon": "Locket kèm Meitu/Spotify/YTB",
+    "locket_meitu": "Locket + Meitu",
+    "locket_youtube": "Locket + YouTube",
+    "meitu": "Meitu VIP",
+    "youtube": "YouTube Premium",
+    "spotify": "Spotify Premium",
+    "duolingo": "Duolingo Super",
+    "locket_spotify": "Combo Duo VIP",
+    "combo": "Combo Duo VIP",
+    "apps_upgrade": "Mua App đi kèm",
+    "jayteam_ext": "ComBo Vip iOS/APK (JayTeam)",
+    "filter_topup": "Nạp Filter AI",
+    "caption_pack": "Mua Caption VIP",
+}
+
+
+def format_coupon_scope_names(keys) -> str:
+    """Chuyển danh sách mã gói thành tên tiếng Việt dễ đọc."""
+    names = []
+    seen = set()
+    for raw in (keys or []):
+        k = str(raw or "").strip().lower()
+        if not k:
+            continue
+        label = COUPON_SCOPE_LABELS.get(k, k)
+        if label not in seen:
+            seen.add(label)
+            names.append(label)
+    return ", ".join(names)
+
+
+def resolve_coupon_order_tags(
+    product: str = "",
+    plan: str = "",
+    addon_apps=None,
+    standalone_app: str = "",
+    is_all_in_one: bool = False,
+) -> tuple[set[str], set[str], bool]:
+    """
+    Trả về (allow_tags, exclude_tags, is_test) dùng thống nhất để đối chiếu
+    applicable_products (Chỉ áp dụng) và excluded_products (Không áp dụng).
+    """
+    import config
+    prod_norm = str(product or "").strip().lower()
+    plan_norm = str(plan or "").strip().lower()
+    st_app = str(standalone_app or "").strip().lower()
+    addon_clean = {str(a or "").strip().lower() for a in (addon_apps or []) if str(a or "").strip()}
+    bundle_pool = ("meitu", "spotify", "youtube", "duolingo")
+    paid_bundle_apps = {a for a in addon_clean if a in bundle_pool}
+    if st_app in bundle_pool:
+        paid_bundle_apps.add(st_app)
+
+    aio_flag = bool(is_all_in_one) or (prod_norm == "all_in_one")
+    is_test = bool(plan_norm) and (
+        plan_norm in ("test", "test_3d", "trial", "3d", "3day")
+        or bool(getattr(config, "is_test_trial_plan", lambda *_: False)(plan_norm, ""))
+    )
+
+    allow_tags: set[str] = set()
+    exclude_tags: set[str] = set()
+    if is_test:
+        allow_tags.add("test")
+        exclude_tags.add("test")
+
+    if aio_flag:
+        allow_tags.update({"all_in_one", "locket_with_addon", "apps_upgrade"})
+        allow_tags.update(paid_bundle_apps)
+        exclude_tags.update({"all_in_one", "locket_with_addon", "apps_upgrade"})
+        exclude_tags.update(paid_bundle_apps)
+        if "locket" in addon_clean:
+            allow_tags.add("locket")
+            exclude_tags.add("locket")
+        if "meitu" in paid_bundle_apps:
+            allow_tags.add("locket_meitu")
+        if "youtube" in paid_bundle_apps:
+            allow_tags.add("locket_youtube")
+        if "spotify" in paid_bundle_apps:
+            allow_tags.update({"locket_spotify", "combo"})
+    elif st_app:
+        # Gói lẻ trên Web (Meitu/YouTube/Spotify/Duolingo): không gắn nhãn 'locket' vào exclude_tags
+        # để chặn nhầm khi Admin chỉ muốn chặn Locket Gold.
+        allow_tags.update({st_app, "locket_with_addon", "apps_upgrade"})
+        exclude_tags.add(st_app)
+        if prod_norm and prod_norm != "locket":
+            allow_tags.add(prod_norm)
+            exclude_tags.add(prod_norm)
+        if st_app == "meitu":
+            allow_tags.add("locket_meitu")
+        elif st_app == "youtube":
+            allow_tags.add("locket_youtube")
+        elif st_app == "spotify":
+            allow_tags.update({"locket_spotify", "combo"})
+    else:
+        if prod_norm:
+            allow_tags.add(prod_norm)
+            exclude_tags.add(prod_norm)
+        if prod_norm in ("combo", "locket_spotify"):
+            allow_tags.update({"combo", "locket_spotify", "spotify"})
+            exclude_tags.update({"combo", "locket_spotify", "spotify"})
+        if paid_bundle_apps:
+            allow_tags.update({"locket_with_addon", "apps_upgrade"})
+            allow_tags.update(paid_bundle_apps)
+            exclude_tags.update({"locket_with_addon", "apps_upgrade"})
+            exclude_tags.update(paid_bundle_apps)
+            if "meitu" in paid_bundle_apps:
+                allow_tags.add("locket_meitu")
+                exclude_tags.add("locket_meitu")
+            if "youtube" in paid_bundle_apps:
+                allow_tags.add("locket_youtube")
+                exclude_tags.add("locket_youtube")
+            if "spotify" in paid_bundle_apps:
+                allow_tags.update({"locket_spotify", "combo"})
+                exclude_tags.update({"locket_spotify", "combo"})
+
+    return allow_tags, exclude_tags, is_test
+
+
 def check_and_apply_coupon(
     code: str,
     original_price: int,
@@ -94,9 +215,12 @@ def check_and_apply_coupon(
     user_key: str = "",
     addon_apps=None,
     standalone_app: str = "",
+    plan: str = "",
+    is_all_in_one: bool = False,
 ) -> dict:
     """
-    Kiểm tra mã giảm giá (từ DB: hỗ trợ giảm % / VNĐ, giảm tối đa, đơn tối thiểu, hạn dùng, gói áp dụng, lượt/khách).
+    Kiểm tra mã giảm giá (từ DB: hỗ trợ giảm % / VNĐ, giảm tối đa, đơn tối thiểu, hạn dùng,
+    chỉ áp dụng cho gói / không áp dụng cho gói, lượt/khách).
     Trả về dict: {"ok": bool, "code": str, "discount_amount": int, "final_price": int, "desc": str, "error": str}
     """
     code_clean = (code or "").strip().upper()
@@ -116,37 +240,29 @@ def check_and_apply_coupon(
                 return {"ok": False, "error": f"Mã '{code_clean}' đã hết hạn sử dụng."}
 
             app_prods = [str(p).strip().lower() for p in (db_item.get("applicable_products") or []) if str(p).strip()]
+            excl_prods = [str(p).strip().lower() for p in (db_item.get("excluded_products") or []) if str(p).strip()]
             prod_norm = str(product or "").strip().lower()
-            if app_prods and prod_norm:
-                alias_match = prod_norm in app_prods or (
-                    prod_norm in ("combo", "locket_spotify") and any(x in app_prods for x in ("combo", "locket_spotify"))
+            st_app = str(standalone_app or "").strip().lower()
+            has_context = bool(prod_norm or plan or st_app or is_all_in_one)
+
+            if has_context and (excl_prods or app_prods):
+                allow_tags, exclude_tags, is_test = resolve_coupon_order_tags(
+                    product=prod_norm,
+                    plan=plan,
+                    addon_apps=addon_apps,
+                    standalone_app=st_app,
+                    is_all_in_one=is_all_in_one,
                 )
-                if not alias_match and prod_norm in ("locket", "all_in_one"):
-                    if "all_in_one" in app_prods and prod_norm == "all_in_one":
-                        alias_match = True
-                    st_app = str(standalone_app or "").strip().lower()
-                    bundle_pool = ("meitu", "spotify", "youtube", "duolingo")
-                    paid_bundle_apps = {
-                        str(a or "").strip().lower()
-                        for a in (addon_apps or [])
-                        if str(a or "").strip().lower() in bundle_pool
-                    }
-                    if st_app in bundle_pool:
-                        paid_bundle_apps.add(st_app)
-                    if paid_bundle_apps:
-                        if (
-                            "locket_with_addon" in app_prods
-                            or "apps_upgrade" in app_prods
-                            or "all_in_one" in app_prods
-                            or ("meitu" in paid_bundle_apps and "locket_meitu" in app_prods)
-                            or ("youtube" in paid_bundle_apps and "locket_youtube" in app_prods)
-                            or ("spotify" in paid_bundle_apps and any(x in app_prods for x in ("spotify", "locket_spotify", "combo")))
-                        ):
-                            alias_match = True
-                if not alias_match:
+                excl_hits = [p for p in excl_prods if p in exclude_tags]
+                if excl_hits:
+                    if "test" in excl_hits:
+                        return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho Gói Test 3 Ngày / Dùng thử."}
+                    return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho gói đang chọn ({format_coupon_scope_names(excl_hits)})."}
+
+                if app_prods and not (set(app_prods) & allow_tags):
                     if prod_norm in ("locket", "all_in_one") and any(x in app_prods for x in ("locket_with_addon", "apps_upgrade", "locket_meitu", "locket_youtube")):
                         return {"ok": False, "error": f"Mã '{code_clean}' chỉ áp dụng khi kèm Meitu / Spotify / YouTube (không áp dụng mua lẻ Locket)."}
-                    return {"ok": False, "error": f"Mã '{code_clean}' không áp dụng cho dịch vụ này."}
+                    return {"ok": False, "error": f"Mã '{code_clean}' chỉ áp dụng cho: {format_coupon_scope_names(app_prods)}."}
 
             min_order = int(db_item.get("min_order_vnd", 0) or 0)
             if min_order > 0 and original_price < min_order:

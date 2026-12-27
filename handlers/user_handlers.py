@@ -1011,6 +1011,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             base_price,
             product=_chk_prod,
             standalone_app=product_key_pre if product_key_pre in ("meitu", "youtube", "spotify") else "",
+            plan=plan_key_pre or "",
+            is_all_in_one=(product_key_pre == "all_in_one"),
         )
         if chk.get("ok"):
             coupon_candidate = chk
@@ -1211,6 +1213,8 @@ async def receive_identifier(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 user_key=str(uid or ""),
                 addon_apps=init_addons,
                 standalone_app=standalone_app_val,
+                plan=plan_key or "",
+                is_all_in_one=bool(is_aio),
             )
             if rechk.get("ok"):
                 final_price = int(rechk["final_price"])
@@ -2586,6 +2590,8 @@ async def _apply_and_respond_coupon(update: Update, ctx: ContextTypes.DEFAULT_TY
         user_key=str(order.get("uid") or ""),
         addon_apps=order.get("apps_addon_apps"),
         standalone_app=order.get("standalone_app") or "",
+        plan=order.get("plan") or "",
+        is_all_in_one=bool(order.get("is_all_in_one")),
     )
     if not chk.get("ok"):
         await update.message.reply_text(
@@ -2751,7 +2757,16 @@ async def cb_toggle_apps_addon(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     discount_amount = 0
     applied_code = str(order.get("discount_code") or "").strip().upper()
     if applied_code:
-        chk = utils.check_and_apply_coupon(applied_code, orig_price, product=prod_key, user_key=str(order.get("uid") or ""))
+        chk = utils.check_and_apply_coupon(
+            applied_code,
+            orig_price,
+            product=prod_key,
+            user_key=str(order.get("uid") or ""),
+            addon_apps=next_addons,
+            standalone_app=order.get("standalone_app") or "",
+            plan=order.get("plan") or "",
+            is_all_in_one=bool(order.get("is_all_in_one")),
+        )
         if chk.get("ok"):
             final_price = int(chk["final_price"])
             discount_amount = int(chk["discount_amount"])

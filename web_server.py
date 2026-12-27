@@ -4645,6 +4645,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             starts_at = str(body.get("starts_at") or "").strip()[:32]
             expires_at = str(body.get("expires_at") or "").strip()[:32]
             app_prods = body.get("applicable_products") if isinstance(body.get("applicable_products"), list) else []
+            excl_prods = body.get("excluded_products") if isinstance(body.get("excluded_products"), list) else []
 
             raw_code = str(body.get("code", "")).strip().upper()
             auto_prefix = re.sub(r"[^A-Z0-9_-]", "", str(body.get("auto_prefix") or "").strip().upper())[:16]
@@ -4683,6 +4684,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 starts_at=starts_at,
                 expires_at=expires_at,
                 applicable_products=app_prods,
+                excluded_products=excl_prods,
             )
             self._audit_admin(
                 "add_code", "codes",
@@ -4719,6 +4721,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
             reset_used = bool(body.get("reset_used", False))
             app_prods_upd = body.get("applicable_products") if isinstance(body.get("applicable_products"), list) else None
+            excl_prods_upd = body.get("excluded_products") if isinstance(body.get("excluded_products"), list) else None
             d_type_upd = str(body["discount_type"]).strip().lower() if body.get("discount_type") in ("pct", "fixed") else None
             d_val_upd = None
             if body.get("discount_value") not in ("", None):
@@ -4751,6 +4754,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 max_uses_per_user=per_user,
                 reset_used=reset_used,
                 applicable_products=app_prods_upd,
+                excluded_products=excl_prods_upd,
                 discount_type=d_type_upd,
                 discount_value=d_val_upd,
                 max_discount_vnd=max_disc_upd,
@@ -4772,6 +4776,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "visibility": updated.get("visibility"),
                     "reset_used": reset_used,
                     "applicable_products": updated.get("applicable_products", []),
+                    "excluded_products": updated.get("excluded_products", []),
                 },
             )
             self._send_json(200, {"ok": True, "item": updated})
@@ -6625,11 +6630,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 plnv = pv.get("plans", {}).get(plan, {})
                 chk_addons, addon_price, _ = _extract_addon_selection(body, product, plan=plan, package_code=str(plnv.get("packageCode") or ""))
                 chk_standalone = str(body.get("standalone_app") or "").strip().lower()
+                chk_is_aio = bool(body.get("all_in_one")) or (raw_prod_chk == "all_in_one")
                 orig_price = plnv.get("price", 160000) + addon_price
             else:
                 orig_price = pricing_res["orig_price"]
                 chk_addons = list(pricing_res.get("extra_apps") or [])
                 chk_standalone = str(pricing_res.get("standalone_app") or "").strip().lower()
+                chk_is_aio = bool(pricing_res.get("is_all_in_one")) or bool(body.get("all_in_one")) or (raw_prod_chk == "all_in_one")
 
             chk = utils.check_and_apply_coupon(
                 code,
@@ -6638,6 +6645,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 user_key=user_key,
                 addon_apps=chk_addons,
                 standalone_app=chk_standalone,
+                plan=plan,
+                is_all_in_one=chk_is_aio,
             )
             if chk.get("ok"):
                 self._send_json(200, {
@@ -6773,6 +6782,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         user_key=identifier,
                         addon_apps=extra_apps,
                         standalone_app=standalone_app,
+                        plan=plan,
+                        is_all_in_one=is_all_in_one,
                     )
                     if chk.get("ok"):
                         discount_amount = chk["discount_amount"]
@@ -7127,7 +7138,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 discount_amount = 0
                 applied_code = ""
                 if coupon:
-                    chk = utils.check_and_apply_coupon(coupon, orig_price, product="apps_upgrade", user_key=locket_username)
+                    chk = utils.check_and_apply_coupon(
+                        coupon,
+                        orig_price,
+                        product="apps_upgrade",
+                        user_key=locket_username,
+                        addon_apps=selected_apps,
+                        plan=shared_plan,
+                    )
                     if chk.get("ok"):
                         discount_amount = int(chk["discount_amount"])
                         price = int(chk["final_price"])
