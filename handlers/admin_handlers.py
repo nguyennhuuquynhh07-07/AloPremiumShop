@@ -1656,15 +1656,15 @@ async def syncapps_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Admin gõ /syncapps để đối chiếu đơn Bot+Web với Web Chính và tự động BẬT đúng app đã mua / TẮT app chưa mua."""
     if not is_admin(update.effective_user.id):
         return
-    msg = await update.message.reply_text("⏳ Đang đối chiếu toàn bộ đơn hàng Bot + Web và trạng thái App trên DNS V2...")
+    msg = await update.message.reply_text("⏳ Đang đối chiếu toàn bộ tài khoản (Active + Hết hạn) và trạng thái App trên DNS V2...")
     from order_service import reconcile_all_uid_apps
-    rep = await asyncio.to_thread(reconcile_all_uid_apps, True, True)
+    rep = await asyncio.to_thread(reconcile_all_uid_apps, True, False)
     lines = [
         "🛡 <b>KẾT QUẢ CHUẨN HÓA BẬT / TẮT APP KHÁCH HÀNG</b>",
         "━━━━━━━━━━━━━━━━━━━━━━━━━",
-        f"• Tổng UID ACTIVE đã quét: <b>{rep.get('checked', 0)}</b>",
+        f"• Tổng UID đã quét (Active + Hết hạn): <b>{rep.get('checked', 0)}</b>",
         f"• Đã đúng sẵn từ trước: <b>{rep.get('already_ok', 0)}</b>",
-        f"• Vừa chuẩn hóa (bật/tắt lại cho chuẩn): <b>{rep.get('fixed', 0)}</b>",
+        f"• Vừa chuẩn hóa: <b>{rep.get('fixed', 0)}</b> (Hết hạn vừa TẮT: <b>{rep.get('expired_turned_off', 0)}</b>/{rep.get('expired_checked', 0)})",
         f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>",
     ]
     details = rep.get("details") or []
@@ -1674,9 +1674,12 @@ async def syncapps_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             u_name = escape(str(row.get("username") or row.get("uid") or ""))
             pkg = escape(str(row.get("package") or ""))
             if row.get("status") == "fixed":
-                on_txt = ", ".join(row.get("desired_on") or []) or "—"
                 off_txt = ", ".join(row.get("turned_off") or []) or "—"
-                lines.append(f"• <b>@{u_name}</b> ({pkg}): giữ BẬT [<code>{escape(on_txt)}</code>] · đã TẮT [<code>{escape(off_txt)}</code>]")
+                if row.get("expired"):
+                    lines.append(f"• 🔴 <b>@{u_name}</b> [HẾT HẠN] ({pkg}): đã TẮT [<code>{escape(off_txt)}</code>]")
+                else:
+                    on_txt = ", ".join(row.get("desired_on") or []) or "—"
+                    lines.append(f"• <b>@{u_name}</b> ({pkg}): giữ BẬT [<code>{escape(on_txt)}</code>] · đã TẮT [<code>{escape(off_txt)}</code>]")
             else:
                 lines.append(f"• ⚠️ <b>@{u_name}</b>: {escape(str(row.get('error') or 'lỗi'))}")
     await msg.edit_text("\n".join(lines)[:4000], parse_mode=ParseMode.HTML)

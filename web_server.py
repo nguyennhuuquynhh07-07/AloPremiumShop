@@ -5180,7 +5180,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
             dry_run = bool(body.get("dry_run", False))
-            active_only = bool(body.get("active_only", True))
+            active_only = bool(body.get("active_only", False))
+            expired_only = bool(body.get("expired_only", False))
             try:
                 max_items = int(body.get("max_items", 0) or 0)
             except (TypeError, ValueError):
@@ -5191,12 +5192,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     apply_changes=not dry_run,
                     active_only=active_only,
                     max_items=max_items,
+                    expired_only=expired_only,
                 )
                 self._audit_admin(
                     "reconcile_uid_apps",
                     "api_ops",
-                    "all_active_uids",
-                    {"dry_run": dry_run, "checked": rep.get("checked"), "fixed": rep.get("fixed"), "failed": rep.get("failed")},
+                    "all_uids",
+                    {"dry_run": dry_run, "active_only": active_only, "expired_only": expired_only, "checked": rep.get("checked"), "fixed": rep.get("fixed"), "expired_turned_off": rep.get("expired_turned_off"), "failed": rep.get("failed")},
                 )
                 self._send_json(200, rep)
             except Exception as e_rec:
@@ -8129,52 +8131,63 @@ def start_web_server(bot=None, loop=None, port=None):
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
 
-    # Tự động rà soát chuẩn hóa 1 lần sau khi deploy để bật Wink cho toàn bộ khách & tắt App chưa mua
+    # Tự động rà soát chuẩn hóa khi deploy (bật Wink + app đã mua cho Active & tắt toàn bộ app của UID Hết Hạn) + định kỳ 6h tắt app UID hết hạn
     def _startup_reconcile_uid_apps_once():
-        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227_wink_all.json")
-        if os.path.exists(marker_file):
-            return
+        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227_all_exp.json")
         time.sleep(12.0)
-        if os.path.exists(marker_file):
-            return
-        try:
-            import order_service
-            rep = order_service.reconcile_all_uid_apps(apply_changes=True, active_only=True)
-            logger.info(
-                "🛡 [RECONCILE UID APPS] checked=%s already_ok=%s fixed=%s failed=%s",
-                rep.get("checked"), rep.get("already_ok"), rep.get("fixed"), rep.get("failed"),
-            )
-            if int(rep.get("checked", 0) or 0) > 0 and int(rep.get("failed", 0) or 0) == 0:
-                try:
-                    with open(marker_file, "w", encoding="utf-8") as mf:
-                        json.dump({"done_at": datetime.now().isoformat(), **{k: rep.get(k) for k in ("checked", "already_ok", "fixed", "failed")}}, mf, ensure_ascii=False)
-                except Exception:
-                    pass
-            if BOT_INSTANCE and (int(rep.get("fixed", 0) or 0) > 0 or int(rep.get("failed", 0) or 0) > 0):
-                sample_lines = []
-                for row in (rep.get("details") or [])[:10]:
-                    u_disp = row.get("username") or row.get("uid", "")[:10]
-                    off_lbl = ",".join(row.get("turned_off") or []) or "0"
-                    on_lbl = ",".join(row.get("desired_on") or []) or "0"
-                    sample_lines.append(f"• @{u_disp}: giữ BẬT [{on_lbl}] · tắt [{off_lbl}]")
-                summary_msg = (
-                    f"🛡 <b>ĐÃ TỰ ĐỘNG RÀ SOÁT &amp; CHUẨN HÓA APP DNS V2</b>\n"
-                    f"• Tổng UID Active đã kiểm tra: <b>{rep.get('checked', 0)}</b>\n"
-                    f"• Đã chuẩn sẵn: <b>{rep.get('already_ok', 0)}</b>\n"
-                    f"• Vừa tự sửa (bật đúng/tắt app chưa mua): <b>{rep.get('fixed', 0)}</b>\n"
-                    f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>\n"
-                    + ("\n" + "\n".join(sample_lines) if sample_lines else "")
+        if not os.path.exists(marker_file):
+            try:
+                import order_service
+                rep = order_service.reconcile_all_uid_apps(apply_changes=True, active_only=False)
+                logger.info(
+                    "🛡 [RECONCILE UID APPS] checked=%s already_ok=%s fixed=%s exp_off=%s failed=%s",
+                    rep.get("checked"), rep.get("already_ok"), rep.get("fixed"), rep.get("expired_turned_off"), rep.get("failed"),
                 )
-                async def _notify_admins_reconcile():
-                    for aid in getattr(config, "ADMIN_IDS", []):
-                        try:
-                            await BOT_INSTANCE.send_message(chat_id=aid, text=summary_msg, parse_mode="HTML")
-                        except Exception:
-                            pass
-                if MAIN_LOOP:
-                    asyncio.run_coroutine_threadsafe(_notify_admins_reconcile(), MAIN_LOOP)
-        except Exception as e_rec_boot:
-            logger.warning("Startup uid_apps reconcile failed: %s", e_rec_boot)
+                if int(rep.get("checked", 0) or 0) > 0 and int(rep.get("failed", 0) or 0) == 0:
+                    try:
+                        with open(marker_file, "w", encoding="utf-8") as mf:
+                            json.dump({"done_at": datetime.now().isoformat(), **{k: rep.get(k) for k in ("checked", "already_ok", "fixed", "expired_checked", "expired_turned_off", "failed")}}, mf, ensure_ascii=False)
+                    except Exception:
+                        pass
+                if BOT_INSTANCE and (int(rep.get("fixed", 0) or 0) > 0 or int(rep.get("failed", 0) or 0) > 0):
+                    sample_lines = []
+                    for row in (rep.get("details") or [])[:12]:
+                        u_disp = row.get("username") or row.get("uid", "")[:10]
+                        off_lbl = ",".join(row.get("turned_off") or []) or "0"
+                        if row.get("expired"):
+                            sample_lines.append(f"• @{u_disp} [HẾT HẠN]: đã TẮT [{off_lbl}]")
+                        else:
+                            on_lbl = ",".join(row.get("desired_on") or []) or "0"
+                            sample_lines.append(f"• @{u_disp}: giữ BẬT [{on_lbl}] · tắt [{off_lbl}]")
+                    summary_msg = (
+                        f"🛡 <b>ĐÃ TỰ ĐỘNG RÀ SOÁT &amp; CHUẨN HÓA APP DNS V2</b>\n"
+                        f"• Tổng UID đã kiểm tra (Active + Hết hạn): <b>{rep.get('checked', 0)}</b>\n"
+                        f"• Đã chuẩn sẵn: <b>{rep.get('already_ok', 0)}</b>\n"
+                        f"• Vừa tự sửa: <b>{rep.get('fixed', 0)}</b> (trong đó Hết hạn vừa TẮT: <b>{rep.get('expired_turned_off', 0)}</b>)\n"
+                        f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>\n"
+                        + ("\n" + "\n".join(sample_lines) if sample_lines else "")
+                    )
+                    async def _notify_admins_reconcile():
+                        for aid in getattr(config, "ADMIN_IDS", []):
+                            try:
+                                await BOT_INSTANCE.send_message(chat_id=aid, text=summary_msg, parse_mode="HTML")
+                            except Exception:
+                                pass
+                    if MAIN_LOOP:
+                        asyncio.run_coroutine_threadsafe(_notify_admins_reconcile(), MAIN_LOOP)
+            except Exception as e_rec_boot:
+                logger.warning("Startup uid_apps reconcile failed: %s", e_rec_boot)
+
+        # Luồng nền định kỳ mỗi 6 giờ: kiểm tra các tài khoản mới hết hạn và tắt toàn bộ app
+        while True:
+            time.sleep(6 * 3600)
+            try:
+                import order_service
+                rep_exp = order_service.reconcile_all_uid_apps(apply_changes=True, expired_only=True)
+                if int(rep_exp.get("expired_turned_off", 0) or 0) > 0:
+                    logger.info("🛡 [AUTO EXPIRED SWEEP] checked=%s turned_off=%s failed=%s", rep_exp.get("checked"), rep_exp.get("expired_turned_off"), rep_exp.get("failed"))
+            except Exception as e_exp_loop:
+                logger.warning("Periodic expired sweep failed: %s", e_exp_loop)
 
     threading.Thread(target=_startup_reconcile_uid_apps_once, daemon=True).start()
     # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng ThueAPIBank autobank dự phòng

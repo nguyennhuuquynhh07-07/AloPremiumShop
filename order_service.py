@@ -157,10 +157,19 @@ def _enforce_uid_apps_blocking(
     required_enable_ids: set[str],
     v2_tok: str = "",
     settle_delay: float = 0.0,
+    supported_ids: set[str] | None = None,
 ) -> dict:
     """Thực thi bật/tắt App DNS V2 với retry 5xx, kiểm tra chéo cả chiều BẬT lẫn chiều TẮT."""
     if settle_delay > 0:
         time.sleep(settle_delay)
+
+    supp_set = {str(x).strip().lower() for x in (supported_ids or set()) if str(x).strip()}
+    effective_desired = (
+        {k: v for k, v in desired_apps.items() if k in supp_set or k in required_enable_ids}
+        if supp_set else dict(desired_apps)
+    )
+    if not effective_desired:
+        effective_desired = dict(desired_apps)
 
     def _verify_and_patch(res_obj: dict | None) -> tuple[dict | None, dict[str, bool]]:
         state_map = _extract_uid_apps_state_map(res_obj)
@@ -175,7 +184,9 @@ def _enforce_uid_apps_blocking(
         if not state_map:
             return res_obj, {}
         updated_res = res_obj
-        for aid, want_on in desired_apps.items():
+        for aid, want_on in effective_desired.items():
+            if not want_on and aid not in state_map:
+                continue
             if state_map.get(aid) is not bool(want_on):
                 try:
                     updated_res = api.set_uid_apps(
@@ -188,18 +199,25 @@ def _enforce_uid_apps_blocking(
         return updated_res, state_map
 
     def _all_matched(smap: dict[str, bool]) -> bool:
-        return bool(smap) and all(smap.get(k) is bool(v) for k, v in desired_apps.items())
+        if not smap:
+            return False
+        for k, v in effective_desired.items():
+            if not v and k not in smap:
+                continue
+            if smap.get(k) is not bool(v):
+                return False
+        return True
 
     last_err: Exception | None = None
-    # 1. Thử bulk set tối đa 2 lần (cách 1s nếu API gốc vừa tạo UID bị race HTTP 500)
+    # 1. Thử bulk set tối đa 2 lần (nếu HTTP 400 do appId không có trên UID -> probe GET /api/uid/apps lọc đúng tập app hỗ trợ rồi thử lại)
     for attempt in range(2):
         if attempt > 0:
-            time.sleep(1.1)
+            time.sleep(0.5 if supp_set else 1.1)
         try:
-            res = api.set_uid_apps(uid_string=target_uid, apps=desired_apps, token=v2_tok)
+            res = api.set_uid_apps(uid_string=target_uid, apps=effective_desired, token=v2_tok)
             res, smap = _verify_and_patch(res)
-            if _all_matched(smap) or all(aid in smap and smap[aid] for aid in required_enable_ids):
-                enabled_list = [k for k, v in desired_apps.items() if smap.get(k, v)]
+            if _all_matched(smap) or (smap and all(aid in smap and smap[aid] for aid in required_enable_ids)):
+                enabled_list = [k for k, v in effective_desired.items() if smap.get(k, v)]
                 return {
                     "apps_addon_synced": True,
                     "apps_enabled": enabled_list,
@@ -209,11 +227,23 @@ def _enforce_uid_apps_blocking(
             last_err = e_bulk
             sc = getattr(e_bulk, "status_code", None)
             if sc is not None and 400 <= sc < 500 and sc != 429:
+                if not supp_set:
+                    try:
+                        probed_s = api.get_uid_apps(uid_string=target_uid, token=v2_tok)
+                        smap_s = _extract_uid_apps_state_map(probed_s)
+                        if smap_s:
+                            supp_set = set(smap_s.keys())
+                            filtered_eff = {k: v for k, v in desired_apps.items() if k in supp_set or k in required_enable_ids}
+                            if filtered_eff and len(filtered_eff) < len(effective_desired):
+                                effective_desired = filtered_eff
+                                continue
+                    except Exception:
+                        pass
                 break
 
     # 2. Thử bản lọc theo danh sách appId phổ biến nếu upstream từ chối key mới
-    filtered_desired = {k: v for k, v in desired_apps.items() if k in _UPSTREAM_KNOWN_APP_IDS}
-    if filtered_desired and len(filtered_desired) < len(desired_apps):
+    filtered_desired = {k: v for k, v in effective_desired.items() if k in _UPSTREAM_KNOWN_APP_IDS}
+    if filtered_desired and len(filtered_desired) < len(effective_desired):
         try:
             res_f = api.set_uid_apps(uid_string=target_uid, apps=filtered_desired, token=v2_tok)
             res_f, smap_f = _verify_and_patch(res_f)
@@ -227,13 +257,17 @@ def _enforce_uid_apps_blocking(
         except Exception as e_filt:
             last_err = e_filt
 
-    # 3. Fallback từng app một cho CẢ BẬT lẫn TẮT (mỗi app lỗi thử lại 1 lần sau 0.8s)
+    # 3. Fallback từng app một cho CẢ BẬT lẫn TẮT (bỏ qua appId không hỗ trợ ở chiều TẮT)
     failed_items: list[tuple[str, bool]] = []
-    for aid, want_on in desired_apps.items():
+    for aid, want_on in effective_desired.items():
+        if not want_on and supp_set and aid not in supp_set:
+            continue
         try:
             api.set_uid_apps(uid_string=target_uid, app_id=aid, enabled=bool(want_on), token=v2_tok)
         except Exception as e_single:
             last_err = e_single
+            if not want_on and getattr(e_single, "status_code", None) == 400 and "appId" in str(e_single):
+                continue
             failed_items.append((aid, bool(want_on)))
 
     if failed_items:
@@ -255,13 +289,13 @@ def _enforce_uid_apps_blocking(
     if final_map and _all_matched(final_map):
         return {
             "apps_addon_synced": True,
-            "apps_enabled": [k for k, v in desired_apps.items() if v],
+            "apps_enabled": [k for k, v in effective_desired.items() if final_map.get(k) is True],
             "apps_sync_error": "",
         }
 
-    enabled_actual = [k for k in desired_apps if final_map.get(k) is True]
+    enabled_actual = [k for k in effective_desired if final_map.get(k) is True]
     req_ok = bool(final_map) and all(final_map.get(aid) is True for aid in required_enable_ids)
-    off_ok = bool(final_map) and all(final_map.get(aid) is False for aid, v in desired_apps.items() if not v)
+    off_ok = bool(final_map) and all((aid not in final_map) or (final_map.get(aid) is False) for aid, v in effective_desired.items() if not v)
     if req_ok and off_ok:
         return {
             "apps_addon_synced": True,
@@ -293,6 +327,27 @@ def _is_order_still_active(od: dict, now_utc: datetime) -> bool:
         return True
 
 
+def _is_upstream_item_expired(it: dict | None, now_utc: datetime | None = None) -> bool:
+    """Kiểm tra bản ghi UID trên Web Chính (/api/uid/list) đã hết hạn hoặc bị vô hiệu hóa chưa."""
+    if not isinstance(it, dict) or not it:
+        return False
+    now_ref = now_utc or datetime.now(timezone.utc)
+    st_up = str(it.get("status") or "").strip().upper()
+    if st_up in ("EXPIRED", "CANCELLED", "REVOKED", "DISABLED", "DELETED", "INACTIVE"):
+        return True
+    exp_raw = str(it.get("expiresAt") or "").strip()
+    if exp_raw:
+        try:
+            dt_e = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+            if dt_e.tzinfo is None:
+                dt_e = dt_e.replace(tzinfo=timezone.utc)
+            if dt_e <= now_ref:
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def compute_expected_apps_for_account(
     orders: dict,
     needles: set[str],
@@ -301,8 +356,9 @@ def compute_expected_apps_for_account(
 ) -> tuple[dict[str, bool], set[str], list[str]]:
     """
     Tính chính xác danh sách App được PHÉP BẬT dựa trên:
-      1. Toàn bộ đơn hoàn tất trong Bot/Web (orders.json) còn hiệu lực.
-      2. Nếu là tài khoản tạo trực tiếp trên Web Chính / Admin thủ công (chỉ có bản ghi CTV_),
+      1. Nếu tài khoản/UID đã hết hạn -> TẮT TOÀN BỘ App (desired all False).
+      2. Toàn bộ đơn hoàn tất trong Bot/Web (orders.json) còn hiệu lực.
+      3. Nếu là tài khoản tạo trực tiếp trên Web Chính / Admin thủ công (chỉ có bản ghi CTV_),
          suy luận chuẩn theo gói (bật đúng app gói chính + Wink VIP 0đ tặng kèm cho toàn bộ khách).
     Trả về (desired_apps_dict, entitled_set, matched_shop_order_ids).
     """
@@ -310,6 +366,10 @@ def compute_expected_apps_for_account(
     valid_ids = set(controllable_ids) | {"locket", "spotify"}
     has_wink_in_catalog = "wink" in getattr(config, "APPS_ADDON_MAP", {})
     now_utc = datetime.now(timezone.utc)
+
+    # Tài khoản trên Web Chính đã hết hạn -> luôn TẮT toàn bộ App
+    if _is_upstream_item_expired(upstream_item, now_utc):
+        return {aid: False for aid in controllable_ids}, set(), []
 
     matched_shop: list[tuple[str, dict]] = []
     matched_ctv: list[tuple[str, dict]] = []
@@ -331,9 +391,11 @@ def compute_expected_apps_for_account(
         else:
             matched_shop.append((oid, od))
 
-    # Nếu khách có ít nhất 1 đơn shop đang còn hạn, loại các đơn shop cũ đã hết hạn (vd: từng dùng Test 3 Ngày trước đây)
+    # Chỉ lấy đơn shop còn hạn; nếu tất cả đơn shop đã hết hạn và không có upstream ACTIVE thì không cấp quyền nữa
     active_shop = [(oid, od) for oid, od in matched_shop if _is_order_still_active(od, now_utc)]
-    effective_shop = active_shop if active_shop else matched_shop
+    if not active_shop and matched_shop and not (isinstance(upstream_item, dict) and upstream_item):
+        return {aid: False for aid in controllable_ids}, set(), []
+    effective_shop = active_shop
 
     entitled: set[str] = set()
     for _, od in effective_shop:
@@ -385,9 +447,12 @@ def compute_expected_apps_for_account(
                 entitled.add("wink")
 
     if not entitled:
-        # Không có đơn web/bot nội bộ -> suy luận chuẩn từ bản ghi Web Chính / CTV_*
-        src_items = list(related_upstream_items or [])
-        if upstream_item and upstream_item not in src_items:
+        # Không có đơn web/bot nội bộ -> suy luận chuẩn từ bản ghi Web Chính / CTV_* đang còn hạn
+        src_items = [
+            x for x in (related_upstream_items or [])
+            if isinstance(x, dict) and not _is_upstream_item_expired(x, now_utc)
+        ]
+        if upstream_item and not _is_upstream_item_expired(upstream_item, now_utc) and upstream_item not in src_items:
             src_items.insert(0, upstream_item)
         if src_items:
             for it in src_items:
@@ -405,7 +470,8 @@ def compute_expected_apps_for_account(
                     if has_wink_in_catalog:
                         entitled.add("wink")
         elif matched_ctv:
-            for _, od in matched_ctv:
+            active_ctv = [(oid, od) for oid, od in matched_ctv if _is_order_still_active(od, now_utc)]
+            for _, od in active_ctv:
                 svc = str(od.get("product") or "locket").strip().lower()
                 if svc in ("combo", "locket_spotify"):
                     entitled.update(("locket", "spotify"))
@@ -444,7 +510,8 @@ def reconcile_single_uid_apps(
     desired_apps, entitled, matched_oids = compute_expected_apps_for_account(
         db.get_orders(), needles, upstream_item=upstream_item
     )
-    if not entitled:
+    is_expired = _is_upstream_item_expired(upstream_item)
+    if not entitled and not is_expired:
         return {"ok": False, "error": "Không tìm thấy gói cước hợp lệ cho tài khoản này"}
 
     sync_res = _enforce_uid_apps_blocking(
@@ -466,11 +533,16 @@ def reconcile_single_uid_apps(
     return {"ok": bool(sync_res.get("apps_addon_synced")), "desired": desired_apps, **sync_res}
 
 
-def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True, max_items: int = 0) -> dict:
+def reconcile_all_uid_apps(
+    apply_changes: bool = True,
+    active_only: bool = False,
+    max_items: int = 0,
+    expired_only: bool = False,
+) -> dict:
     """
-    Quét toàn bộ tài khoản trên Web Chính (/api/uid/list) đối chiếu với đơn Bot + Web (db.get_orders()):
-      - Bật đủ mọi App khách đã mua (+ Wink VIP 0đ tặng kèm cho toàn bộ khách hàng).
-      - Tự động TẮT toàn bộ các App khách chưa mua đang bị bật nhầm mặc định.
+    Quét tài khoản trên Web Chính (/api/uid/list) đối chiếu với đơn Bot + Web (db.get_orders()):
+      - Tài khoản ACTIVE: bật đủ App đã mua (+ Wink VIP 0đ), tắt app chưa mua.
+      - Tài khoản EXPIRED (hết hạn): tự động TẮT TOÀN BỘ App đang bật.
     """
     uids = api.get_activated_uids(force_refresh=True) or []
     orders = db.get_orders() or {}
@@ -488,18 +560,10 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
         uid_s = str(it.get("uidString") or it.get("uid") or "").strip()
         if not uid_s:
             continue
-        st_up = str(it.get("status") or "").strip().upper()
-        exp_raw = str(it.get("expiresAt") or "").strip()
-        is_active = (st_up == "ACTIVE")
-        if not is_active and exp_raw:
-            try:
-                dt_e = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
-                if dt_e.tzinfo is None:
-                    dt_e = dt_e.replace(tzinfo=timezone.utc)
-                is_active = dt_e > now_utc
-            except Exception:
-                pass
-        if active_only and not is_active:
+        is_exp = _is_upstream_item_expired(it, now_utc)
+        if expired_only and not is_exp:
+            continue
+        if active_only and is_exp:
             continue
         candidates.append(it)
         if max_items > 0 and len(candidates) >= max_items:
@@ -510,6 +574,7 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
         uname = str(it.get("username") or "").strip().lstrip("@")
         tok = str(it.get("dnsV2Token") or "").strip()
         pkg_code = str((it.get("package") or {}).get("code") or "").strip().upper()
+        is_exp = _is_upstream_item_expired(it, now_utc)
         un_low = uname.lower()
         needles = {x for x in (uid_s.lower(), un_low) if x}
         desired_apps, entitled, matched_oids = compute_expected_apps_for_account(
@@ -523,19 +588,27 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
                 "uid": uid_s,
                 "username": uname,
                 "package": pkg_code,
+                "expired": is_exp,
                 "status": "error",
                 "error": str(e_get)[:140],
             }
 
-        need_on = [k for k, v in desired_apps.items() if v and actual_map.get(k) is not True]
-        need_off = [k for k, v in desired_apps.items() if not v and actual_map.get(k) is True]
+        desired_for_uid = dict(desired_apps)
+        if is_exp:
+            for k_act, v_act in actual_map.items():
+                if v_act is True and k_act not in desired_for_uid:
+                    desired_for_uid[k_act] = False
+
+        need_on = [k for k, v in desired_for_uid.items() if v and actual_map.get(k) is not True]
+        need_off = [k for k, v in desired_for_uid.items() if not v and actual_map.get(k) is True]
         if not need_on and not need_off:
             return {
                 "uid": uid_s,
                 "username": uname,
                 "package": pkg_code,
+                "expired": is_exp,
                 "status": "already_ok",
-                "desired_on": [k for k, v in desired_apps.items() if v],
+                "desired_on": [k for k, v in desired_for_uid.items() if v],
                 "matched_orders": matched_oids,
             }
 
@@ -544,25 +617,27 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
                 "uid": uid_s,
                 "username": uname,
                 "package": pkg_code,
+                "expired": is_exp,
                 "status": "mismatch",
                 "need_on": need_on,
                 "need_off": need_off,
-                "desired_on": [k for k, v in desired_apps.items() if v],
+                "desired_on": [k for k, v in desired_for_uid.items() if v],
                 "matched_orders": matched_oids,
             }
 
         sync_res = _enforce_uid_apps_blocking(
             target_uid=uid_s,
-            desired_apps=desired_apps,
-            required_enable_ids={k for k, v in desired_apps.items() if v},
+            desired_apps=desired_for_uid,
+            required_enable_ids={k for k, v in desired_for_uid.items() if v},
             v2_tok=tok,
+            supported_ids=set(actual_map.keys()) if actual_map else None,
         )
         for oid in matched_oids:
             try:
                 db.update_order(
                     oid,
                     apps_addon_synced=bool(sync_res.get("apps_addon_synced")),
-                    apps_enabled=sync_res.get("apps_enabled") or [k for k, v in desired_apps.items() if v],
+                    apps_enabled=sync_res.get("apps_enabled") or [k for k, v in desired_for_uid.items() if v],
                     apps_sync_error=sync_res.get("apps_sync_error") or "",
                 )
             except Exception:
@@ -571,10 +646,11 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
             "uid": uid_s,
             "username": uname,
             "package": pkg_code,
+            "expired": is_exp,
             "status": "fixed" if sync_res.get("apps_addon_synced") else "error",
             "turned_on": need_on,
             "turned_off": need_off,
-            "desired_on": [k for k, v in desired_apps.items() if v],
+            "desired_on": [k for k, v in desired_for_uid.items() if v],
             "error": sync_res.get("apps_sync_error") or "",
             "matched_orders": matched_oids,
         }
@@ -588,6 +664,8 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
     fixed_cnt = sum(1 for r in results if r["status"] == "fixed")
     mismatch_cnt = sum(1 for r in results if r["status"] == "mismatch")
     failed_cnt = sum(1 for r in results if r["status"] == "error")
+    expired_checked = sum(1 for r in results if r.get("expired"))
+    expired_turned_off = sum(1 for r in results if r.get("expired") and r["status"] == "fixed")
     changed_rows = [r for r in results if r["status"] in ("fixed", "mismatch", "error")]
     return {
         "ok": True,
@@ -595,9 +673,11 @@ def reconcile_all_uid_apps(apply_changes: bool = True, active_only: bool = True,
         "checked": len(results),
         "already_ok": already_ok,
         "fixed": fixed_cnt,
+        "expired_checked": expired_checked,
+        "expired_turned_off": expired_turned_off,
         "mismatched": mismatch_cnt if not apply_changes else (fixed_cnt + failed_cnt),
         "failed": failed_cnt,
-        "details": changed_rows[:60],
+        "details": changed_rows[:120],
     }
 
 

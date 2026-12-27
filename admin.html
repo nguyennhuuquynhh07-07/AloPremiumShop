@@ -8927,13 +8927,13 @@
 
         async function reconcileAllUidApps() {
             const btn = document.getElementById('btnReconcileUidApps');
-            if (!confirm('Quét toàn bộ UID đang ACTIVE trên Web Chính, đối chiếu đơn Bot + Web để tự động BẬT đúng App đã mua và TẮT toàn bộ App chưa mua?')) return;
+            if (!confirm('Quét toàn bộ UID (ACTIVE + HẾT HẠN) trên Web Chính để bật đúng App đã mua và TẮT toàn bộ App của tài khoản hết hạn hoặc chưa mua?')) return;
             if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang rà soát & sửa...'; }
             try {
                 const res = await fetch('/api/admin/reconcile_uid_apps', {
                     method: 'POST',
                     headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ dry_run: false, active_only: true }),
+                    body: JSON.stringify({ dry_run: false, active_only: false }),
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Chuẩn hóa thất bại');
