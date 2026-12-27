@@ -1417,7 +1417,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return origin
         return ""
 
-    def _send_cors_headers(self):
+    def _send_cors_headers(self, frame_options: str = "DENY"):
         if self._is_admin_route():
             allowed_origin = self._resolve_allowed_admin_origin()
             if allowed_origin:
@@ -1431,7 +1431,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, HEAD")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token, X-Locket-User")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        if frame_options:
+            self.send_header("X-Frame-Options", frame_options)
         self.send_header("X-XSS-Protection", "1; mode=block")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -2241,7 +2242,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Cache-Control", "public, max-age=3600, must-revalidate")
-                self._send_cors_headers()
+                self._send_cors_headers(frame_options="SAMEORIGIN")
                 self.end_headers()
                 self._write_body(guide_bytes)
                 return
@@ -3357,9 +3358,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
                 self.send_header("Pragma", "no-cache")
                 self.send_header("Expires", "0")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("X-Frame-Options", "SAMEORIGIN")
-                self._send_cors_headers()
+                self._send_cors_headers(frame_options="SAMEORIGIN")
                 self.end_headers()
                 self._write_body(html_bytes)
                 return
@@ -3457,7 +3456,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Disposition", f'attachment; filename="AloPremiumShop_{safe_name}.mobileconfig"')
                 self.send_header("Content-Length", str(len(profile_bytes)))
                 self.send_header("Cache-Control", "no-store")
-                self._send_cors_headers()
+                self._send_cors_headers(frame_options="SAMEORIGIN")
                 self.end_headers()
                 self.wfile.write(profile_bytes)
                 return
@@ -4113,7 +4112,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(maint_bytes)))
                 self.send_header("Cache-Control", "no-store")
-                self._send_cors_headers()
+                self._send_cors_headers(frame_options="SAMEORIGIN")
                 self.end_headers()
                 self._write_body(maint_bytes)
                 return
@@ -4133,9 +4132,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("X-Frame-Options", "SAMEORIGIN")
-                self._send_cors_headers()
+                self._send_cors_headers(frame_options="SAMEORIGIN")
                 self.end_headers()
                 self._write_body(html_bytes)
                 return
