@@ -2770,46 +2770,6 @@
                 </div>
             </div>
 
-            <!-- KHO KHUNG VIỀN RIÊNG CỦA SHOP (CTV UPLOAD) -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🖼️ Kho Khung Viền Riêng Của Shop (CTV Upload)</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Tên khung:</label>
-                        <input type="text" id="shopFrameNameInput" placeholder="VD: Khung Noen Xinh" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Chọn file ảnh khung (PNG/WEBP):</label>
-                        <input type="file" id="shopFrameFileInput" accept="image/png,image/webp,image/jpeg" onchange="uploadWebAssetImage(this, 'shopFrameUrlInput')" class="w-full text-xs text-slate-300 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Hoặc dán URL ảnh khung:</label>
-                        <input type="text" id="shopFrameUrlInput" placeholder="https://... hoặc /api/showcase_media/..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
-                    </div>
-                </div>
-                <button type="button" onclick="submitShopCustomFrame()" id="btnSubmitShopFrame" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
-                    ➕ Thêm Khung Lên Web (API CTV)
-                </button>
-            </div>
-
-            <!-- TÙY CHỈNH CSS & HTML -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🎨 Tuỳ Chỉnh CSS &amp; HTML</h3>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Custom CSS:</label>
-                        <textarea id="webCustomCssInput" rows="4" placeholder="/* VD: .hero-badge { border-radius: 99px; } */" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono"></textarea>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Custom HTML (tự động lọc &lt;script&gt; an toàn):</label>
-                        <textarea id="webCustomHtmlInput" rows="4" placeholder="<!-- VD: Banner thông báo HTML tĩnh ở cuối trang -->" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono"></textarea>
-                    </div>
-                </div>
-                <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
-                    💾 Lưu CSS &amp; HTML
-                </button>
-            </div>
-
             <!-- LOGO WEB & LINK PREVIEW (ZALO / FACEBOOK / TELEGRAM) -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                 <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🔗 Logo Web &amp; Link Preview (Zalo / Facebook / Telegram)</h3>
@@ -9962,8 +9922,6 @@
                 if (cbFr) cbFr.checked = w.customer_tab_frames_enabled !== false;
                 if (cbCp) cbCp.checked = w.customer_tab_captions_enabled !== false;
 
-                setVal('webCustomCssInput', w.custom_css || '');
-                setVal('webCustomHtmlInput', w.custom_html || '');
                 setVal('webBrandLogoInput', w.brand_logo_url || '');
                 setVal('webOgImageInput', w.og_image_url || '');
                 setVal('webOgTitleInput', w.og_title || w.seo_title || 'AloPremium.Shop');
@@ -10271,29 +10229,6 @@
             } catch (err) { alert('❌ ' + err.message); }
         }
 
-        async function submitShopCustomFrame() {
-            const name = (document.getElementById('shopFrameNameInput')?.value || '').trim();
-            const imageUrl = (document.getElementById('shopFrameUrlInput')?.value || '').trim();
-            if (!imageUrl) { alert('Vui lòng chọn file ảnh khung hoặc dán URL ảnh!'); return; }
-            const btn = document.getElementById('btnSubmitShopFrame');
-            if (btn) btn.disabled = true;
-            try {
-                const res = await fetch('/api/admin/ctv/frames', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: name || 'Khung Shop', url: imageUrl }),
-                });
-                const data = await res.json();
-                if (!res.ok || data.error || data.ok === false) throw new Error(data.error || 'Không thêm được khung');
-                showAdminToast('✅ Đã thêm khung lên Web qua API CTV!');
-                if (document.getElementById('shopFrameNameInput')) document.getElementById('shopFrameNameInput').value = '';
-                if (document.getElementById('shopFrameUrlInput')) document.getElementById('shopFrameUrlInput').value = '';
-                if (document.getElementById('shopFrameFileInput')) document.getElementById('shopFrameFileInput').value = '';
-                loadCtvStudioOverview(false);
-            } catch (err) { alert('❌ ' + err.message); }
-            finally { if (btn) btn.disabled = false; }
-        }
-
         function renderWelcomePopupBtns() {
             const box = document.getElementById('welcomePopupBtnsList');
             if (!box) return;
@@ -10353,8 +10288,6 @@
                 },
                 customer_tab_frames_enabled: Boolean(document.getElementById('webCustomerFramesCb')?.checked),
                 customer_tab_captions_enabled: Boolean(document.getElementById('webCustomerCaptionsCb')?.checked),
-                custom_css: document.getElementById('webCustomCssInput')?.value || '',
-                custom_html: document.getElementById('webCustomHtmlInput')?.value || '',
                 brand_logo_url: (document.getElementById('webBrandLogoInput')?.value || '').trim(),
                 og_image_url: (document.getElementById('webOgImageInput')?.value || '').trim(),
                 og_title: (document.getElementById('webOgTitleInput')?.value || '').trim(),
