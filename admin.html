@@ -554,9 +554,6 @@
                 <button onclick="switchTab('prices')" id="tabBtn_prices" data-module="prices" class="sidebar-nav-btn">
                     <span class="flex items-center gap-2.5"><span>🏷️</span> <span>Sản phẩm &amp; giá</span></span>
                 </button>
-                <button onclick="switchTab('codes')" id="tabBtn_codes" data-module="codes" class="sidebar-nav-btn">
-                    <span class="flex items-center gap-2.5"><span>🎟️</span> <span>Mã giảm giá</span></span>
-                </button>
 
                 <div class="px-2 pt-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">Hệ Thống &amp; Bảo Mật</div>
                 <button onclick="switchTab('website')" id="tabBtn_website" data-module="website" class="sidebar-nav-btn">
@@ -1250,9 +1247,168 @@
         <!-- ============================================================ -->
         <!-- TAB 4: QUẢN LÝ MÃ GIẢM GIÁ & QUÀ SAU MUA (CODES)             -->
         <!-- ============================================================ -->
-        <div id="tabContent_codes" class="admin-light-panel space-y-6 hidden">
-            <!-- FORM TẠO MÃ GIẢM GIÁ (ĐƠN GIẢN: MÃ + SỐ TIỀN GIẢM + NGÀY ÁP DỤNG) -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+        <!-- ============================================================ -->
+        <!-- TAB: QUẢN LÝ BẢNG GIÁ DỊCH VỤ (PRICES)                       -->
+        <!-- ============================================================ -->
+        <!-- ============================================================ -->
+        <!-- TAB: KHU VỰC SALE (TẤT CẢ GIÁ, GÓI & GIẢM GIÁ TẠI 1 NƠI)    -->
+        <!-- ============================================================ -->
+        <div id="tabContent_sale" class="space-y-6 hidden">
+            <!-- Header & KPI strip -->
+            <div class="bg-gradient-to-br from-rose-950/90 via-slate-900 to-amber-950/70 border border-rose-500/40 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-black text-white flex items-center gap-2">
+                            <span>🔥</span> Khu Vực Sale — Trung Tâm Giá &amp; Khuyến Mãi
+                        </h3>
+                        <p class="text-xs text-slate-300 mt-1">
+                            Quản lý tập trung toàn bộ giá bán, giá gốc gạch ngang, giảm % hàng loạt, giá JayTeam v2.0, Banner khuyến mãi và Mã giảm giá.
+                        </p>
+                    </div>
+                    <button type="button" onclick="loadSaleHub()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer border border-white/15">
+                        🔄 Tải lại dữ liệu Sale
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Gói đang giảm / tổng</div>
+                        <div id="saleKpiDiscounted" class="text-xl font-black text-rose-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Mã giảm giá hoạt động</div>
+                        <div id="saleKpiCodes" class="text-xl font-black text-amber-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Giảm gộp Combo App</div>
+                        <div id="saleKpiCombo" class="text-xl font-black text-emerald-300 mt-1">—</div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase text-slate-400">Banner khuyến mãi Web</div>
+                        <div id="saleKpiBanner" class="text-xl font-black text-sky-300 mt-1">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. TOOL GIẢM GIÁ HÀNG LOẠT -->
+            <div class="bg-slate-900/90 border border-rose-500/35 rounded-3xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-rose-300">⚡ Giảm Giá Hàng Loạt Toàn Shop (Tự Lưu Giá Gốc Gạch Ngang)</h4>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Chọn nhóm gói bên dưới, chọn % giảm rồi bấm Áp dụng. Có thể khôi phục về giá gốc bất cứ lúc nào.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs font-semibold text-slate-200">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket" checked> <span>Locket Gold</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="spotify" checked> <span>Spotify Premium</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket_spotify" checked> <span>Combo Duo VIP</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="bundles" checked> <span>Bundle Meitu/Wink/YTB</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="topups"> <span>Filter AI / Caption</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="jayteam" checked> <span>Gói Mở Rộng JayTeam</span></label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-300">Mức giảm:</span>
+                    <button type="button" onclick="setSaleBulkPct(10)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-10%</button>
+                    <button type="button" onclick="setSaleBulkPct(20)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-20%</button>
+                    <button type="button" onclick="setSaleBulkPct(30)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-30%</button>
+                    <button type="button" onclick="setSaleBulkPct(50)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-50%</button>
+                    <div class="inline-flex items-center gap-1">
+                        <input id="saleBulkPctInput" type="number" min="1" max="90" value="20" class="w-20 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-black text-rose-300 text-center">
+                        <span class="text-xs font-bold text-slate-400">%</span>
+                    </div>
+                    <button type="button" onclick="applySaleBulkDiscount(false)" id="btnSaleBulkApply" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs cursor-pointer shadow">
+                        🔥 Áp Dụng Giá Sale
+                    </button>
+                    <button type="button" onclick="applySaleBulkDiscount(true)" id="btnSaleBulkRestore" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer">
+                        ↺ Khôi Phục Giá Gốc
+                    </button>
+                </div>
+                <div id="saleBulkStatus" class="hidden text-xs font-bold p-2.5 rounded-xl"></div>
+            </div>
+
+            <!-- 2. GIẢM GIÁ COMBO & CẶP LOCKET+APP (Banner đã gom về Quản lý Website) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-black text-emerald-300">🎁 Ưu Đãi Cặp Locket+App &amp; Gộp Nhiều App</h4>
+                    <button type="button" onclick="switchTab('website')" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-bold cursor-pointer">
+                        📢 Chỉnh Banner đầu Web ở Quản lý Website ➔
+                    </button>
+                </div>
+                <div class="space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="salePairEnabled" class="accent-emerald-500">
+                            <span>Bật giá ưu đãi cặp Locket+App</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="saleComboEnabled" class="accent-emerald-500">
+                            <span>Bật % giảm gộp nhiều App</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="saleComboHide" class="accent-amber-500">
+                            <span>Ẩn % giảm với khách</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 6T (đ)</span><input id="salePair6m" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 1N (đ)</span><input id="salePair1y" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp VV (đ)</span><input id="salePairLtm" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 2 App (%)</span><input id="saleCombo2Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 3+ App (%)</span><input id="saleCombo3Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
+                    </div>
+                </div>
+                <button type="button" onclick="saveSalePairAndCombo()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+                    💾 Lưu Ưu Đãi Cặp &amp; Combo
+                </button>
+            </div>
+
+            <!-- 3. BẢNG CHỈNH TOÀN BỘ GIÁ & GÓI WEB CHÍNH -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-white">🏷️ Toàn Bộ Giá &amp; Gói Web Chính (Locket, Spotify, Combo, Bundle, Filter, Caption)</h4>
+                        <p class="text-[11px] text-slate-400">Nhập <b>Giá gốc</b> lớn hơn <b>Giá bán</b> để tự hiện giá gạch ngang &amp; nhãn % giảm giá.</p>
+                    </div>
+                    <button type="button" onclick="saveSaleMainPrices()" id="btnSaveSaleMainPrices" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow">
+                        💾 Lưu Toàn Bộ Giá Web Chính
+                    </button>
+                </div>
+                <div id="saleMainPricesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
+                    <div class="p-6 text-center text-xs text-slate-400">Đang tải bảng giá toàn shop...</div>
+                </div>
+            </div>
+
+            <!-- 4. BẢNG CHỈNH TOÀN BỘ GIÁ GÓI MỞ RỘNG JAYTEAM v2.0 -->
+            <div class="bg-slate-900/90 border border-emerald-500/35 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-emerald-300">🚀 Toàn Bộ Giá Gói Mở Rộng (JayTeam API v2.0 — iOS 10 App &amp; Android APK)</h4>
+                        <p class="text-[11px] text-slate-400">Chỉnh gói nền 4in1, Locket Lẻ, từng App lẻ (6 app), hệ số thời hạn, 4 gói Android APK, và phí chuyển khách cũ.</p>
+                    </div>
+                    <button type="button" onclick="saveSaleJayteamPrices()" id="btnSaveSaleJtPrices" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow">
+                        💾 Lưu Toàn Bộ Giá JayTeam
+                    </button>
+                </div>
+                <div id="saleJayteamContainer" class="text-xs text-slate-400">Đang tải cấu hình giá JayTeam...</div>
+            </div>
+
+            <!-- 5. QUẢN LÝ & TẠO MÃ GIẢM GIÁ NGAY TRONG KHU VỰC SALE -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-black text-amber-300">🎟️ Mã Giảm Giá &amp; Quà Tặng (Tất Cả Trong Khu Vực Sale)</h4>
+                        <p class="text-[11px] text-slate-400">Tạo mã mới, sinh mã ALO-, chỉnh % / VNĐ, hạn dùng, lượt dùng và phạm vi gói ngay tại đây.</p>
+                    </div>
+                    <button type="button" onclick="const d=document.getElementById('saleCreateCodeBox'); if(d){d.open=!d.open; if(d.open) document.getElementById('newCodeInput')?.focus();}" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                        ➕ Tạo Mã Giảm Giá Mới
+                    </button>
+                </div>
+                <details id="saleCreateCodeBox" class="rounded-2xl bg-slate-950/60 border border-amber-500/30 p-4">
+                    <summary class="cursor-pointer font-black text-xs text-amber-300 hover:text-amber-200 select-none flex items-center justify-between">
+                        <span>🏷️ Form Tạo Mã Giảm Giá Mới (Tự nhập / Sinh mã ALO-)</span>
+                        <span class="text-[11px] text-slate-400 font-bold">Mở / Thu gọn ▾</span>
+                    </summary>
+                    <div class="mt-4">
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
                     <div>
                         <h3 class="text-lg font-black text-white flex items-center gap-2">
@@ -1423,41 +1579,12 @@
                 </form>
                 <div id="codeActionMsg" class="hidden mt-4 p-3 rounded-xl text-xs font-semibold"></div>
             </div>
-
-            <!-- BẢNG DANH SÁCH MÃ GIẢM GIÁ -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h3 class="text-base font-black text-white flex items-center gap-2">
-                            <span>📋</span> Danh Sách Mã Giảm Giá Đang Hoạt Động
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Quản lý điều kiện, vị trí hiển thị và lượt sử dụng thực tế</p>
                     </div>
-                    <button onclick="loadCodes()" class="text-xs text-amber-400 hover:underline font-bold cursor-pointer">🔄 Làm mới</button>
+                </details>
+                <div id="saleCodesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
+                    <div class="p-6 text-center text-xs text-slate-400">Đang tải danh sách mã giảm giá...</div>
                 </div>
-
-                <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-800/80">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead>
-                            <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
-                                <th class="py-3.5 px-4">Mã Code</th>
-                                <th class="py-3.5 px-4">Mức Giảm &amp; Điều Kiện</th>
-                                <th class="py-3.5 px-4">Lượt Dùng</th>
-                                <th class="py-3.5 px-4">Hiển Thị &amp; Hạn</th>
-                                <th class="py-3.5 px-4 text-right">Thao Tác</th>
-                            </tr>
-                        </thead>
-                        <tbody id="codesTableBody" class="divide-y divide-slate-800/60 font-medium">
-                            <tr>
-                                <td colspan="5" class="py-8 text-center text-slate-500">Đang tải danh sách mã...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- QUÀ TẶNG TỰ ĐỘNG SAU MUA (THU GỌN ĐỂ KHÔNG TRÙNG VỚI FORM TẠO MÃ) -->
-            <details id="giftVoucherAccordion" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+                <details id="giftVoucherAccordion" class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
                 <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-2 select-none">
                     <div class="flex items-center gap-2">
                         <span class="text-base">🎁</span>
@@ -1532,166 +1659,6 @@
                     </button>
                 </div>
             </details>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- TAB: QUẢN LÝ BẢNG GIÁ DỊCH VỤ (PRICES)                       -->
-        <!-- ============================================================ -->
-        <!-- ============================================================ -->
-        <!-- TAB: KHU VỰC SALE (TẤT CẢ GIÁ, GÓI & GIẢM GIÁ TẠI 1 NƠI)    -->
-        <!-- ============================================================ -->
-        <div id="tabContent_sale" class="space-y-6 hidden">
-            <!-- Header & KPI strip -->
-            <div class="bg-gradient-to-br from-rose-950/90 via-slate-900 to-amber-950/70 border border-rose-500/40 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h3 class="text-lg font-black text-white flex items-center gap-2">
-                            <span>🔥</span> Khu Vực Sale — Trung Tâm Giá &amp; Khuyến Mãi
-                        </h3>
-                        <p class="text-xs text-slate-300 mt-1">
-                            Quản lý tập trung toàn bộ giá bán, giá gốc gạch ngang, giảm % hàng loạt, giá JayTeam v2.0, Banner khuyến mãi và Mã giảm giá.
-                        </p>
-                    </div>
-                    <button type="button" onclick="loadSaleHub()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer border border-white/15">
-                        🔄 Tải lại dữ liệu Sale
-                    </button>
-                </div>
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
-                        <div class="text-[10px] font-bold uppercase text-slate-400">Gói đang giảm / tổng</div>
-                        <div id="saleKpiDiscounted" class="text-xl font-black text-rose-300 mt-1">—</div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
-                        <div class="text-[10px] font-bold uppercase text-slate-400">Mã giảm giá hoạt động</div>
-                        <div id="saleKpiCodes" class="text-xl font-black text-amber-300 mt-1">—</div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
-                        <div class="text-[10px] font-bold uppercase text-slate-400">Giảm gộp Combo App</div>
-                        <div id="saleKpiCombo" class="text-xl font-black text-emerald-300 mt-1">—</div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-3.5">
-                        <div class="text-[10px] font-bold uppercase text-slate-400">Banner khuyến mãi Web</div>
-                        <div id="saleKpiBanner" class="text-xl font-black text-sky-300 mt-1">—</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 1. TOOL GIẢM GIÁ HÀNG LOẠT -->
-            <div class="bg-slate-900/90 border border-rose-500/35 rounded-3xl p-5 shadow-xl space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="text-sm font-black text-rose-300">⚡ Giảm Giá Hàng Loạt Toàn Shop (Tự Lưu Giá Gốc Gạch Ngang)</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Chọn nhóm gói bên dưới, chọn % giảm rồi bấm Áp dụng. Có thể khôi phục về giá gốc bất cứ lúc nào.</p>
-                    </div>
-                </div>
-                <div class="flex flex-wrap gap-3 text-xs font-semibold text-slate-200">
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket" checked> <span>Locket Gold</span></label>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="spotify" checked> <span>Spotify Premium</span></label>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="locket_spotify" checked> <span>Combo Duo VIP</span></label>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="bundles" checked> <span>Bundle Meitu/Wink/YTB</span></label>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="topups"> <span>Filter AI / Caption</span></label>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="sale-bulk-group accent-rose-500" value="jayteam" checked> <span>Gói Mở Rộng JayTeam</span></label>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-bold text-slate-300">Mức giảm:</span>
-                    <button type="button" onclick="setSaleBulkPct(10)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-10%</button>
-                    <button type="button" onclick="setSaleBulkPct(20)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-20%</button>
-                    <button type="button" onclick="setSaleBulkPct(30)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-30%</button>
-                    <button type="button" onclick="setSaleBulkPct(50)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-black cursor-pointer">-50%</button>
-                    <div class="inline-flex items-center gap-1">
-                        <input id="saleBulkPctInput" type="number" min="1" max="90" value="20" class="w-20 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-black text-rose-300 text-center">
-                        <span class="text-xs font-bold text-slate-400">%</span>
-                    </div>
-                    <button type="button" onclick="applySaleBulkDiscount(false)" id="btnSaleBulkApply" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs cursor-pointer shadow">
-                        🔥 Áp Dụng Giá Sale
-                    </button>
-                    <button type="button" onclick="applySaleBulkDiscount(true)" id="btnSaleBulkRestore" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer">
-                        ↺ Khôi Phục Giá Gốc
-                    </button>
-                </div>
-                <div id="saleBulkStatus" class="hidden text-xs font-bold p-2.5 rounded-xl"></div>
-            </div>
-
-            <!-- 2. GIẢM GIÁ COMBO & CẶP LOCKET+APP (Banner đã gom về Quản lý Website) -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h4 class="text-sm font-black text-emerald-300">🎁 Ưu Đãi Cặp Locket+App &amp; Gộp Nhiều App</h4>
-                    <button type="button" onclick="switchTab('website')" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-bold cursor-pointer">
-                        📢 Chỉnh Banner đầu Web ở Quản lý Website ➔
-                    </button>
-                </div>
-                <div class="space-y-3 text-xs">
-                    <div class="flex flex-wrap items-center gap-4">
-                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
-                            <input type="checkbox" id="salePairEnabled" class="accent-emerald-500">
-                            <span>Bật giá ưu đãi cặp Locket+App</span>
-                        </label>
-                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-200 cursor-pointer">
-                            <input type="checkbox" id="saleComboEnabled" class="accent-emerald-500">
-                            <span>Bật % giảm gộp nhiều App</span>
-                        </label>
-                        <label class="inline-flex items-center gap-1.5 font-bold text-slate-300 cursor-pointer">
-                            <input type="checkbox" id="saleComboHide" class="accent-amber-500">
-                            <span>Ẩn % giảm với khách</span>
-                        </label>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
-                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 6T (đ)</span><input id="salePair6m" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp 1N (đ)</span><input id="salePair1y" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Cặp VV (đ)</span><input id="salePairLtm" type="number" min="0" step="1000" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-bold"></label>
-                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 2 App (%)</span><input id="saleCombo2Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
-                        <label class="block"><span class="text-[10px] font-bold text-slate-400">Giảm 3+ App (%)</span><input id="saleCombo3Pct" type="number" min="0" max="80" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 font-bold"></label>
-                    </div>
-                </div>
-                <button type="button" onclick="saveSalePairAndCombo()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
-                    💾 Lưu Ưu Đãi Cặp &amp; Combo
-                </button>
-            </div>
-
-            <!-- 3. BẢNG CHỈNH TOÀN BỘ GIÁ & GÓI WEB CHÍNH -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="text-sm font-black text-white">🏷️ Toàn Bộ Giá &amp; Gói Web Chính (Locket, Spotify, Combo, Bundle, Filter, Caption)</h4>
-                        <p class="text-[11px] text-slate-400">Nhập <b>Giá gốc</b> lớn hơn <b>Giá bán</b> để tự hiện giá gạch ngang &amp; nhãn % giảm giá.</p>
-                    </div>
-                    <button type="button" onclick="saveSaleMainPrices()" id="btnSaveSaleMainPrices" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow">
-                        💾 Lưu Toàn Bộ Giá Web Chính
-                    </button>
-                </div>
-                <div id="saleMainPricesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
-                    <div class="p-6 text-center text-xs text-slate-400">Đang tải bảng giá toàn shop...</div>
-                </div>
-            </div>
-
-            <!-- 4. BẢNG CHỈNH TOÀN BỘ GIÁ GÓI MỞ RỘNG JAYTEAM v2.0 -->
-            <div class="bg-slate-900/90 border border-emerald-500/35 rounded-3xl p-5 shadow-xl space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="text-sm font-black text-emerald-300">🚀 Toàn Bộ Giá Gói Mở Rộng (JayTeam API v2.0 — iOS 10 App &amp; Android APK)</h4>
-                        <p class="text-[11px] text-slate-400">Chỉnh gói nền 4in1, Locket Lẻ, từng App lẻ (6 app), hệ số thời hạn, 4 gói Android APK, và phí chuyển khách cũ.</p>
-                    </div>
-                    <button type="button" onclick="saveSaleJayteamPrices()" id="btnSaveSaleJtPrices" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer shadow">
-                        💾 Lưu Toàn Bộ Giá JayTeam
-                    </button>
-                </div>
-                <div id="saleJayteamContainer" class="text-xs text-slate-400">Đang tải cấu hình giá JayTeam...</div>
-            </div>
-
-            <!-- 5. QUẢN LÝ MÃ GIẢM GIÁ NHANH NGAY TRONG KHU VỰC SALE -->
-            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="text-sm font-black text-amber-300">🎟️ Mã Giảm Giá Đang Có (Chỉnh Trực Tiếp Trong Khu Vực Sale)</h4>
-                        <p class="text-[11px] text-slate-400">Bấm <b>✏️ Sửa mã</b> để chỉnh % / VNĐ, hạn dùng, lượt dùng, phạm vi <i>Locket kèm Meitu/Spotify/YTB</i>...</p>
-                    </div>
-                    <button type="button" onclick="switchTab('codes')" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
-                        ➕ Tạo Mã Giảm Giá Mới
-                    </button>
-                </div>
-                <div id="saleCodesContainer" class="overflow-x-auto rounded-2xl border border-slate-800">
-                    <div class="p-6 text-center text-xs text-slate-400">Đang tải danh sách mã giảm giá...</div>
-                </div>
             </div>
         </div>
 
@@ -3585,7 +3552,6 @@
             ['orders', 'orders'],
             ['users', 'users'],
             ['prices', 'prices'],
-            ['codes', 'codes'],
             ['website', 'website'],
             ['mobile_preview', 'website'],
             ['bot', 'bot_view'],
@@ -3922,8 +3888,9 @@
         }
 
         function switchTab(tab, subFilter) {
+            if (tab === 'codes') tab = 'sale';
             currentTab = tab;
-            const tabs = ['analytics', 'orders', 'users', 'sale', 'codes', 'prices', 'website', 'mobile_preview', 'bot', 'api', 'database', 'logs', 'system'];
+            const tabs = ['analytics', 'orders', 'users', 'sale', 'prices', 'website', 'mobile_preview', 'bot', 'api', 'database', 'logs', 'system'];
 
             tabs.forEach(t => {
                 const btn = document.getElementById(`tabBtn_${t}`);
@@ -3952,7 +3919,6 @@
                 else loadOrders();
             }
             if (tab === 'users') loadUsers();
-            if (tab === 'codes') loadCodes();
             if (tab === 'sale') loadSaleHub();
             if (tab === 'prices') loadAdminPrices();
             if (tab === 'website') loadWebsiteConfig();
@@ -3977,7 +3943,6 @@
         async function loadAdminData() {
             if (hasAdminPermission('analytics')) { loadStats(); loadOverviewHealth(); }
             if (hasAdminPermission('orders')) loadOrders();
-            if (hasAdminPermission('codes')) loadCodes();
             if (hasAdminPermission('prices')) loadAdminPrices();
             if (hasAdminPermission('api_ops')) syncApiData();
         }
@@ -4862,7 +4827,12 @@
 
         async function loadCodes() {
             loadGiftVoucherConfig();
+            if (currentTab === 'sale' && typeof loadSaleHub === 'function') {
+                await loadSaleHub();
+                return;
+            }
             const tbody = document.getElementById('codesTableBody');
+            if (!tbody) return;
             try {
                 const res = await fetch('/api/admin/codes', { headers: adminHeaders() });
                 const data = await res.json();
@@ -5177,6 +5147,7 @@
                     if (it && it.code) cachedAdminCodes[String(it.code).trim().toUpperCase()] = it;
                 });
 
+                if (typeof loadGiftVoucherConfig === 'function') loadGiftVoucherConfig();
                 renderSaleHubKpis();
                 renderSaleBannerAndCombos(pData);
                 renderSaleMainPricesTable(pData.products || {});
