@@ -524,30 +524,30 @@
                     <img id="headerBrandLogoImg" src="" alt="Brand Logo" class="hidden w-full h-full object-cover">
                 </div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 sm:gap-2">
-                        <span class="font-fredoka text-sm sm:text-xl font-black tracking-tight text-[#1E1B18] whitespace-nowrap">AloPremium<span class="hidden sm:inline text-[#D97706]">.Shop</span></span>
+                    <div class="flex items-center gap-1 sm:gap-2">
+                        <span class="font-fredoka text-[13px] sm:text-xl font-black tracking-tight text-[#1E1B18] whitespace-nowrap">AloPremium<span class="text-[#D97706]">.Shop</span></span>
                         <span class="hidden sm:inline-flex text-[10px] font-fredoka font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-800 border border-emerald-600/30 items-center gap-1 shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> 24/7
                         </span>
-                        <span class="sm:hidden w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Online 24/7"></span>
+                        <span class="sm:hidden w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Online 24/7"></span>
                     </div>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
-                <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[10px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+            <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                <button type="button" id="kbLocketHeaderBtn" onclick="openKbLocketModal()" class="hidden locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#FFF8E5] hover:bg-[#FFECC0] border border-[#FFB800] text-[#1E1B18] text-[10px] sm:text-xs font-bold shadow-2xs transition-all cursor-pointer">
                     <span>🤝</span> <span id="kbLocketHeaderLabel">KB Locket</span>
                 </button>
-                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] sm:text-xs font-bold shadow-md transition-all cursor-pointer">
+                <button onclick="switchMainTab('zalo_group'); window.scrollTo({top: 0, behavior: 'smooth'});" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 min-h-[32px] sm:min-h-[34px] rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-[11px] sm:text-xs font-bold shadow-2xs transition-all cursor-pointer">
                     <span>👥 <span class="hidden sm:inline">Nhóm </span>Zalo</span>
                 </button>
-                <a href="https://t.me/nguyennhuquynh28" target="_blank" class="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-xs font-bold shadow-sm transition-all">
+                <a href="https://t.me/nguyennhuquynh28" target="_blank" class="hidden md:flex items-center gap-1.5 px-3.5 min-h-[34px] rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-xs font-bold shadow-2xs transition-all">
                     <span>✈️ Telegram</span>
                 </a>
-                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] sm:text-xs font-bold shadow-sm transition-all cursor-pointer">
+                <a id="headerZaloBtn" href="https://zalo.me/0345222802" target="_blank" onclick="revealZaloNumber(event, this)" class="locket-btn-interactive flex items-center gap-1 px-2 sm:px-3.5 min-h-[32px] sm:min-h-[34px] rounded-xl bg-white hover:bg-[#FFECC0] border border-[#E8D8B0] text-[#1E1B18] text-[11px] sm:text-xs font-bold shadow-2xs transition-all cursor-pointer">
                     <span id="headerZaloText">💬 CSKH</span>
                 </a>
-                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[34px] rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[11px] sm:text-xs font-bold shadow-sm transition-all">
+                <a href="https://t.me/AloPremiumShop_Bot" target="_blank" class="locket-btn-interactive flex items-center gap-1 px-2.5 sm:px-3.5 min-h-[32px] sm:min-h-[34px] rounded-xl bg-[#FFB800] text-[#1E1B18] hover:bg-[#FFA500] text-[11px] sm:text-xs font-fredoka font-black shadow-sm transition-all">
                     <span>🤖 <span class="hidden sm:inline">Bot Telegram</span><span class="sm:hidden">Bot</span></span>
                 </a>
             </div>
@@ -578,11 +578,11 @@
             </button>
             <button onclick="switchMainTab('ext')" id="tabBtn_ext" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>🚀 <span id="tabLabel_ext">Android &amp; 10 App</span></span>
-                <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">iOS/APK</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300/80 text-emerald-800 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">iOS/APK</span>
             </button>
             <button onclick="switchMainTab('features')" id="tabBtn_features" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>🎨 Tính Năng VIP</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-[#1E1B18] text-[10px] font-black uppercase tracking-wider shadow-xs">Mới</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[9px] sm:text-[10px] font-black uppercase tracking-wider">Mới</span>
             </button>
             <button onclick="switchMainTab('lookup')" id="tabBtn_lookup" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🔍 Tra Cứu
@@ -595,7 +595,6 @@
             </button>
             <button onclick="switchMainTab('zalo_group')" id="tabBtn_zalo_group" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer flex items-center gap-1 shadow-2xs sm:shadow-none">
                 <span>👥 Nhóm Hỗ Trợ Zalo</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider">Mới</span>
             </button>
             <button onclick="switchMainTab('free')" id="tabBtn_free" class="tab-btn hidden locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🎁 Gói Free (0đ)
@@ -849,20 +848,20 @@
                                     <span class="font-bold text-[#1E1B18]">Tự do ghép: Locket + Meitu / YouTube / Spotify...</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-orange-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
                                     <span class="font-bold text-[#1E1B18]">Mua cặp Meitu + YouTube (không bắt buộc Locket)</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-orange-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">Hoặc tích Full Tất Cả App hệ thống (-15%)</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-orange-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">1 cấu hình DNS duy nhất · Tự bật 100% app đã chọn</span>
                                 </li>
                                 <li class="flex items-start gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-violet-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
-                                    <span class="font-bold text-violet-800">Luôn tặng kèm ✨ Wink Video VIP (0đ)</span>
+                                    <span class="w-4 h-4 rounded-full bg-orange-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 mt-0.5 shadow-sm">✓</span>
+                                    <span class="font-bold text-[#9A3412]">Luôn tặng kèm ✨ Wink Video VIP (0đ)</span>
                                 </li>
                             </ul>
                         </div>
@@ -892,7 +891,7 @@
                             </div>
                             <ul id="cardFeatures_spotify" class="space-y-2 text-xs text-[#1E1B18]">
                                 <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-violet-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                     <span class="font-bold text-[#1E1B18]">Tặng kèm Wink VIP 0đ miễn phí</span>
                                 </li>
                                 <li class="flex items-center gap-2.5">
@@ -942,7 +941,7 @@
                                     <span class="font-semibold text-[#1E1B18]">Full tính năng Locket Gold VIP (4K, 60s)</span>
                                 </li>
                                 <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">Full Spotify Premium Lossless 0 quảng cáo</span>
                                 </li>
                                 <li class="flex items-center gap-2.5">
@@ -950,7 +949,7 @@
                                     <span class="font-semibold text-[#1E1B18]">Kho Khung Widget, Filter & Caption VIP</span>
                                 </li>
                                 <li class="flex items-center gap-2.5">
-                                    <span class="w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
+                                    <span class="w-4 h-4 rounded-full bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">✓</span>
                                     <span class="font-semibold text-[#1E1B18]">Cài 1 cấu hình dùng chung cả 2 app</span>
                                 </li>
                             </ul>
@@ -1701,6 +1700,40 @@
                     </div>
                 </div>
             </div>
+
+            <!-- ============================================================ -->
+            <!-- QUY TRÌNH 3 BƯỚC & CAM KẾT BẢO HÀNH (TĂNG UY TÍN MOBILE/PC)   -->
+            <!-- ============================================================ -->
+            <section class="mt-8 bg-white rounded-[32px] p-5 sm:p-7 shadow-xl border-2 border-[#FFE29A]">
+                <div class="text-center mb-5">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 border border-emerald-300/70 text-emerald-800 text-[11px] font-fredoka font-black mb-1.5">⚡ QUY TRÌNH TỰ ĐỘNG 24/7</span>
+                    <h3 class="font-fredoka text-lg sm:text-2xl font-black text-[#1E1B18]">Kích Hoạt Trong 30 Giây Với 3 Bước</h3>
+                    <p class="text-xs text-[#6E6659] mt-0.5">An toàn tuyệt đối — Không cần mật khẩu, bảo hành 1 đổi 1 suốt thời gian gói</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                    <div class="p-4 rounded-2xl bg-[#FFFDF7] border border-[#EFE0BC] flex sm:flex-col items-start gap-3 sm:gap-2">
+                        <span class="w-9 h-9 rounded-xl bg-[#FFB800] text-[#1E1B18] font-fredoka font-black text-sm flex items-center justify-center shadow-xs shrink-0">1</span>
+                        <div>
+                            <div class="font-fredoka font-black text-sm text-[#1E1B18]">Chỉ nhập Username Locket</div>
+                            <p class="text-xs text-[#6E6659] mt-0.5 leading-relaxed">Hệ thống tự xác minh đúng tài khoản của bạn ngay trên web, không bao giờ hỏi mật khẩu hay iCloud.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-[#FFFDF7] border border-[#EFE0BC] flex sm:flex-col items-start gap-3 sm:gap-2">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-500 text-white font-fredoka font-black text-sm flex items-center justify-center shadow-xs shrink-0">2</span>
+                        <div>
+                            <div class="font-fredoka font-black text-sm text-[#1E1B18]">Quét VietQR tự duyệt 10–30s</div>
+                            <p class="text-xs text-[#6E6659] mt-0.5 leading-relaxed">Chuyển khoản đúng nội dung QR là hệ thống tự động kích hoạt và hiển thị link cài ngay, không cần chờ admin.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-[#FFFDF7] border border-[#EFE0BC] flex sm:flex-col items-start gap-3 sm:gap-2">
+                        <span class="w-9 h-9 rounded-xl bg-[#1E1B18] text-[#FFB800] font-fredoka font-black text-sm flex items-center justify-center shadow-xs shrink-0">3</span>
+                        <div>
+                            <div class="font-fredoka font-black text-sm text-[#1E1B18]">Chạm 1 lần &amp; Bảo hành 1:1</div>
+                            <p class="text-xs text-[#6E6659] mt-0.5 leading-relaxed">Tải hồ sơ bằng Safari, đổi máy vẫn tải lại miễn phí trong tab <b>Đổi Máy</b> và hỗ trợ Zalo/Telegram 24/7.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <!-- ============================================================ -->
             <!-- CÂU HỎI THƯỜNG GẶP (FAQ ACCORDION)                            -->
@@ -3885,15 +3918,22 @@
     </div>
 
     <!-- FOOTER -->
-    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] pt-7 pb-10 sm:py-8 px-4 text-center text-xs text-[#6E6659]">
-        <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold & Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
-        <div id="footerMenuLinks" class="hidden mt-2 flex flex-wrap items-center justify-center gap-3 text-xs"></div>
-        <p class="mt-1.5">
-            <button type="button" onclick="openWarrantyPolicyModal()" class="text-[#1E1B18] hover:text-[#D97706] underline font-bold cursor-pointer">🛡️ Chính sách bảo hành &amp; hoàn tiền</button>
-            <span class="mx-1.5 text-[#D6C7A3]">•</span>
-            <a href="/huong-dan" target="_blank" class="text-[#1E1B18] hover:text-[#D97706] underline font-bold">📖 Hướng dẫn 15 bước</a>
-        </p>
-        <p class="mt-1.5">Hỗ trợ CSKH 24/7 qua Telegram: <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] underline font-bold">@nguyennhuquynh28</a> • <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a></p>
+    <footer class="bg-[#FFF5DB] border-t border-[#F0E0B8] pt-7 pb-9 sm:py-8 px-4 text-xs text-[#6E6659]">
+        <div class="max-w-5xl mx-auto flex flex-col items-center text-center space-y-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-[#E8D8B0] shadow-2xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-fredoka font-black text-[11px] text-[#1E1B18]">Hệ thống tự động 24/7 • AloPremium.Shop</span>
+            </div>
+            <p id="footerBrandText" class="font-fredoka text-sm text-[#1E1B18] font-bold">AloPremium.Shop • Locket Gold &amp; Spotify Premium • Tự động VietQR 24/7 • Bảo hành trọn đời</p>
+            <div id="footerMenuLinks" class="hidden flex flex-wrap items-center justify-center gap-3 text-xs"></div>
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1">
+                <button type="button" onclick="openWarrantyPolicyModal()" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline cursor-pointer">🛡️ Chính sách bảo hành &amp; hoàn tiền</button>
+                <a href="/huong-dan" target="_blank" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline">📖 Hướng dẫn 15 bước</a>
+                <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top: 0, behavior: 'smooth'});" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline cursor-pointer">🔍 Tra cứu đơn</button>
+                <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] hover:underline font-bold">✈️ Telegram @nguyennhuquynh28</a>
+                <a href="https://zalo.me/0345222802" target="_blank" onclick="revealFooterZalo(event, this)" class="text-blue-700 hover:underline font-bold cursor-pointer"><span id="footerZaloText">💬 Zalo Hỗ Trợ (Bấm xem số)</span></a>
+            </div>
+        </div>
     </footer>
 
     <!-- ============================================================ -->
@@ -7468,11 +7508,11 @@
                         ? String(pl.badge || '').trim()
                         : (isBest6m ? '🔥 Phổ biến nhất' : (isBest1y ? '🔥 Tiết kiệm hơn' : ''));
                     const badgeHtml = resolvedBadge
-                        ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 sm:px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[8px] sm:text-[9px] font-fredoka font-black uppercase tracking-wide shadow-sm">${escapeFeatureHtml(resolvedBadge)}</span>`
+                        ? `<span class="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap max-w-[96%] truncate px-1.5 sm:px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFB800] to-orange-500 text-white text-[8px] sm:text-[9px] font-fredoka font-black uppercase tracking-tight shadow-sm">${escapeFeatureHtml(resolvedBadge)}</span>`
                         : '';
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = `relative w-full p-2.5 sm:p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all locket-pill-interactive ${
+                    btn.className = `relative w-full px-1.5 py-2.5 sm:p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all locket-pill-interactive ${
                         pk === selectedPlan 
                         ? 'border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black shadow-md ring-2 ring-[#FFB800]/40' 
                         : (isFeaturedPlan ? 'border-[#FFB800]/70 bg-[#FFFDF5] text-[#1E1B18] hover:border-[#FFB800]' : 'border-[#E8D8B0] bg-white text-[#6E6659] hover:border-[#FFB800] hover:text-[#1E1B18]')
