@@ -685,7 +685,8 @@ def lookup_dns_v2_for_customer(
         except Exception:
             pass
 
-    q_lowers = {q.lower() for q in queries}
+    q_lowers = {q.lower().lstrip("@") for q in queries if q}
+    # Ưu tiên khớp chính xác tuyệt đối trước (tránh nhầm user gần giống tên), sau đó mới fallback 1 kết quả
     for q in queries:
         try:
             items = search_uid_list(q, service=svc_clean, page=1, page_size=20, force_refresh=force_refresh)
@@ -693,11 +694,25 @@ def lookup_dns_v2_for_customer(
             continue
         for it in items:
             it_u = str(it.get("username") or "").strip().lstrip("@").lower()
-            it_uid = str(it.get("uidString") or it.get("uid") or "").strip().lower()
-            if it_u in q_lowers or it_uid in q_lowers or (len(items) == 1 and it_uid):
+            it_uid = str(it.get("uidString") or it.get("uid") or "").strip().lstrip("@").lower()
+            if it_u in q_lowers or it_uid in q_lowers:
                 tok, v2_url = extract_dns_v2_from_response(it)
                 return {
                     "uid": str(it.get("uidString") or it.get("uid") or "").strip(),
+                    "username": str(it.get("username") or raw_clean).strip(),
+                    "status": str(it.get("status") or "").strip(),
+                    "expires_at": it.get("expiresAt"),
+                    "package": it.get("package") or {},
+                    "dns_v2_token": tok,
+                    "dns_v2_profile_url": v2_url,
+                }
+        if len(items) == 1:
+            it = items[0]
+            it_uid_raw = str(it.get("uidString") or it.get("uid") or "").strip()
+            if it_uid_raw:
+                tok, v2_url = extract_dns_v2_from_response(it)
+                return {
+                    "uid": it_uid_raw,
                     "username": str(it.get("username") or raw_clean).strip(),
                     "status": str(it.get("status") or "").strip(),
                     "expires_at": it.get("expiresAt"),
@@ -715,26 +730,46 @@ def download_profile_v2(uid: str = "", token: str = "") -> bytes | None:
       2. GET /api/profile/v2?token=<dnsV2Token> (Auth CTV)
       3. GET https://doh.2707226.xyz/combo-profile/<dnsV2Token> (Public link)
       4. POST /api/profile/custom {"uid": "<uid>"} (Legacy fallback)
+    Nếu lượt đầu thất bại và uid dạng username, tự resolve sang Firebase UID chuẩn để thử lại.
     """
-    uid_clean = str(uid or "").strip()
+    uid_clean = str(uid or "").strip().lstrip("@")
     tok_clean = str(token or "").strip()
 
-    candidates: list[tuple[str, str, dict | None, dict | None, dict | None]] = []
-    if uid_clean:
-        candidates.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"uid": uid_clean}, None, _auth_only_headers()))
-    if tok_clean:
-        candidates.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"token": tok_clean}, None, _auth_only_headers()))
-        candidates.append(("GET", build_dns_v2_url(tok_clean), None, None, None))
-    if uid_clean:
-        candidates.append(("POST", f"{API_BASE_URL}/api/profile/custom", None, {"uid": uid_clean}, _headers()))
+    def _try_fetch(u_val: str, t_val: str) -> bytes | None:
+        cands: list[tuple[str, str, dict | None, dict | None, dict | None]] = []
+        if u_val:
+            cands.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"uid": u_val}, None, _auth_only_headers()))
+        if t_val:
+            cands.append(("GET", f"{API_BASE_URL}/api/profile/v2", {"token": t_val}, None, _auth_only_headers()))
+            cands.append(("GET", build_dns_v2_url(t_val), None, None, None))
+        if u_val:
+            cands.append(("POST", f"{API_BASE_URL}/api/profile/custom", None, {"uid": u_val}, _headers()))
 
-    for method, url, req_params, req_json, req_headers in candidates:
+        for method, url, req_params, req_json, req_headers in cands:
+            try:
+                resp = _client.get(url, params=req_params, headers=req_headers or {}, timeout=12) if method == "GET" else _client.post(url, json=req_json, headers=req_headers or {}, timeout=12)
+                if resp.is_success and (b"PayloadContent" in resp.content or b"<plist" in resp.content):
+                    return resp.content
+            except Exception:
+                continue
+        return None
+
+    res_bytes = _try_fetch(uid_clean, tok_clean)
+    if res_bytes:
+        return res_bytes
+
+    # Fallback: resolve username -> Firebase UID thật và token mới nhất nếu lần đầu thất bại
+    if uid_clean:
         try:
-            resp = _client.get(url, params=req_params, headers=req_headers or {}, timeout=12) if method == "GET" else _client.post(url, json=req_json, headers=req_headers or {}, timeout=12)
-            if resp.is_success and b"PayloadContent" in resp.content:
-                return resp.content
+            r_res = resolve_uid(uid_clean, "locket")
+            r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
+            resolved_uid = str((r_dt or {}).get("uid") or (r_dt or {}).get("id") or "").strip() if isinstance(r_dt, dict) else ""
+            if resolved_uid and resolved_uid != uid_clean:
+                res_bytes = _try_fetch(resolved_uid, "")
+                if res_bytes:
+                    return res_bytes
         except Exception:
-            continue
+            pass
     return None
 
 

@@ -23,6 +23,7 @@ import threading
 import asyncio
 import time
 from datetime import datetime, timedelta, timezone
+from html import escape as html_escape
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs
@@ -1726,12 +1727,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "expires_at": expires_at,
         }
 
-    def _ensure_order_dns_v2(self, order: dict) -> tuple[str, str, str]:
-        """Lấy (official_dns_url, dns_v2_token, uid_for_profile) theo chuẩn DNS V2, tự tra cứu /api/uid/list nếu thiếu."""
+    def _ensure_order_dns_v2(self, order: dict, force_refresh: bool = False) -> tuple[str, str, str]:
+        """Lấy (official_dns_url, dns_v2_token, uid_for_profile) theo chuẩn DNS V2, tự tra cứu /api/uid/list khi thiếu hoặc cần làm mới."""
         prod_k = str(order.get("product") or "locket").lower()
-        svc_chk = "spotify" if prod_k == "spotify" else "locket"
+        svc_chk = "spotify" if (prod_k == "spotify" and not order.get("standalone_app")) else "locket"
         uid_for_profile = str(
-            order.get("spotify_uid") if prod_k == "spotify"
+            order.get("spotify_uid") if svc_chk == "spotify"
             else (order.get("locket_uid") or order.get("upstream_uid") or order.get("uid") or order.get("locket_username") or order.get("account_target") or order.get("display_name") or "")
         ).strip().lstrip("@")
         if " | " in uid_for_profile:
@@ -1744,10 +1745,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if m_tok:
                 tok = m_tok.group(1).strip()
 
-        if not tok and uid_for_profile:
+        if (not tok or force_refresh) and (uid_for_profile or order.get("locket_username") or order.get("account_target")):
             try:
-                lookup_q = str(order.get("locket_username") or order.get("account_target") or uid_for_profile).strip().lstrip("@")
-                looked = api.lookup_dns_v2_for_customer(lookup_q or uid_for_profile, svc_chk)
+                lookup_q = str(order.get("locket_username") or order.get("account_target") or order.get("display_name") or uid_for_profile).strip().lstrip("@")
+                looked = api.lookup_dns_v2_for_customer(lookup_q or uid_for_profile, svc_chk, force_refresh=force_refresh)
+                if not looked and uid_for_profile and uid_for_profile != lookup_q:
+                    looked = api.lookup_dns_v2_for_customer(uid_for_profile, svc_chk, force_refresh=force_refresh)
                 if looked:
                     if looked.get("uid"):
                         uid_for_profile = str(looked["uid"]).strip()
@@ -1758,12 +1761,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     oid = str(order.get("order_id") or "").strip()
                     if oid and db.get_order(oid):
                         upd = {}
+                        if uid_for_profile and svc_chk == "locket":
+                            upd["locket_uid"] = uid_for_profile
                         if tok:
                             upd["dns_v2_token"] = tok
                         if raw_dns and "/combo-profile/" in raw_dns:
                             upd["dns_link"] = raw_dns
                         if upd:
                             db.update_order(oid, **upd)
+                elif svc_chk == "locket" and lookup_q:
+                    r_res = api.locket_resolve(lookup_q)
+                    r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else (r_res if isinstance(r_res, dict) else {})
+                    r_uid = str((r_dt or {}).get("uid") or (r_dt or {}).get("id") or "").strip()
+                    if r_uid:
+                        uid_for_profile = r_uid
             except Exception:
                 pass
 
@@ -2886,36 +2897,85 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             if not order and username:
                 clean_u = utils.clean_input(username).lower().lstrip("@")
-                for od in db.get_orders().values():
-                    if od.get("status") == "done":
-                        u_list = [
-                            str(od.get("identifier", "")).lower().lstrip("@"),
-                            str(od.get("uid", "")).lower(),
-                            str(od.get("display_name", "")).lower().lstrip("@"),
-                            str(od.get("username", "")).lower().lstrip("@"),
-                            str(od.get("account_target", "")).lower().lstrip("@")
-                        ]
-                        if clean_u in u_list:
+                resolved_u_uid = ""
+                resolved_u_name = ""
+                try:
+                    r_res = api.locket_resolve(clean_u)
+                    r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else (r_res if isinstance(r_res, dict) else {})
+                    if isinstance(r_dt, dict):
+                        resolved_u_uid = str(r_dt.get("uid") or r_dt.get("id") or "").strip().lower()
+                        resolved_u_name = str(r_dt.get("username") or "").strip().lower().lstrip("@")
+                except Exception:
+                    pass
+                search_keys = {k for k in (clean_u, resolved_u_uid, resolved_u_name) if k}
+
+                fallback_order = None
+                for _, od in reversed(list(db.get_orders().items())):
+                    if od.get("status") != "done":
+                        continue
+                    pk_od = str(od.get("product") or "").lower()
+                    if pk_od in ("locket_ai", "filter_topup", "caption_pack", "studio_caption"):
+                        continue
+                    u_list = {
+                        str(od.get("identifier", "")).lower().lstrip("@"),
+                        str(od.get("uid", "")).lower(),
+                        str(od.get("locket_uid", "")).lower(),
+                        str(od.get("upstream_uid", "")).lower(),
+                        str(od.get("display_name", "")).lower().lstrip("@"),
+                        str(od.get("username", "")).lower().lstrip("@"),
+                        str(od.get("account_target", "")).lower().lstrip("@"),
+                        str(od.get("locket_username", "")).lower().lstrip("@"),
+                    }
+                    u_list.discard("")
+                    if search_keys & u_list:
+                        if pk_od != "apps_upgrade":
                             order = od
                             break
-                # Fallback: kiểm tra trực tiếp trên máy chủ API CTV (/api/uid/check + /api/uid/list)
-                if not order and len(clean_u) >= 3:
-                    try:
-                        ctv_info = api.check_uid_details(clean_u, "locket")
-                        dt = ctv_info.get("data", {}) if isinstance(ctv_info, dict) else {}
-                        if (dt.get("active") is True or dt.get("status") == "ACTIVE") and (dt.get("isMine") is True):
-                            looked_v2 = api.lookup_dns_v2_for_customer(clean_u, dt.get("service") or "locket")
-                            order = {
-                                "order_id": f"CTV_{clean_u.upper()}",
-                                "product": dt.get("service") or "locket",
-                                "display_name": dt.get("username") or clean_u,
-                                "uid": (looked_v2 or {}).get("uid") or dt.get("uid") or clean_u,
-                                "dns_v2_token": (looked_v2 or {}).get("dns_v2_token") or "",
-                                "dns_link": (looked_v2 or {}).get("dns_v2_profile_url") or "",
-                                "status": "done"
-                            }
-                    except Exception:
-                        pass
+                        if not fallback_order:
+                            fallback_order = od
+                if not order and fallback_order:
+                    order = fallback_order
+
+                # Fallback: kiểm tra trực tiếp trên máy chủ API CTV (/api/uid/list + /api/uid/check)
+                if not order and len(clean_u) >= 2:
+                    for svc_try in ("locket", "spotify"):
+                        try:
+                            looked_v2 = api.lookup_dns_v2_for_customer(clean_u, svc_try, force_refresh=True)
+                            if not looked_v2 and resolved_u_uid and svc_try == "locket":
+                                looked_v2 = api.lookup_dns_v2_for_customer(resolved_u_uid, "locket", force_refresh=True)
+                            if looked_v2 and (looked_v2.get("uid") or looked_v2.get("dns_v2_token")):
+                                order = {
+                                    "order_id": f"CTV_{clean_u.upper()}",
+                                    "product": svc_try,
+                                    "display_name": looked_v2.get("username") or clean_u,
+                                    "uid": looked_v2.get("uid") or resolved_u_uid or clean_u,
+                                    "locket_uid": looked_v2.get("uid") or resolved_u_uid or "",
+                                    "locket_username": looked_v2.get("username") or clean_u,
+                                    "dns_v2_token": looked_v2.get("dns_v2_token") or "",
+                                    "dns_link": looked_v2.get("dns_v2_profile_url") or "",
+                                    "status": "done",
+                                }
+                                break
+                            for q_chk in ([clean_u, resolved_u_uid] if svc_try == "locket" and resolved_u_uid else [clean_u]):
+                                ctv_info = api.check_uid_details(q_chk, svc_try, force_refresh=True)
+                                dt = ctv_info.get("data", {}) if isinstance(ctv_info, dict) else {}
+                                if (dt.get("active") is True or dt.get("status") == "ACTIVE") and (dt.get("isMine") is True):
+                                    order = {
+                                        "order_id": f"CTV_{clean_u.upper()}",
+                                        "product": dt.get("service") or svc_try,
+                                        "display_name": dt.get("username") or clean_u,
+                                        "uid": dt.get("uid") or resolved_u_uid or clean_u,
+                                        "locket_uid": dt.get("uid") or resolved_u_uid or "",
+                                        "locket_username": dt.get("username") or clean_u,
+                                        "dns_v2_token": "",
+                                        "dns_link": "",
+                                        "status": "done",
+                                    }
+                                    break
+                            if order:
+                                break
+                        except Exception:
+                            continue
 
             # Nếu không tìm thấy đơn hàng ĐÃ THANH TOÁN (status == done) -> TỪ CHỐI TẢI
             if not order:
@@ -2944,13 +3004,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 return
 
             official_dns_url, dns_v2_tok, uid_for_profile = self._ensure_order_dns_v2(order)
-            want_file = (
-                params.get("mode", [""])[0].strip().lower() == "file"
-                or params.get("download", [""])[0].strip() == "1"
-                or path.endswith(".mobileconfig")
-            )
-            if want_file:
+            force_redirect = params.get("redirect", [""])[0].strip() == "1"
+            if not force_redirect:
                 profile_bytes = api.download_profile_v2(uid=uid_for_profile, token=dns_v2_tok)
+                if not profile_bytes:
+                    # Tự làm mới token & UID mới nhất trên web chủ nếu token cũ đã hết hạn / đổi trên doh.2707226.xyz
+                    official_dns_url, dns_v2_tok, uid_for_profile = self._ensure_order_dns_v2(order, force_refresh=True)
+                    profile_bytes = api.download_profile_v2(uid=uid_for_profile, token=dns_v2_tok)
                 if profile_bytes:
                     safe_name = re.sub(
                         r"[^A-Za-z0-9._-]+",
@@ -2966,6 +3026,29 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     self.end_headers()
                     self._write_body(profile_bytes)
                     return
+
+                # Tuyệt đối không redirect thẳng sang doh.2707226.xyz khi link chết/không tải được file để tránh lỗi JSON trắng
+                disp_safe = html_escape(str(order.get("display_name") or order.get("uid") or "VIP"))
+                oid_safe = html_escape(str(order.get("order_id") or ""))
+                err_html = f"""<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chưa tải được hồ sơ DNS - AloPremiumShop</title>
+<style>body{{font-family:-apple-system,system-ui,sans-serif;background:#FFF9ED;color:#1E1B18;margin:0;padding:24px;display:flex;justify-content:center}}
+.card{{max-width:420px;width:100%;background:#fff;border:2px solid #FFB800;border-radius:24px;padding:24px;box-shadow:0 12px 30px rgba(0,0,0,.08);text-align:center}}
+.btn{{display:block;width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;font-weight:800;text-decoration:none;margin-top:10px}}
+.btn-y{{background:#FFB800;color:#1E1B18}}.btn-b{{background:#0068FF;color:#fff}}</style></head>
+<body><div class="card"><div style="font-size:36px">⚠️</div><h2 style="margin:8px 0">Chưa lấy được hồ sơ DNS cho @{disp_safe}</h2>
+<p style="font-size:14px;color:#6E6659;line-height:1.5">Link DNS của tài khoản trên máy chủ vừa được làm mới hoặc gói đã hết hạn ({oid_safe}). Vui lòng bấm Thử lại hoặc nhắn Admin Zalo để cấp lại ngay sau 10 giây.</p>
+<a class="btn btn-y" href="javascript:location.reload()">🔄 Thử tải lại DNS</a>
+<a class="btn btn-b" href="https://zalo.me/0345222802">💬 Nhắn Zalo Hỗ Trợ (0345.222.802)</a>
+</div></body></html>""".encode("utf-8")
+                self.send_response(502)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(err_html)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self._write_body(err_html)
+                return
 
             self.send_response(302)
             self.send_header("Location", official_dns_url)
@@ -7816,6 +7899,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_l = raw_id.lower().strip().lstrip("@")
             extracted_oid = (utils.extract_order_id(raw_id) or "").lower().strip()
             try:
+                resolved_uid_l = ""
+                resolved_uname_l = ""
+                try:
+                    res_pre = api.locket_resolve(cleaned)
+                    dt_pre = res_pre.get("data") if isinstance(res_pre, dict) and isinstance(res_pre.get("data"), dict) else (res_pre if isinstance(res_pre, dict) else {})
+                    if isinstance(dt_pre, dict):
+                        resolved_uid_l = str(dt_pre.get("uid") or dt_pre.get("id") or "").strip().lower()
+                        resolved_uname_l = str(dt_pre.get("username") or "").strip().lower().lstrip("@")
+                except Exception:
+                    pass
+                search_keys = {k for k in (cleaned_l, raw_l, extracted_oid, resolved_uid_l, resolved_uname_l) if k}
+
                 # Hỗ trợ toàn bộ đơn đã kích hoạt: Locket, Combo, Locket+Spotify, ALL IN ONE, Standalone App (Meitu/YT/Spotify), Apps Upgrade, JayTeam Ext
                 eligible_products = ("locket", "combo", "locket_spotify", "locket_ai", "all_in_one", "apps_upgrade", "jayteam_ext")
                 matched_oid = None
@@ -7832,13 +7927,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         oid_l,
                         str(od.get("identifier", "")).lower().strip().lstrip("@"),
                         str(od.get("uid", "")).lower().strip().lstrip("@"),
+                        str(od.get("locket_uid", "")).lower().strip().lstrip("@"),
+                        str(od.get("upstream_uid", "")).lower().strip().lstrip("@"),
                         str(od.get("display_name", "")).lower().strip().lstrip("@"),
                         str(od.get("account_target", "")).lower().strip().lstrip("@"),
                         str(od.get("locket_username", "")).lower().strip().lstrip("@"),
                         str(od.get("username", "")).lower().strip().lstrip("@"),
                     }
                     cands.discard("")
-                    if cleaned_l in cands or raw_l in cands or (extracted_oid and oid_l == extracted_oid):
+                    if (search_keys & cands) or (extracted_oid and oid_l == extracted_oid):
                         matched_oid = oid
                         matched_order = od
                         break
@@ -7848,6 +7945,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 if not has_paid_order:
                     is_vip, _ = self._verify_customer_locket_vip(cleaned)
                     has_paid_order = bool(is_vip)
+
+                if not has_paid_order:
+                    # Fallback trực tiếp từ /api/uid/list (kể cả khách cũ đã đổi username Locket hoặc chưa đồng bộ orders.json)
+                    try:
+                        looked_fb = api.lookup_dns_v2_for_customer(cleaned, "locket", force_refresh=True)
+                        if not looked_fb and resolved_uid_l:
+                            looked_fb = api.lookup_dns_v2_for_customer(resolved_uid_l, "locket", force_refresh=True)
+                        if looked_fb and (looked_fb.get("uid") or looked_fb.get("dns_v2_token")):
+                            has_paid_order = True
+                    except Exception:
+                        pass
 
                 if not has_paid_order:
                     self._send_json(403, {

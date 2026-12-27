@@ -541,7 +541,12 @@ async def cb_get_mobileconfig(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     safe_uid = str(uid_name).replace(" ", "_")
     bio.name = f"{prod_key.capitalize()}_{safe_uid}.mobileconfig"
 
-    target_link = dns_link
+    web_base_dl = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
+    target_link = (
+        dns_link
+        if prod_key in ("jayteam_ext", "locket_ai") or not latest.get("order_id")
+        else f"{web_base_dl}/api/download_profile?order_id={latest['order_id']}"
+    )
     if target_link:
         try:
             qr_buf = utils.generate_qr_code(target_link)
@@ -594,6 +599,7 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await query.answer("⚠️ Bạn chưa có đơn hàng nào được kích hoạt để tạo mã QR DNS!", show_alert=True)
         return
 
+    web_base_qr = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
     target_service = query.data.split(":")[1] if ":" in query.data else None
     if target_service in ("combo", "locket_spotify"):
         matching = [o for o in done_orders if o.get("product") in ("combo", "locket_spotify")]
@@ -601,28 +607,31 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await query.answer("⚠️ Bạn chưa mua hoặc chưa thanh toán gói này!", show_alert=True)
             return
         latest = sorted(matching, key=lambda x: x.get("created_at") or "", reverse=True)[0]
-        target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+        target_link = f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}" if latest.get("order_id") else (latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}")
         prod_name = "Combo Duo VIP"
+        svc_label = "Combo Duo"
         uid_name = latest.get("display_name") or latest.get("uid") or user.first_name
     elif target_service:
         matching = [o for o in done_orders if o.get("product") == target_service]
         latest = sorted(matching, key=lambda x: x.get("created_at") or "", reverse=True)[0] if matching else sorted(done_orders, key=lambda x: x.get("created_at") or "", reverse=True)[0]
         prod_key = latest.get("product", "locket")
         pv = PRODUCTS.get(prod_key, {})
-        prod_name = pv.get("name", "Dịch vụ Premium")
+        prod_name = latest.get("standalone_app_name") or pv.get("name", "Dịch vụ Premium")
         uid_name = latest.get("display_name") or latest.get("uid") or user.first_name
         is_spotify = (prod_key == "spotify")
-        svc_label = "Spotify" if is_spotify else "Locket"
+        svc_label = "Spotify" if is_spotify else (latest.get("standalone_app") or "Locket").capitalize()
         if prod_key in ("combo", "locket_spotify"):
-            target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+            target_link = f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}" if latest.get("order_id") else (latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}")
             prod_name = "Combo Duo VIP"
             svc_label = "Combo Duo"
         elif prod_key == "locket_ai":
             target_link = latest.get("vip_download_url") or latest.get("dns_link") or getattr(config, "VIP_DOWNLOAD_URL", "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1")
             prod_name = "VIP ALL-IN-ONE"
             svc_label = "VIP"
+        elif prod_key == "jayteam_ext":
+            target_link = latest.get("dns_link") or latest.get("apk_download_url") or f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}"
         else:
-            target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+            target_link = f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}" if latest.get("order_id") else (latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}")
     else:
         latest = sorted(done_orders, key=lambda x: x.get("created_at") or "", reverse=True)[0]
         prod_key = latest.get("product", "locket")
@@ -632,15 +641,17 @@ async def cb_show_qr(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         is_spotify = (prod_key == "spotify")
         svc_label = "Spotify" if is_spotify else (latest.get("standalone_app") or "Locket").capitalize()
         if prod_key in ("combo", "locket_spotify"):
-            target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+            target_link = f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}" if latest.get("order_id") else (latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}")
             prod_name = "Combo Duo VIP"
             svc_label = "Combo Duo"
         elif prod_key == "locket_ai":
             target_link = latest.get("vip_download_url") or latest.get("dns_link") or getattr(config, "VIP_DOWNLOAD_URL", "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1")
             prod_name = "VIP ALL-IN-ONE"
             svc_label = "VIP"
+        elif prod_key == "jayteam_ext":
+            target_link = latest.get("dns_link") or latest.get("apk_download_url") or f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}"
         else:
-            target_link = latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}"
+            target_link = f"{web_base_qr}/api/download_profile?order_id={latest['order_id']}" if latest.get("order_id") else (latest.get("dns_link") or f"{DNS_BASE_URL}/{DNS_SLUG}")
 
     try:
         qr_buf = utils.generate_qr_code(target_link)

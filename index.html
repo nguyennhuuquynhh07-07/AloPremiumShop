@@ -9739,7 +9739,7 @@
                 if (modalSubtitle) modalSubtitle.textContent = 'Gói Combo Duo VIP đã sẵn sàng cài đặt trên iPhone của bạn.';
                 if (comboBox) comboBox.classList.remove('hidden');
 
-                const rawPaidSafari = (currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url || currentOrderData.dns_link)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`;
+                const rawPaidSafari = (currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`;
                 safariDnsUrl = rawPaidSafari.startsWith('/') ? (window.location.origin + rawPaidSafari) : rawPaidSafari;
                 const rawPaidFile = (currentOrderData && currentOrderData.download_url) || rawPaidSafari;
                 const fileDnsUrl = rawPaidFile.startsWith('/') ? (window.location.origin + rawPaidFile) : rawPaidFile;
@@ -9770,7 +9770,7 @@
                 if (modalSubtitle) modalSubtitle.textContent = 'Gói dịch vụ đã sẵn sàng cài đặt trên iPhone của bạn.';
                 if (singleBox) singleBox.classList.remove('hidden');
 
-                const rawPaidSingle = (currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url || currentOrderData.dns_link)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`;
+                const rawPaidSingle = isJayteamExt ? ((currentOrderData && (currentOrderData.dns_link || currentOrderData.direct_safari_url || currentOrderData.download_url)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`) : ((currentOrderData && (currentOrderData.direct_safari_url || currentOrderData.download_url)) || `/api/download_profile?order_id=${encodeURIComponent(orderId)}`);
                 safariDnsUrl = rawPaidSingle.startsWith('/') ? (window.location.origin + rawPaidSingle) : rawPaidSingle;
                 const rawPaidSingleFile = (currentOrderData && currentOrderData.download_url) || rawPaidSingle;
                 const fileSingleUrl = rawPaidSingleFile.startsWith('/') ? (window.location.origin + rawPaidSingleFile) : rawPaidSingleFile;
@@ -10241,8 +10241,10 @@
                     else if (isAiProd) prodName = 'VIP ALL-IN-ONE (Locket & AI)';
                     else if (isJayteamExt) prodName = isJtAndroid ? 'Locket Gold Android (APK)' : 'VIP Đa Ứng Dụng iOS (Gói Mở Rộng)';
                     const prodEmoji = isJayteamExt ? (isJtAndroid ? '🤖' : '🚀') : (isAppsUpgrade ? '📱' : (isCaptionPack ? '💬' : (isFilterTopup ? '🎭' : (od.product === 'spotify' ? '🎵' : ((isCombo || isLocketSpotify) ? '👑' : (isAiProd ? '✨' : '💛'))))));
-                    const dlUrl = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || ''), '#');
-                    const safariUrl = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || '')), '#');
+                    const rawDlRel = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || ''), '#');
+                    const rawSafariRel = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || '')), '#');
+                    const dlUrl = rawDlRel.startsWith('/') ? (window.location.origin + rawDlRel) : rawDlRel;
+                    const safariUrl = rawSafariRel.startsWith('/') ? (window.location.origin + rawSafariRel) : rawSafariRel;
                     const studioUrl = safeHttpUrl(od.studio_url, '');
                     const avatarUrl = safeHttpUrl(od.avatar, 'logo.png');
 

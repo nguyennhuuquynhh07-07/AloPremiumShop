@@ -1294,6 +1294,12 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
         order = db.get_order(order_id) or order
         dns_link = order.get("dns_link") or dns_link
+        web_base = str(getattr(config, "WEBSITE_URL", "https://alopremium.shop") or "https://alopremium.shop").rstrip("/")
+        delivery_dns_link = (
+            dns_link
+            if product_key in ("jayteam_ext", "locket_ai")
+            else f"{web_base}/api/download_profile?order_id={order_id}"
+        )
         db.record_sale(product_key, plan_key, order["price"])
 
         # Trừ lượt mã giảm giá chỉ khi thanh toán & kích hoạt thành công (chống spam đốt mã)
@@ -1324,7 +1330,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
         from handlers.user_handlers import _build_success_message
         from keyboards import success_kb, combo_success_kb
-        success_text = _build_success_message(order, pv, plnv, dns_link)
+        success_text = _build_success_message(order, pv, plnv, delivery_dns_link)
 
         if bot and isinstance(order.get("user_id"), int) and order.get("user_id") > 0:
             uid_display = order.get('display_name') or order.get('uid')
@@ -1407,8 +1413,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     logger.error(f"Error sending Filter Topup delivery: {e_ft_send}")
 
             elif product_key in ("combo", "locket_spotify"):
-                dns_lk = order.get("dns_link_locket") or dns_link or _resolve_dns_url()
-                dns_sp = order.get("dns_link_spotify") or dns_lk
+                dns_lk = delivery_dns_link
+                dns_sp = delivery_dns_link
                 try:
                     qr_combo = utils.generate_qr_code(dns_lk)
                     await bot.send_photo(
@@ -1441,7 +1447,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             elif product_key == "spotify":
                 # GÓI ĐƠN LẺ: CHỈ KÍCH HOẠT VÀ GỬI DUY NHẤT SPOTIFY PREMIUM
                 try:
-                    qr_sp = utils.generate_qr_code(dns_link)
+                    qr_sp = utils.generate_qr_code(delivery_dns_link)
                     await bot.send_photo(
                         chat_id=order["user_id"],
                         photo=qr_sp,
@@ -1464,7 +1470,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         chat_id=order["user_id"],
                         text=success_text,
                         parse_mode=ParseMode.HTML,
-                        reply_markup=success_kb(dns_link, service="spotify")
+                        reply_markup=success_kb(delivery_dns_link, service="spotify")
                     )
                 except Exception as e:
                     logger.error(f"Error sending Spotify delivery: {e}")
@@ -1472,7 +1478,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             else:
                 # GÓI ĐƠN LẺ: CHỈ KÍCH HOẠT VÀ GỬI DUY NHẤT LOCKET GOLD VIP
                 try:
-                    qr_lk = utils.generate_qr_code(dns_link)
+                    qr_lk = utils.generate_qr_code(delivery_dns_link)
                     await bot.send_photo(
                         chat_id=order["user_id"],
                         photo=qr_lk,
@@ -1495,7 +1501,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                         chat_id=order["user_id"],
                         text=success_text,
                         parse_mode=ParseMode.HTML,
-                        reply_markup=success_kb(dns_link, service="locket")
+                        reply_markup=success_kb(delivery_dns_link, service="locket")
                     )
                 except Exception as e:
                     logger.error(f"Error sending Locket delivery: {e}")
