@@ -1719,70 +1719,6 @@
         </div>
 
         <div id="tabContent_prices" class="admin-light-panel space-y-6 hidden">
-            <!-- Header bar with Save All button & Reset button -->
-            <div
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl">
-                <div>
-                    <h3 class="text-base font-black text-white flex items-center gap-2">
-                        <span>💰</span> Quản Lý Bảng Giá (Đồng Bộ Web & Bot Telegram)
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-1">
-                        Sửa giá tại đây sẽ tự động cập nhật ngay lập tức lên toàn bộ giao diện Web Khách và Menu mua
-                        hàng của Bot Telegram!
-                    </p>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <button onclick="resetDefaultPrices()"
-                        class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-all cursor-pointer">
-                        🔄 Giá Mặc Định
-                    </button>
-                    <button onclick="saveAllPrices()" id="btnSaveAllPrices"
-                        class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-xs shadow-lg hover:shadow-amber-500/20 transition-all cursor-pointer flex items-center gap-1.5">
-                        <span>💾</span> Lưu Toàn Bộ Bảng Giá
-                    </button>
-                </div>
-            </div>
-
-            <!-- QUẢN LÝ BANNER THÔNG BÁO ƯU ĐÃI ĐẦU TRANG WEB -->
-            <div class="bg-slate-900/90 border border-amber-500/30 rounded-3xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 pb-3">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xl">📢</span>
-                        <div>
-                            <h3 class="text-base font-black text-white">Banner Thông Báo Ưu Đãi Đầu Trang Web</h3>
-                            <p class="text-xs text-slate-400">Hiển thị thanh chữ chạy / thông báo ưu đãi nổi bật trên
-                                cùng của Website</p>
-                        </div>
-                    </div>
-                    <label class="flex items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" id="adminBannerEnabled" checked
-                            class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400 cursor-pointer">
-                        <span class="text-xs font-bold text-slate-300">Bật hiển thị Banner</span>
-                    </label>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div class="md:col-span-1">
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Thẻ nhãn (Badge):</label>
-                        <input type="text" id="adminBannerTag" value="🔥 HOT ƯU ĐÃI" placeholder="VD: 🔥 HOT ƯU ĐÃI"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Nội dung thông báo:</label>
-                        <div class="flex items-center gap-2">
-                            <input type="text" id="adminBannerText"
-                                value="Ra mắt VIP ALL-IN-ONE: Mở khóa trọn bộ Locket Gold, AI Filters, Spotify, YouTube Premium & Tặng kèm Studio Cá Nhân!"
-                                placeholder="Nhập câu thông báo ưu đãi..."
-                                class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
-                            <button onclick="saveAdminBanner()" id="btnSaveBanner"
-                                class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shrink-0 cursor-pointer shadow-md transition-all">
-                                💾 Lưu Banner
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- BẬT / TẮT GÓI LOCKET GOLD FREE (0Đ) -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-3">
@@ -2620,6 +2556,46 @@
         <!-- TAB: QUẢN LÝ WEBSITE (SEO, NỘI DUNG, BẬT/TẮT SP & BẢO TRÌ)   -->
         <!-- ============================================================ -->
         <div id="tabContent_website" class="admin-light-panel space-y-6 hidden">
+            <!-- QUẢN LÝ BANNER THÔNG BÁO ƯU ĐÃI ĐẦU TRANG WEB -->
+            <div class="bg-slate-900/90 border border-amber-500/30 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 pb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">📢</span>
+                        <div>
+                            <h3 class="text-base font-black text-white">Banner Thông Báo Ưu Đãi Đầu Trang Web</h3>
+                            <p class="text-xs text-slate-400">Hiển thị thanh chữ chạy / thông báo ưu đãi nổi bật trên
+                                cùng của Website</p>
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="adminBannerEnabled" checked
+                            class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400 cursor-pointer">
+                        <span class="text-xs font-bold text-slate-300">Bật hiển thị Banner</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Thẻ nhãn (Badge):</label>
+                        <input type="text" id="adminBannerTag" value="🔥 HOT ƯU ĐÃI" placeholder="VD: 🔥 HOT ƯU ĐÃI"
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Nội dung thông báo:</label>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="adminBannerText"
+                                value="Ra mắt VIP ALL-IN-ONE: Mở khóa trọn bộ Locket Gold, AI Filters, Spotify, YouTube Premium & Tặng kèm Studio Cá Nhân!"
+                                placeholder="Nhập câu thông báo ưu đãi..."
+                                class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                            <button onclick="saveAdminBanner()" id="btnSaveBanner"
+                                class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shrink-0 cursor-pointer shadow-md transition-all">
+                                💾 Lưu Banner
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                     <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🌐 Cấu Hình SEO, Trang Chủ &amp; Chân Trang</h3>
@@ -9952,6 +9928,19 @@
 
         async function loadWebsiteConfig() {
             try {
+                fetch('/api/admin/prices', { headers: adminHeaders() })
+                    .then(r => r.json())
+                    .then(pd => {
+                        if (pd && pd.banner) {
+                            const chk = document.getElementById('adminBannerEnabled');
+                            const tag = document.getElementById('adminBannerTag');
+                            const txt = document.getElementById('adminBannerText');
+                            if (chk) chk.checked = pd.banner.enabled !== false;
+                            if (tag && pd.banner.tag !== undefined) tag.value = pd.banner.tag;
+                            if (txt && pd.banner.text !== undefined) txt.value = pd.banner.text;
+                        }
+                    })
+                    .catch(() => {});
                 const res = await fetch('/api/admin/website_config');
                 const data = await res.json();
                 if (!res.ok || !data.ok) return;
