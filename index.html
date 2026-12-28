@@ -738,20 +738,6 @@
 
                 <!-- CAROUSEL CUỘN NGANG TRÊN MOBILE / GRID 4 CỘT TRÊN DESKTOP -->
                 
-                <!-- BANNER NHAN GOI FREE 0D (Gọn 1 dòng trên Mobile) -->
-                <div id="freePromoBanner" class="hidden mb-2.5 sm:mb-4 p-2.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200 flex items-center justify-between gap-2 sm:gap-3 shadow-2xs">
-                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <span class="text-lg sm:text-2xl shrink-0">🎁</span>
-                        <div class="min-w-0">
-                            <p class="text-[11px] sm:text-sm font-bold text-[#1E1B18] truncate">Trải nghiệm Locket Gold Free 0đ?</p>
-                            <p class="hidden sm:block text-xs text-[#6E6659]">Cài đặt cấu hình DNS Free 0đ, trải nghiệm ngay các tính năng VIP cơ bản</p>
-                        </div>
-                    </div>
-                    <button type="button" onclick="switchMainTab('free')" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white hover:bg-amber-100 text-[#1E1B18] font-fredoka font-black text-[11px] sm:text-xs border border-amber-300 shadow-2xs transition-all shrink-0 cursor-pointer">
-                        Nhận Free 0đ →
-                    </button>
-                </div>
-
                 <div id="productCardsContainer" onscroll="handleProductCarouselScroll()" class="flex items-start sm:items-stretch overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3.5 pb-4 pt-5 -mx-4 pl-4 pr-[14vw] sm:mx-0 sm:px-0 sm:pt-3 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-5 sm:overflow-visible scroll-smooth">
                     
                     <!-- CARD 1: LOCKET GOLD VIP -->
@@ -6754,8 +6740,6 @@
                 if (isOn) tabBtn.textContent = '🎁 Gói Free (0đ)';
             }
 
-            const promoBanner = document.getElementById('freePromoBanner');
-            if (promoBanner) promoBanner.classList.toggle('hidden', !isOn);
 
             const hdrBadge = document.getElementById('freeHeaderStatusBadge');
             if (hdrBadge) {
@@ -9584,15 +9568,12 @@
                 
                 // Show profile
                 const _pfAv = document.getElementById('profileAvatar');
-                const _pfFb = `https://ui-avatars.com/api/?name=${encodeURIComponent(String(data.display_name || data.uid || 'VIP').replace(/^@/, ''))}&background=FFB800&color=1E1B18`;
+                const _pfName = String(data.display_name || data.uid || 'VIP').replace(/^@/, '');
+                const _pfFb = makeCustomerAvatarFallback(_pfName);
                 if (_pfAv) {
-                    _pfAv.onerror = function() {
-                        if (this.dataset.fbStep === '1') { this.onerror = null; this.src = 'logo.png'; return; }
-                        this.dataset.fbStep = '1';
-                        this.src = _pfFb;
-                    };
-                    delete _pfAv.dataset.fbStep;
-                    _pfAv.src = data.avatar || _pfFb;
+                    _pfAv.onerror = function() { applyCustomerAvatarFallback(this, _pfName); };
+                    delete _pfAv.dataset.fbApplied;
+                    _pfAv.src = (data.avatar && !String(data.avatar).endsWith('logo.png')) ? data.avatar : _pfFb;
                 }
                 document.getElementById('profileDisplayName').textContent = '@' + String(data.display_name || data.uid).replace(/^@/, '');
                 
@@ -10300,7 +10281,7 @@
                     display_name: currentOrderData?.display_name || orderId,
                     product: prod,
                     plan: currentOrderData?.plan_label || selectedPlan || 'VIP',
-                    avatar: verifiedAccountData?.avatar || 'logo.png',
+                    avatar: (verifiedAccountData?.avatar && !String(verifiedAccountData.avatar).endsWith('logo.png')) ? verifiedAccountData.avatar : '',
                     download_url: activeDownloadUrl,
                     direct_safari_url: safariDnsUrl
                 });
@@ -10483,6 +10464,20 @@
             }
         }
 
+        function makeCustomerAvatarFallback(name) {
+            const raw = String(name || 'K').replace(/^@+/, '').trim();
+            const ch = (raw.charAt(0) || 'K').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'K';
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFE082"/><stop offset="100%" stop-color="#FFB300"/></linearGradient></defs><rect width="64" height="64" rx="32" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="28" fill="#1E1B18">${ch}</text></svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        function applyCustomerAvatarFallback(imgEl, name) {
+            if (!imgEl || imgEl.dataset.fbApplied) return;
+            imgEl.dataset.fbApplied = '1';
+            imgEl.onerror = null;
+            imgEl.src = makeCustomerAvatarFallback(name);
+        }
+
         function saveProfileLocally(od) {
             try {
                 const list = getSavedProfiles();
@@ -10493,7 +10488,7 @@
                     display_name: od.display_name || od.username || 'Khách VIP',
                     product: od.product || 'locket',
                     plan: od.plan || 'VIP',
-                    avatar: od.avatar || 'logo.png',
+                    avatar: (od.avatar && !String(od.avatar).endsWith('logo.png')) ? od.avatar : '',
                     download_url: od.download_url || '',
                     direct_safari_url: od.direct_safari_url || '',
                     saved_at: new Date().toISOString()
@@ -10611,7 +10606,8 @@
                     const safariUrl = rawSafariRel.startsWith('/') ? (window.location.origin + rawSafariRel) : rawSafariRel;
                     const hasValidQrUrl = Boolean(safariUrl && safariUrl !== '#');
                     const studioUrl = safeHttpUrl(od.studio_url, '');
-                    const avatarUrl = safeHttpUrl(od.avatar, 'logo.png');
+                    const rawOdAv = (od.avatar && !String(od.avatar).endsWith('logo.png')) ? od.avatar : '';
+                    const avatarUrl = safeHttpUrl(rawOdAv, '') || makeCustomerAvatarFallback(od.display_name || 'VIP');
 
                     const safeDisp = escapeFeatureHtml(od.display_name || 'Khách VIP');
                     const safeProdName = escapeFeatureHtml(prodName);
@@ -10660,7 +10656,7 @@
                     card.innerHTML = `
                         <div class="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-[#F0E4C8]">
                             <div class="flex items-center gap-3">
-                                <img src="${safeAvatar}" class="w-12 h-12 rounded-full border-2 border-[#FFB800] object-cover" onerror="this.src='logo.png'">
+                                <img src="${safeAvatar}" class="w-12 h-12 rounded-full border-2 border-[#FFB800] object-cover" onerror="applyCustomerAvatarFallback(this, '${escapeJsAttr(od.display_name || 'VIP')}')">
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <span class="font-fredoka font-black text-base text-[#1E1B18]">@${safeDisp}</span>
