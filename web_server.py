@@ -2795,6 +2795,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 except Exception as e_chk:
                     logger.warning(f"On-demand ThueAPIBank check for {order_id} error: {e_chk}")
                 order = db.get_order(order_id) or order
+            actual_oid = str(order.get("order_id") or order_id)
 
             deadline = payment_deadline(order)
             status = order.get("status", "waiting_payment")
@@ -2824,8 +2825,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 download_url = jt_raw_url if (is_done and jt_raw_url) else None
                 v2_url = jt_raw_url if (is_done and jt_raw_url) else None
             else:
-                safari_url = f"/api/download_profile?order_id={order_id}" if is_done else None
-                download_url = f"/api/download_profile?order_id={order_id}&mode=file" if is_done else None
+                safari_url = f"/api/download_profile?order_id={actual_oid}" if is_done else None
+                download_url = f"/api/download_profile?order_id={actual_oid}&mode=file" if is_done else None
                 raw_dns_od = str(order.get("dns_link") or "").strip()
                 v2_url = raw_dns_od if (is_done and "/combo-profile/" in raw_dns_od) else None
 
@@ -2839,8 +2840,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
             self._send_json(200, {
                 "ok": True,
-                "order_id": order_id,
-                "memo": utils.format_bank_memo(order_id),
+                "order_id": actual_oid,
+                "memo": utils.format_bank_memo(actual_oid),
                 "status": status,
                 "is_paid": is_done,
                 "expires_at_ms": int(deadline * 1000) if deadline is not None else None,
@@ -3093,6 +3094,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
                 if match:
                     is_done = od.get("status") == "done"
+                    if not is_done:
+                        # Chỉ hiển thị tài khoản/đơn đã kích hoạt trên Web Tra Cứu; đơn chờ thanh toán chỉ hiện trong Bot/Admin
+                        continue
                     prod_k = od.get("product") or "locket"
                     is_ai = (prod_k == "locket_ai")
                     is_filter = (prod_k == "filter_topup")
@@ -4019,10 +4023,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
             user_orders_count = {}
             for o in orders:
                 uid = o.get("user_id")
-                if uid:
-                    user_orders_count[uid] = user_orders_count.get(uid, 0) + 1
-                    if o.get("status") == "done":
-                        user_spending[uid] = user_spending.get(uid, 0) + o.get("price", 0)
+                try:
+                    uid_int_chk = int(uid or 0)
+                except (TypeError, ValueError):
+                    uid_int_chk = 0
+                if uid_int_chk > 0 and o.get("status") == "done":
+                    user_orders_count[uid_int_chk] = user_orders_count.get(uid_int_chk, 0) + 1
+                    user_spending[uid_int_chk] = user_spending.get(uid_int_chk, 0) + int(o.get("price", 0) or 0)
 
             q = str(params.get("q", [""])[0] or "").strip().lower()
             status_f = str(params.get("status", ["all"])[0] or "all").strip().lower()
@@ -4032,7 +4039,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 try:
                     uid_int = int(uid_str)
                 except Exception:
-                    uid_int = uid_str
+                    uid_int = 0
+                if uid_int <= 0:
+                    continue
                 banned, b_reason = db.is_banned(uid_str)
                 if status_f == "banned" and not banned:
                     continue
@@ -5248,9 +5257,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 else:
                     ok, msg = asyncio.run(execute_order_activation(BOT_INSTANCE, order_id))
 
-                self._audit_admin("approve_order", "orders", memo_code, {"ok": ok, "msg": msg}, result="ok" if ok else "error")
+                final_od = db.get_order(order_id) or {}
+                final_memo = utils.format_bank_memo(str(final_od.get("order_id") or order_id)) or memo_code
+                self._audit_admin("approve_order", "orders", final_memo, {"ok": ok, "msg": msg}, result="ok" if ok else "error")
                 if ok:
-                    self._send_json(200, {"ok": True, "message": f"Đã duyệt và kích hoạt thành công đơn {memo_code}!"})
+                    self._send_json(200, {"ok": True, "message": f"Đã duyệt và kích hoạt thành công đơn {final_memo}!"})
                 else:
                     self._send_json(400, {"ok": False, "error": f"Lỗi kích hoạt API: {msg}"})
             except Exception as e:

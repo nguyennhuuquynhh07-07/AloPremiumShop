@@ -10565,7 +10565,7 @@
                 const data = await res.json();
                 if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi tra cứu');
 
-                let ordersList = data.orders || [];
+                let ordersList = (data.orders || []).filter(od => od && od.status === 'done');
 
                 if (ordersList.length === 0) {
                     box.innerHTML = `

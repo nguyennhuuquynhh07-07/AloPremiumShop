@@ -867,8 +867,12 @@ def auto_activate_deadline(order: dict) -> float | None:
 def payment_matches_order(order: dict, account: str, content: str, amount: float) -> bool:
     shop_account = re.sub(r"\s+", "", str(getattr(config, "ACCOUNT_NO", "") or "").strip())
     tx_account = re.sub(r"\s+", "", str(account or "").strip())
-    raw_oid = str(order.get("order_id") or "").upper().strip()
-    if not raw_oid or not shop_account:
+    candidate_oids = []
+    for raw_cand in (order.get("order_id"), order.get("draft_order_id"), order.get("bank_memo")):
+        c_u = str(raw_cand or "").upper().strip()
+        if c_u and c_u not in candidate_oids:
+            candidate_oids.append(c_u)
+    if not candidate_oids or not shop_account:
         return False
     # Chuẩn hóa số 0 đầu (vd: 034528022007 vs 34528022007); chỉ từ chối nếu tx_account thực sự là số tài khoản khác
     if tx_account:
@@ -883,36 +887,37 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
     raw_up = "".join(ch for ch in unicodedata.normalize("NFKD", raw_up) if not unicodedata.combining(ch))
     norm_content = re.sub(r"\s+", " ", raw_up).strip()
 
-    # Mã đơn tuần tự mới (ALO1, ALO2, ALO3...): chặn khớp nhầm chuỗi con (ALO1 != ALO10, ZALO1 != ALO1)
-    m_alo = re.fullmatch(r"(?:ORDER[:.\s_-]*)?ALO(\d+)", raw_oid)
-    if m_alo:
-        alo_num = re.escape(m_alo.group(1))
-        return bool(
-            re.search(
+    for raw_oid in candidate_oids:
+        # Mã đơn tuần tự mới (ALO1, ALO2, ALO3...): chặn khớp nhầm chuỗi con (ALO1 != ALO10, ZALO1 != ALO1)
+        m_alo = re.fullmatch(r"(?:ORDER[:.\s_-]*)?ALO(\d+)", raw_oid)
+        if m_alo:
+            alo_num = re.escape(m_alo.group(1))
+            if re.search(
                 rf"(?:(?<![A-Z0-9])|(?<![A-Z0-9])ORDER[:.\s_-]*|(?<![A-Z0-9])MOMO[:.\s_-]*)ALO[:.\s_-]*{alo_num}(?![0-9])",
                 norm_content,
-            )
-        )
+            ):
+                return True
+            continue
 
-    escaped_oid = re.escape(raw_oid)
-    # Tương thích mọi định dạng ngân hàng/ví VN (kể cả MoMo dính thêm số/trace ngay sau mã đơn hoặc có :, ., _, -)
-    if (
-        re.search(rf"ORDER[:.\s_-]*{escaped_oid}", norm_content)
-        or re.search(rf"(?<![A-Z0-9]){escaped_oid}(?![A-Z0-9])", norm_content)
-    ):
-        return True
-
-    # Hỗ trợ thêm các mã đơn cũ từng sinh ký tự 0/O hoặc 1/I nếu ngân hàng/khách gõ nhầm
-    if len(raw_oid) >= 6:
-        fuzzy_oid = "".join(
-            "[0O]" if ch in ("0", "O") else ("[1I]" if ch in ("1", "I") else re.escape(ch))
-            for ch in raw_oid
-        )
+        escaped_oid = re.escape(raw_oid)
+        # Tương thích mọi định dạng ngân hàng/ví VN (kể cả MoMo dính thêm số/trace ngay sau mã đơn hoặc có :, ., _, -)
         if (
-            re.search(rf"ORDER[:.\s_-]*{fuzzy_oid}", norm_content)
-            or re.search(rf"(?<![A-Z0-9]){fuzzy_oid}(?![A-Z0-9])", norm_content)
+            re.search(rf"ORDER[:.\s_-]*{escaped_oid}", norm_content)
+            or re.search(rf"(?<![A-Z0-9]){escaped_oid}(?![A-Z0-9])", norm_content)
         ):
             return True
+
+        # Hỗ trợ thêm các mã đơn cũ từng sinh ký tự 0/O hoặc 1/I nếu ngân hàng/khách gõ nhầm
+        if len(raw_oid) >= 6:
+            fuzzy_oid = "".join(
+                "[0O]" if ch in ("0", "O") else ("[1I]" if ch in ("1", "I") else re.escape(ch))
+                for ch in raw_oid
+            )
+            if (
+                re.search(rf"ORDER[:.\s_-]*{fuzzy_oid}", norm_content)
+                or re.search(rf"(?<![A-Z0-9]){fuzzy_oid}(?![A-Z0-9])", norm_content)
+            ):
+                return True
     return False
 
 
@@ -1237,13 +1242,16 @@ async def execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
     """
     Thực hiện kích hoạt gói và giao hàng tự động cho khách:
+    - Chuyển mã tạm (TMP...) sang mã chính thức (ALO1, ALO2...) khi thanh toán/duyệt hợp lệ
     - Gọi API locket.2707226.xyz trừ Coin CTV và cấp DNS Profile Locket/Spotify
     - Gửi ảnh mã QR để khách quét cài bằng Camera iPhone
     - Gửi file cấu hình .mobileconfig và hướng dẫn cài đặt iOS
     """
+    order_id = db.promote_order_to_official_id(order_id)
     order = db.get_order(order_id)
     if not order:
         return False, "Không tìm thấy đơn hàng trong hệ thống."
+    order_id = str(order.get("order_id") or order_id)
     if order.get("status") == "done":
         return True, "Đơn hàng đã được duyệt trước đó."
 
@@ -2655,7 +2663,7 @@ def get_bank_reconciliation_list() -> list[dict]:
         wallet_name = _detect_tx_wallet(tx_content) if amt_in > 0 else ""
         has_order_code = bool(
     re.search(r"ORDER[:.\s_-]*[A-Z0-9]{5,}", tx_content.upper())
-    or re.search(r"(?<![A-Z0-9])ALO[:.\s_-]*\d+(?![0-9])", tx_content.upper())
+    or re.search(r"(?<![A-Z0-9])(?:ALO[:.\s_-]*\d+|TMP[A-Z0-9]{5,})(?![A-Z0-9])", tx_content.upper())
 )
         result.append({
             "tx_id": tx_id,
@@ -2819,8 +2827,10 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
                 order = matches[0]
                 action = register_verified_payment(order, tx_id, amount)
                 if action:
-                    used_ids[tx_id] = {"order_id": order["order_id"]}
-                    matched_actions.append((order["order_id"], action))
+                    resolved_od = db.get_order(order["order_id"]) or order
+                    resolved_oid = str(resolved_od.get("order_id") or order["order_id"])
+                    used_ids[tx_id] = {"order_id": resolved_oid}
+                    matched_actions.append((resolved_oid, action))
         _SCAN_STATE["api_fp"] = api_fp
         _SCAN_STATE["candidates_fp"] = cand_fp
         return matched_actions

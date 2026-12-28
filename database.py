@@ -106,10 +106,31 @@ def create_order(order_id: str, user_id: int, username: str,
     return order
 
 
+def _resolve_order_key(orders: dict, order_id: str) -> str | None:
+    """Tìm khóa thực tế trong orders.json (hỗ trợ cả mã tạm draft_order_id TMP... sau khi đã lên số ALO...)."""
+    if not isinstance(orders, dict) or not order_id:
+        return None
+    if order_id in orders:
+        return order_id
+    oid_u = str(order_id or "").strip().upper()
+    if not oid_u:
+        return None
+    for k, v in orders.items():
+        if str(k or "").strip().upper() == oid_u:
+            return k
+        if isinstance(v, dict):
+            if str(v.get("draft_order_id") or "").strip().upper() == oid_u:
+                return k
+            if str(v.get("bank_memo") or "").strip().upper() == oid_u:
+                return k
+    return None
+
+
 def update_order(order_id: str, *, expected_statuses=None, **kwargs) -> bool:
     with _db_lock:
         orders = get_orders()
-        order = orders.get(order_id)
+        real_key = _resolve_order_key(orders, order_id)
+        order = orders.get(real_key) if real_key else None
         if not order or (
             expected_statuses is not None and order.get("status") not in expected_statuses
         ):
@@ -120,7 +141,9 @@ def update_order(order_id: str, *, expected_statuses=None, **kwargs) -> bool:
 
 
 def get_order(order_id: str) -> dict | None:
-    return get_orders().get(order_id)
+    orders = get_orders()
+    real_key = _resolve_order_key(orders, order_id)
+    return orders.get(real_key) if real_key else None
 
 
 def get_user_orders(user_id: int) -> list:
@@ -152,11 +175,17 @@ def get_users() -> dict:
         users = _load(DB_USERS, None)
         if users is None:
             users = {}
-            # Tự động đồng bộ các user đã từng đặt đơn hàng từ trước
+            # Tự động đồng bộ các user Telegram thật đã từng đặt đơn hàng từ trước (bỏ qua user_id=0 từ đơn Web)
             orders = get_orders()
             for o in orders.values():
-                uid = str(o.get("user_id"))
-                if uid and uid not in users:
+                try:
+                    raw_uid = int(o.get("user_id") or 0)
+                except (TypeError, ValueError):
+                    raw_uid = 0
+                if raw_uid <= 0:
+                    continue
+                uid = str(raw_uid)
+                if uid not in users:
                     users[uid] = {
                         "user_id": o.get("user_id"),
                         "username": o.get("username", ""),
@@ -598,52 +627,93 @@ def _order_seq_path() -> str:
     return os.path.join(orders_dir, "order_seq.json")
 
 
-def allocate_next_order_id(prefix: str = "ALO") -> str:
-    """Cấp phát mã đơn tuần tự (ALO1, ALO2, ALO3...) an toàn thread và lưu bền vững qua restarts/Postgres."""
+def _allocate_next_order_id_unlocked(orders: dict, prefix: str = "ALO") -> str:
+    """Cấp phát mã đơn tuần tự (ALO1, ALO2...) từ bảng orders hiện tại (gọi bên trong _db_lock)."""
     norm_prefix = re.sub(r"[^A-Z]", "", str(prefix or "ALO").upper()) or "ALO"
     seq_re = re.compile(rf"^{re.escape(norm_prefix)}(\d+)$", re.IGNORECASE)
+    seq_file = _order_seq_path()
+    seq_state = _load(seq_file, {})
+    if not isinstance(seq_state, dict):
+        seq_state = {}
+
+    max_existing = 0
+    existing_upper: set[str] = set()
+    for k, v in (orders or {}).items():
+        ks = str(k or "").strip().upper()
+        if ks:
+            existing_upper.add(ks)
+        vs = str((v or {}).get("order_id") or "").strip().upper() if isinstance(v, dict) else ""
+        if vs:
+            existing_upper.add(vs)
+        for cand in (ks, vs):
+            m = seq_re.fullmatch(cand)
+            if m:
+                try:
+                    max_existing = max(max_existing, int(m.group(1)))
+                except (TypeError, ValueError):
+                    pass
+
+    try:
+        stored_last = int(seq_state.get("last_seq") or 0)
+    except (TypeError, ValueError):
+        stored_last = 0
+
+    next_num = max(max_existing, stored_last) + 1
+    while f"{norm_prefix}{next_num}" in existing_upper:
+        next_num += 1
+    new_oid = f"{norm_prefix}{next_num}"
+
+    _save(seq_file, {
+        "prefix": norm_prefix,
+        "last_seq": next_num,
+        "last_order_id": new_oid,
+        "updated_at": datetime.now().isoformat(),
+    })
+    return new_oid
+
+
+def allocate_next_order_id(prefix: str = "ALO") -> str:
+    """Cấp phát mã đơn tuần tự (ALO1, ALO2, ALO3...) an toàn thread và lưu bền vững qua restarts/Postgres."""
     with _db_lock:
         orders = _load(DB_ORDERS, {})
         if not isinstance(orders, dict):
             orders = {}
-        seq_file = _order_seq_path()
-        seq_state = _load(seq_file, {})
-        if not isinstance(seq_state, dict):
-            seq_state = {}
+        return _allocate_next_order_id_unlocked(orders, prefix=prefix)
 
-        max_existing = 0
-        existing_upper: set[str] = set()
-        for k, v in orders.items():
-            ks = str(k or "").strip().upper()
-            if ks:
-                existing_upper.add(ks)
-            vs = str((v or {}).get("order_id") or "").strip().upper() if isinstance(v, dict) else ""
-            if vs:
-                existing_upper.add(vs)
-            for cand in (ks, vs):
-                m = seq_re.fullmatch(cand)
-                if m:
-                    try:
-                        max_existing = max(max_existing, int(m.group(1)))
-                    except (TypeError, ValueError):
-                        pass
 
-        try:
-            stored_last = int(seq_state.get("last_seq") or 0)
-        except (TypeError, ValueError):
-            stored_last = 0
+def promote_order_to_official_id(order_id: str) -> str:
+    """Chuyển đơn từ mã tạm (TMPxxxxxx) sang mã chính thức đánh số tuần tự (ALO1, ALO2...) khi khách đã chuyển khoản/duyệt."""
+    with _db_lock:
+        orders = get_orders()
+        real_key = _resolve_order_key(orders, order_id)
+        if not real_key or real_key not in orders:
+            return order_id
+        order = orders[real_key]
+        cur_oid = str(order.get("order_id") or real_key).strip()
+        if re.fullmatch(r"ALO\d+", cur_oid, re.IGNORECASE):
+            return cur_oid
 
-        next_num = max(max_existing, stored_last) + 1
-        while f"{norm_prefix}{next_num}" in existing_upper:
-            next_num += 1
-        new_oid = f"{norm_prefix}{next_num}"
+        new_oid = _allocate_next_order_id_unlocked(orders, prefix="ALO")
+        updated = dict(order)
+        updated["order_id"] = new_oid
+        updated["draft_order_id"] = cur_oid
+        if not updated.get("bank_memo"):
+            updated["bank_memo"] = cur_oid if re.fullmatch(r"TMP[A-Z0-9]+", cur_oid, re.IGNORECASE) else f"ORDER{cur_oid}"
+        updated["promoted_at"] = datetime.now().isoformat()
 
-        _save(seq_file, {
-            "prefix": norm_prefix,
-            "last_seq": next_num,
-            "last_order_id": new_oid,
-            "updated_at": datetime.now().isoformat(),
-        })
+        del orders[real_key]
+        orders[new_oid] = updated
+        save_orders(orders)
+
+        # Đồng bộ lại khóa order_id trong lịch sử giao dịch ngân hàng nếu đã ghi
+        txs = get_used_tx_ids()
+        tx_changed = False
+        for tx_rec in txs.values():
+            if isinstance(tx_rec, dict) and str(tx_rec.get("order_id") or "").strip().upper() == cur_oid.upper():
+                tx_rec["order_id"] = new_oid
+                tx_changed = True
+        if tx_changed:
+            _save(DB_TX, txs)
         return new_oid
 
 
@@ -719,15 +789,17 @@ def register_order_payment(order_id: str, tx_id: str, amount: float, *, on_time:
         order = get_order(order_id)
         if not order or not (0 < order.get("price", 0) <= amount):
             return None
+        actual_oid = str(order.get("order_id") or order_id)
         status = order.get("status")
         if status not in (*UNPAID_ORDER_STATUSES, "cancelled", "rejected"):
             return None
         existing = get_used_tx_ids().get(tx_id)
-        if existing and existing.get("order_id") != order_id:
+        if existing and existing.get("order_id") not in (actual_oid, order_id, order.get("draft_order_id")):
             return None
+        official_oid = promote_order_to_official_id(actual_oid)
         if not existing:
-            mark_tx_used(tx_id, order_id)
-        update_order(order_id, status="paid_review", payment_tx_id=str(tx_id), paid_amount=amount)
+            mark_tx_used(tx_id, official_oid)
+        update_order(official_oid, status="paid_review", payment_tx_id=str(tx_id), paid_amount=amount)
         # Đơn quá hạn 5 phút nhưng chưa bị Admin từ chối (tự hủy timeout) vẫn cho phép autobank kích hoạt tự động trong cửa sổ ân hạn
         eligible_statuses = (*UNPAID_ORDER_STATUSES, "cancelled")
         return "process" if not existing and on_time and status in eligible_statuses else "review"

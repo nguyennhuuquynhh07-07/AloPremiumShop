@@ -32,13 +32,18 @@ def extract_spotify_uid(raw: str) -> str:
 
 
 def gen_order_id() -> str:
-    """Tạo mã đơn hàng tuần tự dạng ALO1, ALO2, ALO3... (lưu bền vững trong DB)."""
+    """Tạo mã đơn tạm thời chờ chuyển khoản (TMPxxxxxx) — chỉ cấp số ALO1, ALO2... sau khi khách đã chuyển khoản."""
+    chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
     try:
         import database as db
-        return db.allocate_next_order_id("ALO")
+        orders = db.get_orders()
+        for _ in range(20):
+            cand = "TMP" + "".join(random.choices(chars, k=6))
+            if cand not in orders and not db.get_order(cand):
+                return cand
     except Exception:
-        chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-        return "".join(random.choices(chars, k=8))
+        pass
+    return "TMP" + "".join(random.choices(chars, k=6))
 
 
 def fmt_price(price: int) -> str:
@@ -673,21 +678,24 @@ def sanitize_vietqr_memo(text: str, max_len: int = 50) -> str:
 
 
 def extract_order_id(raw: str) -> str:
-    """Tách & chuẩn hóa mã đơn gốc từ chuỗi người dùng/admin nhập (ALO1, ALO 1, ORDER_ALO1 hoặc ORDER_ABC12345)."""
+    """Tách & chuẩn hóa mã đơn gốc từ chuỗi người dùng/admin nhập (ALO1, TMPxxxxxx hoặc ORDER_ABC12345)."""
     s = re.sub(r"\s+", " ", str(raw or "").strip().upper())
     s = re.sub(r"^ORDER[:.\s_-]*", "", s).strip()
     m_alo = re.fullmatch(r"ALO[:.\s_-]*(\d+)", s)
     if m_alo:
         return f"ALO{m_alo.group(1)}"
+    m_tmp = re.fullmatch(r"TMP[:.\s_-]*([A-Z0-9]+)", s)
+    if m_tmp:
+        return f"TMP{m_tmp.group(1)}"
     return s
 
 
 def format_bank_memo(order_id: str) -> str:
-    """Tạo nội dung chuyển khoản chuẩn mọi ngân hàng VN (ALO1, ALO2... hoặc ORDER<ID> cho đơn cũ)."""
+    """Tạo nội dung chuyển khoản chuẩn mọi ngân hàng VN (ALO1, TMPxxxxxx hoặc ORDER<ID> cho đơn cũ)."""
     oid = extract_order_id(order_id)
     if not oid:
         return ""
-    if re.fullmatch(r"ALO\d+", oid):
+    if re.fullmatch(r"ALO\d+", oid) or re.fullmatch(r"TMP[A-Z0-9]+", oid):
         return sanitize_vietqr_memo(oid, max_len=50)
     return sanitize_vietqr_memo(f"ORDER{oid}", max_len=50)
 
