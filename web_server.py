@@ -511,6 +511,119 @@ def _decode_media_token(token: str) -> str:
         return ""
 
 
+_CUSTOMER_AVATAR_CACHE_LOCK = threading.Lock()
+_CUSTOMER_AVATAR_CACHE: dict[str, tuple[float, str]] = {}
+
+
+def _is_valid_customer_avatar(raw_url: str | None) -> bool:
+    s = str(raw_url or "").strip()
+    if not s or s.lower() in ("none", "null", "undefined", "logo.png", "/logo.png"):
+        return False
+    if s.lower().endswith("/logo.png"):
+        return False
+    return s.startswith("https://") or s.startswith("http://") or s.startswith("/api/media?") or s.startswith("/")
+
+
+def _build_order_avatar_map() -> dict[str, str]:
+    """Lập bảng ánh xạ uid/username -> avatar thật đã lưu trong orders.json."""
+    out: dict[str, str] = {}
+    try:
+        orders = db.get_orders()
+    except Exception:
+        return out
+    for od in sorted(orders.values(), key=lambda x: str((x or {}).get("created_at") or ""), reverse=True):
+        if not isinstance(od, dict):
+            continue
+        av = str(od.get("avatar") or "").strip()
+        if not _is_valid_customer_avatar(av):
+            continue
+        for k in (
+            od.get("uid"),
+            od.get("locket_uid"),
+            od.get("upstream_uid"),
+            od.get("locket_username"),
+            od.get("account_target"),
+            od.get("display_name"),
+            od.get("identifier"),
+            od.get("username"),
+        ):
+            kl = str(k or "").strip().lower().lstrip("@")
+            if kl and not kl.startswith("web_") and kl not in out:
+                out[kl] = av
+    return out
+
+
+def _resolve_customer_avatar_url(
+    uid: str = "",
+    username: str = "",
+    service: str = "locket",
+    existing_avatar: str = "",
+    order_avatar_map: dict[str, str] | None = None,
+    allow_live_resolve: bool = False,
+) -> tuple[str, str]:
+    """
+    Trả về (proxied_avatar_url, raw_avatar_url) cho khách hàng, tránh rơi về logo shop.
+    Ưu tiên: existing_avatar -> orders.json -> cache 1h -> gọi API resolve live (nếu bật).
+    """
+    raw_av = str(existing_avatar or "").strip()
+    if _is_valid_customer_avatar(raw_av):
+        resolved = api._resolve_upstream_asset_url(raw_av)
+        return (_proxy_media_url(resolved) or resolved), resolved
+
+    svc = "spotify" if str(service or "").strip().lower() == "spotify" else "locket"
+    cands = []
+    for cand in (username, uid):
+        c = str(cand or "").strip().lstrip("@")
+        if c and c not in ("---", "none", "null") and not c.startswith("web_") and c not in cands:
+            cands.append(c)
+
+    if order_avatar_map:
+        for c in cands:
+            hit = order_avatar_map.get(c.lower())
+            if _is_valid_customer_avatar(hit):
+                resolved = api._resolve_upstream_asset_url(hit)
+                return (_proxy_media_url(resolved) or resolved), resolved
+
+    now_ts = time.time()
+    for c in cands:
+        ck = f"{svc}:{c.lower()}"
+        with _CUSTOMER_AVATAR_CACHE_LOCK:
+            ent = _CUSTOMER_AVATAR_CACHE.get(ck)
+        if ent and now_ts < ent[0]:
+            cached_raw = ent[1]
+            if _is_valid_customer_avatar(cached_raw):
+                return (_proxy_media_url(cached_raw) or cached_raw), cached_raw
+
+    if allow_live_resolve and cands:
+        target = cands[0]
+        ck = f"{svc}:{target.lower()}"
+        with _CUSTOMER_AVATAR_CACHE_LOCK:
+            ent = _CUSTOMER_AVATAR_CACHE.get(ck)
+        if not ent or now_ts >= ent[0]:
+            live_raw = ""
+            try:
+                r_res = api.resolve_uid(target, svc)
+                r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
+                if isinstance(r_dt, dict):
+                    live_raw = str(r_dt.get("avatar") or r_dt.get("avatarUrl") or r_dt.get("image") or "").strip()
+            except Exception:
+                live_raw = ""
+            if _is_valid_customer_avatar(live_raw):
+                live_resolved = api._resolve_upstream_asset_url(live_raw)
+                ttl = 3600.0
+            else:
+                live_resolved = ""
+                ttl = 600.0
+            with _CUSTOMER_AVATAR_CACHE_LOCK:
+                if len(_CUSTOMER_AVATAR_CACHE) >= 1000:
+                    _CUSTOMER_AVATAR_CACHE.clear()
+                _CUSTOMER_AVATAR_CACHE[ck] = (now_ts + ttl, live_resolved)
+            if live_resolved:
+                return (_proxy_media_url(live_resolved) or live_resolved), live_resolved
+
+    return "", ""
+
+
 def _proxy_media_url(raw_url: str | None) -> str | None:
     if not raw_url:
         return raw_url
@@ -1867,6 +1980,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
         dns_str = api.build_dns_v2_url(dns_v2_token, dns_v2_url)
         inferred_plan = _infer_plan_key_from_pkg("", plan_name)
         est_price, est_coin = _resolve_synced_plan_pricing(product, inferred_plan)
+        existing_od = db.get_order(ret_oid)
+        resolved_av_raw = str(avatar or "").strip()
+        if not _is_valid_customer_avatar(resolved_av_raw):
+            existing_av = str((existing_od or {}).get("avatar") or "").strip()
+            if _is_valid_customer_avatar(existing_av):
+                resolved_av_raw = existing_av
+            else:
+                _, resolved_av_raw = _resolve_customer_avatar_url(
+                    uid=ret_uid,
+                    username=ret_user,
+                    service=product,
+                    allow_live_resolve=True,
+                )
+
         fields_ctv = {
             "user_id": 0,
             "username": ret_user,
@@ -1880,12 +2007,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             "created_at": created_str,
             "done_at": created_str,
             "expires_at": expires_at,
-            "avatar": avatar,
             "dns_link": dns_str,
             "dns_v2_token": str(dns_v2_token or "").strip(),
             "source": "web_chu",
         }
-        existing_od = db.get_order(ret_oid)
+        if _is_valid_customer_avatar(resolved_av_raw):
+            fields_ctv["avatar"] = resolved_av_raw
         if not existing_od or int(existing_od.get("price") or 0) <= 0:
             if est_price > 0:
                 fields_ctv["price"] = est_price
@@ -1907,7 +2034,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             extra_test_hint=str(plan_name or ""),
             fetch_upstream_apps=True,
         )
-        masked_avatar = _proxy_media_url(avatar)
+        masked_avatar = _proxy_media_url(resolved_av_raw) if _is_valid_customer_avatar(resolved_av_raw) else ""
         return {
             "order_id": ret_oid,
             "product": product,
@@ -3157,6 +3284,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     if od.get("standalone_app"):
                         can_up = False
 
+                    if not _is_valid_customer_avatar(od.get("avatar")):
+                        lk_proxied, lk_raw = _resolve_customer_avatar_url(
+                            uid=str(od.get("locket_uid") or od.get("upstream_uid") or od.get("uid") or ""),
+                            username=str(od.get("locket_username") or od.get("account_target") or u_clean),
+                            service="spotify" if (prod_k == "spotify" and not od.get("standalone_app")) else "locket",
+                            allow_live_resolve=(len(results) < 5),
+                        )
+                        if lk_raw:
+                            db.update_order(oid, avatar=lk_raw)
+                        lookup_avatar = lk_proxied
+                    else:
+                        lookup_avatar = _proxy_media_url(od.get("avatar"))
+
                     results.append({
                         "order_id": oid,
                         "memo": utils.format_bank_memo(oid),
@@ -3169,7 +3309,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "status": od.get("status"),
                         "uid": od.get("uid"),
                         "display_name": u_disp,
-                        "avatar": _proxy_media_url(od.get("avatar")),
+                        "avatar": lookup_avatar,
                         "created_at": od.get("created_at"),
                         "expires_at": exp_val,
                         "dns_v2_token": (od.get("dns_v2_token") or "") if is_done else "",
@@ -3210,7 +3350,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 ret_uid=it_uid,
                                 created_at=None,
                                 expires_at=matched_v2.get("expires_at"),
-                                avatar=None,
+                                avatar=matched_v2.get("avatar_url") or "",
                                 dns_v2_token=matched_v2.get("dns_v2_token") or "",
                                 dns_v2_url=matched_v2.get("dns_v2_profile_url") or "",
                             ))
@@ -3370,22 +3510,61 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "admin.html not found"})
                 return
 
+        # Phục vụ Cổng CTV Cấp 2 nội bộ (/ctv2)
+        if path in ("/ctv2", "/ctv2.html"):
+            ctv2_path = os.path.join(os.path.dirname(__file__), "ctv2.html")
+            if os.path.exists(ctv2_path):
+                with open(ctv2_path, "r", encoding="utf-8") as f:
+                    html_bytes = _protect_html_response(f.read())
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+                self._send_cors_headers(frame_options="SAMEORIGIN")
+                self.end_headers()
+                self._write_body(html_bytes)
+                return
+            self._send_json(404, {"ok": False, "error": "ctv2.html not found"})
+            return
+
         # Các API GET mới của Super Admin Control Center (RBAC)
         if path.startswith("/api/admin/") and admin_api.handle_admin_get(self, path, params):
             return
 
         # API Admin: Lấy thông tin đồng bộ API CTV & Gói cước
         if path in ("/api/admin/api_info", "/api/admin/uid/search"):
-            def _normalize_uid_items(raw_items: list) -> list[dict]:
+            def _normalize_uid_items(raw_items: list, live_resolve_limit: int = 12) -> list[dict]:
                 out = []
+                order_av_map = _build_order_avatar_map()
+                live_left = max(0, int(live_resolve_limit or 0))
                 for it in (raw_items or []):
                     if not isinstance(it, dict):
                         continue
                     itc = dict(it)
                     av_raw = str(itc.get("avatarUrl") or itc.get("avatar") or "").strip()
-                    if av_raw:
-                        av_resolved = api._resolve_upstream_asset_url(av_raw)
-                        itc["avatarUrl"] = _proxy_media_url(av_resolved) or av_resolved
+                    it_uid = str(itc.get("uidString") or itc.get("uid") or "").strip()
+                    it_uname = str(itc.get("username") or "").strip()
+                    it_svc = str(itc.get("service") or ("spotify" if str(itc.get("packageCode") or "").upper().startswith("SP") else "locket")).lower()
+                    if _is_valid_customer_avatar(av_raw):
+                        resolved_av = api._resolve_upstream_asset_url(av_raw)
+                        av_proxied = _proxy_media_url(resolved_av) or resolved_av
+                    else:
+                        av_proxied, _ = _resolve_customer_avatar_url(
+                            uid=it_uid,
+                            username=it_uname,
+                            service=it_svc,
+                            order_avatar_map=order_av_map,
+                            allow_live_resolve=False,
+                        )
+                        if not av_proxied and live_left > 0:
+                            av_proxied, _ = _resolve_customer_avatar_url(
+                                uid=it_uid,
+                                username=it_uname,
+                                service=it_svc,
+                                allow_live_resolve=True,
+                            )
+                            live_left -= 1
+                    itc["avatarUrl"] = av_proxied
                     v2_tok, v2_url = api.extract_dns_v2_from_response(itc)
                     if v2_tok and not itc.get("dnsV2Token"):
                         itc["dnsV2Token"] = v2_tok
@@ -3595,6 +3774,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             import jayteam_client
             res_fr = jayteam_client.list_ctv_frames()
             self._send_json(200 if res_fr.get("ok") else 400, res_fr)
+            return
+
+        if path == "/api/admin/ctv2/overview":
+            if not self._require_permission("api_ops", params=params):
+                return
+            self._send_json(200, {"ok": True, **db.get_ctv2_overview()})
             return
 
         if path == "/api/admin/jayteam/quote":
@@ -4364,6 +4549,182 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200 if res_r.get("ok") else 400, res_r)
             return
 
+        if path == "/api/admin/jayteam/user-apps":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            import jayteam_client
+            u = str(body.get("username") or "").strip()
+            pkg = str(body.get("package") or "VIP_1MONTH").strip()
+            apps_in = body.get("allowed_apps") if isinstance(body.get("allowed_apps"), list) else []
+            merge_flag = bool(body.get("merge_apps", True))
+            res_a = jayteam_client.update_user_apps(u, apps_in, package=pkg, merge_apps=merge_flag)
+            if res_a.get("ok"):
+                self._audit_admin("jayteam_user_apps", "api_ops", u, {"allowed_apps": apps_in, "merge_apps": merge_flag})
+            self._send_json(200 if res_a.get("ok") else 400, res_a)
+            return
+
+        if path == "/api/admin/ctv2/create":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            try:
+                acc = db.create_ctv2_account(
+                    name=body.get("name") or "",
+                    login_code=body.get("login_code") or "",
+                    initial_balance_vnd=int(body.get("balance_vnd") or 0),
+                    initial_credits=int(body.get("credits") or 0),
+                    note=body.get("note") or "",
+                )
+                self._audit_admin("ctv2_create", "api_ops", acc["id"], {"name": acc["name"]})
+                self._send_json(200, {"ok": True, "account": acc})
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/api/admin/ctv2/update":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            try:
+                acc = db.update_ctv2_account(
+                    ctv2_id=str(body.get("id") or ""),
+                    amount_vnd_delta=int(body.get("amount_vnd_delta") or 0),
+                    credits_delta=int(body.get("credits_delta") or 0),
+                    active=body.get("active") if "active" in body else None,
+                    name=body.get("name") if "name" in body else None,
+                    note=body.get("note") if "note" in body else None,
+                    new_login_code=body.get("new_login_code") if "new_login_code" in body else None,
+                )
+                if not acc:
+                    self._send_json(404, {"ok": False, "error": "Không tìm thấy CTV Cấp 2."})
+                    return
+                self._audit_admin("ctv2_update", "api_ops", acc["id"], {"balance_vnd": acc.get("balance_vnd"), "active": acc.get("active")})
+                self._send_json(200, {"ok": True, "account": acc})
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/api/admin/ctv2/delete":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            cid = str(body.get("id") or "").strip().upper()
+            if not db.delete_ctv2_account(cid):
+                self._send_json(404, {"ok": False, "error": "Không tìm thấy CTV Cấp 2."})
+                return
+            self._audit_admin("ctv2_delete", "api_ops", cid, {})
+            self._send_json(200, {"ok": True})
+            return
+
+        if path == "/api/admin/ctv2/coupon/save":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            try:
+                cp = db.save_ctv2_coupon(body)
+                self._audit_admin("ctv2_coupon_save", "api_ops", cp["code"], {"discount_type": cp["discount_type"], "discount_value": cp["discount_value"]})
+                self._send_json(200, {"ok": True, "coupon": cp})
+            except Exception as e:
+                self._send_json(400, {"ok": False, "error": str(e)})
+            return
+
+        if path == "/api/admin/ctv2/coupon/toggle":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            cp = db.toggle_ctv2_coupon(str(body.get("code") or ""))
+            if not cp:
+                self._send_json(404, {"ok": False, "error": "Không tìm thấy mã CTV2."})
+                return
+            self._send_json(200, {"ok": True, "coupon": cp})
+            return
+
+        if path == "/api/admin/ctv2/coupon/delete":
+            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
+                return
+            c_u = str(body.get("code") or "").strip().upper()
+            if not db.delete_ctv2_coupon(c_u):
+                self._send_json(404, {"ok": False, "error": "Không tìm thấy mã CTV2."})
+                return
+            self._send_json(200, {"ok": True})
+            return
+
+        if path == "/api/ctv2/login":
+            login_res = db.verify_ctv2_login(str(body.get("login_code") or ""))
+            if not login_res:
+                self._send_json(401, {"ok": False, "error": "Mã đăng nhập CTV Cấp 2 không đúng."})
+                return
+            if login_res.get("blocked"):
+                self._send_json(403, {"ok": False, "error": "Tài khoản CTV2 này đang tạm khóa. Liên hệ Admin."})
+                return
+            jt_cfg = db.get_jayteam_ext_config(public_only=True)
+            self._send_json(200, {"ok": True, **login_res, "pricing": jt_cfg})
+            return
+
+        if path == "/api/ctv2/activate":
+            login_code = str(body.get("login_code") or "").strip()
+            login_res = db.verify_ctv2_login(login_code)
+            if not login_res or login_res.get("blocked"):
+                self._send_json(401, {"ok": False, "error": "Phiên CTV2 không hợp lệ hoặc đang bị khóa."})
+                return
+            acc = login_res["account"]
+            import jayteam_client
+            if not jayteam_client.is_configured():
+                self._send_json(503, {"ok": False, "error": "Hệ thống API chưa sẵn sàng."})
+                return
+            uname = str(body.get("username") or "").strip().lstrip("@")
+            dur = str(body.get("duration") or "30d").strip()
+            plat = str(body.get("platform") or "ios").strip().lower()
+            apps_in = body.get("apps") if isinstance(body.get("apps"), list) else []
+            jt_cfg = db.get_jayteam_ext_config(public_only=False)
+            quote = db.calc_jayteam_ext_price(apps_in, dur, cfg=jt_cfg, platform=plat, ios_mode=str(body.get("ios_mode") or "4in1"))
+            if not quote.get("ok"):
+                self._send_json(400, {"ok": False, "error": quote.get("error") or "Thông số gói không hợp lệ."})
+                return
+            orig_price = int(quote["price"])
+            final_price = orig_price
+            disc_amt = 0
+            cp_code = str(body.get("coupon_code") or "").strip().upper()
+            bonus_ai = 0
+            if cp_code:
+                chk_cp = db.check_ctv2_coupon(cp_code, acc["id"], orig_price)
+                if not chk_cp.get("ok"):
+                    self._send_json(400, {"ok": False, "error": chk_cp.get("error") or "Mã CTV2 không hợp lệ."})
+                    return
+                final_price = int(chk_cp["final_price"])
+                disc_amt = int(chk_cp["discount_amount"])
+                bonus_ai = int(chk_cp.get("bonus_ai_credits") or 0)
+            if int(acc.get("balance_vnd") or 0) < final_price:
+                self._send_json(402, {"ok": False, "error": f"Số dư ví ({int(acc.get('balance_vnd') or 0):,}đ) không đủ ({final_price:,}đ). Liên hệ Admin để nạp thêm!"})
+                return
+            act_res = jayteam_client.activate_customer(
+                username=uname,
+                apps=quote["apps"],
+                package=quote["package_code"],
+                platform=quote["platform"],
+                allow_ai=bool(bonus_ai > 0 or jt_cfg.get("allow_ai_default", True)),
+                idempotency_key=f"CTV2_{acc['id']}_{uname}_{int(time.time())}",
+            )
+            if not act_res.get("ok"):
+                self._send_json(400, {"ok": False, "error": act_res.get("error") or "Kích hoạt API thất bại."})
+                return
+            rec_res = db.record_ctv2_order(
+                ctv2_id=acc["id"],
+                username=uname,
+                package_code=quote["package_code"],
+                platform=quote["platform"],
+                allowed_apps=quote["apps"],
+                orig_price=orig_price,
+                final_price=final_price,
+                discount_amount=disc_amt,
+                coupon_code=cp_code if disc_amt > 0 or cp_code else "",
+                dns_link=act_res.get("dns_link") or "",
+                expires_at=act_res.get("expires_at") or "",
+            )
+            self._send_json(200, {
+                "ok": True,
+                "dns_link": act_res.get("dns_link") or "",
+                "expires_at": act_res.get("expires_at") or "",
+                "account": (rec_res or {}).get("account", acc),
+                "order": (rec_res or {}).get("order"),
+            })
+            return
+
         # API Admin: Khu Vực Sale (giảm giá hàng loạt / khôi phục giá gốc / lưu batch giá + giá gạch ngang + ẩn/hiện)
         if path == "/api/admin/sale/apply":
             if not self._require_permission("prices", params=params, body=body, require_csrf=True):
@@ -4839,6 +5200,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 merged["status"] = v2_sp["status"]
                     except Exception:
                         pass
+                    if Path_u := str(merged.get("avatarUrl") or merged.get("avatar") or "").strip():
+                        prox_sp, _ = _resolve_customer_avatar_url(
+                            uid=str(merged.get("uid") or cleaned_sp),
+                            username=str(merged.get("displayName") or merged.get("username") or cleaned_sp),
+                            service="spotify",
+                            existing_avatar=Path_u,
+                            allow_live_resolve=False,
+                        )
+                        merged["avatarUrl"] = prox_sp
+                    else:
+                        prox_sp, _ = _resolve_customer_avatar_url(
+                            uid=str(merged.get("uid") or cleaned_sp),
+                            username=str(merged.get("displayName") or merged.get("username") or cleaned_sp),
+                            service="spotify",
+                            allow_live_resolve=False,
+                        )
+                        merged["avatarUrl"] = prox_sp
                     self._send_json(200, {"ok": True, "data": {"ok": True, "data": merged}})
                 else:
                     clean_lk = utils.clean_input(identifier)
@@ -4870,6 +5248,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                                 data_lk["status"] = v2_lk["status"]
                     except Exception:
                         pass
+                    lk_av_prox, _ = _resolve_customer_avatar_url(
+                        uid=str(data_lk.get("uid") or ""),
+                        username=str(data_lk.get("username") or clean_lk),
+                        service="locket",
+                        existing_avatar=str(data_lk.get("avatarUrl") or data_lk.get("avatar") or "").strip(),
+                        allow_live_resolve=True,
+                    )
+                    data_lk["avatarUrl"] = lk_av_prox
                     self._send_json(200, {"ok": True, "data": {"ok": True, "data": data_lk}})
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": str(e)})

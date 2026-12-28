@@ -50,7 +50,7 @@ _PORTAL_MODULES = (
     {"id": "billing_reports", "name": "Báo cáo & Đối soát 14 ngày / tháng", "via_api": True, "note": "Đang hiển thị từ daily-report, daily-settlements & monthly-billing."},
     {"id": "studio_catalog", "name": "Kho Khung Studio (Widget & Photobooth)", "via_api": True, "note": "Đang hiển thị danh sách khung Widget & Photobooth từ studio/catalog."},
     {"id": "sub_keys", "name": "Key phụ / Sub-keys", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
-    {"id": "ctv2", "name": "Hóa đơn & Quản lý CTV2 cấp dưới", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
+    {"id": "ctv2", "name": "Hóa đơn & Quản lý CTV2 cấp dưới", "via_api": False, "note": "API JayTeam chưa mở endpoint CTV2 ra ngoài (chỉ có trên phiên web locket.jayteam.click/ctv). Shop đã tích hợp sẵn hệ thống CTV2 nội bộ bên dưới (/ctv2)."},
     {"id": "whitelabel", "name": "White-label / Tên miền phụ / Bank / PayOS", "via_api": False, "note": "Cần đăng nhập trực tiếp tại locket.jayteam.click/ctv (phiên web)."},
 )
 
@@ -488,6 +488,30 @@ def get_user_status(username: str) -> dict:
     if not ok:
         return {"ok": False, "status": code, "error": err or "Không lấy được trạng thái khách"}
     return {"ok": True, "status": code, "data": data}
+
+
+def update_user_apps(
+    username: str,
+    allowed_apps: list[str],
+    package: str = "VIP_1MONTH",
+    merge_apps: bool = True,
+) -> dict:
+    """Cập nhật danh sách ứng dụng DNS cho khách iOS qua Partner API v2.0."""
+    u = str(username or "").strip().lstrip("@")
+    if not u:
+        return {"ok": False, "status": 0, "error": "Thiếu username khách"}
+    apps_clean = [str(a).strip().lower() for a in (allowed_apps or []) if str(a or "").strip()]
+    if not apps_clean:
+        return {"ok": False, "status": 0, "error": "Cần chọn ít nhất 1 ứng dụng"}
+    return activate_customer(
+        username=u,
+        apps=apps_clean,
+        package=package or "VIP_1MONTH",
+        platform="ios",
+        merge_apps=bool(merge_apps),
+        action_mode="auto",
+        idempotency_key=f"ADMIN_APPS_{u}_{int(time.time())}",
+    )
 
 
 def list_ctv_frames() -> dict:

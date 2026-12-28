@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng CTV Cấp 2 • AloPremium.Shop</title>
+    <link rel="stylesheet" href="/assets/vendor/tailwind-v4.css">
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="border-b border-slate-800 bg-slate-900/90 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="font-black text-base text-amber-400">🚀 Cổng CTV Cấp 2 · AloPremium.Shop</div>
+        <div id="ctv2HeaderInfo" class="hidden flex items-center gap-2 text-xs">
+            <span id="ctv2BalBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">Số dư: 0đ</span>
+            <button type="button" onclick="logoutCtv2()" class="px-3 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30 cursor-pointer">Đăng xuất</button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6">
+        <div id="ctv2LoginCard" class="max-w-md mx-auto mt-10 bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
+            <div>
+                <h1 class="text-lg font-black text-white">Đăng nhập CTV Cấp 2</h1>
+                <p class="text-xs text-slate-400 mt-1">Nhập mã đăng nhập do Admin cung cấp để kích hoạt gói cho khách và theo dõi đơn hàng.</p>
+            </div>
+            <input id="ctv2LoginInput" type="text" placeholder="VD: CTV2-ABC123" onkeydown="if(event.key==='Enter') loginCtv2();"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono font-bold text-amber-300 uppercase focus:outline-none focus:border-amber-400">
+            <button type="button" onclick="loginCtv2()" id="btnCtv2Login"
+                class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm cursor-pointer">
+                🔐 Vào Cổng CTV2
+            </button>
+            <div id="ctv2LoginErr" class="hidden text-xs text-rose-400 font-bold"></div>
+        </div>
+
+        <div id="ctv2Workspace" class="hidden space-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5"><div class="text-[10px] text-slate-400 uppercase font-bold">CTV Cấp 2</div><div id="c2StatName" class="text-sm font-black text-white mt-1">—</div></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5"><div class="text-[10px] text-slate-400 uppercase font-bold">Ví Số Dư</div><div id="c2StatBal" class="text-sm font-black text-emerald-400 mt-1">0đ</div></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5"><div class="text-[10px] text-slate-400 uppercase font-bold">Đơn Đã Kích</div><div id="c2StatOrders" class="text-sm font-black text-sky-400 mt-1">0</div></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5"><div class="text-[10px] text-slate-400 uppercase font-bold">Tổng Đã Chi</div><div id="c2StatPaid" class="text-sm font-black text-amber-400 mt-1">0đ</div></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+                <h2 class="text-sm font-black text-amber-300">⚡ Kích Hoạt Nhanh Cho Khách</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <input id="c2ActUser" type="text" placeholder="Username Locket khách..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-semibold">
+                    <select id="c2ActDur" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold">
+                        <option value="180d">6 Tháng</option>
+                        <option value="365d">1 Năm</option>
+                        <option value="lifetime">Vĩnh Viễn</option>
+                    </select>
+                    <input id="c2ActCoupon" type="text" placeholder="Mã giảm CTV2 (nếu có)" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-300 font-mono uppercase">
+                </div>
+                <div id="c2AppsRow" class="flex flex-wrap gap-2 text-xs"></div>
+                <button type="button" onclick="activateCtv2Customer()" id="btnC2Activate"
+                    class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+                    🚀 Kích Hoạt &amp; Lấy Link Cài
+                </button>
+                <div id="c2ActResult" class="hidden p-3 rounded-xl text-xs"></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+                <h2 class="text-sm font-black text-white">📋 Lịch Sử Đơn CTV2 Gần Đây</h2>
+                <div id="c2OrdersList" class="overflow-x-auto text-xs text-slate-400">Chưa có đơn hàng nào.</div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let ctv2Code = localStorage.getItem('alo_ctv2_code') || '';
+        const fmt = n => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+        const APP_IDS = [
+            ['locket', 'Locket Gold'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['soundcloud', 'SoundCloud'],
+            ['meitu', 'Meitu'], ['wink', 'Wink'], ['duolingo', 'Duolingo'], ['camscanner', 'CamScanner'],
+            ['elsa', 'ELSA'], ['alightmotion', 'Alight Motion']
+        ];
+
+        function initApps() {
+            const box = document.getElementById('c2AppsRow');
+            box.innerHTML = APP_IDS.map(([id, lbl]) => {
+                const def = ['locket','youtube','spotify','soundcloud'].includes(id);
+                return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 cursor-pointer">
+                    <input type="checkbox" class="c2-app-cb" value="${id}" ${def ? 'checked' : ''}> <span>${lbl}</span>
+                </label>`;
+            }).join('');
+        }
+
+        async function loginCtv2(silentCode) {
+            const code = (silentCode || document.getElementById('ctv2LoginInput').value || '').trim().toUpperCase();
+            const err = document.getElementById('ctv2LoginErr');
+            err.classList.add('hidden');
+            try {
+                const res = await fetch('/api/ctv2/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ login_code: code })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Đăng nhập thất bại');
+                ctv2Code = code;
+                localStorage.setItem('alo_ctv2_code', code);
+                renderCtv2Workspace(data.account, data.orders || []);
+            } catch (e) {
+                if (!silentCode) { err.textContent = '❌ ' + e.message; err.classList.remove('hidden'); }
+                else localStorage.removeItem('alo_ctv2_code');
+            }
+        }
+
+        function logoutCtv2() {
+            ctv2Code = '';
+            localStorage.removeItem('alo_ctv2_code');
+            document.getElementById('ctv2Workspace').classList.add('hidden');
+            document.getElementById('ctv2HeaderInfo').classList.add('hidden');
+            document.getElementById('ctv2LoginCard').classList.remove('hidden');
+        }
+
+        function renderCtv2Workspace(acc, orders) {
+            document.getElementById('ctv2LoginCard').classList.add('hidden');
+            document.getElementById('ctv2Workspace').classList.remove('hidden');
+            document.getElementById('ctv2HeaderInfo').classList.remove('hidden');
+            document.getElementById('ctv2BalBadge').textContent = 'Số dư: ' + fmt(acc.balance_vnd);
+            document.getElementById('c2StatName').textContent = acc.name || acc.id;
+            document.getElementById('c2StatBal').textContent = fmt(acc.balance_vnd);
+            document.getElementById('c2StatOrders').textContent = String(acc.orders_count || 0);
+            document.getElementById('c2StatPaid').textContent = fmt(acc.total_paid_vnd);
+            const listEl = document.getElementById('c2OrdersList');
+            if (!orders.length) {
+                listEl.innerHTML = 'Chưa có đơn hàng nào.';
+                return;
+            }
+            listEl.innerHTML = `<table class="w-full text-left"><thead class="text-slate-400 border-b border-slate-800"><tr><th class="py-2 pr-3">Khách</th><th class="py-2 pr-3">Gói</th><th class="py-2 pr-3">Giá trừ</th><th class="py-2">Link cài</th></tr></thead><tbody>` +
+                orders.map(o => `<tr class="border-b border-slate-800/60"><td class="py-2 pr-3 font-bold text-white">@${String(o.username || '')}</td><td class="py-2 pr-3">${String(o.package_code || '')}</td><td class="py-2 pr-3 text-amber-300">${fmt(o.final_price)}</td><td class="py-2"><a href="${String(o.dns_link || '#')}" target="_blank" class="text-sky-400 underline">Mở link ↗</a></td></tr>`).join('') +
+                `</tbody></table>`;
+        }
+
+        async function activateCtv2Customer() {
+            const out = document.getElementById('c2ActResult');
+            const btn = document.getElementById('btnC2Activate');
+            const apps = Array.from(document.querySelectorAll('.c2-app-cb:checked')).map(c => c.value);
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/ctv2/activate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        login_code: ctv2Code,
+                        username: document.getElementById('c2ActUser').value.trim(),
+                        duration: document.getElementById('c2ActDur').value,
+                        coupon_code: document.getElementById('c2ActCoupon').value.trim(),
+                        apps,
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi kích hoạt');
+                out.className = 'p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs';
+                out.innerHTML = `✅ Kích hoạt thành công! Link cài: <a href="${data.dns_link}" target="_blank" class="underline font-bold text-amber-300">${data.dns_link}</a>`;
+                out.classList.remove('hidden');
+                loginCtv2(ctv2Code);
+            } catch (e) {
+                out.className = 'p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs';
+                out.textContent = '❌ ' + e.message;
+                out.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        initApps();
+        if (ctv2Code) loginCtv2(ctv2Code);
+    </script>
+</body>
+</html>

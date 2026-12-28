@@ -3480,6 +3480,360 @@ def reconcile_coin_balance_snapshot(
         _save_coin_history(state)
         return state
 
+
+# ── CTV CẤP 2 NỘI BỘ (/ctv2) & MÃ GIẢM GIÁ CTV2 ────────────────────────────
+
+DB_CTV2 = os.path.join(DATA_DIR, "ctv2.json")
+_DEFAULT_DB_CTV2 = DB_CTV2
+
+
+def _ctv2_path() -> str:
+    if DB_CTV2 != _DEFAULT_DB_CTV2:
+        return DB_CTV2
+    orders_dir = os.path.dirname(DB_ORDERS) or DATA_DIR
+    return os.path.join(orders_dir, "ctv2.json")
+
+
+def _default_ctv2_state() -> dict:
+    return {"seq": 0, "accounts": {}, "coupons": {}, "orders": []}
+
+
+def _load_ctv2() -> dict:
+    raw = _load(_ctv2_path(), None)
+    if not isinstance(raw, dict):
+        return _default_ctv2_state()
+    return {
+        "seq": int(raw.get("seq") or 0),
+        "accounts": raw.get("accounts") if isinstance(raw.get("accounts"), dict) else {},
+        "coupons": raw.get("coupons") if isinstance(raw.get("coupons"), dict) else {},
+        "orders": raw.get("orders") if isinstance(raw.get("orders"), list) else [],
+    }
+
+
+def _save_ctv2(state: dict) -> None:
+    _save(_ctv2_path(), state)
+
+
+def get_ctv2_overview() -> dict:
+    with _db_lock:
+        st = _load_ctv2()
+        accounts = sorted(
+            [dict(a) for a in st["accounts"].values() if isinstance(a, dict)],
+            key=lambda x: str(x.get("created_at") or ""),
+            reverse=True,
+        )
+        coupons = sorted(
+            [dict(c) for c in st["coupons"].values() if isinstance(c, dict)],
+            key=lambda x: str(x.get("created_at") or ""),
+            reverse=True,
+        )
+        orders = list(st["orders"])[:60]
+        total_orders = sum(int(a.get("orders_count") or 0) for a in accounts)
+        approved_orders = sum(int(a.get("approved_count") or 0) for a in accounts)
+        revenue_vnd = sum(int(a.get("total_paid_vnd") or 0) for a in accounts)
+        active_coupons = sum(1 for c in coupons if c.get("active", True))
+        total_discounted = sum(int(c.get("total_discounted_vnd") or 0) for c in coupons)
+        return {
+            "stats": {
+                "total_ctv2": len(accounts),
+                "approved_orders": approved_orders,
+                "total_orders": total_orders,
+                "revenue_vnd": revenue_vnd,
+                "active_coupons": active_coupons,
+                "total_coupons": len(coupons),
+                "total_discounted_vnd": total_discounted,
+            },
+            "accounts": accounts,
+            "coupons": coupons,
+            "orders": orders,
+        }
+
+
+def create_ctv2_account(
+    name: str,
+    login_code: str = "",
+    initial_balance_vnd: int = 0,
+    initial_credits: int = 0,
+    note: str = "",
+) -> dict:
+    import random
+    clean_name = str(name or "").strip()[:80]
+    if len(clean_name) < 2:
+        raise ValueError("Tên CTV Cấp 2 phải có ít nhất 2 ký tự.")
+    with _db_lock:
+        st = _load_ctv2()
+        next_seq = int(st.get("seq") or 0) + 1
+        while f"CTV2_{next_seq}" in st["accounts"]:
+            next_seq += 1
+        cid = f"CTV2_{next_seq}"
+
+        raw_code = re.sub(r"[^A-Za-z0-9_-]", "", str(login_code or "").strip().upper())[:32]
+        if len(raw_code) < 4:
+            chars = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+            raw_code = "CTV2-" + "".join(random.choices(chars, k=6))
+        for existing in st["accounts"].values():
+            if str((existing or {}).get("login_code") or "").upper() == raw_code:
+                raise ValueError(f"Mã đăng nhập '{raw_code}' đã tồn tại!")
+
+        rec = {
+            "id": cid,
+            "name": clean_name,
+            "login_code": raw_code,
+            "balance_vnd": max(0, int(initial_balance_vnd or 0)),
+            "credits": max(0, int(initial_credits or 0)),
+            "orders_count": 0,
+            "approved_count": 0,
+            "customers_count": 0,
+            "total_paid_vnd": 0,
+            "active": True,
+            "note": str(note or "").strip()[:200],
+            "created_at": datetime.now().isoformat(),
+        }
+        st["seq"] = next_seq
+        st["accounts"][cid] = rec
+        _save_ctv2(st)
+        return dict(rec)
+
+
+def update_ctv2_account(
+    ctv2_id: str,
+    *,
+    amount_vnd_delta: int = 0,
+    credits_delta: int = 0,
+    active: bool | None = None,
+    name: str | None = None,
+    note: str | None = None,
+    new_login_code: str | None = None,
+) -> dict | None:
+    cid = str(ctv2_id or "").strip().upper()
+    with _db_lock:
+        st = _load_ctv2()
+        rec = st["accounts"].get(cid)
+        if not isinstance(rec, dict):
+            return None
+        if amount_vnd_delta:
+            rec["balance_vnd"] = max(0, int(rec.get("balance_vnd") or 0) + int(amount_vnd_delta))
+        if credits_delta:
+            rec["credits"] = max(0, int(rec.get("credits") or 0) + int(credits_delta))
+        if active is not None:
+            rec["active"] = bool(active)
+        if name is not None and str(name).strip():
+            rec["name"] = str(name).strip()[:80]
+        if note is not None:
+            rec["note"] = str(note).strip()[:200]
+        if new_login_code is not None:
+            nc = re.sub(r"[^A-Za-z0-9_-]", "", str(new_login_code).strip().upper())[:32]
+            if len(nc) < 4:
+                raise ValueError("Mã đăng nhập mới tối thiểu 4 ký tự.")
+            for k, other in st["accounts"].items():
+                if k != cid and str((other or {}).get("login_code") or "").upper() == nc:
+                    raise ValueError(f"Mã đăng nhập '{nc}' đã trùng với CTV2 khác!")
+            rec["login_code"] = nc
+        rec["updated_at"] = datetime.now().isoformat()
+        _save_ctv2(st)
+        return dict(rec)
+
+
+def delete_ctv2_account(ctv2_id: str) -> bool:
+    cid = str(ctv2_id or "").strip().upper()
+    with _db_lock:
+        st = _load_ctv2()
+        if cid in st["accounts"]:
+            del st["accounts"][cid]
+            _save_ctv2(st)
+            return True
+        return False
+
+
+def save_ctv2_coupon(payload: dict) -> dict:
+    code = re.sub(r"[^A-Za-z0-9_-]", "", str((payload or {}).get("code") or "").strip().upper())[:32]
+    if len(code) < 2:
+        raise ValueError("Mã giảm giá CTV2 phải có ít nhất 2 ký tự.")
+    d_type = "fixed" if str(payload.get("discount_type") or "pct").lower() == "fixed" else "pct"
+    d_val = max(1, int(payload.get("discount_value") or 10))
+    if d_type == "pct":
+        d_val = min(90, d_val)
+    with _db_lock:
+        st = _load_ctv2()
+        prev = st["coupons"].get(code) if isinstance(st["coupons"].get(code), dict) else {}
+        rec = {
+            "code": code,
+            "discount_type": d_type,
+            "discount_value": d_val,
+            "max_discount_vnd": max(0, int(payload.get("max_discount_vnd") or 0)),
+            "min_order_vnd": max(0, int(payload.get("min_order_vnd") or 0)),
+            "bonus_ai_credits": max(0, int(payload.get("bonus_ai_credits") or 0)),
+            "bonus_vip_days": max(0, int(payload.get("bonus_vip_days") or 0)),
+            "target_ctv2_id": str(payload.get("target_ctv2_id") or "").strip().upper(),
+            "max_uses": max(0, int(payload.get("max_uses") or 0)),
+            "max_uses_per_ctv2": max(0, int(payload.get("max_uses_per_ctv2") or 0)),
+            "expires_at": str(payload.get("expires_at") or "").strip()[:32],
+            "note": str(payload.get("note") or "").strip()[:160],
+            "used_count": int(prev.get("used_count") or 0),
+            "used_by": dict(prev.get("used_by") or {}) if isinstance(prev.get("used_by"), dict) else {},
+            "total_discounted_vnd": int(prev.get("total_discounted_vnd") or 0),
+            "active": bool(prev.get("active", True)),
+            "created_at": prev.get("created_at") or datetime.now().isoformat(),
+            "updated_at": datetime.now().isoformat(),
+        }
+        st["coupons"][code] = rec
+        _save_ctv2(st)
+        return dict(rec)
+
+
+def toggle_ctv2_coupon(code: str) -> dict | None:
+    c_u = str(code or "").strip().upper()
+    with _db_lock:
+        st = _load_ctv2()
+        rec = st["coupons"].get(c_u)
+        if not isinstance(rec, dict):
+            return None
+        rec["active"] = not bool(rec.get("active", True))
+        rec["updated_at"] = datetime.now().isoformat()
+        _save_ctv2(st)
+        return dict(rec)
+
+
+def delete_ctv2_coupon(code: str) -> bool:
+    c_u = str(code or "").strip().upper()
+    with _db_lock:
+        st = _load_ctv2()
+        if c_u in st["coupons"]:
+            del st["coupons"][c_u]
+            _save_ctv2(st)
+            return True
+        return False
+
+
+def verify_ctv2_login(login_code: str) -> dict | None:
+    code_clean = re.sub(r"[^A-Za-z0-9_-]", "", str(login_code or "").strip().upper())
+    if not code_clean:
+        return None
+    with _db_lock:
+        st = _load_ctv2()
+        for rec in st["accounts"].values():
+            if isinstance(rec, dict) and str(rec.get("login_code") or "").upper() == code_clean:
+                if not rec.get("active", True):
+                    return {"blocked": True, "name": rec.get("name", "")}
+                orders = [o for o in st["orders"] if isinstance(o, dict) and o.get("ctv2_id") == rec.get("id")][:30]
+                return {"account": dict(rec), "orders": orders}
+        return None
+
+
+def check_ctv2_coupon(code: str, ctv2_id: str, orig_price: int) -> dict:
+    import utils
+    c_u = str(code or "").strip().upper()
+    cid = str(ctv2_id or "").strip().upper()
+    if not c_u:
+        return {"ok": False, "error": "Vui lòng nhập mã giảm giá CTV2."}
+    with _db_lock:
+        st = _load_ctv2()
+        c = st["coupons"].get(c_u)
+        if not isinstance(c, dict) or not c.get("active", True):
+            return {"ok": False, "error": f"Mã '{c_u}' không tồn tại hoặc đang bị khóa."}
+        target = str(c.get("target_ctv2_id") or "").strip().upper()
+        if target and target != cid:
+            return {"ok": False, "error": f"Mã '{c_u}' chỉ áp dụng cho CTV2 {target}."}
+        ex_dt = utils._parse_dt_bound(c.get("expires_at", ""), end_of_day=True)
+        if ex_dt and utils._now_vn_naive() > ex_dt:
+            return {"ok": False, "error": f"Mã '{c_u}' đã hết hạn."}
+        min_ord = int(c.get("min_order_vnd") or 0)
+        if min_ord > 0 and orig_price < min_ord:
+            return {"ok": False, "error": f"Đơn tối thiểu {utils.fmt_price(min_ord)}."}
+        max_u = int(c.get("max_uses") or 0)
+        if max_u > 0 and int(c.get("used_count") or 0) >= max_u:
+            return {"ok": False, "error": f"Mã '{c_u}' đã hết lượt sử dụng."}
+        per_ctv = int(c.get("max_uses_per_ctv2") or 0)
+        used_by = c.get("used_by") if isinstance(c.get("used_by"), dict) else {}
+        if per_ctv > 0 and cid and int(used_by.get(cid) or 0) >= per_ctv:
+            return {"ok": False, "error": f"Bạn đã dùng hết {per_ctv} lượt mã '{c_u}'."}
+
+        d_type = str(c.get("discount_type") or "pct")
+        d_val = int(c.get("discount_value") or 0)
+        max_d = int(c.get("max_discount_vnd") or 0)
+        if d_type == "fixed":
+            disc = d_val
+        else:
+            disc = int(orig_price * (d_val / 100.0))
+            if max_d > 0:
+                disc = min(disc, max_d)
+        disc = min(disc, max(0, orig_price - 1000))
+        final_p = max(1000, orig_price - disc)
+        return {
+            "ok": True,
+            "code": c_u,
+            "discount_amount": disc,
+            "final_price": final_p,
+            "bonus_ai_credits": int(c.get("bonus_ai_credits") or 0),
+            "bonus_vip_days": int(c.get("bonus_vip_days") or 0),
+        }
+
+
+def record_ctv2_order(
+    ctv2_id: str,
+    username: str,
+    package_code: str,
+    platform: str,
+    allowed_apps: list[str],
+    orig_price: int,
+    final_price: int,
+    discount_amount: int,
+    coupon_code: str,
+    dns_link: str,
+    expires_at: str = "",
+) -> dict | None:
+    cid = str(ctv2_id or "").strip().upper()
+    with _db_lock:
+        st = _load_ctv2()
+        rec = st["accounts"].get(cid)
+        if not isinstance(rec, dict) or not rec.get("active", True):
+            return None
+        cur_bal = int(rec.get("balance_vnd") or 0)
+        if cur_bal < final_price:
+            return None
+        rec["balance_vnd"] = cur_bal - final_price
+        rec["orders_count"] = int(rec.get("orders_count") or 0) + 1
+        rec["approved_count"] = int(rec.get("approved_count") or 0) + 1
+        rec["total_paid_vnd"] = int(rec.get("total_paid_vnd") or 0) + final_price
+
+        existing_users = {
+            str(o.get("username") or "").lower()
+            for o in st["orders"]
+            if isinstance(o, dict) and o.get("ctv2_id") == cid
+        }
+        if str(username or "").lower() not in existing_users:
+            rec["customers_count"] = int(rec.get("customers_count") or 0) + 1
+
+        if coupon_code and coupon_code in st["coupons"]:
+            cp = st["coupons"][coupon_code]
+            cp["used_count"] = int(cp.get("used_count") or 0) + 1
+            cp["total_discounted_vnd"] = int(cp.get("total_discounted_vnd") or 0) + discount_amount
+            ub = cp.get("used_by") if isinstance(cp.get("used_by"), dict) else {}
+            ub[cid] = int(ub.get(cid) or 0) + 1
+            cp["used_by"] = ub
+
+        entry = {
+            "id": f"C2O_{int(datetime.now().timestamp())}",
+            "ctv2_id": cid,
+            "ctv2_name": rec.get("name", cid),
+            "username": username,
+            "package_code": package_code,
+            "platform": platform,
+            "allowed_apps": list(allowed_apps or []),
+            "orig_price": orig_price,
+            "final_price": final_price,
+            "discount_amount": discount_amount,
+            "coupon_code": coupon_code,
+            "dns_link": dns_link,
+            "expires_at": expires_at,
+            "created_at": datetime.now().isoformat(),
+        }
+        st["orders"].insert(0, entry)
+        st["orders"] = st["orders"][:500]
+        _save_ctv2(st)
+        return {"order": entry, "account": dict(rec)}
+
+
 # Tự động đồng bộ bảng giá tuỳ chỉnh ngay khi nạp module
 try:
     apply_custom_prices()
