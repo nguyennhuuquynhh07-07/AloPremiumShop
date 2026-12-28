@@ -75,7 +75,7 @@
               "name": "Khi đổi điện thoại iPhone mới hoặc đổi Wi-Fi thì có mất gói không?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Không hề mất. Bạn chỉ cần vào tab Đổi Máy / Reset trên website, nhập lại Username Locket hoặc UID Spotify để tải lại cấu hình hoặc gỡ khóa IP miễn phí."
+                "text": "Không hề mất. Bạn chỉ cần vào tab Tra Cứu trên website, nhập lại Username Locket hoặc Mã đơn hàng để tải lại cấu hình DNS miễn phí."
               }
             },
             {
@@ -587,9 +587,6 @@
             <button onclick="switchMainTab('lookup')" id="tabBtn_lookup" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 🔍 Tra Cứu
             </button>
-            <button onclick="switchMainTab('spotify_reset')" id="tabBtn_spotify_reset" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
-                🔄 Đổi Máy
-            </button>
             <button onclick="switchMainTab('guide')" id="tabBtn_guide" class="tab-btn locket-btn-interactive px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-semibold bg-white/85 sm:bg-transparent border border-[#EFE0BC] sm:border-transparent text-[#3D352C] sm:text-[#6E6659] hover:text-[#1E1B18] hover:bg-white/80 whitespace-nowrap cursor-pointer shadow-2xs sm:shadow-none">
                 📖 Hướng Dẫn
             </button>
@@ -1029,12 +1026,9 @@
                 <!-- LỐI TẮT CHO KHÁCH CŨ -->
                 <div class="mt-4 pt-3 border-t border-[#F0E4C8]">
                     <p class="text-xs font-fredoka font-bold text-[#6E6659] mb-2">Đã mua gói? Thao tác nhanh:</p>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        <button type="button" id="quickAddonUpgradeShortcutBtn" onclick="openAddonUpgradeModal()" class="col-span-2 sm:col-span-1 px-3 py-2.5 min-h-[40px] rounded-xl bg-[#FFF6DC] hover:bg-[#FFE6A6] border-2 border-[#FFB800]/70 text-xs font-fredoka font-black text-[#92400E] shadow-2xs transition-all cursor-pointer">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" id="quickAddonUpgradeShortcutBtn" onclick="openAddonUpgradeModal()" class="px-3 py-2.5 min-h-[40px] rounded-xl bg-[#FFF6DC] hover:bg-[#FFE6A6] border-2 border-[#FFB800]/70 text-xs font-fredoka font-black text-[#92400E] shadow-2xs transition-all cursor-pointer">
                             🔄 Đã có Locket? Mua thêm app
-                        </button>
-                        <button type="button" id="quickResetShortcutBtn" onclick="switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
-                            🔄 Cài lại DNS / Đổi máy
                         </button>
                         <button type="button" onclick="switchMainTab('features'); window.scrollTo({top:0,behavior:'smooth'});" class="px-3 py-2.5 min-h-[38px] rounded-xl bg-white hover:bg-[#FFF5DC] border border-[#E8D8B0] text-xs font-fredoka font-bold text-[#1E1B18] shadow-2xs transition-all cursor-pointer">
                             🎨 Đổi khung viền
@@ -1715,7 +1709,7 @@
                         <span class="w-9 h-9 rounded-xl bg-[#1E1B18] text-[#FFB800] font-fredoka font-black text-sm flex items-center justify-center shadow-xs shrink-0">3</span>
                         <div>
                             <div class="font-fredoka font-black text-sm text-[#1E1B18]">Chạm 1 lần &amp; Bảo hành 1:1</div>
-                            <p class="text-xs text-[#6E6659] mt-0.5 leading-relaxed">Tải hồ sơ bằng Safari, đổi máy vẫn tải lại miễn phí trong tab <b>Đổi Máy</b> và hỗ trợ Zalo/Telegram 24/7.</p>
+                            <p class="text-xs text-[#6E6659] mt-0.5 leading-relaxed">Tải hồ sơ bằng Safari, đổi máy vẫn tải lại miễn phí trong tab <b>Tra Cứu</b> và hỗ trợ Zalo/Telegram 24/7.</p>
                         </div>
                     </div>
                 </div>
@@ -1761,7 +1755,7 @@
                             <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
                         </button>
                         <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
-                            <strong>Không hề mất!</strong> Bạn chỉ cần vào tab <strong>"Đổi Máy / Reset"</strong> trên trang web này, nhập lại Username Locket hoặc UID Spotify là có thể tải lại cấu hình hoặc gỡ khoá IP hoàn toàn miễn phí.
+                            <strong>Không hề mất!</strong> Bạn chỉ cần vào tab <strong>"Tra Cứu"</strong> trên trang web này, nhập lại Username Locket hoặc Mã đơn hàng là có thể tải lại cấu hình DNS hoàn toàn miễn phí.
                         </div>
                     </div>
 
@@ -2899,98 +2893,6 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- TAB 3: ĐỔI MÁY & RESET THIẾT BỊ (LOCKET & SPOTIFY)           -->
-        <!-- ============================================================ -->
-        <div id="section_spotify_reset" class="hidden space-y-6">
-            <div class="bg-white rounded-[32px] p-6 sm:p-8 shadow-xl border-2 border-[#FFE29A]">
-                <div class="flex items-center gap-3 mb-2">
-                    <span class="text-3xl">🔄</span>
-                    <h2 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Đổi Máy & Tải Lại DNS / APK (Tất Cả Gói)</h2>
-                </div>
-                <p class="text-xs sm:text-sm text-[#6E6659] mb-6">
-                    Khi đổi sang máy mới, hãy nhập <b>Username Locket</b> hoặc <b>Mã đơn (VD: ALO123)</b> để lấy lại DNS Locket, Meitu, YouTube, ALL IN ONE, JayTeam APK hoặc gỡ khoá IP Spotify.
-                </p>
-
-                <!-- SERVICE SWITCHER (DNS LOCKET/APP / SPOTIFY IP) -->
-                <div class="grid grid-cols-1 sm:inline-flex gap-2.5 mb-6">
-                    <button type="button" onclick="switchResetTab('locket')" id="btnResetTab_locket"
-                            class="locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md">
-                        <span>💛</span> Locket &amp; App DNS (Cài máy mới)
-                    </button>
-                    <button type="button" onclick="switchResetTab('spotify')" id="btnResetTab_spotify"
-                            class="locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
-                        <span>🎵</span> Spotify (Gỡ IP / Tải lại)
-                    </button>
-                </div>
-
-                <!-- FORM INPUT -->
-                <div class="max-w-xl">
-                    <label id="resetInputLabel" class="block text-xs font-fredoka font-bold text-[#1E1B18] mb-2">
-                        Nhập Username Locket hoặc Mã đơn (VD: conlaigii, ALO123):
-                    </label>
-                    <div class="flex flex-col sm:flex-row gap-2.5">
-                        <div class="relative flex-1">
-                            <input type="text" id="resetAccountInput" placeholder="VD: conlaigii hoặc ALO123"
-                                   class="w-full px-4 py-3.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
-                            <button type="button" onclick="pasteResetInput()" class="absolute right-2 top-1/2 -translate-y-1/2 px-3.5 py-2 min-h-[36px] rounded-xl bg-[#FFF5DC] hover:bg-[#FFECC0] text-[#1E1B18] border border-[#E8D8B0] text-xs font-bold cursor-pointer">
-                                📋 Dán
-                            </button>
-                        </div>
-                        <button type="button" onclick="checkSpotifySession()" id="btnCheckSpotifySession"
-                                class="hidden px-5 py-3.5 rounded-2xl bg-white hover:bg-[#FFF5DC] text-[#1E1B18] border-2 border-[#E8D8B0] font-fredoka font-bold text-sm locket-btn-interactive cursor-pointer shrink-0">
-                            🔍 Kiểm Tra IP
-                        </button>
-                        <button type="button" onclick="executeDeviceReset()" id="btnExecuteReset"
-                                class="px-7 py-3.5 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm locket-btn-glow locket-btn-interactive cursor-pointer shrink-0">
-                            <span id="btnExecuteResetText">⚡ Lấy Cấu Hình Máy Mới</span>
-                        </button>
-                    </div>
-                    <p id="resetSpotifyHint" class="hidden mt-2.5 text-[11px] text-[#6E6659] leading-relaxed">
-                        💡 <b>Mẹo:</b> Spotify chỉ phát trên 1 thiết bị/IP tại 1 thời điểm. Khi đổi WiFi/4G hoặc máy mới, dừng nhạc ở máy cũ khoảng <b>20–25 giây</b> hệ thống sẽ tự chuyển quyền, hoặc bấm <b>Reset Gỡ Khoá IP</b> để chuyển ngay lập tức!
-                    </p>
-                </div>
-
-                <!-- KẾT QUẢ THÀNH CÔNG CHO LOCKET GOLD -->
-                <div id="resetLocketResultCard" class="hidden mt-6 p-5 sm:p-6 rounded-[28px] bg-[#FFF9ED] border-2 border-[#FFB800] space-y-4 max-w-xl shadow-lg">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center font-black text-xl shrink-0">
-                            ✓
-                        </div>
-                        <div>
-                            <h3 class="font-fredoka text-base sm:text-lg font-black text-[#1E1B18]" id="resetLocketTitle">Đã Sẵn Sàng Cài Vào iPhone Mới!</h3>
-                            <p class="text-xs text-[#6E6659] mt-0.5" id="resetLocketSub">Tài khoản: conlaigii</p>
-                        </div>
-                    </div>
-
-                    <!-- Nút cài đặt trực tiếp -->
-                    <a id="btnResetLocketDownload" href="#" class="w-full block py-4 px-6 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-center text-sm shadow-xl pulse-gold cursor-pointer">
-                        📲 CÀI ĐẶT TRỰC TIẾP VÀO IPHONE MỚI
-                    </a>
-
-                    <!-- Mã QR quét bằng máy mới -->
-                    <div class="p-4 rounded-2xl bg-white border border-[#E8D8B0] text-center shadow-sm">
-                        <p class="text-xs font-bold text-[#D97706] mb-2">📷 Hoặc Dùng Camera iPhone Mới Quét Mã QR:</p>
-                        <div class="bg-white p-2.5 rounded-2xl inline-block border-2 border-[#FFB800]/40 shadow-md">
-                            <img id="resetLocketQrImg" src="" alt="Mã QR Cài Đặt Máy Mới" class="w-40 h-40 object-contain mx-auto">
-                        </div>
-                        <p class="text-[11px] text-[#6E6659] mt-2">Mở <strong>Camera</strong> trên iPhone mới quét mã để tự động tải cấu hình</p>
-                    </div>
-
-                    <!-- 3 bước hướng dẫn -->
-                    <div class="text-xs text-[#1E1B18] space-y-1.5 p-3.5 rounded-xl bg-[#FFF3D6] border border-[#FFE29A]">
-                        <p class="font-bold text-[#D97706]">⚡ 3 Bước kích hoạt trên máy mới:</p>
-                        <p>1️⃣ Bấm nút vàng hoặc quét QR → Bấm <strong>"Cho phép"</strong></p>
-                        <p>2️⃣ Vào <strong>Cài đặt iPhone</strong> → <strong>Đã tải về hồ sơ</strong> → Bấm <strong>Cài đặt</strong></p>
-                        <p>3️⃣ Mở Locket lên là tự động kích hoạt Gold!</p>
-                    </div>
-                </div>
-
-                <!-- THÔNG BÁO CHO SPOTIFY HOẶC LỖI -->
-                <div id="resetGeneralStatus" class="hidden mt-4 p-4 rounded-2xl text-xs font-semibold max-w-xl"></div>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
         <!-- TAB 4: HƯỚNG DẪN CÀI ĐẶT IOS                                 -->
         <!-- ============================================================ -->
         <div id="section_guide" class="hidden space-y-6">
@@ -3178,7 +3080,7 @@
                                 <span class="faq-icon text-[#D97706] text-xs transition-transform font-bold">▼</span>
                             </button>
                             <div class="faq-content hidden px-5 pb-4 text-xs text-[#6E6659] leading-relaxed border-t border-[#F5EAD2] pt-3">
-                                Bạn chỉ cần vào tab <strong>"Đổi Máy"</strong> trên website, nhập lại username hoặc link tài khoản đã mua để tải lại cấu hình DNS hoàn toàn miễn phí.
+                                Bạn chỉ cần vào tab <strong>"Tra Cứu"</strong> trên website, nhập lại Username Locket hoặc Mã đơn hàng đã mua để tải lại cấu hình DNS hoàn toàn miễn phí.
                             </div>
                         </div>
                     </div>
@@ -3866,7 +3768,7 @@
                 </div>
                 <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
                     <p class="font-fredoka font-black text-[#1E1B18] mb-1">2. Đổi iPhone mới &amp; Reset IP</p>
-                    <p>Hỗ trợ đổi sang máy mới và gỡ khóa IP Spotify tự động 24/7 tại tab <b>Đổi Máy</b> hoặc tải lại link DNS trong tab <b>Tra Cứu</b> mà không mất thêm phí.</p>
+                    <p>Hỗ trợ đổi sang máy mới và tải lại link DNS tự động 24/7 tại tab <b>Tra Cứu</b> mà không mất thêm phí.</p>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
                     <p class="font-fredoka font-black text-[#1E1B18] mb-1">3. Chính sách hoàn tiền 100%</p>
@@ -4543,7 +4445,8 @@
 
         // Switch main tabs
         function switchMainTab(tabKey) {
-            ['store', 'ext', 'free', 'features', 'lookup', 'spotify_reset', 'guide', 'zalo_group'].forEach(k => {
+            if (tabKey === 'spotify_reset') tabKey = 'lookup';
+            ['store', 'ext', 'free', 'features', 'lookup', 'guide', 'zalo_group'].forEach(k => {
                 const sec = document.getElementById('section_' + k);
                 const btn = document.getElementById('tabBtn_' + k);
                 if (sec) sec.classList.toggle('hidden', k !== tabKey);
@@ -6487,12 +6390,6 @@
                             if (tpEl && !data.banner?.text) tpEl.textContent = wm.hero_notice;
                         }
                         const disFeatures = Array.isArray(wm.disabled_features) ? wm.disabled_features : [];
-                        const resetDisabled = disFeatures.includes('reset_device');
-                        const btnResetTab = document.getElementById('tabBtn_spotify_reset');
-                        const btnResetShort = document.getElementById('quickResetShortcutBtn');
-                        if (btnResetTab) btnResetTab.classList.toggle('hidden', resetDisabled);
-                        if (btnResetShort) btnResetShort.classList.toggle('hidden', resetDisabled);
-
                         const upgradeDisabled = disFeatures.includes('apps_upgrade');
                         const btnUpShort = document.getElementById('quickAddonUpgradeShortcutBtn');
                         const bannerUpLookup = document.getElementById('lookupAddonUpgradeBanner');
@@ -6629,12 +6526,7 @@
             } else if (h === '#lookup' || h === '#section_lookup') {
                 switchMainTab('lookup');
             } else if (h === '#reset' || h === '#spotify_reset' || h === '#section_spotify_reset') {
-                const disF = Array.isArray(window.websiteMetaConfig?.disabled_features) ? window.websiteMetaConfig.disabled_features : [];
-                if (disF.includes('reset_device')) {
-                    if (typeof showToast === 'function') showToast('🚫 Tính năng Reset thiết bị hiện đang tạm đóng.');
-                } else {
-                    switchMainTab('spotify_reset');
-                }
+                switchMainTab('lookup');
             } else if (h === '#guide' || h === '#section_guide') {
                 switchMainTab('guide');
             }
@@ -9044,7 +8936,6 @@
             const cPacks = window.dynamicCaptionTopupPacks || { '10': { price: 5000 }, '30': { price: 10000 } };
             const studioHidden = disFeats.includes('studio');
             const upgradeHidden = disFeats.includes('apps_upgrade');
-            const resetHidden = disFeats.includes('reset_device');
 
             const tools = [];
             if (!studioHidden) {
@@ -9068,19 +8959,10 @@
             tools.push({
                 emoji: '🔍',
                 title: 'Tra Cứu & Tải Lại DNS Trọn Đời',
-                desc: 'Chỉ cần nhập Username hoặc Mã đơn để xem hạn VIP, cài lại qua Safari iOS, tải file .mobileconfig hoặc hiện mã QR nhanh.',
+                desc: 'Chỉ cần nhập Username hoặc Mã đơn để xem hạn VIP, đổi máy mới, cài lại qua Safari iOS, tải file .mobileconfig hoặc hiện mã QR nhanh.',
                 btn: 'Mở Tab Tra Cứu →',
                 action: "switchMainTab('lookup'); window.scrollTo({top:0,behavior:'smooth'});",
             });
-            if (!resetHidden) {
-                tools.push({
-                    emoji: '🔄',
-                    title: 'Đổi Máy & Reset IP 24/7',
-                    desc: 'Chuyển iPhone mới, lỡ xóa cấu hình hay kẹt IP Spotify đều tự xử lý miễn phí 24/7 — giữ nguyên 100% ảnh & bạn bè.',
-                    btn: 'Đổi Máy / Reset →',
-                    action: "switchMainTab('spotify_reset'); window.scrollTo({top:0,behavior:'smooth'});",
-                });
-            }
             tools.push({
                 emoji: '⚡',
                 title: 'VietQR AutoBank & Bảo Mật 100%',
@@ -10896,7 +10778,7 @@
             } else if (hash === 'lookup') {
                 switchMainTab('lookup');
             } else if (hash === 'reset' || hash === 'spotify_reset') {
-                switchMainTab('spotify_reset');
+                switchMainTab('lookup');
             } else if (hash === 'guide') {
                 switchMainTab('guide');
             } else if (hash === 'zalo_group') {
@@ -10909,7 +10791,7 @@
                 else if (h === 'features' || h === 'frame' || h === 'studio') switchMainTab('features');
                 else if (h === 'ext') switchMainTab('ext');
                 else if (h === 'lookup') switchMainTab('lookup');
-                else if (h === 'reset' || h === 'spotify_reset') switchMainTab('spotify_reset');
+                else if (h === 'reset' || h === 'spotify_reset') switchMainTab('lookup');
                 else if (h === 'guide') switchMainTab('guide');
                 else if (h === 'zalo_group') switchMainTab('zalo_group');
                 else if (h === 'store') switchMainTab('store');
@@ -10931,118 +10813,6 @@
                 }
             } catch (e) {}
         });
-
-        // ============================================================
-        // LOGIC ĐỔI MÁY & RESET THIẾT BỊ (LOCKET & SPOTIFY)           -->
-        // ============================================================
-        let currentResetService = 'locket';
-
-        function switchResetTab(serviceKey) {
-            currentResetService = serviceKey;
-            const btnLocket = document.getElementById('btnResetTab_locket');
-            const btnSpotify = document.getElementById('btnResetTab_spotify');
-            const label = document.getElementById('resetInputLabel');
-            const input = document.getElementById('resetAccountInput');
-            const btnText = document.getElementById('btnExecuteResetText');
-            const btnCheckSp = document.getElementById('btnCheckSpotifySession');
-            const hintSp = document.getElementById('resetSpotifyHint');
-
-            // Hide previous results
-            document.getElementById('resetLocketResultCard').classList.add('hidden');
-            document.getElementById('resetGeneralStatus').classList.add('hidden');
-
-            if (serviceKey === 'locket') {
-                btnLocket.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#FFB800] bg-[#FFF8E5] text-[#1E1B18] font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnSpotify.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
-                label.textContent = 'Nhập Username Locket hoặc Mã đơn (VD: conlaigii, ALO123):';
-                input.placeholder = 'VD: conlaigii hoặc ALO123';
-                btnText.textContent = '⚡ Lấy Cấu Hình Máy Mới';
-                if (btnCheckSp) btnCheckSp.classList.add('hidden');
-                if (hintSp) hintSp.classList.add('hidden');
-            } else {
-                btnSpotify.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-fredoka font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-md';
-                btnLocket.className = 'locket-pill-interactive w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 min-h-[42px] rounded-2xl border-2 border-[#E8D8B0] bg-white text-[#6E6659] hover:text-[#1E1B18] font-fredoka font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer';
-                label.textContent = 'Nhập Username Locket (nếu mua qua UserLocket) hoặc Link/UID Spotify:';
-                input.placeholder = 'VD: conlaigii hoặc https://open.spotify.com/user/...';
-                btnText.textContent = '🔄 Kiểm Tra / Reset Spotify';
-                if (btnCheckSp) btnCheckSp.classList.remove('hidden');
-                if (hintSp) hintSp.classList.remove('hidden');
-            }
-        }
-
-        function renderSpotifySessionHtml(titleMsg, session, isSuccess = true) {
-            const s = session || {};
-            const boundBadge = s.is_bound === true
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">🔒 Đang khóa IP</span>'
-                : (s.is_bound === false
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">🟢 Tự do (Chưa khóa IP)</span>'
-                    : '');
-            let lastSeenTxt = '';
-            if (s.last_seen_at) {
-                const dt = new Date(Number(s.last_seen_at) || s.last_seen_at);
-                if (!Number.isNaN(dt.getTime())) lastSeenTxt = dt.toLocaleString('vi-VN');
-            }
-            const metaRows = [];
-            if (s.username || s.uid) metaRows.push(`👤 Tài khoản: <b>${escapeFeatureHtml(s.username || s.uid)}</b> (<code>${escapeFeatureHtml(s.uid || '')}</code>)`);
-            if (s.package_name || s.expires_label) metaRows.push(`📦 Gói: <b>${escapeFeatureHtml(s.package_name || 'Spotify Premium')}</b>${s.expires_label ? ` • Hạn: <b>${escapeFeatureHtml(s.expires_label)}</b>` : ''}`);
-            if (s.device_sig || s.client_ip) metaRows.push(`📱 Thiết bị: <b>${escapeFeatureHtml(s.device_sig || 'iOS Device')}</b>${s.client_ip ? ` • IP: <code>${escapeFeatureHtml(s.client_ip)}</code>` : ''}`);
-            if (lastSeenTxt) metaRows.push(`🕒 Hoạt động cuối: <b>${escapeFeatureHtml(lastSeenTxt)}</b>`);
-
-            return `
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between flex-wrap gap-2">
-                        <span class="font-bold">${isSuccess ? '✅' : 'ℹ️'} ${escapeFeatureHtml(titleMsg)}</span>
-                        ${boundBadge}
-                    </div>
-                    ${metaRows.length ? `<div class="pt-2 border-t border-emerald-200/70 space-y-1 text-[11px] text-[#3A3121]">${metaRows.map(r => `<div>${r}</div>`).join('')}</div>` : ''}
-                </div>
-            `;
-        }
-
-        async function checkSpotifySession() {
-            const raw = document.getElementById('resetAccountInput').value.trim();
-            const btn = document.getElementById('btnCheckSpotifySession');
-            const statusBox = document.getElementById('resetGeneralStatus');
-            if (!raw) {
-                alert('Vui lòng điền UID hoặc Link Profile Spotify cần kiểm tra!');
-                return;
-            }
-            btn.disabled = true;
-            const origText = btn.textContent;
-            btn.textContent = '⏳ Đang kiểm tra...';
-            statusBox.classList.add('hidden');
-            try {
-                const res = await fetch('/api/reset_spotify', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ uid: raw, action: 'check' })
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Không thể kiểm tra tài khoản Spotify');
-                statusBox.className = 'mt-4 p-4 rounded-2xl bg-[#FFF9ED] border border-[#FFE29A] text-[#1E1B18] text-xs font-semibold max-w-xl';
-                const dlBtnHtml = (data.via_userlocket && data.download_url)
-                    ? `<div class="mt-3"><a href="${escapeFeatureHtml(data.download_url)}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-md">📲 Tải lại DNS UserLocket (@${escapeFeatureHtml(data.locket_username || '')})</a></div>`
-                    : '';
-                statusBox.innerHTML = renderSpotifySessionHtml(data.message || 'Thông tin phiên Spotify', data.session, true) + dlBtnHtml;
-                statusBox.classList.remove('hidden');
-            } catch (err) {
-                statusBox.className = 'mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold max-w-xl';
-                statusBox.textContent = '❌ ' + err.message;
-                statusBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = origText;
-            }
-        }
-
-        async function pasteResetInput() {
-            try {
-                const text = await navigator.clipboard.readText();
-                if (text) document.getElementById('resetAccountInput').value = text.trim();
-            } catch (e) {
-                alert('Vui lòng dán thủ công bằng tay.');
-            }
-        }
 
         function openUsernameGuideModal() {
             const m = document.getElementById('usernameGuideModal');
@@ -11075,81 +10845,6 @@
                 }, 150);
             });
         })();
-
-        async function executeDeviceReset() {
-            const raw = document.getElementById('resetAccountInput').value.trim();
-            const btn = document.getElementById('btnExecuteReset');
-            const btnText = document.getElementById('btnExecuteResetText');
-            const statusBox = document.getElementById('resetGeneralStatus');
-            const locketCard = document.getElementById('resetLocketResultCard');
-
-            if (!raw) {
-                alert('Vui lòng điền thông tin tài khoản cần đổi máy!');
-                return;
-            }
-
-            btn.disabled = true;
-            const originalText = btnText.textContent;
-            btnText.textContent = '⏳ Đang xử lý...';
-            statusBox.classList.add('hidden');
-            locketCard.classList.add('hidden');
-
-            try {
-                if (currentResetService === 'locket') {
-                    const res = await fetch('/api/reset_locket', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ identifier: raw })
-                    });
-                    const data = await res.json();
-                    if (!res.ok || !data.ok) throw new Error(data.error || 'Không tìm thấy tài khoản Locket');
-
-                    // Show Locket / App VIP / JayTeam reinstall card
-                    const pkgNote = data.package_name ? ` · Gói: ${data.package_name}` : '';
-                    document.getElementById('resetLocketTitle').textContent = data.is_android
-                        ? 'Đã Sẵn Sàng Tải Locket APK Cho Android!'
-                        : 'Đã Sẵn Sàng Cài Vào iPhone Mới!';
-                    document.getElementById('resetLocketSub').textContent = `Tài khoản: ${data.display_name} (UID: ${data.uid})${pkgNote}`;
-
-                    const rawDl = String(data.download_url || '');
-                    const fullDl = rawDl.startsWith('http') ? rawDl : (window.location.origin + rawDl);
-                    const dlBtnEl = document.getElementById('btnResetLocketDownload');
-                    dlBtnEl.href = fullDl;
-                    dlBtnEl.textContent = data.is_android ? '🤖 TẢI LOCKET APK CHO ANDROID NGAY' : '📲 CÀI ĐẶT TRỰC TIẾP VÀO MÁY MỚI';
-                    const _rQrEl = document.getElementById('resetLocketQrImg');
-                    if (_rQrEl) {
-                        const _rEnc = encodeURIComponent(fullDl);
-                        _rQrEl.onerror = () => { if (!_rQrEl.dataset.fb) { _rQrEl.dataset.fb = '1'; _rQrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${_rEnc}`; } };
-                        delete _rQrEl.dataset.fb;
-                        _rQrEl.src = `/api/qr?data=${_rEnc}`;
-                    }
-
-                    locketCard.classList.remove('hidden');
-                } else {
-                    const res = await fetch('/api/reset_spotify', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ uid: raw, action: 'reset' })
-                    });
-                    const data = await res.json();
-                    if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi khi reset Spotify');
-
-                    statusBox.className = 'mt-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold max-w-xl';
-                    const spDlHtml = (data.via_userlocket && data.download_url)
-                        ? `<div class="mt-3"><a href="${escapeFeatureHtml(data.download_url)}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-xs shadow-md">📲 Tải lại DNS UserLocket (@${escapeFeatureHtml(data.locket_username || '')})</a></div>`
-                        : '';
-                    statusBox.innerHTML = renderSpotifySessionHtml(data.message, data.session, true) + spDlHtml;
-                    statusBox.classList.remove('hidden');
-                }
-            } catch (err) {
-                statusBox.className = 'mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold max-w-xl';
-                statusBox.textContent = '❌ ' + err.message;
-                statusBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-                btnText.textContent = originalText;
-            }
-        }
 
         // Reveal Zalo phone number on click
         function revealZaloNumber(e, btn) {
@@ -11251,8 +10946,8 @@
                 no_gold: {
                     title: '👑 Xử lý cài xong nhưng Locket chưa hiện Gold',
                     body: '1) Kiểm tra <b>Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận</b> xem công tắc <b>LocketGold</b> đã gạt bật xanh chưa.<br>2) Vào <b>Cài đặt → Cài đặt chung → Quản lý VPN &amp; Thiết bị</b> và <b>xóa sạch các cấu hình DNS/VPN của bên khác</b> (nếu có app VPN như 1.1.1.1, AdGuard hãy tắt hẳn).<br>3) Vuốt tắt hẳn app Locket rồi mở lại; nếu vẫn chưa lên, hãy <b>xóa app Locket tải lại từ App Store</b>.',
-                    actionText: '🔄 Mở Tab Đổi Máy / Tải Lại Cấu Hình',
-                    actionFn: "switchMainTab('spotify_reset')"
+                    actionText: '🔍 Mở Tab Tra Cứu Tải Lại DNS',
+                    actionFn: "switchMainTab('lookup')"
                 },
                 no_trust: {
                     title: '🔐 Xử lý không thấy mục "Tin cậy chứng nhận"',
