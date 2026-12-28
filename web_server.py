@@ -992,6 +992,18 @@ def check_ip_rate_limit(ip: str, max_requests: int = 60, window_secs: int = 60) 
         return True, ""
 
 
+def clear_ip_rate_limit(ip: str) -> None:
+    """Gỡ khóa tạm rate-limit cho IP (dùng khi Admin đăng nhập hợp lệ)."""
+    if not ip:
+        return
+    with _RATE_LIMIT_LOCK:
+        _IP_BANNED.pop(ip, None)
+        _IP_REQUESTS.pop(ip, None)
+        for prefix in ("admin_ui:", "admin_api:", "admin_post:", "admin_login:", "media:"):
+            _IP_BANNED.pop(f"{prefix}{ip}", None)
+            _IP_REQUESTS.pop(f"{prefix}{ip}", None)
+
+
 def check_admin_pin_bruteforce(ip: str) -> tuple[bool, str]:
     now = time.time()
     with _RATE_LIMIT_LOCK:
@@ -1561,6 +1573,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(pin.encode("utf-8"), expected.encode("utf-8"))
 
+    def _has_valid_admin_session(self) -> bool:
+        """Kiểm tra request có Bearer Admin Session Token hợp lệ (dùng để miễn rate limit gắt cho Admin)."""
+        auth_hdr = (self.headers.get("Authorization") or "").strip()
+        if not auth_hdr.lower().startswith("bearer "):
+            return False
+        tok = auth_hdr[7:].strip()
+        if not tok:
+            return False
+        try:
+            ok_tok, actor, _ = adm_sec.verify_session_token(tok)
+            return bool(ok_tok and actor)
+        except Exception:
+            return False
+
     def _authenticate_admin_request(
         self,
         params: dict | None = None,
@@ -2085,6 +2111,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
         )
         if path in ("/api/media", "/api/donate_qr", "/api/default_symbol"):
             allowed, reason = check_ip_rate_limit(f"media:{client_ip}", max_requests=600, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+        elif path in ("/admin", "/admin.html"):
+            allowed, reason = check_ip_rate_limit(f"admin_ui:{client_ip}", max_requests=180, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+        elif path.startswith("/api/admin/") and self._has_valid_admin_session():
+            allowed, reason = check_ip_rate_limit(f"admin_api:{client_ip}", max_requests=600, window_secs=60)
             if not allowed:
                 self._send_json(429, {"ok": False, "error": reason})
                 return
@@ -4348,8 +4384,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
         client_ip = self._get_client_ip()
 
-        # Kiểm tra Rate Limit cho các API POST (miễn trừ webhook từ server Zalo đã xác thực secret token)
-        if path != "/api/zalo_webhook":
+        # Kiểm tra Rate Limit cho các API POST (tách riêng cho webhook Zalo, đăng nhập Admin và phiên Admin đã xác thực)
+        if path == "/api/admin/login":
+            allowed, reason = check_ip_rate_limit(f"admin_login:{client_ip}", max_requests=30, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+        elif path.startswith("/api/admin/") and self._has_valid_admin_session():
+            allowed, reason = check_ip_rate_limit(f"admin_post:{client_ip}", max_requests=300, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+        elif path != "/api/zalo_webhook":
             try:
                 rl_post = int(db.get_system_settings().get("rate_limit_post_per_min", 40) or 40)
             except Exception:
@@ -4416,6 +4462,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"ok": False, "error": err_auth or "Thông tin đăng nhập không chính xác!"})
                 return
             record_admin_pin_result(client_ip, True)
+            clear_ip_rate_limit(client_ip)
             sess = adm_sec.issue_admin_session(user_view)
             adm_sec.record_audit_log(
                 actor=user_view["username"], role=user_view["role"], action="admin_login",
