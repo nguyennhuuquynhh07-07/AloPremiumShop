@@ -880,7 +880,13 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
         tx_norm = tx_account.lstrip("0") or tx_account
         if tx_norm != shop_norm and tx_account != shop_account:
             return False
-    if not (math.isfinite(amount) and 0 < order.get("price", 0) <= amount):
+    if not (math.isfinite(amount) and amount > 0):
+        return False
+    od_price = int(order.get("price", 0) or 0)
+    momo_exact = int(order.get("momo_exact_amount") or 0)
+    amt_int = int(round(amount))
+    valid_amt = (0 < od_price <= amount) or (momo_exact > 0 and amt_int == momo_exact and abs(amount - amt_int) < 1e-4)
+    if not valid_amt:
         return False
 
     raw_up = str(content or "").replace("Đ", "D").replace("đ", "d").upper()
@@ -918,6 +924,12 @@ def payment_matches_order(order: dict, account: str, content: str, amount: float
                 or re.search(rf"(?<![A-Z0-9]){fuzzy_oid}(?![A-Z0-9])", norm_content)
             ):
                 return True
+
+    # Khớp tự động cho giao dịch MoMo / ZaloPay dùng số tiền lẻ định danh (khi ví làm mất mã đơn)
+    if momo_exact > 0 and amt_int == momo_exact and abs(amount - amt_int) < 1e-4:
+        has_other_token = bool(re.search(r"(?<![A-Z0-9])(?:ALO[:.\s_-]*\d+|TMP[A-Z0-9]{5,}|ORDER[:.\s_-]*[A-Z0-9]{5,})(?![A-Z0-9])", norm_content))
+        if _detect_tx_wallet(norm_content) or not has_other_token:
+            return True
     return False
 
 
@@ -2632,7 +2644,8 @@ def get_bank_reconciliation_list() -> list[dict]:
             cands = []
             for od in unsettled_orders:
                 od_price = int(od.get("price") or 0)
-                if od_price <= 0 or od_price != amt_int:
+                momo_exact = int(od.get("momo_exact_amount") or 0)
+                if od_price <= 0 or (od_price != amt_int and momo_exact != amt_int):
                     continue
                 ord_ts = _order_created_ts(od)
                 if tx_ts is not None and ord_ts is not None:
@@ -2754,6 +2767,15 @@ def _order_created_ts(order: dict) -> float | None:
         return None
 
 
+_PENDING_WALLET_TX_ACTIONS: dict[str, dict] = {}
+_UNMATCHED_WALLET_QUEUE: list[dict] = []
+_NOTIFIED_WALLET_TX_IDS: set[str] = set()
+
+
+def get_pending_wallet_tx(short_key: str) -> dict | None:
+    return _PENDING_WALLET_TX_ACTIONS.get(str(short_key or "").strip())
+
+
 def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
     """Quét giao dịch TPBank qua thueapibank.vn (ưu tiên lọc CRDT & bỏ qua khi maxAcentrysmo không đổi)."""
     with _bank_scan_lock:
@@ -2831,6 +2853,25 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
                     resolved_oid = str(resolved_od.get("order_id") or order["order_id"])
                     used_ids[tx_id] = {"order_id": resolved_oid}
                     matched_actions.append((resolved_oid, action))
+            elif not matches and tx_id not in _NOTIFIED_WALLET_TX_IDS:
+                w_name = _detect_tx_wallet(str(tx.get("transaction_content", "")))
+                if w_name:
+                    amt_int = int(round(amount))
+                    price_cands = [
+                        o for o in candidates
+                        if o and (int(o.get("price") or 0) == amt_int or int(o.get("momo_exact_amount") or 0) == amt_int)
+                    ]
+                    if price_cands:
+                        _NOTIFIED_WALLET_TX_IDS.add(tx_id)
+                        if len(_NOTIFIED_WALLET_TX_IDS) > 500:
+                            _NOTIFIED_WALLET_TX_IDS.clear()
+                        _UNMATCHED_WALLET_QUEUE.append({
+                            "tx_id": tx_id,
+                            "wallet": w_name,
+                            "amount": amount,
+                            "content": str(tx.get("transaction_content") or "")[:120],
+                            "order_ids": [str(o.get("order_id") or "") for o in price_cands[:3]],
+                        })
         _SCAN_STATE["api_fp"] = api_fp
         _SCAN_STATE["candidates_fp"] = cand_fp
         return matched_actions
@@ -2906,6 +2947,48 @@ async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = Fal
     await notify_admin_bank_health_if_needed(bot)
     for matched_oid, act in matched_actions:
         await process_registered_payment(bot, matched_oid, act)
+
+    if bot and _UNMATCHED_WALLET_QUEUE:
+        import hashlib
+        from html import escape as _html_esc
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        items_to_send = []
+        while _UNMATCHED_WALLET_QUEUE:
+            items_to_send.append(_UNMATCHED_WALLET_QUEUE.pop(0))
+        for it in items_to_send:
+            kb_rows = []
+            sugg_lines = []
+            for oid_c in it["order_ids"]:
+                od_c = db.get_order(oid_c)
+                if not od_c or od_c.get("status") == "done":
+                    continue
+                skey = hashlib.sha1(f"{it['tx_id']}|{oid_c}".encode("utf-8")).hexdigest()[:12]
+                _PENDING_WALLET_TX_ACTIONS[skey] = {
+                    "order_id": oid_c,
+                    "tx_id": it["tx_id"],
+                    "amount": it["amount"],
+                    "wallet": it["wallet"],
+                }
+                if len(_PENDING_WALLET_TX_ACTIONS) > 300:
+                    _PENDING_WALLET_TX_ACTIONS.pop(next(iter(_PENDING_WALLET_TX_ACTIONS)))
+                disp_u = _html_esc(str(od_c.get("display_name") or od_c.get("uid") or oid_c))
+                pv_c, pl_c = resolve_order_product_meta(od_c)
+                sugg_lines.append(f"• <code>{_html_esc(oid_c)}</code> · <b>@{disp_u}</b> ({_html_esc(str(pv_c.get('name', 'VIP')))} - {_html_esc(str(pl_c.get('label', '')))})")
+                kb_rows.append([InlineKeyboardButton(f"✅ Duyệt {oid_c} (@{str(od_c.get('display_name') or od_c.get('uid') or '')[:18]})", callback_data=f"admin:mm:{skey}")])
+            if not kb_rows:
+                continue
+            msg_txt = (
+                f"📱 <b>NHẬN TIỀN {_html_esc(it['wallet'].upper())} THIẾU MÃ ĐƠN</b>\n"
+                f"• Số tiền: <b>{utils.fmt_price(int(round(it['amount'])))}</b>\n"
+                f"• Nội dung bank: <code>{_html_esc(it['content'])}</code>\n\n"
+                f"<b>Đơn khớp số tiền đang chờ:</b>\n" + "\n".join(sugg_lines) +
+                "\n\n<i>Bấm nút bên dưới để duyệt &amp; kích hoạt 1 chạm:</i>"
+            )
+            for aid in getattr(config, "ADMIN_IDS", []):
+                try:
+                    await bot.send_message(chat_id=aid, text=msg_txt, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup(kb_rows))
+                except Exception:
+                    pass
 
 
 def _expire_admin_telegram_alerts(order: dict) -> None:

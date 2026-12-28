@@ -1299,6 +1299,41 @@ async def cb_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             reply_markup=admin_kb(pending),
         )
 
+    elif action == "mm":
+        skey = parts[2] if len(parts) > 2 else ""
+        from order_service import get_pending_wallet_tx, execute_order_activation
+        info = get_pending_wallet_tx(skey)
+        if not info:
+            await query.answer("⚠️ Giao dịch gợi ý đã hết hạn bộ nhớ tạm, hãy duyệt trong Web Admin → Đối Soát.", show_alert=True)
+            return
+        oid = info["order_id"]
+        od = db.get_order(oid)
+        if not od:
+            await query.answer("❌ Không tìm thấy đơn hàng.", show_alert=True)
+            return
+        if od.get("status") == "done":
+            await query.answer("✅ Đơn này đã được duyệt trước đó rồi!", show_alert=True)
+            await query.edit_message_text(f"✅ Đơn <code>{escape(od.get('order_id') or oid)}</code> đã được kích hoạt.", parse_mode=ParseMode.HTML)
+            return
+        await query.answer("⏳ Đang duyệt và kích hoạt...")
+        db.register_order_payment(oid, info["tx_id"], info["amount"], on_time=True)
+        promoted_od = db.get_order(oid) or od
+        real_oid = str(promoted_od.get("order_id") or oid)
+        ok, act_msg = await execute_order_activation(ctx.bot, real_oid)
+        if ok:
+            await query.edit_message_text(
+                f"✅ <b>ĐÃ KHỚP GIAO DỊCH {escape(info.get('wallet', 'MOMO').upper())} &amp; KÍCH HOẠT THÀNH CÔNG!</b>\n"
+                f"• Mã đơn: <code>{escape(real_oid)}</code>\n"
+                f"• Số tiền: <b>{utils.fmt_price(int(round(info['amount'])))}</b>",
+                parse_mode=ParseMode.HTML,
+            )
+        else:
+            await query.edit_message_text(
+                f"⚠️ <b>Đã nhận tiền cho đơn <code>{escape(real_oid)}</code> nhưng kích hoạt gặp lỗi:</b>\n<code>{escape(str(act_msg))}</code>",
+                parse_mode=ParseMode.HTML,
+                reply_markup=admin_approval_kb(real_oid),
+            )
+
     elif action == "close":
         await query.answer()
         await query.edit_message_text("🏠 <i>Đã đóng bảng điều khiển Admin. Gõ /admin để mở lại.</i>", parse_mode=ParseMode.HTML)

@@ -781,13 +781,64 @@ def mark_tx_used(tx_id: str, order_id: str):
         _save(DB_TX, txs)
 
 
+def allocate_momo_exact_amount(order_id: str) -> int:
+    """Cấp số tiền lẻ định danh duy nhất cho đơn khi khách chọn thanh toán MoMo/ZaloPay (không cần giữ mã nội dung)."""
+    import random
+    with _db_lock:
+        orders = get_orders()
+        real_key = _resolve_order_key(orders, order_id)
+        if not real_key or real_key not in orders:
+            return 0
+        order = orders[real_key]
+        existing = int(order.get("momo_exact_amount") or 0)
+        if existing > 0:
+            return existing
+        base_price = int(order.get("price") or 0)
+        if base_price <= 0:
+            return 0
+
+        busy_amounts = set()
+        for k, od in orders.items():
+            if not isinstance(od, dict) or k == real_key:
+                continue
+            if od.get("status") in (*UNPAID_ORDER_STATUSES, "paid_review"):
+                me = int(od.get("momo_exact_amount") or 0)
+                if me > 0:
+                    busy_amounts.add(me)
+                pr = int(od.get("price") or 0)
+                if pr > 0:
+                    busy_amounts.add(pr)
+
+        offsets = [x for x in range(101, 900) if x % 100 != 0]
+        random.shuffle(offsets)
+        chosen = 0
+        for off in offsets:
+            cand = (base_price - off) if base_price >= 2000 else (base_price + off)
+            if cand >= 1000 and cand not in busy_amounts:
+                chosen = cand
+                break
+        if not chosen:
+            chosen = max(1000, base_price - 113 if base_price >= 2000 else base_price + 113)
+
+        order["momo_exact_amount"] = chosen
+        order["momo_offset_vnd"] = max(0, base_price - chosen) if base_price >= 2000 else 0
+        save_orders(orders)
+        return chosen
+
+
 def register_order_payment(order_id: str, tx_id: str, amount: float, *, on_time: bool) -> str | None:
     """Persist verified payment before handing a new, on-time or grace-period order off for processing."""
     if not tx_id:
         return None
     with _db_lock:
         order = get_order(order_id)
-        if not order or not (0 < order.get("price", 0) <= amount):
+        if not order:
+            return None
+        od_price = int(order.get("price", 0) or 0)
+        momo_exact = int(order.get("momo_exact_amount") or 0)
+        amt_int = int(round(float(amount or 0)))
+        valid_amt = (0 < od_price <= amount) or (momo_exact > 0 and amt_int == momo_exact and abs(float(amount) - amt_int) < 1e-4)
+        if not valid_amt:
             return None
         actual_oid = str(order.get("order_id") or order_id)
         status = order.get("status")

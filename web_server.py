@@ -3014,6 +3014,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 "plan": order.get("plan"),
                 "plan_label": order.get("plan_label"),
                 "price": order.get("price"),
+                "momo_exact_amount": int(order.get("momo_exact_amount") or 0),
                 "uid": order.get("uid"),
                 "display_name": order.get("display_name"),
                 "download_url": download_url,
@@ -7052,6 +7053,33 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 status_err = getattr(e, "status_code", 400) or 400
                 self._send_json(status_err if status_err in (400, 404, 409, 429) else 400, {"ok": False, "error": str(e)})
                 return
+
+        # 1.05 API Lấy số tiền lẻ định danh cho thanh toán Ví MoMo / ZaloPay (tự khớp 100% khi MoMo làm mất nội dung)
+        if path == "/api/order/momo_amount":
+            raw_oid = str(body.get("order_id") or "").strip()
+            od = db.get_order(raw_oid) if raw_oid else None
+            if not od:
+                self._send_json(404, {"ok": False, "error": "Không tìm thấy đơn hàng"})
+                return
+            if od.get("status") not in (*db.UNPAID_ORDER_STATUSES, "cancelled"):
+                self._send_json(409, {"ok": False, "error": "Đơn hàng này không còn ở trạng thái chờ thanh toán"})
+                return
+            actual_oid = str(od.get("order_id") or raw_oid)
+            momo_amt = db.allocate_momo_exact_amount(actual_oid)
+            if momo_amt <= 0:
+                self._send_json(400, {"ok": False, "error": "Không cấp được số tiền định danh cho đơn 0đ"})
+                return
+            memo = utils.format_bank_memo(actual_oid)
+            self._send_json(200, {
+                "ok": True,
+                "order_id": actual_oid,
+                "listed_price": int(od.get("price") or 0),
+                "momo_exact_amount": momo_amt,
+                "discount_vnd": max(0, int(od.get("price") or 0) - momo_amt),
+                "memo": memo,
+                "qr_url": _get_masked_vietqr_url(amount=momo_amt, add_info=memo),
+            })
+            return
 
         # 1.1 API Kiểm tra mã giảm giá
         if path == "/api/check_coupon":

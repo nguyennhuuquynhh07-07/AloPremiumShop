@@ -10368,7 +10368,7 @@
                                     ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">💳 ${escapeAdminHtml(t.wallet_name)}</span>`
                                     : '';
                                 const safeContent = escapeAdminHtml(t.content || '').replace(
-                                    /(^|[^A-Z0-9])(ORDER[:.\s_-]*[A-Z0-9]{5,}|ALO[:.\s_-]*\d+)(?![0-9])/gi,
+                                    /(^|[^A-Z0-9])(ORDER[:.\s_-]*[A-Z0-9]{5,}|ALO[:.\s_-]*\d+|TMP[A-Z0-9]{5,})(?![A-Z0-9])/gi,
                                     '$1<span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold">$2</span>'
                                 );
                                 let statusHtml = '';
@@ -10376,8 +10376,8 @@
                                     statusHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">✅ ${escapeAdminHtml(formatAdminOrderCode(t.order_id))} (${escapeAdminHtml(t.order_status)})</span>`;
                                 } else if (isIn) {
                                     const reasonHint = (t.wallet_name && !t.has_order_code)
-                                        ? `<div class="text-[10px] text-slate-400 mt-1">Ví ${escapeAdminHtml(t.wallet_name)} chưa kèm mã ALO</div>`
-                                        : (!t.has_order_code ? '<div class="text-[10px] text-slate-400 mt-1">Nội dung thiếu mã ALO...</div>' : '');
+                                        ? `<div class="text-[10px] text-slate-400 mt-1">Ví ${escapeAdminHtml(t.wallet_name)} làm mất/thiếu mã đơn (nếu không khớp tự động hãy bấm Duyệt bên dưới)</div>`
+                                        : (!t.has_order_code ? '<div class="text-[10px] text-slate-400 mt-1">Nội dung thiếu mã đơn (TMP / ALO)...</div>' : '');
                                     const suggList = Array.isArray(t.suggested_orders) ? t.suggested_orders : [];
                                     const suggHtml = suggList.length ? `
                                         <div class="mt-1.5 space-y-1">
