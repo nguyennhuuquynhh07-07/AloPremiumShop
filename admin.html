@@ -1834,9 +1834,42 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- TAB 5: ĐỒNG BỘ API CTV & COIN (API) -->
+        <!-- TAB 5: ĐỒNG BỘ API CTV & COIN (API) — TÁCH BIỆT RÕ NGUỒN CHÍNH 2707226 & NGUỒN PHỤ JAYTEAM -->
         <!-- ============================================================ -->
-        <div id="tabContent_api" class="admin-light-panel space-y-6 hidden">
+        <div id="tabContent_api" class="admin-light-panel space-y-5 hidden">
+            <!-- THANH CHỌN NGUỒN API (KHÔNG BAO GIỜ BỊ LẪN NHAU) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <button type="button" id="apiProvBtn_main" onclick="switchApiProviderTab('main')"
+                    class="text-left p-4 rounded-2xl border-2 border-amber-500 bg-amber-500/10 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black uppercase">Nguồn 1 · Web Chính</span>
+                            <span class="font-black text-sm text-white truncate">locket.2707226.xyz</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Ví Coin · Sync Tính năng · Kho Khung &amp; LUT 2707226 · Danh sách UID 2707226</p>
+                    </div>
+                    <span class="text-2xl shrink-0">🟡</span>
+                </button>
+                <button type="button" id="apiProvBtn_jayteam" onclick="switchApiProviderTab('jayteam')"
+                    class="text-left p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/90 hover:border-indigo-400 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">Nguồn 2 · JayTeam API v2.0</span>
+                            <span class="font-black text-sm text-white truncate">locket.jayteam.click</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Khách Hàng DNS · Studio Khung &amp; Caption · CTV Cấp 2 (/ctv2) · Bảng Giá 10 App</p>
+                    </div>
+                    <span class="text-2xl shrink-0">🟣</span>
+                </button>
+            </div>
+
+            <!-- PANEL NGUỒN 1: WEB CHÍNH HTTPS://LOCKET.2707226.XYZ/ -->
+            <div id="apiProviderPanel_main" class="space-y-6">
+                <div class="px-4 py-2.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-black text-amber-300">🟡 ĐANG QUẢN LÝ HỆ THỐNG CHÍNH: https://locket.2707226.xyz/ (Tách biệt hoàn toàn với JayTeam)</span>
+                    <button type="button" onclick="switchApiProviderTab('jayteam')" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-indigo-300 font-bold text-[11px] cursor-pointer">Chuyển sang JayTeam 🟣 →</button>
+                </div>
+
             <!-- 3 STAT CARDS -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div
@@ -1886,38 +1919,6 @@
                         </button>
                         <span id="serverSyncBadge"
                             class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold"></span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- KHUNG CẤU HÌNH API PHỤ: JAYTEAM CTV (LOCKET.JAYTEAM.CLICK) -->
-            <div id="jayteamConfigPanel" class="bg-slate-900/90 border border-indigo-500/35 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h3 class="text-base font-black text-white flex items-center gap-2 flex-wrap">
-                            <span>🧩 API Phụ — Jayteam CTV (locket.jayteam.click)</span>
-                            <span id="jayteamStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Đang chờ tải...</span>
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
-                            <span>Chỉ đọc cấu hình độc lập với web chính (<code>locket.2707226.xyz</code>)</span>
-                            <span id="jayteamKeyBadge" class="hidden font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300"></span>
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                        <a href="https://locket.jayteam.click/ctv" target="_blank" rel="noopener noreferrer"
-                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition-all">
-                            ↗ Mở Portal CTV
-                        </a>
-                        <button type="button" onclick="loadJayteamOverview(true)" id="btnRefreshJayteam"
-                            class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs shadow-md cursor-pointer transition-all">
-                            🔄 Đọc Lại Cấu Hình
-                        </button>
-                    </div>
-                </div>
-
-                <div id="jayteamOverviewBody" class="space-y-4">
-                    <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/60 border border-slate-800 rounded-2xl">
-                        Đang tải toàn bộ cấu hình từ Jayteam CTV...
                     </div>
                 </div>
             </div>
@@ -2492,6 +2493,49 @@
                     <div id="integrationsCallLogs" class="overflow-x-auto custom-scrollbar max-h-64 text-xs"></div>
                 </div>
             </details>
+            </div>
+            <!-- END #apiProviderPanel_main -->
+
+            <!-- PANEL NGUỒN 2: JAYTEAM API V2.0 (HTTPS://LOCKET.JAYTEAM.CLICK/) -->
+            <div id="apiProviderPanel_jayteam" class="space-y-5 hidden">
+                <div class="px-4 py-2.5 rounded-2xl bg-indigo-500/15 border border-indigo-400/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-black text-indigo-300">🟣 ĐANG QUẢN LÝ HỆ THỐNG PHỤ: https://locket.jayteam.click/ (Tách biệt hoàn toàn với 2707226.xyz)</span>
+                    <button type="button" onclick="switchApiProviderTab('main')" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 font-bold text-[11px] cursor-pointer">← Quay lại Web Chính 2707226 🟡</button>
+                </div>
+            <!-- KHUNG CẤU HÌNH API PHỤ: JAYTEAM CTV (LOCKET.JAYTEAM.CLICK) -->
+            <div id="jayteamConfigPanel" class="bg-slate-900/90 border border-indigo-500/35 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2 flex-wrap">
+                            <span>🧩 API Phụ — Jayteam CTV (locket.jayteam.click)</span>
+                            <span id="jayteamStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Đang chờ tải...</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                            <span>Chỉ đọc cấu hình độc lập với web chính (<code>locket.2707226.xyz</code>)</span>
+                            <span id="jayteamKeyBadge" class="hidden font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300"></span>
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                        <a href="https://locket.jayteam.click/ctv" target="_blank" rel="noopener noreferrer"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition-all">
+                            ↗ Mở Portal CTV
+                        </a>
+                        <button type="button" onclick="loadJayteamOverview(true)" id="btnRefreshJayteam"
+                            class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs shadow-md cursor-pointer transition-all">
+                            🔄 Đọc Lại Cấu Hình
+                        </button>
+                    </div>
+                </div>
+
+                <div id="jayteamOverviewBody" class="space-y-4">
+                    <div class="p-6 text-center text-slate-400 text-xs bg-slate-950/60 border border-slate-800 rounded-2xl">
+                        Đang tải toàn bộ cấu hình từ Jayteam CTV...
+                    </div>
+                </div>
+            </div>
+
+            </div>
+            <!-- END #apiProviderPanel_jayteam -->
         </div>
 
         <!-- ============================================================ -->
@@ -6608,8 +6652,27 @@
                 : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">⚠️ AI Filter: Key chưa bật (ai_supported=false)</span>';
             const rawJsonSafe = escapeAdminHtml(JSON.stringify(data.raw || {}, null, 2));
 
+            const curJtSub = localStorage.getItem('alo_admin_jt_subtab') || 'overview';
+            const jtTabCls = (id) => curJtSub === id
+                ? 'px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-black text-xs shadow-sm cursor-pointer'
+                : 'px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800 font-bold text-xs cursor-pointer';
+            const catFilterChips = Object.entries(studio.categories || {}).map(([cat, cnt]) => `
+                <button type="button" onclick="filterJayteamFramesCat('${escapeAdminJsAttr(cat)}')" data-jt-cat-btn="${escapeAdminHtml(cat)}"
+                    class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 hover:bg-indigo-500/25 text-[10px] font-bold cursor-pointer">
+                    ${escapeAdminHtml(cat)} (${Number(cnt || 0)})
+                </button>`).join('');
+
             body.innerHTML = `
                 ${errBannerHtml}
+                <!-- THANH 4 PHÂN KHU CON TRONG JAYTEAM (KHÔNG RỐI, KHÔNG LẪN 2707226) -->
+                <div class="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-slate-950/90 border border-slate-800">
+                    <button type="button" id="jtSubTabBtn_overview" onclick="switchJayteamSubTab('overview')" class="${jtTabCls('overview')}">📊 Tổng Quan, Ví &amp; Bảng Giá</button>
+                    <button type="button" id="jtSubTabBtn_users" onclick="switchJayteamSubTab('users')" class="${jtTabCls('users')}">👥 Khách Hàng DNS (<span id="jtTabUsersBadge">0</span>)</button>
+                    <button type="button" id="jtSubTabBtn_studio" onclick="switchJayteamSubTab('studio')" class="${jtTabCls('studio')}">🎨 Studio Khung &amp; Caption (${Number(studio.total_frames || 0)})</button>
+                    <button type="button" id="jtSubTabBtn_ctv2" onclick="switchJayteamSubTab('ctv2')" class="${jtTabCls('ctv2')}">🤝 CTV Cấp 2 (/ctv2)</button>
+                </div>
+
+                <div id="jtSubPanel_overview" class="space-y-4 ${curJtSub === 'overview' ? '' : 'hidden'}">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
                         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tài Khoản &amp; Hạng CTV</div>
@@ -6798,6 +6861,35 @@
                     </div>
                 </div>
 
+                <!-- ĐỐI SOÁT 14 NGÀY GẦN NHẤT -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">📅 Đối Soát 14 Ngày Gần Nhất (daily-settlements)</h4>
+                    <div class="overflow-x-auto rounded-xl border border-slate-800">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">Ngày</th>
+                                    <th class="px-3 py-2 text-right">Kích hoạt</th>
+                                    <th class="px-3 py-2 text-right">Phải trả</th>
+                                    <th class="px-3 py-2 text-right">Đã trả</th>
+                                    <th class="px-3 py-2 text-right">Còn lại</th>
+                                </tr>
+                            </thead>
+                            <tbody>${settlementRows}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <details class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
+                    <summary class="text-xs font-bold text-slate-300 cursor-pointer select-none hover:text-white">
+                        🔍 Xem toàn bộ JSON cấu hình (đã che toàn bộ API key / secret / token)
+                    </summary>
+                    <pre class="mt-3 p-3 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-80 custom-scrollbar">${rawJsonSafe}</pre>
+                </details>
+            
+                </div><!-- END jtSubPanel_overview -->
+
+                <div id="jtSubPanel_users" class="space-y-4 ${curJtSub === 'users' ? '' : 'hidden'}">
                 <!-- DANH SÁCH KHÁCH HÀNG KÍCH HOẠT DNS (GIAO DIỆN DẠNG THẺ / BẢNG GIỐNG PORTAL JAYTEAM) -->
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6828,6 +6920,68 @@
                     <div id="jtUserStatusResult" class="hidden text-xs"></div>
                 </div>
 
+                </div>
+
+                <!-- SUBTAB STUDIO KHUNG WIDGET, PHOTOBOOTH & CAPTION JAYTEAM (GIỐNG PORTAL JAYTEAM) -->
+                <div id="jtSubPanel_studio" class="space-y-4 ${curJtSub === 'studio' ? '' : 'hidden'}">
+                    <div class="bg-slate-950/90 border border-sky-500/40 rounded-2xl p-4 sm:p-5 space-y-3.5">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="text-[10px] font-black uppercase tracking-wider text-sky-400">LOCKET GOLD STUDIO · JAYTEAM (TÁCH BIỆT 2707226.XYZ)</div>
+                                <h4 class="text-base font-black text-white mt-0.5 flex items-center gap-2">🎨 Studio Khung Widget, Photobooth &amp; Caption</h4>
+                                <p class="text-xs text-slate-400 mt-0.5">Chọn khách hàng đang quản lý trên JayTeam để kiểm tra gói/app &amp; link Studio, hoặc duyệt toàn bộ kho khung JayTeam.</p>
+                            </div>
+                            <a href="https://locket.jayteam.click/ctv" target="_blank" rel="noopener noreferrer"
+                               class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 font-bold text-xs shrink-0">
+                                ↗ Mở Web Caption Studio
+                            </a>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <select id="jtStudioCustomerSelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-semibold">
+                                <option value="">-- Chọn khách hàng JayTeam --</option>
+                            </select>
+                            <button type="button" onclick="loadJayteamCustomerStudio()" id="btnLoadJtCustomerStudio"
+                                class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs cursor-pointer shrink-0">
+                                🔄 Tải Cấu Hình Studio Khách
+                            </button>
+                        </div>
+                        <div id="jtStudioCustomerResult" class="hidden text-xs"></div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                            <div>
+                                <h5 class="text-xs font-black uppercase tracking-wider text-indigo-300">🖼️ Kho Khung Mẫu JayTeam (${Number(studio.frames_count || 0)} Widget · ${Number(studio.photobooth_count || 0)} Photobooth)</h5>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Kho khung riêng của hệ thống JayTeam — tách biệt với Kho Khung của locket.2707226.xyz.</p>
+                            </div>
+                            <button type="button" onclick="loadJayteamFullFrames('all')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">
+                                📚 Tải Toàn Bộ Kho Khung (${Number(studio.total_frames || 0)})
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="filterJayteamFramesType('all')" class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold text-[11px] cursor-pointer">Tất cả</button>
+                                <button type="button" onclick="filterJayteamFramesType('widget')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Widget (${Number(studio.frames_count || 0)})</button>
+                                <button type="button" onclick="filterJayteamFramesType('photobooth')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Photobooth (${Number(studio.photobooth_count || 0)})</button>
+                                ${catFilterChips}
+                            </div>
+                            <input id="jtFramesSearchInput" type="text" oninput="renderJayteamFullFrames()" placeholder="🔍 Tìm tên khung / tag..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-52">
+                        </div>
+                        <div id="jtFullFramesContainer" class="space-y-3">
+                            <div>
+                                <div class="text-[11px] font-bold text-slate-300 mb-2">Khung Widget mới nhất (xem nhanh 12/${Number(studio.frames_count || 0)} — bấm "Tải Toàn Bộ" để duyệt hết):</div>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${widgetThumbs || '<span class="text-xs text-slate-500">Không có khung</span>'}</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-slate-300 mb-2">Khung Photobooth mới nhất (12/${Number(studio.photobooth_count || 0)}):</div>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${pbThumbs || '<span class="text-xs text-slate-500">Không có khung</span>'}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="jtSubPanel_ctv2" class="space-y-4 ${curJtSub === 'ctv2' ? '' : 'hidden'}">
                 <!-- QUẢN LÝ CTV CẤP 2 (/ctv2) & MÃ GIẢM GIÁ CHO CTV CẤP 2 -->
                 <div id="ctv2SectionBox" class="bg-slate-950/80 border border-indigo-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
                     <div class="rounded-2xl bg-indigo-500/15 border border-indigo-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -6930,58 +7084,9 @@
                     </div>
                 </div>
 
-                <!-- ĐỐI SOÁT 14 NGÀY GẦN NHẤT -->
-                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">📅 Đối Soát 14 Ngày Gần Nhất (daily-settlements)</h4>
-                    <div class="overflow-x-auto rounded-xl border border-slate-800">
-                        <table class="w-full text-xs">
-                            <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase">
-                                <tr>
-                                    <th class="px-3 py-2 text-left">Ngày</th>
-                                    <th class="px-3 py-2 text-right">Kích hoạt</th>
-                                    <th class="px-3 py-2 text-right">Phải trả</th>
-                                    <th class="px-3 py-2 text-right">Đã trả</th>
-                                    <th class="px-3 py-2 text-right">Còn lại</th>
-                                </tr>
-                            </thead>
-                            <tbody>${settlementRows}</tbody>
-                        </table>
-                    </div>
                 </div>
-
-                <!-- PREVIEW KHUNG WIDGET & PHOTOBOOTH TRONG STUDIO JAYTEAM -->
-                <details class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
-                    <summary class="text-xs font-bold text-indigo-200 cursor-pointer select-none hover:text-white">
-                        🖼️ Xem nhanh khung trong Studio Jayteam (${Number(studio.frames_count || 0)} Widget · ${Number(studio.photobooth_count || 0)} Photobooth)
-                    </summary>
-                    <div class="mt-3 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-                            <input id="jtFramesSearchInput" type="text" oninput="renderJayteamFullFrames()" placeholder="Tìm tên khung / tag..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-52">
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="loadJayteamFullFrames('all')" class="px-2.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-[11px] cursor-pointer">📚 Tải toàn bộ (/api/v1/ctv/frames)</button>
-                                <button type="button" onclick="filterJayteamFramesType('widget')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Widget</button>
-                                <button type="button" onclick="filterJayteamFramesType('photobooth')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] cursor-pointer">Photobooth</button>
-                            </div>
-                        </div>
-                        <div id="jtFullFramesContainer" class="hidden text-xs text-slate-300"></div>
-                        <div>
-                            <div class="text-[11px] font-bold text-slate-300 mb-2">Khung Widget mới nhất (hiển thị 12/${Number(studio.frames_count || 0)}):</div>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${widgetThumbs || '<span class="text-xs text-slate-500">Không có khung</span>'}</div>
-                        </div>
-                        <div>
-                            <div class="text-[11px] font-bold text-slate-300 mb-2">Khung Photobooth mới nhất (hiển thị 12/${Number(studio.photobooth_count || 0)}):</div>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${pbThumbs || '<span class="text-xs text-slate-500">Không có khung</span>'}</div>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
-                    <summary class="text-xs font-bold text-slate-300 cursor-pointer select-none hover:text-white">
-                        🔍 Xem toàn bộ JSON cấu hình (đã che toàn bộ API key / secret / token)
-                    </summary>
-                    <pre class="mt-3 p-3 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-80 custom-scrollbar">${rawJsonSafe}</pre>
-                </details>
             `;
+            populateJtStudioCustomerSelect();
         }
 
         async function runJayteamLookup() {
@@ -7460,7 +7565,9 @@
             const disCnt = allCnt - actCnt;
             const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
             setTxt('jtUsersCountTitle', allCnt);
+            setTxt('jtTabUsersBadge', allCnt);
             setTxt('jtCntAll', allCnt);
+            populateJtStudioCustomerSelect();
             setTxt('jtCntActive', actCnt);
             setTxt('jtCntDisabled', disCnt);
 
@@ -7932,7 +8039,134 @@
             }
         }
 
-        let jtFullFramesCache = { frames: [], photobooth_frames: [], filterType: 'all' };
+        let jtFullFramesCache = { frames: [], photobooth_frames: [], filterType: 'all', filterCat: '' };
+
+        function switchApiProviderTab(prov) {
+            const p = prov === 'jayteam' ? 'jayteam' : 'main';
+            localStorage.setItem('alo_admin_api_provider', p);
+            const panelMain = document.getElementById('apiProviderPanel_main');
+            const panelJt = document.getElementById('apiProviderPanel_jayteam');
+            const btnMain = document.getElementById('apiProvBtn_main');
+            const btnJt = document.getElementById('apiProvBtn_jayteam');
+            if (panelMain) panelMain.classList.toggle('hidden', p !== 'main');
+            if (panelJt) panelJt.classList.toggle('hidden', p !== 'jayteam');
+            if (btnMain) {
+                btnMain.className = p === 'main'
+                    ? 'text-left p-4 rounded-2xl border-2 border-amber-500 bg-amber-500/10 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3'
+                    : 'text-left p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/90 hover:border-amber-400 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3';
+            }
+            if (btnJt) {
+                btnJt.className = p === 'jayteam'
+                    ? 'text-left p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-500/10 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3'
+                    : 'text-left p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/90 hover:border-indigo-400 shadow-sm transition-all cursor-pointer flex items-center justify-between gap-3';
+            }
+        }
+
+        function switchJayteamSubTab(sub) {
+            const s = ['overview', 'users', 'studio', 'ctv2'].includes(sub) ? sub : 'overview';
+            localStorage.setItem('alo_admin_jt_subtab', s);
+            ['overview', 'users', 'studio', 'ctv2'].forEach(k => {
+                const pnl = document.getElementById('jtSubPanel_' + k);
+                const btn = document.getElementById('jtSubTabBtn_' + k);
+                if (pnl) pnl.classList.toggle('hidden', k !== s);
+                if (btn) {
+                    btn.className = k === s
+                        ? 'px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-black text-xs shadow-sm cursor-pointer'
+                        : 'px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800 font-bold text-xs cursor-pointer';
+                }
+            });
+            if (s === 'studio' && !jtFullFramesCache.frames.length && !jtFullFramesCache.photobooth_frames.length) {
+                loadJayteamFullFrames('all');
+            }
+            if (s === 'ctv2' && !ctv2OverviewCache) {
+                loadCtv2Overview();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedProv = localStorage.getItem('alo_admin_api_provider') || 'main';
+            switchApiProviderTab(savedProv);
+        });
+
+        function populateJtStudioCustomerSelect() {
+            const sel = document.getElementById('jtStudioCustomerSelect');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">-- Chọn khách hàng JayTeam --</option>' +
+                (jtUsersCache || []).map(x => `<option value="${escapeAdminHtml(x.un)}">@${escapeAdminHtml(x.un)} · ${escapeAdminHtml(x.pkgName)} (${escapeAdminHtml(x.appsLbl)})</option>`).join('');
+            if (prev) sel.value = prev;
+        }
+
+        async function loadJayteamCustomerStudio() {
+            const sel = document.getElementById('jtStudioCustomerSelect');
+            const out = document.getElementById('jtStudioCustomerResult');
+            const btn = document.getElementById('btnLoadJtCustomerStudio');
+            const uname = (sel?.value || '').trim();
+            if (!out) return;
+            if (!uname) {
+                out.className = 'p-3 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-300 font-bold';
+                out.textContent = '⚠️ Vui lòng chọn một khách hàng JayTeam ở ô bên trên.';
+                out.classList.remove('hidden');
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang tải...'; }
+            out.classList.remove('hidden');
+            out.className = 'p-3 rounded-xl bg-slate-900 border border-slate-700 text-slate-300';
+            out.textContent = `⏳ Đang tải cấu hình & Studio của @${uname}...`;
+            try {
+                const [stRes, lkRes] = await Promise.all([
+                    fetch('/api/admin/jayteam/user-status?username=' + encodeURIComponent(uname), { headers: adminHeaders() }),
+                    fetch('/api/admin/jayteam/lookup?username=' + encodeURIComponent(uname), { headers: adminHeaders() }),
+                ]);
+                const stData = await stRes.json();
+                const lkData = await lkRes.json();
+                const rawSt = stData.data || {};
+                const innerSt = rawSt.data || rawSt;
+                const rawLk = lkData.data || {};
+                const innerLk = rawLk.data || rawLk;
+                const cached = jtUsersCache.find(x => x.un.toLowerCase() === uname.toLowerCase()) || {};
+                const pkg = innerLk.package_name || innerSt.package_name || innerLk.package || cached.pkgName || 'VIP';
+                const exp = innerLk.expires_at || innerSt.expires_at || cached.exp || '—';
+                const apps = innerLk.allowed_apps || innerSt.allowed_apps || cached.apps || [];
+                const dlUrl = innerLk.apk_download_url || innerLk.download_url || innerLk.dns_link || cached.dlUrl || '';
+                const jsU = escapeAdminJsAttr(uname);
+
+                out.className = 'p-4 rounded-2xl bg-slate-900/90 border border-sky-500/40 space-y-3';
+                out.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                        <div>
+                            <span class="font-black text-sm text-white">@${escapeAdminHtml(uname)}</span>
+                            <span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">${escapeAdminHtml(String(pkg))}</span>
+                        </div>
+                        <span class="font-mono text-xs text-slate-300">Hạn: <b>${escapeAdminHtml(String(exp))}</b></span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                        ${(Array.isArray(apps) && apps.length ? apps : ['locket']).map(a => `<span class="px-2 py-0.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 font-bold">${escapeAdminHtml(a)}</span>`).join('')}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" onclick="openJtEditAppsPrompt('${jsU}')" class="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold text-xs cursor-pointer">⚙️ Sửa App</button>
+                        <button type="button" onclick="quickTransferJtUser('${jsU}')" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer">🔁 Đổi ID (Giữ Studio)</button>
+                        ${dlUrl ? `<a href="${escapeAdminHtml(dlUrl)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">🔗 Mở Link DNS ↗</a>` : ''}
+                        <a href="https://locket.jayteam.click/ctv" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">🎨 Chỉnh Khung/Caption Trên JayTeam Portal ↗</a>
+                    </div>
+                    <p class="text-[10px] text-amber-300">ℹ️ Partner API v2.0 chưa hỗ trợ ghi từng khung/caption cụ thể qua API Key — bấm nút "Chỉnh Khung/Caption Trên JayTeam Portal" để chọn khung/caption cho @${escapeAdminHtml(uname)}.</p>
+                `;
+            } catch (err) {
+                out.className = 'p-3 rounded-xl bg-rose-500/20 border border-rose-400 text-rose-300 font-bold';
+                out.textContent = '❌ ' + err.message;
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '🔄 Tải Cấu Hình Studio Khách'; }
+            }
+        }
+
+        function filterJayteamFramesCat(cat) {
+            jtFullFramesCache.filterCat = jtFullFramesCache.filterCat === cat ? '' : cat;
+            if (!jtFullFramesCache.frames.length && !jtFullFramesCache.photobooth_frames.length) {
+                loadJayteamFullFrames('all');
+                return;
+            }
+            renderJayteamFullFrames();
+        }
 
         async function loadJayteamFullFrames(typeFilter = 'all') {
             jtFullFramesCache.filterType = typeFilter;
@@ -7967,9 +8201,13 @@
             if (!box) return;
             const q = (document.getElementById('jtFramesSearchInput')?.value || '').trim().toLowerCase();
             const t = jtFullFramesCache.filterType || 'all';
+            const fCat = String(jtFullFramesCache.filterCat || '').toLowerCase();
             let items = [];
             if (t === 'all' || t === 'widget') items = items.concat(jtFullFramesCache.frames.map(f => ({ ...f, _kind: 'Widget' })));
             if (t === 'all' || t === 'photobooth') items = items.concat(jtFullFramesCache.photobooth_frames.map(f => ({ ...f, _kind: 'Photobooth' })));
+            if (fCat) {
+                items = items.filter(f => String(f.category || '').toLowerCase() === fCat);
+            }
             if (q) {
                 items = items.filter(f =>
                     String(f.name || '').toLowerCase().includes(q)
