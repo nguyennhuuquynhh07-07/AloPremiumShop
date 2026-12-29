@@ -1,0 +1,25 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Syntax check Python modules
+        run: python -m py_compile bot.py web_server.py admin_api.py admin_security.py api_client.py config.py database.py jayteam_client.py keyboards.py order_service.py pg_sync.py utils.py zalo_bot.py handlers/admin_handlers.py handlers/user_handlers.py
+      - name: Run isolated unit & integration tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v

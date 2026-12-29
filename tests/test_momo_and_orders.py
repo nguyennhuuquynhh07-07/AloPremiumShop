@@ -1,0 +1,195 @@
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from datetime import datetime
+from http.server import HTTPServer
+from unittest.mock import patch
+
+import tests._test_env  # noqa: F401
+import config
+import database as db
+import order_service as os_svc
+import utils
+import web_server as ws
+
+
+class MomoAndOrdersLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.orig = {
+            "DB_ORDERS": db.DB_ORDERS,
+            "DB_TX": db.DB_TX,
+            "DB_ORDER_SEQ": db.DB_ORDER_SEQ,
+            "DB_CODES": db.DB_CODES,
+            "DB_USERS": db.DB_USERS,
+        }
+        db.DB_ORDERS = os.path.join(self.tmp.name, "orders.json")
+        db.DB_TX = os.path.join(self.tmp.name, "used_transactions.json")
+        db.DB_ORDER_SEQ = os.path.join(self.tmp.name, "order_seq.json")
+        db.DB_CODES = os.path.join(self.tmp.name, "codes.json")
+        db.DB_USERS = os.path.join(self.tmp.name, "users.json")
+        for p in (db.DB_ORDERS, db.DB_TX, db.DB_CODES, db.DB_USERS):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("{}")
+
+    def tearDown(self):
+        for k, v in self.orig.items():
+            setattr(db, k, v)
+        self.tmp.cleanup()
+
+    def test_momo_exact_amount_auto_match_and_promotion(self):
+        draft_id = utils.gen_order_id()
+        self.assertTrue(draft_id.startswith("TMP"))
+        db.create_order(
+            order_id=draft_id,
+            user_id=0,
+            username="web_demo",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="demo_user",
+            display_name="demo_user",
+            status="waiting_payment",
+        )
+        momo_amt = db.allocate_momo_exact_amount(draft_id)
+        self.assertTrue(39100 < momo_amt < 39900)
+        self.assertNotEqual(momo_amt % 100, 0)
+
+        od = db.get_order(draft_id)
+        acct = getattr(config, "ACCOUNT_NO", "8030720258")
+        self.assertTrue(os_svc.payment_matches_order(od, acct, "CONG TY CO PHAN DICH VU DI DONG TRUC TUYEN Transfer", momo_amt))
+        self.assertFalse(os_svc.payment_matches_order(od, acct, "CONG TY CO PHAN DICH VU DI DONG TRUC TUYEN Transfer", momo_amt - 1))
+        self.assertFalse(os_svc.payment_matches_order(od, acct, "MBVCB ALO999 CT tu NGUYEN A", momo_amt))
+
+        act = db.register_order_payment(draft_id, "TX_MOMO_1", momo_amt, on_time=True)
+        self.assertEqual(act, "process")
+        od_promoted = db.get_order(draft_id)
+        self.assertEqual(od_promoted["order_id"], "ALO1")
+        self.assertEqual(od_promoted["status"], "paid_review")
+
+    def test_unpaid_draft_never_consumes_alo_sequence_or_coupon(self):
+        db.add_code("SAVE50", 50, max_uses=5)
+        draft_id = utils.gen_order_id()
+        db.create_order(
+            order_id=draft_id,
+            user_id=0,
+            username="web_guest",
+            product="locket",
+            plan="6m",
+            price=20000,
+            uid="guest_locket",
+            display_name="guest_locket",
+            coupon_code="SAVE50",
+            status="waiting_payment",
+        )
+        self.assertFalse(os.path.exists(db.DB_ORDER_SEQ))
+        self.assertEqual(db.get_codes()["SAVE50"]["used_count"], 0)
+
+    def test_public_lookup_excludes_pending_waiting_payment(self):
+        db.create_order(
+            order_id="TMPPENDING9",
+            user_id=0,
+            username="web_wait",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="pending_u",
+            display_name="pending_u",
+            status="waiting_payment",
+        )
+        db.create_order(
+            order_id="ALO2",
+            user_id=0,
+            username="web_paid",
+            product="locket",
+            plan="1y",
+            price=60000,
+            uid="pending_u",
+            display_name="pending_u",
+            status="done",
+            done_at=datetime.now().isoformat(),
+        )
+        srv = HTTPServer(("127.0.0.1", 0), ws.WebAppHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with patch.object(ws.api, "lookup_dns_v2_for_customer", return_value=None), \
+                 patch.object(ws.api, "resolve_uid", return_value={}):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/lookup?q=pending_u", timeout=5) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+            self.assertTrue(data["ok"])
+            ids = [o["order_id"] for o in data["orders"]]
+            self.assertEqual(ids, ["ALO2"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_force_reject_paid_review_and_recovery_guard(self):
+        db.create_order(
+            order_id="ALO5",
+            user_id=0,
+            username="hp",
+            product="spotify",
+            plan="test",
+            price=5000,
+            status="paid_review",
+            payment_tx_id="TX_ALO5",
+        )
+        db.create_order(
+            order_id="ALO99",
+            user_id=0,
+            username="tm",
+            product="locket",
+            plan="1y",
+            price=60000,
+            status="rejected",
+            cancel_reason="Tự động từ chối sau 20 phút chưa thanh toán",
+        )
+        with open(db.DB_TX, "w", encoding="utf-8") as f:
+            json.dump({
+                "TX_ALO5": {"order_id": "ALO5", "used_at": "2026-12-18T15:04:00"},
+                "TX_ALO99": {"order_id": "ALO99", "used_at": "2026-12-20T10:05:00"},
+            }, f)
+
+        with patch.object(ws.WebAppHandler, "_require_permission", return_value=True):
+            srv = HTTPServer(("127.0.0.1", 0), ws.WebAppHandler)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                req409 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/admin/reject_order",
+                    data=json.dumps({"order_id": "ALO5", "reason": "test"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req409, timeout=5)
+                self.assertEqual(ctx.exception.code, 409)
+                ctx.exception.close()
+
+                req200 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/admin/reject_order",
+                    data=json.dumps({"order_id": "ALO5", "reason": "Clean test", "force": True}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req200, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                self.assertEqual(db.get_order("ALO5")["status"], "rejected")
+
+                db.recover_order_payments()
+                self.assertEqual(db.get_order("ALO5")["status"], "rejected")
+                self.assertEqual(db.get_order("ALO99")["status"], "paid_review")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

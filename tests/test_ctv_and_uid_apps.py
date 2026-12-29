@@ -1,0 +1,121 @@
+import json
+import threading
+import unittest
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import HTTPServer
+from unittest.mock import patch
+
+import tests._test_env  # noqa: F401
+import api_client as api
+import order_service as os_svc
+import web_server as ws
+
+
+class _FakeResp:
+    def __init__(self, payload, status_code=200):
+        self._payload = payload
+        self.status_code = status_code
+        self.is_error = status_code >= 400
+        self.text = json.dumps(payload)
+
+    def json(self):
+        return self._payload
+
+
+class CtvApiAndUidAppsTests(unittest.TestCase):
+    def test_create_subscription_forwards_resolved_username(self):
+        captured = {}
+
+        def fake_post(url, json=None, headers=None, timeout=20):
+            captured["url"] = url
+            captured["json"] = json
+            return _FakeResp({
+                "ok": True,
+                "data": {
+                    "uid": {"uidString": "uid_abc123", "username": "camsitup", "status": "ACTIVE"},
+                    "dnsV2Token": "tok_xyz",
+                    "dnsV2ProfileUrl": "https://doh.2707226.xyz/combo-profile/tok_xyz",
+                },
+            }, 201)
+
+        with patch.object(api, "resolve_uid", return_value={"ok": True, "data": {"uid": "uid_abc123", "username": "camsitup"}}), \
+             patch.object(api, "get_package_map", return_value={"LKG6M": {"id": "pkg_6m", "code": "LKG6M"}}), \
+             patch.object(api._client, "post", side_effect=fake_post):
+            res = api.create_subscription("@Camsitup", "LKG6M", "locket")
+
+        self.assertTrue(res.get("ok"))
+        self.assertEqual(captured["json"]["uidString"], "uid_abc123")
+        self.assertEqual(captured["json"]["username"], "camsitup")
+        self.assertEqual(captured["json"]["packageId"], "pkg_6m")
+
+    def test_uid_apps_scope_all_endpoint_and_client(self):
+        get_calls = []
+        post_calls = []
+
+        def fake_get(url, params=None, headers=None, timeout=15):
+            get_calls.append(params)
+            return _FakeResp({"ok": True, "data": {"scope": "all", "apps": [{"appId": "locket", "enabled": True}]}})
+
+        def fake_post(url, json=None, headers=None, timeout=15):
+            post_calls.append(json)
+            return _FakeResp({"ok": True, "data": {"scope": "all", "apps": [{"appId": "locket", "enabled": True}, {"appId": "spotify", "enabled": False}]}})
+
+        with patch.object(ws.WebAppHandler, "_require_permission", return_value=True), \
+             patch.object(api._client, "get", side_effect=fake_get), \
+             patch.object(api._client, "post", side_effect=fake_post):
+            srv = HTTPServer(("127.0.0.1", 0), ws.WebAppHandler)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/admin/uid/apps?scope=all", timeout=5) as r:
+                    dg = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(dg.get("scope"), "all")
+                self.assertEqual(get_calls[-1], {"scope": "all"})
+
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/admin/uid/apps",
+                    data=json.dumps({"scope": "all", "appId": "spotify", "enabled": False}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as r2:
+                    dp = json.loads(r2.read().decode("utf-8"))
+                self.assertEqual(dp.get("scope"), "all")
+                self.assertEqual(post_calls[-1], {"scope": "all", "appId": "spotify", "enabled": False})
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_entitlement_and_expiry_rules(self):
+        now_utc = datetime.now(timezone.utc)
+        fut = (now_utc + timedelta(days=30)).isoformat()
+        past = (now_utc - timedelta(days=2)).isoformat()
+
+        desired, ent_meitu, matched_ids = os_svc.compute_expected_apps_for_account(
+            orders={
+                "O1": {
+                    "order_id": "O1",
+                    "status": "done",
+                    "product": "locket_bundle_meitu",
+                    "plan": "6m",
+                    "uid": "user_m",
+                    "standalone_app": "meitu",
+                    "apps_addon_apps": ["meitu", "wink"],
+                    "done_at": now_utc.isoformat(),
+                }
+            },
+            needles={"user_m"},
+            upstream_item=None,
+        )
+        self.assertEqual(ent_meitu, {"meitu", "wink"})
+        self.assertEqual(matched_ids, ["O1"])
+        self.assertTrue(desired["meitu"] and desired["wink"] and not desired["locket"])
+        self.assertTrue(os_svc._is_upstream_item_expired({"status": "EXPIRED", "expiresAt": fut}, now_utc))
+        self.assertTrue(os_svc._is_upstream_item_expired({"status": "ACTIVE", "expiresAt": past}, now_utc))
+        self.assertFalse(os_svc._is_upstream_item_expired({"status": "ACTIVE", "expiresAt": fut}, now_utc))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
