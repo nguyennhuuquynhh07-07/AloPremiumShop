@@ -25,6 +25,9 @@ class WebRoutesAndSecurityTests(unittest.TestCase):
 
         node_bin = shutil.which("node")
         html_targets = ("index.html", "admin.html", "ctv2.html", "huong-dan.html")
+        ctv2_txt = (root / "ctv2.html").read_text(encoding="utf-8")
+        self.assertNotIn("/assets/vendor/tailwind-v4.css", ctv2_txt)
+        self.assertIn("cdn.tailwindcss.com", ctv2_txt)
         for fname in html_targets:
             txt = (root / fname).read_text(encoding="utf-8")
             scripts = re.findall(
