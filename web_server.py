@@ -3683,18 +3683,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"ok": False, "error": "Không tải được profile V2 từ máy chủ CTV"})
             return
 
-        # API Admin: Xem trạng thái Bật/Tắt từng App của UID (GET /api/uid/apps)
+        # API Admin: Xem trạng thái Bật/Tắt từng App của UID hoặc toàn CTV (GET /api/uid/apps?scope=all)
         if path == "/api/admin/uid/apps":
             if not self._require_permission("api_ops", params=params):
                 return
+            scope_q = (params.get("scope", [""])[0] or "").strip().lower()
             uid_q = (params.get("uidString", [""])[0] or params.get("uid", [""])[0]).strip()
             if uid_q == "---":
                 uid_q = ""
             tok_q = params.get("token", [""])[0].strip()
             try:
-                res = api.get_uid_apps(uid_string=uid_q, token=tok_q)
+                res = api.get_uid_apps(uid_string=uid_q, token=tok_q, scope=scope_q)
                 self._send_json(200, {
                     "ok": True,
+                    "scope": res.get("scope") or scope_q,
                     "uidString": res.get("uidString") or uid_q,
                     "apps": res.get("apps", []),
                     "data": res.get("raw", {}),
@@ -5451,8 +5453,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 try:
                     resolved = api.resolve_uid(target_raw, service, force_refresh=True)
                     dt = resolved.get("data", {}) if isinstance(resolved, dict) else {}
-                    uid_final = dt.get("uid") or utils.clean_input(target_raw)
-                    res = api.create_subscription(uid_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
+                    uid_final = str(dt.get("uid") or utils.clean_input(target_raw)).strip()
+                    uname_final = str(dt.get("username") or "").strip().lstrip("@") or utils.clean_input(target_raw).lstrip("@")
+                    res = api.create_subscription(uname_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     api.invalidate_uid_cache(uid_final, service)
                     try:
@@ -5569,10 +5572,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Hành động không hợp lệ"})
             return
 
-        # API Admin: Bật / Tắt từng App hoặc hàng loạt App cho UID (POST /api/uid/apps)
+        # API Admin: Bật / Tắt từng App hoặc hàng loạt App cho UID hoặc toàn CTV (POST /api/uid/apps)
         if path == "/api/admin/uid/apps":
             if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
                 return
+            scope_str = str(body.get("scope") or "").strip().lower()
             uid_str = str(body.get("uidString") or body.get("uid") or "").strip()
             if uid_str == "---":
                 uid_str = ""
@@ -5594,26 +5598,29 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     enabled=enabled_bool,
                     apps=apps_map,
                     token=tok_str,
+                    scope=scope_str,
                 )
+                target_audit = "scope=all" if (res.get("scope") == "all" or scope_str == "all") else (uid_str or tok_str)
                 self._audit_admin(
                     "uid_toggle_apps",
                     "api_ops",
-                    uid_str or tok_str,
-                    {"appId": app_id, "enabled": enabled_bool, "apps": apps_map},
+                    target_audit,
+                    {"scope": scope_str, "appId": app_id, "enabled": enabled_bool, "apps": apps_map},
                 )
                 self._send_json(200, {
                     "ok": True,
+                    "scope": res.get("scope") or scope_str,
                     "uidString": res.get("uidString") or uid_str,
                     "apps": res.get("apps", []),
                     "data": res.get("raw", {}),
-                    "message": "Đã cập nhật trạng thái App trên DNS V2!",
+                    "message": "Đã cập nhật App mặc định cho toàn bộ UID (scope=all)!" if (res.get("scope") == "all" or scope_str == "all") else "Đã cập nhật trạng thái App trên DNS V2!",
                 })
             except Exception as e_app:
                 self._audit_admin(
                     "uid_toggle_apps",
                     "api_ops",
-                    uid_str or tok_str,
-                    {"appId": app_id, "error": str(e_app)},
+                    "scope=all" if scope_str == "all" else (uid_str or tok_str),
+                    {"scope": scope_str, "appId": app_id, "error": str(e_app)},
                     result="error",
                 )
                 sc = getattr(e_app, "status_code", None)

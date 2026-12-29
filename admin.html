@@ -1923,6 +1923,164 @@
                 </div>
             </div>
 
+            <!-- THỐNG KÊ & BIỂU ĐỒ TĂNG TRƯỞNG CTV (TƯƠNG ĐƯƠNG WEB CHÍNH) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-black text-white flex items-center gap-2">
+                            <span>📊 Thống Kê Khách Hàng &amp; Tăng Trưởng CTV</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Số liệu trực tiếp từ danh sách UID &amp; biến động Coin trên <code>locket.2707226.xyz</code></p>
+                    </div>
+                    <span id="ctvStatsUpdatedNote" class="text-[11px] font-mono text-slate-400">Chờ đồng bộ...</span>
+                </div>
+
+                <!-- 4 SUMMARY CARDS -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs font-bold text-slate-400">
+                            <span>Tổng khách hàng</span>
+                            <span class="px-1.5 py-0.5 rounded-lg bg-blue-500/15 text-blue-400">👥</span>
+                        </div>
+                        <div id="ctvStatTotalUsers" class="text-3xl font-black text-white font-mono">0</div>
+                        <div id="ctvStatServiceBreak" class="text-[11px] text-slate-400 font-semibold">Locket: 0 · Spotify: 0</div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs font-bold text-emerald-400">
+                            <span>Khách còn hạn</span>
+                            <span class="px-1.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400">✅</span>
+                        </div>
+                        <div id="ctvStatActiveUsers" class="text-3xl font-black text-emerald-400 font-mono">0</div>
+                        <div id="ctvStatActivePct" class="text-[11px] text-slate-400 font-semibold">Chiếm 0% · Ổn định: 0</div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-950 border border-rose-500/30 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs font-bold text-rose-400">
+                            <span>Khách hết hạn</span>
+                            <span class="px-1.5 py-0.5 rounded-lg bg-rose-500/15 text-rose-400">⛔</span>
+                        </div>
+                        <div id="ctvStatExpiredUsers" class="text-3xl font-black text-rose-400 font-mono">0</div>
+                        <div id="ctvStatExpiredPct" class="text-[11px] text-slate-400 font-semibold">Chiếm 0% tổng khách</div>
+                    </div>
+
+                    <div onclick="toggleExpiringSoonFilter()" title="Bấm để lọc khách sắp hết hạn trong bảng UID"
+                        class="p-4 rounded-2xl bg-slate-950 border border-amber-500/30 hover:border-amber-400 transition-colors space-y-1.5 cursor-pointer">
+                        <div class="flex items-center justify-between text-xs font-bold text-amber-400">
+                            <span>Sắp hết hạn (&le; 7 ngày)</span>
+                            <span class="px-1.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-400">🔔</span>
+                        </div>
+                        <div id="ctvStatExpiringUsers" class="text-3xl font-black text-amber-400 font-mono">0</div>
+                        <div id="ctvStatExpiringSub" class="text-[11px] text-slate-400 font-semibold">Nên nhắc gia hạn sớm · Bấm để lọc</div>
+                    </div>
+                </div>
+
+                <!-- CHART + STATUS BREAKDOWN -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="text-sm font-black text-white">Biểu đồ tăng trưởng &amp; đơn hàng</h4>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <div class="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-0.5 text-[11px] font-bold">
+                                    <button type="button" onclick="setCtvChartMode('orders')" id="ctvChartModeBtn_orders"
+                                        class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 cursor-pointer">Khách &amp; Đơn</button>
+                                    <button type="button" onclick="setCtvChartMode('coins')" id="ctvChartModeBtn_coins"
+                                        class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">Chi tiêu Coin</button>
+                                </div>
+                                <div class="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-0.5 text-[11px] font-bold">
+                                    <button type="button" onclick="setCtvChartDays(7)" id="ctvChartDaysBtn_7"
+                                        class="px-2 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">7 ngày</button>
+                                    <button type="button" onclick="setCtvChartDays(14)" id="ctvChartDaysBtn_14"
+                                        class="px-2 py-1 rounded-lg bg-amber-500 text-slate-950 cursor-pointer">14 ngày</button>
+                                    <button type="button" onclick="setCtvChartDays(30)" id="ctvChartDaysBtn_30"
+                                        class="px-2 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">30 ngày</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5 text-xs">
+                            <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                <div id="ctvChartKpi1Lbl" class="text-[10px] font-bold text-slate-400">Khách mới (14N)</div>
+                                <div id="ctvChartKpi1Val" class="text-sm font-black text-blue-400 mt-0.5">+0 khách</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                <div id="ctvChartKpi2Lbl" class="text-[10px] font-bold text-slate-400">Tổng đơn (14N)</div>
+                                <div id="ctvChartKpi2Val" class="text-sm font-black text-amber-400 mt-0.5">0 đơn</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                <div class="text-[10px] font-bold text-slate-400">Ngày cao nhất</div>
+                                <div id="ctvChartKpi3Val" class="text-sm font-black text-white mt-0.5">---</div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-4 text-[11px] font-semibold text-slate-400">
+                            <span id="ctvChartLegendA" class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-blue-400 inline-block"></span> Khách mới</span>
+                            <span id="ctvChartLegendB" class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-amber-400 inline-block"></span> Đơn mua / gia hạn</span>
+                        </div>
+
+                        <div id="ctvGrowthBarChart" class="h-44 flex items-end gap-1 pt-5 pb-1 border-b border-slate-800 overflow-x-auto custom-scrollbar">
+                            <div class="w-full text-center text-xs text-slate-500 self-center">Đang tổng hợp biểu đồ...</div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-4">
+                        <h4 class="text-sm font-black text-white">Tỉ lệ trạng thái &amp; dịch vụ</h4>
+
+                        <div class="flex items-center gap-4">
+                            <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+                                <svg viewBox="0 0 100 100" class="w-28 h-28 -rotate-90">
+                                    <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(244,63,94,0.35)" stroke-width="12" />
+                                    <circle id="ctvStatusDonutArc" cx="50" cy="50" r="38" fill="none" stroke="#10b981" stroke-width="12"
+                                        stroke-dasharray="0 239" stroke-linecap="butt" />
+                                    <circle id="ctvStatusDonutExpiringArc" cx="50" cy="50" r="38" fill="none" stroke="#f59e0b" stroke-width="12"
+                                        stroke-dasharray="0 239" stroke-dashoffset="0" stroke-linecap="butt" />
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                                    <span id="ctvStatusDonutPct" class="text-base font-black text-white leading-none">0%</span>
+                                    <span class="text-[9px] font-bold text-slate-400 mt-1">Còn hạn</span>
+                                </div>
+                            </div>
+
+                            <div class="flex-1 space-y-2 text-xs min-w-0">
+                                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                    <span class="text-slate-300 font-semibold truncate">🟢 Còn hạn ổn định</span>
+                                    <span id="ctvRatioStable" class="font-black text-emerald-400 font-mono shrink-0">0 (0%)</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                    <span class="text-slate-300 font-semibold truncate">🟡 Sắp hết (&le; 7N)</span>
+                                    <span id="ctvRatioExpiring" class="font-black text-amber-400 font-mono shrink-0">0 (0%)</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                    <span class="text-slate-300 font-semibold truncate">🔴 Đã hết hạn</span>
+                                    <span id="ctvRatioExpired" class="font-black text-rose-400 font-mono shrink-0">0 (0%)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5 pt-2 border-t border-slate-800 text-xs">
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-white">💛 Locket Gold</span>
+                                    <span id="ctvSvcLocketMeta" class="text-[11px] font-mono text-slate-300">0 còn · 0 hết / 0</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-rose-500/25 overflow-hidden">
+                                    <div id="ctvSvcLocketBar" class="h-full bg-emerald-500 transition-all" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-white">🎵 Spotify Premium</span>
+                                    <span id="ctvSvcSpotifyMeta" class="text-[11px] font-mono text-slate-300">0 còn · 0 hết / 0</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-rose-500/25 overflow-hidden">
+                                    <div id="ctvSvcSpotifyBar" class="h-full bg-emerald-500 transition-all" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- ĐỒNG BỘ TOÀN DIỆN & PHÁT HIỆN TÍNH NĂNG MỚI TỪ LOCKET.2707226.XYZ -->
             <div class="bg-slate-900/90 border border-emerald-500/30 rounded-3xl p-6 shadow-xl space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2270,10 +2428,17 @@
                             class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold cursor-pointer">
                             🔄 Đồng Bộ Về DB Web
                         </button>
+                        <button type="button" onclick="openUidAppsModal('', '', 'Mặc định Toàn CTV (All UIDs)', 'all')" id="btnGlobalDefaultUidApps"
+                            class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold cursor-pointer">
+                            ⚙️ App Mặc Định (All UIDs)
+                        </button>
                         <button type="button" onclick="reconcileAllUidApps()" id="btnReconcileUidApps"
                             class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold cursor-pointer">
                             🛡 Chuẩn Hóa Bật/Tắt App
                         </button>
+                        <span id="expiringSoonFilterBadge" onclick="toggleExpiringSoonFilter()"
+                            class="hidden text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-pointer"
+                            title="Bấm để tắt lọc sắp hết hạn">⏳ Đang lọc sắp hết hạn &le; 7N ✕</span>
                         <span id="activatedUidsCountBadge"
                             class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">0 tài khoản</span>
                     </div>
@@ -3555,8 +3720,8 @@
             </div>
 
             <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800 flex items-center justify-between gap-2">
-                <span>Áp dụng trực tiếp lên DNS V2 của khách hàng.</span>
-                <span class="font-mono text-slate-500">/api/uid/apps</span>
+                <span id="uidAppsModalFooterNote">Áp dụng trực tiếp lên DNS V2 của khách hàng.</span>
+                <span id="uidAppsModalFooterEndpoint" class="font-mono text-slate-500">/api/uid/apps</span>
             </div>
         </div>
     </div>
@@ -8345,7 +8510,9 @@
 
                 const uids = data.activated_uids || [];
                 cachedActivatedUids = Array.isArray(uids) ? uids : [];
+                cachedAllActivatedUids = cachedActivatedUids.slice();
                 renderActivatedUidsTable();
+                renderCtvGrowthAnalytics();
                 const badgeSync = document.getElementById('serverSyncBadge');
                 if (badgeSync) {
                     badgeSync.textContent = `Đã đồng bộ ${cachedActivatedUids.length} tài khoản từ máy chủ`;
@@ -8413,6 +8580,240 @@
         }
 
         let cachedActivatedUids = [];
+        let cachedAllActivatedUids = [];
+        let ctvExpiringSoonOnlyFilter = false;
+        let ctvChartMode = 'orders';
+        let ctvChartDays = 14;
+
+        function isUidRecordActive(item, nowMs) {
+            const st = String(item?.status || '').toUpperCase();
+            if (st === 'EXPIRED' || st === 'CANCELLED' || st === 'DELETED' || st === 'REVOKED') return false;
+            if (item?.expiresAt) {
+                const expMs = Date.parse(item.expiresAt);
+                if (!Number.isNaN(expMs)) {
+                    const y = new Date(expMs).getFullYear();
+                    if (y < 2090 && expMs <= nowMs) return false;
+                }
+            }
+            return st === 'ACTIVE' || st === 'SLEEPING' || item?.active === true;
+        }
+
+        function isUidRecordExpiringSoon(item, nowMs) {
+            if (!isUidRecordActive(item, nowMs) || !item?.expiresAt) return false;
+            const expMs = Date.parse(item.expiresAt);
+            if (Number.isNaN(expMs)) return false;
+            const y = new Date(expMs).getFullYear();
+            if (y >= 2090) return false;
+            const diff = expMs - nowMs;
+            return diff > 0 && diff <= 7 * 86400 * 1000;
+        }
+
+        function setCtvChartMode(mode) {
+            ctvChartMode = mode === 'coins' ? 'coins' : 'orders';
+            renderCtvGrowthAnalytics();
+        }
+
+        function setCtvChartDays(days) {
+            ctvChartDays = [7, 14, 30].includes(Number(days)) ? Number(days) : 14;
+            renderCtvGrowthAnalytics();
+        }
+
+        function toggleExpiringSoonFilter() {
+            ctvExpiringSoonOnlyFilter = !ctvExpiringSoonOnlyFilter;
+            const b = document.getElementById('expiringSoonFilterBadge');
+            if (b) b.classList.toggle('hidden', !ctvExpiringSoonOnlyFilter);
+            renderActivatedUidsTable();
+            if (ctvExpiringSoonOnlyFilter) {
+                document.getElementById('activatedUidsTableBody')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function renderCtvGrowthAnalytics() {
+            const list = Array.isArray(cachedAllActivatedUids) && cachedAllActivatedUids.length
+                ? cachedAllActivatedUids
+                : (Array.isArray(cachedActivatedUids) ? cachedActivatedUids : []);
+            const nowMs = Date.now();
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+            let locketTotal = 0, locketAct = 0, locketExp = 0;
+            let spTotal = 0, spAct = 0, spExp = 0;
+            let activeTotal = 0, expiredTotal = 0, expiringSoonTotal = 0;
+
+            list.forEach(item => {
+                const rawSvc = String(item?.service || (String(item?.packageCode || '').toUpperCase().startsWith('SP') ? 'spotify' : 'locket')).toLowerCase();
+                const isSp = rawSvc === 'spotify';
+                const act = isUidRecordActive(item, nowMs);
+                const expSoon = act && isUidRecordExpiringSoon(item, nowMs);
+                if (act) activeTotal++; else expiredTotal++;
+                if (expSoon) expiringSoonTotal++;
+                if (isSp) {
+                    spTotal++;
+                    if (act) spAct++; else spExp++;
+                } else {
+                    locketTotal++;
+                    if (act) locketAct++; else locketExp++;
+                }
+            });
+
+            const total = list.length;
+            const stableTotal = Math.max(0, activeTotal - expiringSoonTotal);
+            const pct = (n) => total > 0 ? ((n * 100) / total).toFixed(1) : '0.0';
+
+            setTxt('ctvStatTotalUsers', String(total));
+            setTxt('ctvStatServiceBreak', `Locket: ${locketTotal} · Spotify: ${spTotal}`);
+            setTxt('ctvStatActiveUsers', String(activeTotal));
+            setTxt('ctvStatActivePct', `Chiếm ${pct(activeTotal)}% · Ổn định: ${stableTotal}`);
+            setTxt('ctvStatExpiredUsers', String(expiredTotal));
+            setTxt('ctvStatExpiredPct', `Chiếm ${pct(expiredTotal)}% tổng khách`);
+            setTxt('ctvStatExpiringUsers', String(expiringSoonTotal));
+            setTxt('ctvStatExpiringSub', expiringSoonTotal > 0 ? 'Nên nhắc gia hạn sớm · Bấm để lọc' : 'Không có khách sắp hết hạn');
+
+            setTxt('ctvStatusDonutPct', `${pct(activeTotal)}%`);
+            setTxt('ctvRatioStable', `${stableTotal} (${pct(stableTotal)}%)`);
+            setTxt('ctvRatioExpiring', `${expiringSoonTotal} (${pct(expiringSoonTotal)}%)`);
+            setTxt('ctvRatioExpired', `${expiredTotal} (${pct(expiredTotal)}%)`);
+
+            const circ = 2 * Math.PI * 38;
+            const stableLen = total > 0 ? (stableTotal / total) * circ : 0;
+            const expLen = total > 0 ? (expiringSoonTotal / total) * circ : 0;
+            const stableArc = document.getElementById('ctvStatusDonutArc');
+            const expArc = document.getElementById('ctvStatusDonutExpiringArc');
+            if (stableArc) stableArc.setAttribute('stroke-dasharray', `${stableLen.toFixed(2)} ${circ.toFixed(2)}`);
+            if (expArc) {
+                expArc.setAttribute('stroke-dasharray', `${expLen.toFixed(2)} ${circ.toFixed(2)}`);
+                expArc.setAttribute('stroke-dashoffset', `${(-stableLen).toFixed(2)}`);
+            }
+
+            setTxt('ctvSvcLocketMeta', `${locketAct} còn · ${locketExp} hết / ${locketTotal}`);
+            setTxt('ctvSvcSpotifyMeta', `${spAct} còn · ${spExp} hết / ${spTotal}`);
+            const lkBar = document.getElementById('ctvSvcLocketBar');
+            const spBar = document.getElementById('ctvSvcSpotifyBar');
+            if (lkBar) lkBar.style.width = `${locketTotal > 0 ? ((locketAct * 100) / locketTotal).toFixed(1) : 0}%`;
+            if (spBar) spBar.style.width = `${spTotal > 0 ? ((spAct * 100) / spTotal).toFixed(1) : 0}%`;
+
+            const activeCls = 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 cursor-pointer';
+            const idleCls = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer';
+            ['orders', 'coins'].forEach(m => {
+                const btn = document.getElementById('ctvChartModeBtn_' + m);
+                if (btn) btn.className = (ctvChartMode === m) ? activeCls : idleCls;
+            });
+            [7, 14, 30].forEach(d => {
+                const btn = document.getElementById('ctvChartDaysBtn_' + d);
+                if (btn) btn.className = (ctvChartDays === d) ? 'px-2 py-1 rounded-lg bg-amber-500 text-slate-950 cursor-pointer' : 'px-2 py-1 rounded-lg text-slate-400 hover:text-white cursor-pointer';
+            });
+
+            const todayLocal = new Date();
+            todayLocal.setHours(0, 0, 0, 0);
+            const dayMap = {};
+            const dayKeys = [];
+            const fmtLocalKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            for (let i = ctvChartDays - 1; i >= 0; i--) {
+                const dt = new Date(todayLocal.getTime() - i * 86400 * 1000);
+                const k = fmtLocalKey(dt);
+                dayKeys.push(k);
+                dayMap[k] = {
+                    key: k,
+                    label: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+                    newUsers: 0,
+                    orders: 0,
+                    coins: 0,
+                };
+            }
+
+            list.forEach(item => {
+                if (!item?.createdAt) return;
+                const d = new Date(item.createdAt);
+                if (Number.isNaN(d.getTime())) return;
+                const k = fmtLocalKey(d);
+                if (dayMap[k]) dayMap[k].newUsers++;
+            });
+
+            const coinHist = Array.isArray(cachedCtvCoinHistory) ? cachedCtvCoinHistory : [];
+            coinHist.forEach(tx => {
+                const act = String(tx?.action || '').toLowerCase();
+                const src = String(tx?.source || '').toLowerCase();
+                if (src === 'snapshot_reconcile' || act === 'refund' || act === 'topup' || act === 'web_direct_credit') return;
+                const rawTs = tx?.created_at || tx?.timestamp || tx?.time;
+                if (!rawTs) return;
+                const d = new Date(rawTs);
+                if (Number.isNaN(d.getTime())) return;
+                const k = fmtLocalKey(d);
+                if (!dayMap[k]) return;
+                dayMap[k].orders++;
+                const delta = Number(tx?.coin_delta || 0);
+                if (delta < 0) dayMap[k].coins += Math.abs(delta);
+            });
+
+            let sumNewUsers = 0, sumOrders = 0, sumCoins = 0;
+            let peakDay = null;
+            dayKeys.forEach(k => {
+                const row = dayMap[k];
+                sumNewUsers += row.newUsers;
+                sumOrders += row.orders;
+                sumCoins += row.coins;
+                const metric = ctvChartMode === 'coins' ? row.coins : row.orders;
+                if (!peakDay || metric > (ctvChartMode === 'coins' ? peakDay.coins : peakDay.orders)) {
+                    peakDay = row;
+                }
+            });
+
+            setTxt('ctvChartKpi1Lbl', `Khách mới (${ctvChartDays}N)`);
+            setTxt('ctvChartKpi1Val', `+${sumNewUsers} khách`);
+            if (ctvChartMode === 'coins') {
+                setTxt('ctvChartKpi2Lbl', `Tổng chi (${ctvChartDays}N)`);
+                setTxt('ctvChartKpi2Val', `${sumCoins} Coin`);
+                setTxt('ctvChartKpi3Val', (peakDay && peakDay.coins > 0) ? `${peakDay.label} (${peakDay.coins} Coin)` : '0 Coin');
+                const legA = document.getElementById('ctvChartLegendA');
+                const legB = document.getElementById('ctvChartLegendB');
+                if (legA) legA.innerHTML = '<span class="w-2.5 h-2.5 rounded bg-blue-400 inline-block"></span> Khách mới';
+                if (legB) legB.innerHTML = '<span class="w-2.5 h-2.5 rounded bg-emerald-400 inline-block"></span> Coin đã dùng';
+            } else {
+                setTxt('ctvChartKpi2Lbl', `Tổng đơn (${ctvChartDays}N)`);
+                setTxt('ctvChartKpi2Val', `${sumOrders} đơn`);
+                setTxt('ctvChartKpi3Val', (peakDay && peakDay.orders > 0) ? `${peakDay.label} (${peakDay.orders} đơn)` : '0 đơn');
+                const legA = document.getElementById('ctvChartLegendA');
+                const legB = document.getElementById('ctvChartLegendB');
+                if (legA) legA.innerHTML = '<span class="w-2.5 h-2.5 rounded bg-blue-400 inline-block"></span> Khách mới';
+                if (legB) legB.innerHTML = '<span class="w-2.5 h-2.5 rounded bg-amber-400 inline-block"></span> Đơn mua / gia hạn';
+            }
+
+            const chartBox = document.getElementById('ctvGrowthBarChart');
+            if (chartBox) {
+                let maxVal = 1;
+                dayKeys.forEach(k => {
+                    const r = dayMap[k];
+                    const v2 = ctvChartMode === 'coins' ? r.coins : r.orders;
+                    maxVal = Math.max(maxVal, r.newUsers, v2);
+                });
+                const step = ctvChartDays >= 30 ? 3 : 1;
+                chartBox.innerHTML = dayKeys.map((k, idx) => {
+                    const r = dayMap[k];
+                    const v1 = r.newUsers;
+                    const v2 = ctvChartMode === 'coins' ? r.coins : r.orders;
+                    const h1 = v1 > 0 ? Math.max(6, Math.round((v1 / maxVal) * 100)) : 2;
+                    const h2 = v2 > 0 ? Math.max(6, Math.round((v2 / maxVal) * 100)) : 2;
+                    const c2 = ctvChartMode === 'coins' ? 'bg-emerald-400' : 'bg-amber-400';
+                    const showLbl = (idx === 0 || idx === dayKeys.length - 1 || idx % step === 0);
+                    const tip = `${r.label}: +${r.newUsers} khách mới · ${r.orders} đơn · ${r.coins} Coin`;
+                    return `
+                        <div class="flex-1 min-w-[14px] h-full flex flex-col justify-end items-center gap-1" title="${escapeAdminHtml(tip)}">
+                            <div class="w-full h-32 flex items-end justify-center gap-0.5">
+                                <div class="w-1/2 max-w-[10px] flex flex-col items-center justify-end h-full">
+                                    ${v1 > 0 && ctvChartDays <= 14 ? `<span class="text-[8px] font-bold text-slate-400 leading-none mb-0.5">${v1}</span>` : ''}
+                                    <div class="w-full rounded-t bg-blue-400 transition-all" style="height:${h1}%"></div>
+                                </div>
+                                <div class="w-1/2 max-w-[10px] flex flex-col items-center justify-end h-full">
+                                    ${v2 > 0 && ctvChartDays <= 14 ? `<span class="text-[8px] font-bold text-slate-400 leading-none mb-0.5">${v2}</span>` : ''}
+                                    <div class="w-full rounded-t ${c2} transition-all" style="height:${h2}%"></div>
+                                </div>
+                            </div>
+                            <span class="text-[9px] font-mono text-slate-400 leading-none whitespace-nowrap">${showLbl ? escapeAdminHtml(r.label) : ''}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+            setTxt('ctvStatsUpdatedNote', `Cập nhật: ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`);
+        }
 
         async function performCheckUid() {
             const svc = document.getElementById('checkServiceSelect').value;
@@ -8728,6 +9129,10 @@
             if (!tbody) return;
             const q = (document.getElementById('activatedUidSearch')?.value || '').toLowerCase().trim();
             let list = cachedActivatedUids || [];
+            if (ctvExpiringSoonOnlyFilter) {
+                const nowMsF = Date.now();
+                list = list.filter(item => isUidRecordExpiringSoon(item, nowMsF));
+            }
             if (q) {
                 list = list.filter(item => {
                     const uStr = String(item.uidString || item.uid || '').toLowerCase();
@@ -8938,6 +9343,7 @@
                     }
                 }
                 renderCtvCoinHistoryTable();
+                renderCtvGrowthAnalytics();
                 if (forceRefresh) showAdminToast('✅ Đã làm mới lịch sử Coin Web Chính!');
             } catch (err) {
                 console.error(err);
@@ -9109,6 +9515,7 @@
         let uidAppsModalState = {
             uidString: '',
             token: '',
+            scope: '',
             label: '',
             apps: [],
             loading: false,
@@ -9151,16 +9558,18 @@
             uidAppsModalState.savingId = '';
         }
 
-        function openUidAppsModal(uidStr, tokenStr, labelStr) {
-            const uidClean = (uidStr && uidStr !== '---') ? String(uidStr).trim() : '';
-            const tokClean = String(tokenStr || '').trim();
-            if (!uidClean && !tokClean) {
+        function openUidAppsModal(uidStr, tokenStr, labelStr, scopeStr = '') {
+            const scopeClean = String(scopeStr || '').trim().toLowerCase() === 'all' ? 'all' : '';
+            const uidClean = (!scopeClean && uidStr && uidStr !== '---') ? String(uidStr).trim() : '';
+            const tokClean = (!scopeClean && tokenStr) ? String(tokenStr).trim() : '';
+            if (!scopeClean && !uidClean && !tokClean) {
                 alert('Tài khoản này chưa có UID hoặc DNS V2 Token.');
                 return;
             }
             uidAppsModalState = {
                 uidString: uidClean,
                 token: tokClean,
+                scope: scopeClean,
                 label: String(labelStr || uidClean || tokClean || 'Khách').trim(),
                 apps: [],
                 loading: true,
@@ -9169,12 +9578,26 @@
             };
             const modal = document.getElementById('uidAppsModal');
             const sub = document.getElementById('uidAppsModalSubtitle');
+            const footNote = document.getElementById('uidAppsModalFooterNote');
+            const footEp = document.getElementById('uidAppsModalFooterEndpoint');
             if (sub) {
-                const parts = [];
-                if (uidAppsModalState.label) parts.push('@' + uidAppsModalState.label.replace(/^@+/, ''));
-                if (uidClean) parts.push(uidClean);
-                else if (tokClean) parts.push('Token: ' + tokClean);
-                sub.textContent = parts.join(' • ');
+                if (scopeClean === 'all') {
+                    sub.textContent = '🌐 Cấu hình mặc định Toàn CTV (scope=all) — áp dụng UID cũ & mới';
+                } else {
+                    const parts = [];
+                    if (uidAppsModalState.label) parts.push('@' + uidAppsModalState.label.replace(/^@+/, ''));
+                    if (uidClean) parts.push(uidClean);
+                    else if (tokClean) parts.push('Token: ' + tokClean);
+                    sub.textContent = parts.join(' • ');
+                }
+            }
+            if (footNote) {
+                footNote.textContent = scopeClean === 'all'
+                    ? 'Áp dụng mặc định cho tất cả UID hiện có và UID mới tạo của CTV.'
+                    : 'Áp dụng trực tiếp lên DNS V2 của khách hàng.';
+            }
+            if (footEp) {
+                footEp.textContent = scopeClean === 'all' ? '/api/uid/apps?scope=all' : '/api/uid/apps';
             }
             if (modal) modal.classList.remove('hidden');
             refreshUidAppsModal();
@@ -9186,7 +9609,8 @@
             renderUidAppsModalList();
             try {
                 const qs = new URLSearchParams();
-                if (uidAppsModalState.uidString) qs.set('uidString', uidAppsModalState.uidString);
+                if (uidAppsModalState.scope === 'all') qs.set('scope', 'all');
+                else if (uidAppsModalState.uidString) qs.set('uidString', uidAppsModalState.uidString);
                 else if (uidAppsModalState.token) qs.set('token', uidAppsModalState.token);
                 const res = await fetch('/api/admin/uid/apps?' + qs.toString(), { headers: adminHeaders() });
                 const data = await res.json();
@@ -9271,7 +9695,8 @@
             renderUidAppsModalList();
             try {
                 const payload = Object.assign({}, bodyFields);
-                if (uidAppsModalState.uidString) payload.uidString = uidAppsModalState.uidString;
+                if (uidAppsModalState.scope === 'all') payload.scope = 'all';
+                else if (uidAppsModalState.uidString) payload.uidString = uidAppsModalState.uidString;
                 else if (uidAppsModalState.token) payload.token = uidAppsModalState.token;
                 const res = await fetch('/api/admin/uid/apps', {
                     method: 'POST',

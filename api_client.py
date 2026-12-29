@@ -563,7 +563,8 @@ def create_subscription(
         pkg_id_clean = str(pkg_meta.get("id") or "").strip()
 
     uid_str_clean = str(uid_string or "").strip()
-    uid_clean_cmp = str(uid or "").strip().lstrip("@").lower()
+    username_clean = str(uid or "").strip().lstrip("@")
+    uid_clean_cmp = username_clean.lower()
     needs_locket_resolve = (
         svc_clean == "locket"
         and uid_clean_cmp
@@ -578,15 +579,20 @@ def create_subscription(
         try:
             r_res = resolve_uid(uid, service="locket")
             r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
-            if isinstance(r_dt, dict) and r_dt.get("uid"):
-                uid_str_clean = str(r_dt["uid"]).strip()
+            if isinstance(r_dt, dict):
+                if r_dt.get("uid"):
+                    uid_str_clean = str(r_dt["uid"]).strip()
+                if r_dt.get("username"):
+                    resolved_un = str(r_dt["username"]).strip().lstrip("@")
+                    if resolved_un:
+                        username_clean = resolved_un
         except Exception:
             pass
     if not uid_str_clean:
         uid_str_clean = str(uid or "").strip()
 
     payload = {
-        "username": uid,
+        "username": username_clean or str(uid or "").strip(),
         "packageCode": pkg_code_clean,
         "service": svc_clean,
         "note": note,
@@ -671,6 +677,7 @@ def lookup_dns_v2_for_customer(
         svc_clean = "locket"
 
     queries = [raw_clean]
+    resolved_avatar_fb = ""
     if svc_clean == "locket":
         try:
             r_res = resolve_uid(raw_clean, "locket")
@@ -678,6 +685,7 @@ def lookup_dns_v2_for_customer(
             if isinstance(r_dt, dict):
                 resolved_u = str(r_dt.get("uid") or "").strip()
                 resolved_un = str(r_dt.get("username") or "").strip().lstrip("@")
+                resolved_avatar_fb = str(r_dt.get("avatar") or r_dt.get("avatarUrl") or "").strip()
                 if resolved_u and resolved_u not in queries:
                     queries.append(resolved_u)
                 if resolved_un and resolved_un not in queries:
@@ -697,12 +705,14 @@ def lookup_dns_v2_for_customer(
             it_uid = str(it.get("uidString") or it.get("uid") or "").strip().lstrip("@").lower()
             if it_u in q_lowers or it_uid in q_lowers:
                 tok, v2_url = extract_dns_v2_from_response(it)
+                av_item = str(it.get("avatarUrl") or it.get("avatar") or resolved_avatar_fb or "").strip()
                 return {
                     "uid": str(it.get("uidString") or it.get("uid") or "").strip(),
                     "username": str(it.get("username") or raw_clean).strip(),
                     "status": str(it.get("status") or "").strip(),
                     "expires_at": it.get("expiresAt"),
                     "package": it.get("package") or {},
+                    "avatar_url": _resolve_upstream_asset_url(av_item) if av_item else "",
                     "dns_v2_token": tok,
                     "dns_v2_profile_url": v2_url,
                 }
@@ -711,12 +721,14 @@ def lookup_dns_v2_for_customer(
             it_uid_raw = str(it.get("uidString") or it.get("uid") or "").strip()
             if it_uid_raw:
                 tok, v2_url = extract_dns_v2_from_response(it)
+                av_item = str(it.get("avatarUrl") or it.get("avatar") or resolved_avatar_fb or "").strip()
                 return {
                     "uid": it_uid_raw,
                     "username": str(it.get("username") or raw_clean).strip(),
                     "status": str(it.get("status") or "").strip(),
                     "expires_at": it.get("expiresAt"),
                     "package": it.get("package") or {},
+                    "avatar_url": _resolve_upstream_asset_url(av_item) if av_item else "",
                     "dns_v2_token": tok,
                     "dns_v2_profile_url": v2_url,
                 }
@@ -907,25 +919,32 @@ def _normalize_uid_apps_payload(res: dict | None, fallback_uid: str = "") -> dic
     }
 
 
-def get_uid_apps(uid_string: str = "", token: str = "") -> dict:
+def get_uid_apps(uid_string: str = "", token: str = "", scope: str = "") -> dict:
     """
-    GET /api/uid/apps?uidString=<uid> (hoặc ?token=<dnsV2Token>)
-    Xem trạng thái Bật/Tắt từng App (locket, spotify, duolingo, wink, rc-unlock) của UID thuộc CTV.
+    GET /api/uid/apps?uidString=<uid> (hoặc ?token=<dnsV2Token>, hoặc ?scope=all)
+    Xem trạng thái Bật/Tắt từng App của 1 UID hoặc cấu hình mặc định cho tất cả UID (scope=all).
     """
+    scope_clean = str(scope or "").strip().lower()
     uid_clean = str(uid_string or "").strip()
     tok_clean = str(token or "").strip()
-    if uid_clean:
+    if scope_clean == "all" or uid_clean.lower() in ("all", "__all__"):
+        scope_clean = "all"
+        uid_clean = ""
+        req_params = {"scope": "all"}
+    elif uid_clean:
         req_params = {"uidString": uid_clean}
     elif tok_clean:
         req_params = {"token": tok_clean}
     else:
-        raise ValueError("Thiếu uidString hoặc token DNS V2.")
+        raise ValueError("Thiếu uidString, token DNS V2 hoặc scope=all.")
 
     url = f"{API_BASE_URL}/api/uid/apps"
     resp = _client.get(url, params=req_params, headers=_auth_only_headers(), timeout=15)
     if resp.is_error:
         _raise_api_error(resp)
-    return _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+    normalized = _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+    normalized["scope"] = scope_clean
+    return normalized
 
 
 def set_uid_apps(
@@ -934,20 +953,26 @@ def set_uid_apps(
     enabled: bool | None = None,
     apps: dict | None = None,
     token: str = "",
+    scope: str = "",
 ) -> dict:
     """
     POST /api/uid/apps
-    Bật hoặc tắt 1 app (appId + enabled) hoặc nhiều app cùng lúc (apps: {...}) cho UID thuộc CTV.
+    Bật hoặc tắt 1 app (appId + enabled) hoặc nhiều app cùng lúc (apps: {...}) cho 1 UID hoặc toàn CTV (scope='all').
     """
+    scope_clean = str(scope or "").strip().lower()
     uid_clean = str(uid_string or "").strip()
     tok_clean = str(token or "").strip()
     payload: dict = {}
-    if uid_clean:
+    if scope_clean == "all" or uid_clean.lower() in ("all", "__all__"):
+        scope_clean = "all"
+        uid_clean = ""
+        payload["scope"] = "all"
+    elif uid_clean:
         payload["uidString"] = uid_clean
     elif tok_clean:
         payload["token"] = tok_clean
     else:
-        raise ValueError("Thiếu uidString hoặc token DNS V2.")
+        raise ValueError("Thiếu uidString, token DNS V2 hoặc scope=all.")
 
     if isinstance(apps, dict) and apps:
         cleaned_apps = {str(k).strip().lower(): bool(v) for k, v in apps.items() if str(k).strip()}
@@ -964,7 +989,9 @@ def set_uid_apps(
     resp = _client.post(url, json=payload, headers=_headers(), timeout=15)
     if resp.is_error:
         _raise_api_error(resp)
-    return _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+    normalized = _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
+    normalized["scope"] = scope_clean
+    return normalized
 
 
 _uids_cache = []
