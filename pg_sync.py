@@ -29,10 +29,19 @@ _ALLOWED_MEDIA_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 _sync_cond = threading.Condition()
 _dirty_json: dict[str, str] = {}
 _dirty_media: dict[str, bytes | None] = {}  # bytes = upsert, None = delete
+_last_synced_json: dict[str, str] = {}
+_dirty_gen: int = 0
+_first_dirty_at: float = 0.0
+_flush_requested = False
 _in_flight = False
 _worker_started = False
 _bootstrapped_dirs: set[str] = set()
 _connector_override = None  # Dùng cho unit test với mock DB
+
+# Tối ưu Neon / Serverless Postgres: gom batch ghi (debounce) + tự đóng kết nối khi rảnh để DB Auto-Suspend
+_DEBOUNCE_SEC = 4.0
+_MAX_DEBOUNCE_SEC = 12.0
+_IDLE_CLOSE_SEC = 15.0
 
 _state_lock = threading.Lock()
 _sync_state = {
@@ -226,6 +235,8 @@ def bootstrap_pull_to_dir(data_dir: str, force: bool = False) -> dict:
                     os.path.join(abs_dir, file_key),
                     payload_json.encode("utf-8"),
                 )
+                with _sync_cond:
+                    _last_synced_json[file_key] = payload_json
                 pulled_tables += 1
 
             # Seed lên Postgres các file JSON local hợp lệ chưa có trên cloud (lần đầu cài DB)
@@ -333,18 +344,65 @@ def bootstrap_pull_to_dir(data_dir: str, force: bool = False) -> dict:
 
 
 def _sync_worker_loop() -> None:
-    global _in_flight
+    global _in_flight, _first_dirty_at, _flush_requested
     conn = None
     backoff = 1.0
+    last_activity_at = time.monotonic()
     while True:
         with _sync_cond:
             while not _dirty_json and not _dirty_media:
-                _sync_cond.wait(timeout=30.0)
+                _flush_requested = False
+                if conn is not None:
+                    remain_idle = _IDLE_CLOSE_SEC - (time.monotonic() - last_activity_at)
+                    if remain_idle <= 0:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+                        conn = None
+                        with _state_lock:
+                            _sync_state["idle_closed"] = True
+                        continue
+                    _sync_cond.wait(timeout=remain_idle)
+                else:
+                    _sync_cond.wait(timeout=30.0)
+
+            # Gom batch nhiều lượt ghi liên tiếp (trừ khi flush() yêu cầu đẩy ngay)
+            while not _flush_requested and (_dirty_json or _dirty_media):
+                elapsed = time.monotonic() - (_first_dirty_at or time.monotonic())
+                max_left = _MAX_DEBOUNCE_SEC - elapsed
+                if max_left <= 0:
+                    break
+                wait_for = min(_DEBOUNCE_SEC, max_left)
+                gen_before = _dirty_gen
+                _sync_cond.wait(timeout=wait_for)
+                if _flush_requested:
+                    break
+                # Nếu không có thêm ghi mới trong suốt khoảng debounce -> commit luôn
+                if _dirty_gen == gen_before:
+                    break
+
             batch_json = dict(_dirty_json)
             batch_media = dict(_dirty_media)
             _dirty_json.clear()
             _dirty_media.clear()
+            _first_dirty_at = 0.0
+            _flush_requested = False
             _in_flight = True
+
+        # Loại bỏ JSON trùng hệt bản đã đồng bộ trước đó để tránh đánh thức Postgres vô ích
+        filtered_json: dict[str, str] = {}
+        with _sync_cond:
+            for fk, pj in batch_json.items():
+                if _last_synced_json.get(fk) != pj:
+                    filtered_json[fk] = pj
+        batch_json = filtered_json
+
+        if not batch_json and not batch_media:
+            with _sync_cond:
+                _in_flight = False
+                _sync_cond.notify_all()
+            continue
 
         try:
             if not get_database_url():
@@ -358,6 +416,7 @@ def _sync_worker_loop() -> None:
                 _ensure_schema(conn)
                 with _state_lock:
                     _sync_state["driver"] = driver
+                    _sync_state["idle_closed"] = False
 
             with conn.cursor() as cur:
                 for file_key, payload_json in batch_json.items():
@@ -386,9 +445,14 @@ def _sync_worker_loop() -> None:
                         )
             conn.commit()
             backoff = 1.0
+            last_activity_at = time.monotonic()
             now_iso = datetime.now(timezone.utc).isoformat()
+            with _sync_cond:
+                for fk, pj in batch_json.items():
+                    _last_synced_json[fk] = pj
             with _state_lock:
                 _sync_state["connected"] = True
+                _sync_state["idle_closed"] = False
                 _sync_state["last_sync_at"] = now_iso
                 _sync_state["last_error"] = ""
                 _sync_state["synced_writes"] = int(_sync_state.get("synced_writes", 0)) + len(batch_json) + len(batch_media)
@@ -409,6 +473,8 @@ def _sync_worker_loop() -> None:
                     _dirty_json.setdefault(k, v)
                 for k, v in batch_media.items():
                     _dirty_media.setdefault(k, v)
+                if (_dirty_json or _dirty_media) and _first_dirty_at <= 0:
+                    _first_dirty_at = time.monotonic()
             time.sleep(backoff)
             backoff = min(15.0, backoff * 2.0)
         finally:
@@ -429,6 +495,7 @@ def _ensure_worker_started() -> None:
 
 def enqueue_json_sync(path: str, data, data_dir: str | None = None) -> None:
     """Đưa file .json vào hàng đợi đồng bộ lên Postgres nếu thuộc DATA_DIR."""
+    global _first_dirty_at, _dirty_gen
     if not is_enabled():
         return
     try:
@@ -441,36 +508,52 @@ def enqueue_json_sync(path: str, data, data_dir: str | None = None) -> None:
         payload_json = json.dumps(data, ensure_ascii=False, indent=2)
         _ensure_worker_started()
         with _sync_cond:
+            if file_key not in _dirty_json and _last_synced_json.get(file_key) == payload_json:
+                return
+            if not _dirty_json and not _dirty_media:
+                _first_dirty_at = time.monotonic()
             _dirty_json[file_key] = payload_json
+            _dirty_gen += 1
             _sync_cond.notify_all()
     except Exception as e:
         logger.debug(f"enqueue_json_sync skipped: {e}")
 
 
 def enqueue_media_upsert(filename: str, raw_bytes: bytes) -> None:
+    global _first_dirty_at, _dirty_gen
     if not is_enabled() or not _is_safe_media_key(filename):
         return
     _ensure_worker_started()
     with _sync_cond:
+        if not _dirty_json and not _dirty_media:
+            _first_dirty_at = time.monotonic()
         _dirty_media[os.path.basename(filename)] = bytes(raw_bytes)
+        _dirty_gen += 1
         _sync_cond.notify_all()
 
 
 def enqueue_media_delete(filename: str) -> None:
+    global _first_dirty_at, _dirty_gen
     if not is_enabled() or not _is_safe_media_key(filename):
         return
     _ensure_worker_started()
     with _sync_cond:
+        if not _dirty_json and not _dirty_media:
+            _first_dirty_at = time.monotonic()
         _dirty_media[os.path.basename(filename)] = None
+        _dirty_gen += 1
         _sync_cond.notify_all()
 
 
 def flush(timeout: float = 5.0) -> bool:
     """Chờ worker đồng bộ hết các bản ghi đang chờ lên Postgres."""
+    global _flush_requested
     if not is_enabled():
         return True
     deadline = time.monotonic() + max(0.1, float(timeout))
     with _sync_cond:
+        if _dirty_json or _dirty_media:
+            _flush_requested = True
         _sync_cond.notify_all()
         while _dirty_json or _dirty_media or _in_flight:
             remain = deadline - time.monotonic()
