@@ -1289,7 +1289,7 @@
                             <div class="flex items-center gap-4">
                                 <div class="relative shrink-0">
                                     <div class="p-1 rounded-full bg-gradient-to-tr from-[#D97706] via-[#FFB800] to-[#FDE047] shadow-md">
-                                        <img id="profileAvatar" src="logo.png" class="w-16 h-16 rounded-full object-cover border-2 border-white bg-[#FFF3D6]" alt="avatar" onerror="this.onerror=null;this.src='logo.png';">
+                                        <img id="profileAvatar" src="/logo.png" class="w-16 h-16 rounded-full object-cover border-2 border-white bg-[#FFF3D6]" alt="avatar" onerror="this.onerror=null;this.src='/logo.png';">
                                     </div>
                                     <span class="absolute -top-2 -right-1 text-lg drop-shadow">👑</span>
                                     <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D97706] to-[#FFB800] text-white font-fredoka font-black text-[9px] uppercase tracking-wider shadow">
@@ -3710,7 +3710,7 @@
 
             <div id="addonUpgradeProfileBox" class="hidden space-y-3">
                 <div class="p-3 rounded-2xl bg-[#FFF6DC] border border-[#FFE29A] flex items-center gap-3">
-                    <img id="addonUpgradeAvatar" src="logo.png" class="w-11 h-11 rounded-full object-cover border-2 border-[#FFB800] shrink-0" onerror="this.src='logo.png'">
+                    <img id="addonUpgradeAvatar" src="/logo.png" class="w-11 h-11 rounded-full object-cover border-2 border-[#FFB800] shrink-0" onerror="this.src='/logo.png'">
                     <div class="min-w-0 flex-1">
                         <div class="font-fredoka font-black text-sm text-[#1E1B18] truncate" id="addonUpgradeUsername">@...</div>
                         <div class="text-[11px] text-[#6E6659] truncate" id="addonUpgradePkgInfo">Đang hoạt động VIP</div>
@@ -4444,8 +4444,93 @@
         }
 
         // Switch main tabs
-        function switchMainTab(tabKey) {
+        const STOREFRONT_TAB_PATHS = {
+            store: '/',
+            ext: '/combo-vip',
+            features: '/tinh-nang',
+            lookup: '/tra-cuu',
+            guide: '/cai-dat',
+            zalo_group: '/nhom-zalo',
+            free: '/goi-free',
+        };
+        const STOREFRONT_PATH_TO_TAB = {
+            '/': 'store',
+            '/index.html': 'store',
+            '/locketngon': 'store',
+            '/locketngon.html': 'store',
+            '/mua-goi': 'store',
+            '/combo-vip': 'ext',
+            '/ext': 'ext',
+            '/tinh-nang': 'features',
+            '/studio': 'features',
+            '/tra-cuu': 'lookup',
+            '/reset': 'lookup',
+            '/cai-dat': 'guide',
+            '/nhom-zalo': 'zalo_group',
+            '/goi-free': 'free',
+            '/free': 'free',
+        };
+        const STOREFRONT_TAB_TITLES = {
+            store: 'Locket Gold VIP & Spotify Premium • AloPremium.Shop',
+            ext: 'ComBo Vip iOS/APK (10 App) • AloPremium.Shop',
+            features: 'Tính Năng VIP · Studio Khung & Filter • AloPremium.Shop',
+            lookup: 'Tra Cứu Đơn Hàng & Link DNS • AloPremium.Shop',
+            guide: 'Hướng Dẫn Cài Đặt DNS • AloPremium.Shop',
+            zalo_group: 'Nhóm Hỗ Trợ Zalo • AloPremium.Shop',
+            free: 'Trải Nghiệm Locket Gold Free 0đ • AloPremium.Shop',
+        };
+        let _defaultPageTitle = document.title;
+
+        function resolveStorefrontTabFromLocation() {
+            const sp = new URLSearchParams(window.location.search || '');
+            const qTab = String(sp.get('tab') || '').trim().toLowerCase();
+            const qAlias = {
+                store: 'store', 'mua-goi': 'store',
+                ext: 'ext', 'combo-vip': 'ext', jayteam: 'ext',
+                features: 'features', 'tinh-nang': 'features', studio: 'features',
+                lookup: 'lookup', 'tra-cuu': 'lookup', reset: 'lookup',
+                guide: 'guide', 'cai-dat': 'guide',
+                zalo_group: 'zalo_group', 'nhom-zalo': 'zalo_group', zalo: 'zalo_group',
+                free: 'free', 'goi-free': 'free',
+            };
+            if (qTab && qAlias[qTab]) return qAlias[qTab];
+
+            const h = (window.location.hash || '').toLowerCase();
+            if (h === '#zalo_group' || h === '#section_zalo_group') return 'zalo_group';
+            if (h === '#section_features' || h === '#features') return 'features';
+            if (h === '#lookup' || h === '#section_lookup' || h === '#reset' || h === '#spotify_reset' || h === '#section_spotify_reset') return 'lookup';
+            if (h === '#guide' || h === '#section_guide') return 'guide';
+            if (h === '#ext' || h === '#section_ext') return 'ext';
+            if (h === '#free' || h === '#section_free') return 'free';
+
+            const normPath = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+            if (STOREFRONT_PATH_TO_TAB[normPath]) return STOREFRONT_PATH_TO_TAB[normPath];
+            if (sp.has('u')) return 'features';
+            return 'store';
+        }
+
+        function syncUrlForStorefrontTab(tabKey, useReplace = false) {
+            if (!window.history || typeof window.history.pushState !== 'function') return;
+            const targetBase = STOREFRONT_TAB_PATHS[tabKey] || '/';
+            const sp = new URLSearchParams(window.location.search || '');
+            let nextUrl = targetBase;
+            if (tabKey === 'features' && sp.has('u')) {
+                const keep = new URLSearchParams();
+                keep.set('u', sp.get('u') || '');
+                nextUrl += '?' + keep.toString();
+            }
+            const curFull = (window.location.pathname || '/') + (window.location.search || '') + (window.location.hash || '');
+            if (curFull !== nextUrl) {
+                try {
+                    if (useReplace) window.history.replaceState({ tab: tabKey }, '', nextUrl);
+                    else window.history.pushState({ tab: tabKey }, '', nextUrl);
+                } catch (_) {}
+            }
+        }
+
+        function switchMainTab(tabKey, opts = {}) {
             if (tabKey === 'spotify_reset') tabKey = 'lookup';
+            if (!STOREFRONT_TAB_PATHS[tabKey]) tabKey = 'store';
             ['store', 'ext', 'free', 'features', 'lookup', 'guide', 'zalo_group'].forEach(k => {
                 const sec = document.getElementById('section_' + k);
                 const btn = document.getElementById('tabBtn_' + k);
@@ -4458,12 +4543,23 @@
                     }
                 }
             });
+            if (!opts.skipHistory) {
+                syncUrlForStorefrontTab(tabKey, Boolean(opts.replaceHistory));
+            }
+            if (STOREFRONT_TAB_TITLES[tabKey]) {
+                document.title = (tabKey === 'store' && _defaultPageTitle) ? _defaultPageTitle : STOREFRONT_TAB_TITLES[tabKey];
+            }
             if (tabKey === 'features') {
                 if (typeof initFeaturesSection === 'function') {
                     initFeaturesSection();
                 }
             }
         }
+
+        window.addEventListener('popstate', () => {
+            const tabFromLoc = resolveStorefrontTabFromLocation();
+            switchMainTab(tabFromLoc, { skipHistory: true });
+        });
 
         // ══════════════════════════════════════════════════════════════
         // PHẦN TÍNH NĂNG: LOCKET CUSTOM STUDIO LIVE API ALOPREMIUM
@@ -6517,18 +6613,14 @@
             } catch (e) {
                 console.warn('Failed to load packages:', e);
             }
-            const h = (window.location.hash || '').toLowerCase();
-            const hasStudioUserParam = new URLSearchParams(window.location.search).has('u');
-            if (h === '#zalo_group' || h === '#section_zalo_group') {
-                switchMainTab('zalo_group');
-            } else if (h === '#section_features' || h === '#features' || hasStudioUserParam) {
-                switchMainTab('features');
-            } else if (h === '#lookup' || h === '#section_lookup') {
-                switchMainTab('lookup');
-            } else if (h === '#reset' || h === '#spotify_reset' || h === '#section_spotify_reset') {
-                switchMainTab('lookup');
-            } else if (h === '#guide' || h === '#section_guide') {
-                switchMainTab('guide');
+            const initialTab = resolveStorefrontTabFromLocation();
+            if (initialTab && initialTab !== 'store') {
+                switchMainTab(initialTab, { skipHistory: false, replaceHistory: true });
+            } else {
+                const normCur = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+                if (normCur !== '/' && STOREFRONT_PATH_TO_TAB[normCur] === 'store') {
+                    syncUrlForStorefrontTab('store', true);
+                }
             }
             if (typeof renderMainStandaloneCards === 'function') renderMainStandaloneCards();
             const firstAvailProd = ['locket', 'locket_spotify', 'spotify'].find(k => Boolean(systemProducts[k])) || Object.keys(systemProducts)[0] || 'locket';
@@ -10292,7 +10384,7 @@
         }
 
         function copyStudioLink() {
-            const url = window.location.origin + '/#section_features';
+            const url = window.location.origin + '/tinh-nang';
             navigator.clipboard.writeText(url).then(() => {
                 alert("✅ Đã sao chép link Studio Chỉnh Chú Thích & Khung Viền: " + url);
             });

@@ -4336,8 +4336,25 @@ class WebAppHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 7. Phục vụ Trang chủ Web App (index.html) - áp dụng Website ON/OFF, Bảo trì & SEO động
-        if path in ("/", "/index.html", "/LocketNgon", "/LocketNgon.html"):
+        # 7. Phục vụ Trang chủ Web App (index.html) & các đường dẫn Tab sạch (SPA routing)
+        norm_page_path = (path.rstrip("/") or "/").lower()
+        if norm_page_path in (
+            "/",
+            "/index.html",
+            "/locketngon",
+            "/locketngon.html",
+            "/mua-goi",
+            "/combo-vip",
+            "/ext",
+            "/tinh-nang",
+            "/studio",
+            "/tra-cuu",
+            "/reset",
+            "/cai-dat",
+            "/nhom-zalo",
+            "/goi-free",
+            "/free",
+        ):
             sys_cfg = db.get_system_settings()
             if not sys_cfg.get("website_enabled", True) or sys_cfg.get("maintenance_mode", False):
                 maint_bytes = admin_api.render_maintenance_html(sys_cfg)
