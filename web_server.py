@@ -8714,52 +8714,19 @@ def start_web_server(bot=None, loop=None, port=None):
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
 
-    # Tự động rà soát chuẩn hóa khi deploy (bật Wink + app đã mua cho Active & tắt toàn bộ app của UID Hết Hạn) + định kỳ 6h tắt app UID hết hạn
+    # Định kỳ kiểm tra các tài khoản ĐÃ HẾT HẠN để tắt toàn bộ app (KHÔNG ghi đè app của tài khoản ACTIVE khi restart)
     def _startup_reconcile_uid_apps_once():
-        marker_file = os.path.join(config.DATA_DIR, ".uid_apps_reconcile_v20261227_all_exp.json")
-        time.sleep(12.0)
-        if not os.path.exists(marker_file):
-            try:
-                import order_service
-                rep = order_service.reconcile_all_uid_apps(apply_changes=True, active_only=False)
+        time.sleep(20.0)
+        try:
+            import order_service
+            rep_boot = order_service.reconcile_all_uid_apps(apply_changes=True, expired_only=True)
+            if int(rep_boot.get("expired_turned_off", 0) or 0) > 0:
                 logger.info(
-                    "🛡 [RECONCILE UID APPS] checked=%s already_ok=%s fixed=%s exp_off=%s failed=%s",
-                    rep.get("checked"), rep.get("already_ok"), rep.get("fixed"), rep.get("expired_turned_off"), rep.get("failed"),
+                    "🛡 [BOOT EXPIRED SWEEP] checked=%s turned_off=%s failed=%s",
+                    rep_boot.get("checked"), rep_boot.get("expired_turned_off"), rep_boot.get("failed"),
                 )
-                if int(rep.get("checked", 0) or 0) > 0 and int(rep.get("failed", 0) or 0) == 0:
-                    try:
-                        with open(marker_file, "w", encoding="utf-8") as mf:
-                            json.dump({"done_at": datetime.now().isoformat(), **{k: rep.get(k) for k in ("checked", "already_ok", "fixed", "expired_checked", "expired_turned_off", "failed")}}, mf, ensure_ascii=False)
-                    except Exception:
-                        pass
-                if BOT_INSTANCE and (int(rep.get("fixed", 0) or 0) > 0 or int(rep.get("failed", 0) or 0) > 0):
-                    sample_lines = []
-                    for row in (rep.get("details") or [])[:12]:
-                        u_disp = row.get("username") or row.get("uid", "")[:10]
-                        off_lbl = ",".join(row.get("turned_off") or []) or "0"
-                        if row.get("expired"):
-                            sample_lines.append(f"• @{u_disp} [HẾT HẠN]: đã TẮT [{off_lbl}]")
-                        else:
-                            on_lbl = ",".join(row.get("desired_on") or []) or "0"
-                            sample_lines.append(f"• @{u_disp}: giữ BẬT [{on_lbl}] · tắt [{off_lbl}]")
-                    summary_msg = (
-                        f"🛡 <b>ĐÃ TỰ ĐỘNG RÀ SOÁT &amp; CHUẨN HÓA APP DNS V2</b>\n"
-                        f"• Tổng UID đã kiểm tra (Active + Hết hạn): <b>{rep.get('checked', 0)}</b>\n"
-                        f"• Đã chuẩn sẵn: <b>{rep.get('already_ok', 0)}</b>\n"
-                        f"• Vừa tự sửa: <b>{rep.get('fixed', 0)}</b> (trong đó Hết hạn vừa TẮT: <b>{rep.get('expired_turned_off', 0)}</b>)\n"
-                        f"• Lỗi (nếu có): <b>{rep.get('failed', 0)}</b>\n"
-                        + ("\n" + "\n".join(sample_lines) if sample_lines else "")
-                    )
-                    async def _notify_admins_reconcile():
-                        for aid in getattr(config, "ADMIN_IDS", []):
-                            try:
-                                await BOT_INSTANCE.send_message(chat_id=aid, text=summary_msg, parse_mode="HTML")
-                            except Exception:
-                                pass
-                    if MAIN_LOOP:
-                        asyncio.run_coroutine_threadsafe(_notify_admins_reconcile(), MAIN_LOOP)
-            except Exception as e_rec_boot:
-                logger.warning("Startup uid_apps reconcile failed: %s", e_rec_boot)
+        except Exception as e_rec_boot:
+            logger.warning("Startup expired sweep failed: %s", e_rec_boot)
 
         # Luồng nền định kỳ mỗi 6 giờ: kiểm tra các tài khoản mới hết hạn và tắt toàn bộ app
         while True:
