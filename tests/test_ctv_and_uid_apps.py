@@ -116,6 +116,56 @@ class CtvApiAndUidAppsTests(unittest.TestCase):
         self.assertTrue(os_svc._is_upstream_item_expired({"status": "ACTIVE", "expiresAt": past}, now_utc))
         self.assertFalse(os_svc._is_upstream_item_expired({"status": "ACTIVE", "expiresAt": fut}, now_utc))
 
+    def test_meitu_6m_keeps_6m_duration_and_admin_alert_shows_discount_and_wink_free(self):
+        desired, ent, _ = os_svc.compute_expected_apps_for_account(
+            orders={
+                "ALO82": {
+                    "order_id": "ALO82",
+                    "status": "done",
+                    "product": "locket",
+                    "plan": "6m",
+                    "uid": "riine2009",
+                    "standalone_app": "meitu",
+                    "standalone_app_name": "Meitu VIP",
+                    "apps_addon_apps": ["meitu", "wink"],
+                    "done_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
+            needles={"riine2009"},
+            upstream_item=None,
+        )
+        self.assertEqual(ent, {"meitu", "wink"})
+        self.assertTrue(desired["meitu"] and desired["wink"])
+        self.assertFalse(desired["locket"])
+
+        alert_txt = os_svc._build_admin_success_alert_text(
+            order={
+                "order_id": "ALO83",
+                "product": "locket",
+                "plan": "1y",
+                "uid": "Niiiiini",
+                "display_name": "Niiiiini",
+                "source": "web",
+                "price": 49000,
+                "original_price": 70000,
+                "discount_code": "SALE30",
+                "standalone_app": "meitu",
+                "standalone_app_name": "Meitu VIP",
+                "apps_addon_apps": ["meitu", "wink"],
+                "apps_addon_synced": True,
+                "package_code": "LKG1Y",
+                "ctv_cost_coin": 5,
+            },
+            product_key="locket",
+            pv={"name": "Locket Gold VIP"},
+            plnv={"label": "1 Năm", "packageCode": "LKG1Y"},
+            order_id="ALO83",
+        )
+        self.assertIn("Meitu VIP + Wink VIP (Tặng 0đ)", alert_txt)
+        self.assertIn("Giá gốc: 70.000đ", alert_txt)
+        self.assertIn("SALE30", alert_txt)
+        self.assertIn("LKG1Y · Wink 0 Coin", alert_txt)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

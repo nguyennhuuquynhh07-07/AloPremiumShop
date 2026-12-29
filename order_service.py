@@ -1239,6 +1239,81 @@ def format_activation_failure_hint(err_msg: str, order_id: str = "") -> str:
     )
 
 
+def _build_admin_success_alert_text(order: dict, product_key: str, pv: dict, plnv: dict, order_id: str) -> str:
+    """Tạo nội dung thông báo Telegram Admin khi kích hoạt đơn thành công, hiển thị rõ giá gốc/mã giảm và quà Wink 0đ."""
+    from html import escape as _html_esc
+    if product_key == "filter_topup":
+        admin_header = "🎭 <b>[CẦN CỘNG LƯỢT FILTER AI — ĐÃ THANH TOÁN]</b>"
+    elif product_key == "caption_pack":
+        admin_header = "💬 <b>[ĐÃ CỘNG QUOTA CAPTION TỰ ĐỘNG]</b>"
+    elif product_key == "apps_upgrade":
+        admin_header = "📱 <b>[ĐÃ NÂNG CẤP THÊM APP ĐI KÈM — LÃI 0 XU]</b>"
+    else:
+        admin_header = "💰 <b>[KÍCH HOẠT THÀNH CÔNG]</b>"
+
+    pkg_code_disp = str(order.get("package_code") or plnv.get("packageCode") or "").strip().upper()
+    order_addons = config.normalize_addon_apps(
+        order.get("apps_addon_apps"),
+        product=product_key,
+        legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+        plan=str(order.get("plan") or ""),
+        package_code=pkg_code_disp,
+    )
+    order_standalone = str(order.get("standalone_app") or "").strip().lower()
+    order_standalone_name = str(order.get("standalone_app_name") or "").strip()
+    has_free_wink = ("wink" in order_addons and order_standalone != "wink")
+
+    apps_line = ""
+    if order_standalone:
+        non_wink_ids = [a for a in order_addons if a != "wink"] or [order_standalone]
+        base_lbl = config.format_addon_apps_label(non_wink_ids) or order_standalone_name or order_standalone
+        wink_suffix = " + Wink VIP (Tặng 0đ)" if has_free_wink else ""
+        apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
+        apps_line = f"\n• Chế độ DNS: <b>✨ Chỉ bật {_html_esc(base_lbl + wink_suffix)} (Tắt Locket)</b> ({apps_state})"
+    elif order_addons:
+        addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
+        addon_p_val = int(order.get("apps_addon_price") or 0)
+        fee_note = f"+{utils.fmt_price(addon_p_val)}" if addon_p_val > 0 else "Trọn gói"
+        apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
+        apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
+
+    paid_price = int(order.get("price") or 0)
+    orig_price = int(order.get("original_price") or order.get("orig_price") or paid_price)
+    disc_code = str(order.get("discount_code") or "").strip().upper()
+    if orig_price > paid_price or disc_code:
+        disc_parts = []
+        if orig_price > paid_price:
+            disc_parts.append(f"Giá gốc: {utils.fmt_price(orig_price)}")
+        if disc_code:
+            disc_parts.append(f"Mã: <code>{_html_esc(disc_code)}</code>")
+        price_note = f" <i>({' · '.join(disc_parts)})</i>"
+    else:
+        price_note = ""
+
+    coin_val = order.get("ctv_cost_coin")
+    if coin_val is not None:
+        coin_notes = [p for p in (pkg_code_disp, "Wink 0 Coin" if has_free_wink else "") if p]
+        coin_extra = f" <i>({' · '.join(coin_notes)})</i>" if coin_notes else ""
+        coin_line = f"\n• Phí API: <b>{coin_val} Coin</b>{coin_extra}"
+    else:
+        coin_line = ""
+
+    exp_line = (
+        f"\n• Hết hạn: <code>{utils.fmt_datetime(order.get('expires_at'))}</code>"
+        if order.get("expires_at") and not str(order.get("expires_at")).startswith("2099")
+        else ""
+    )
+    pkg_display_name = order_standalone_name or str(pv["name"])
+    return (
+        f"{admin_header}\n"
+        f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
+        f"• Gói: <b>{_html_esc(pkg_display_name)} ({_html_esc(str(plnv['label']))})</b>\n"
+        f"• Khách: {_html_esc(str(order.get('display_name') or ''))} (<code>@{_html_esc(str(order.get('uid') or ''))}</code>)\n"
+        f"• Nguồn: <b>{_html_esc(str(order.get('source', 'Telegram')).upper())}</b>\n"
+        f"• Số tiền: <b>{utils.fmt_price(paid_price)}</b>{price_note}{apps_line}{coin_line}{exp_line}"
+    )
+
+
 async def execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
     with _processing_lock:
         if order_id in _processing_orders:
@@ -1726,6 +1801,8 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 "done_at": datetime.now().isoformat(),
                 "dns_link": dns_link,
             }
+            if pkg_code:
+                single_update["package_code"] = pkg_code
             if v2_tok:
                 single_update["dns_v2_token"] = v2_tok
             single_coin_val = None
@@ -1738,6 +1815,9 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 o_obj = res_data.get("order") if isinstance(res_data.get("order"), dict) else {}
                 single_u_obj = u_obj
                 single_o_obj = o_obj
+                resolved_pkg_code = str(o_obj.get("packageCode") or pkg_code or "").strip().upper()
+                if resolved_pkg_code:
+                    single_update["package_code"] = resolved_pkg_code
                 exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
                 if exp_val:
                     single_update["expires_at"] = exp_val
@@ -2028,48 +2108,12 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             await _send_zalo_group_reminder(bot, order["user_id"])
 
         if bot:
-            if product_key == "filter_topup":
-                admin_header = "🎭 <b>[CẦN CỘNG LƯỢT FILTER AI — ĐÃ THANH TOÁN]</b>"
-            elif product_key == "caption_pack":
-                admin_header = "💬 <b>[ĐÃ CỘNG QUOTA CAPTION TỰ ĐỘNG]</b>"
-            elif product_key == "apps_upgrade":
-                admin_header = "📱 <b>[ĐÃ NÂNG CẤP THÊM APP ĐI KÈM — LÃI 0 XU]</b>"
-            else:
-                admin_header = "💰 <b>[KÍCH HOẠT THÀNH CÔNG]</b>"
-            coin_line = f"\n• Phí API: <b>{order.get('ctv_cost_coin')} Coin</b>" if order.get("ctv_cost_coin") is not None else ""
-            exp_line = f"\n• Hết hạn: <code>{utils.fmt_datetime(order.get('expires_at'))}</code>" if order.get("expires_at") and not str(order.get("expires_at")).startswith("2099") else ""
-            from html import escape as _html_esc
-            apps_line = ""
-            order_addons = config.normalize_addon_apps(
-                order.get("apps_addon_apps"),
-                product=product_key,
-                legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
-            )
-            order_standalone = str(order.get("standalone_app") or "").strip().lower()
-            order_standalone_name = str(order.get("standalone_app_name") or "").strip()
-            if order_standalone:
-                addons_label = config.format_addon_apps_label(order_addons or [order_standalone]) or order_standalone_name or order_standalone
-                apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
-                apps_line = f"\n• Chế độ DNS: <b>✨ Chỉ bật {_html_esc(addons_label)} (Tắt Locket)</b> ({apps_state})"
-            elif order_addons:
-                addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
-                addon_p_val = int(order.get("apps_addon_price") or 0)
-                fee_note = f"+{utils.fmt_price(addon_p_val)}" if addon_p_val > 0 else "Trọn gói"
-                apps_state = "✅ Đã tự động BẬT" if order.get("apps_addon_synced") else f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error') or 'Kiểm tra nút App'))}"
-                apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> ({apps_state})"
-            pkg_display_name = order_standalone_name or str(pv['name'])
+            admin_msg_text = _build_admin_success_alert_text(order, product_key, pv, plnv, order_id)
             for aid in config.ADMIN_IDS:
                 try:
                     await bot.send_message(
                         chat_id=aid,
-                        text=(
-                            f"{admin_header}\n"
-                            f"• Mã đơn: <code>{utils.format_bank_memo(order_id)}</code>\n"
-                            f"• Gói: <b>{_html_esc(pkg_display_name)} ({_html_esc(str(plnv['label']))})</b>\n"
-                            f"• Khách: {_html_esc(str(order.get('display_name') or ''))} (<code>@{_html_esc(str(order.get('uid') or ''))}</code>)\n"
-                            f"• Nguồn: <b>{_html_esc(str(order.get('source', 'Telegram')).upper())}</b>\n"
-                            f"• Số tiền: <b>{utils.fmt_price(order['price'])}</b>{apps_line}{coin_line}{exp_line}"
-                        ),
+                        text=admin_msg_text,
                         parse_mode=ParseMode.HTML
                     )
                 except Exception:
