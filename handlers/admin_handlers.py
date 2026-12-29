@@ -1334,6 +1334,17 @@ async def cb_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 reply_markup=admin_approval_kb(real_oid),
             )
 
+    elif action == "mmx":
+        skey = parts[2] if len(parts) > 2 else ""
+        from order_service import dismiss_pending_wallet_tx
+        info = dismiss_pending_wallet_tx(skey)
+        await query.answer("Đã bỏ qua giao dịch gợi ý.")
+        amt_txt = utils.fmt_price(int(round(info["amount"]))) if info and info.get("amount") else ""
+        await query.edit_message_text(
+            f"🗑 <i>Đã bỏ qua gợi ý giao dịch MoMo/Ví {escape(amt_txt)}. Nếu cần đối soát lại, vào Web Admin → Đối Soát Bank.</i>",
+            parse_mode=ParseMode.HTML,
+        )
+
     elif action == "close":
         await query.answer()
         await query.edit_message_text("🏠 <i>Đã đóng bảng điều khiển Admin. Gõ /admin để mở lại.</i>", parse_mode=ParseMode.HTML)

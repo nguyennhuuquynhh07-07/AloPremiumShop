@@ -5,7 +5,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from http.server import HTTPServer
 from unittest.mock import patch
 
@@ -189,6 +189,75 @@ class MomoAndOrdersLifecycleTests(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_unmatched_wallet_alert_ignores_stale_tx_and_old_orders(self):
+        now_utc = datetime.now(timezone.utc)
+        now_vn = now_utc.astimezone(timezone(timedelta(hours=7)))
+        now_ts = now_utc.timestamp()
+
+        orders = {
+            "OLD_DEAD": {
+                "order_id": "OLD_DEAD",
+                "status": "pending",
+                "product": "locket",
+                "plan": "6m",
+                "price": 40000,
+                "uid": "iamkieu",
+                "created_at": (now_utc - timedelta(days=5)).isoformat(),
+            },
+            "REJ_OLD": {
+                "order_id": "REJ_OLD",
+                "status": "rejected",
+                "product": "locket",
+                "plan": "6m",
+                "price": 40000,
+                "uid": "kkhangma",
+                "created_at": (now_utc - timedelta(minutes=10)).isoformat(),
+            },
+            "DUP_DONE_WAIT": {
+                "order_id": "DUP_DONE_WAIT",
+                "status": "waiting_payment",
+                "product": "locket",
+                "plan": "6m",
+                "price": 40000,
+                "uid": "Anhtran",
+                "created_at": (now_utc - timedelta(minutes=8)).isoformat(),
+            },
+            "DUP_DONE_OK": {
+                "order_id": "DUP_DONE_OK",
+                "status": "done",
+                "product": "locket",
+                "plan": "6m",
+                "price": 40000,
+                "uid": "Anhtran",
+                "created_at": (now_utc - timedelta(minutes=7)).isoformat(),
+            },
+            "FRESH_WAIT": {
+                "order_id": "FRESH_WAIT",
+                "status": "waiting_payment",
+                "product": "locket",
+                "plan": "6m",
+                "price": 40000,
+                "uid": "khachmoi",
+                "created_at": (now_utc - timedelta(minutes=5)).isoformat(),
+            },
+        }
+        cands = list(orders.values())
+        stale_tx = {
+            "id": "TX_STALE",
+            "amount_in": 40000,
+            "transaction_date": (now_vn - timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S"),
+            "transaction_content": "CONG TY CO PHAN DICH VU DI DONG TRUC TUYEN Transfer",
+        }
+        self.assertEqual(os_svc._find_unmatched_wallet_candidates(stale_tx, cands, orders, now_ts), [])
+
+        fresh_tx = {
+            "id": "TX_FRESH",
+            "amount_in": 40000,
+            "transaction_date": (now_vn - timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            "transaction_content": "CONG TY CO PHAN DICH VU DI DONG TRUC TUYEN Transfer",
+        }
+        self.assertEqual(os_svc._find_unmatched_wallet_candidates(fresh_tx, cands, orders, now_ts), ["FRESH_WAIT"])
 
 
 if __name__ == "__main__":

@@ -2820,6 +2820,86 @@ def get_pending_wallet_tx(short_key: str) -> dict | None:
     return _PENDING_WALLET_TX_ACTIONS.get(str(short_key or "").strip())
 
 
+def dismiss_pending_wallet_tx(short_key: str) -> dict | None:
+    info = _PENDING_WALLET_TX_ACTIONS.pop(str(short_key or "").strip(), None)
+    if info and info.get("tx_id"):
+        _NOTIFIED_WALLET_TX_IDS.add(str(info["tx_id"]))
+    return info
+
+
+def _find_unmatched_wallet_candidates(
+    tx: dict,
+    candidates: list[dict],
+    orders: dict,
+    now_ts: float,
+) -> list[str]:
+    """Lọc đơn chưa thanh toán tạo gần đây (<= 2h) khớp số tiền giao dịch ví mới (<= 1h), bỏ qua đơn cũ/đã hoàn tất."""
+    try:
+        amount = float(tx.get("amount_in") or 0)
+    except (ValueError, TypeError):
+        return []
+    if amount <= 0:
+        return []
+    amt_int = int(round(amount))
+    tx_ts = _parse_tx_date_ts(str(tx.get("transaction_date") or ""))
+    if tx_ts is not None:
+        if (now_ts - tx_ts) > 3600 or (tx_ts - now_ts) > 900:
+            return []
+
+    recent_done_keys: list[tuple[set[str], str, str, float]] = []
+    for od in (orders or {}).values():
+        if not isinstance(od, dict) or od.get("status") != "done":
+            continue
+        d_ts = _order_created_ts(od) or 0.0
+        if d_ts <= 0 or (now_ts - d_ts) > 86400:
+            continue
+        ident_set = {
+            str(od.get(k) or "").strip().lower().lstrip("@")
+            for k in ("uid", "account_target", "locket_uid", "display_name")
+            if od.get(k)
+        }
+        if ident_set:
+            recent_done_keys.append((
+                ident_set,
+                str(od.get("product") or "").strip().lower(),
+                str(od.get("plan") or "").strip().lower(),
+                d_ts,
+            ))
+
+    matched: list[tuple[float, float, str]] = []
+    for o in candidates:
+        if not isinstance(o, dict) or o.get("status") not in db.UNPAID_ORDER_STATUSES:
+            continue
+        od_price = int(o.get("price") or 0)
+        momo_exact = int(o.get("momo_exact_amount") or 0)
+        if od_price != amt_int and momo_exact != amt_int:
+            continue
+        ord_ts = _order_created_ts(o)
+        if ord_ts is None or (now_ts - ord_ts) > 7200 or (ord_ts - now_ts) > 900:
+            continue
+        if tx_ts is not None:
+            diff_s = tx_ts - ord_ts
+            if diff_s < -900 or diff_s > 7200:
+                continue
+        o_idents = {
+            str(o.get(k) or "").strip().lower().lstrip("@")
+            for k in ("uid", "account_target", "locket_uid", "display_name")
+            if o.get(k)
+        }
+        o_prod = str(o.get("product") or "").strip().lower()
+        o_plan = str(o.get("plan") or "").strip().lower()
+        if o_idents and any(
+            (o_idents & d_ids) and d_prod == o_prod and d_plan == o_plan and d_ts >= (ord_ts - 3600)
+            for d_ids, d_prod, d_plan, d_ts in recent_done_keys
+        ):
+            continue
+        dist = abs(tx_ts - ord_ts) if tx_ts is not None else abs(now_ts - ord_ts)
+        matched.append((dist, -ord_ts, str(o.get("order_id") or "")))
+
+    matched.sort(key=lambda x: (x[0], x[1]))
+    return [oid for _, _, oid in matched[:3] if oid]
+
+
 def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str, str]]:
     """Quét giao dịch TPBank qua thueapibank.vn (ưu tiên lọc CRDT & bỏ qua khi maxAcentrysmo không đổi)."""
     with _bank_scan_lock:
@@ -2900,12 +2980,8 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
             elif not matches and tx_id not in _NOTIFIED_WALLET_TX_IDS:
                 w_name = _detect_tx_wallet(str(tx.get("transaction_content", "")))
                 if w_name:
-                    amt_int = int(round(amount))
-                    price_cands = [
-                        o for o in candidates
-                        if o and (int(o.get("price") or 0) == amt_int or int(o.get("momo_exact_amount") or 0) == amt_int)
-                    ]
-                    if price_cands:
+                    matched_oids = _find_unmatched_wallet_candidates(tx, candidates, orders, now_ts)
+                    if matched_oids:
                         _NOTIFIED_WALLET_TX_IDS.add(tx_id)
                         if len(_NOTIFIED_WALLET_TX_IDS) > 500:
                             _NOTIFIED_WALLET_TX_IDS.clear()
@@ -2913,8 +2989,9 @@ def _scan_and_register_bank_sync(force_refresh: bool = False) -> list[tuple[str,
                             "tx_id": tx_id,
                             "wallet": w_name,
                             "amount": amount,
+                            "tx_date": str(tx.get("transaction_date") or "")[:19],
                             "content": str(tx.get("transaction_content") or "")[:120],
-                            "order_ids": [str(o.get("order_id") or "") for o in price_cands[:3]],
+                            "order_ids": matched_oids,
                         })
         _SCAN_STATE["api_fp"] = api_fp
         _SCAN_STATE["candidates_fp"] = cand_fp
@@ -3002,11 +3079,14 @@ async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = Fal
         for it in items_to_send:
             kb_rows = []
             sugg_lines = []
+            first_skey = ""
             for oid_c in it["order_ids"]:
                 od_c = db.get_order(oid_c)
                 if not od_c or od_c.get("status") == "done":
                     continue
                 skey = hashlib.sha1(f"{it['tx_id']}|{oid_c}".encode("utf-8")).hexdigest()[:12]
+                if not first_skey:
+                    first_skey = skey
                 _PENDING_WALLET_TX_ACTIONS[skey] = {
                     "order_id": oid_c,
                     "tx_id": it["tx_id"],
@@ -3021,9 +3101,12 @@ async def check_bank_payments(bot=None, order_id=None, force_refresh: bool = Fal
                 kb_rows.append([InlineKeyboardButton(f"✅ Duyệt {oid_c} (@{str(od_c.get('display_name') or od_c.get('uid') or '')[:18]})", callback_data=f"admin:mm:{skey}")])
             if not kb_rows:
                 continue
+            if first_skey:
+                kb_rows.append([InlineKeyboardButton("🚫 Bỏ qua / Không phải các đơn trên", callback_data=f"admin:mmx:{first_skey}")])
+            tx_time_line = f"\n• Thời gian bank: <code>{_html_esc(str(it.get('tx_date') or ''))}</code>" if it.get("tx_date") else ""
             msg_txt = (
                 f"📱 <b>NHẬN TIỀN {_html_esc(it['wallet'].upper())} THIẾU MÃ ĐƠN</b>\n"
-                f"• Số tiền: <b>{utils.fmt_price(int(round(it['amount'])))}</b>\n"
+                f"• Số tiền: <b>{utils.fmt_price(int(round(it['amount'])))}</b>{tx_time_line}\n"
                 f"• Nội dung bank: <code>{_html_esc(it['content'])}</code>\n\n"
                 f"<b>Đơn khớp số tiền đang chờ:</b>\n" + "\n".join(sugg_lines) +
                 "\n\n<i>Bấm nút bên dưới để duyệt &amp; kích hoạt 1 chạm:</i>"
