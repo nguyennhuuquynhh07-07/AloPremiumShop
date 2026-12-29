@@ -150,6 +150,27 @@ def get_user_orders(user_id: int) -> list:
     return [o for o in get_orders().values() if o.get("user_id") == user_id]
 
 
+def delete_orders_by_ids(order_ids) -> int:
+    """Xóa an toàn các đơn nháp/rác chưa thanh toán khỏi DB (không bao giờ xóa đơn done hoặc đã gắn payment_tx_id)."""
+    targets = {str(oid or "").strip() for oid in (order_ids or []) if str(oid or "").strip()}
+    if not targets:
+        return 0
+    with _db_lock:
+        orders = get_orders()
+        removed = 0
+        for tid in list(targets):
+            od = orders.get(tid)
+            if not isinstance(od, dict):
+                continue
+            if od.get("status") == "done" or od.get("payment_tx_id") or od.get("tx_id"):
+                continue
+            orders.pop(tid, None)
+            removed += 1
+        if removed > 0:
+            save_orders(orders)
+        return removed
+
+
 # ── STATS ─────────────────────────────────────────────────────────────────────
 
 def get_stats() -> dict:

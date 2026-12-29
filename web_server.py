@@ -5775,6 +5775,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "message": f"Đã từ chối đơn hàng {memo_code}!"})
             return
 
+        # API Admin: Hủy đơn chờ quá hạn & xóa đơn nháp/rác chưa thanh toán
+        if path == "/api/admin/cleanup_stale_orders":
+            if not self._require_permission("orders", params=params, body=body, require_csrf=True):
+                return
+            from order_service import cleanup_stale_unpaid_orders
+            try:
+                max_h = float(body.get("max_age_hours") if body.get("max_age_hours") is not None else 0.0)
+            except (TypeError, ValueError):
+                max_h = 0.0
+            rep = cleanup_stale_unpaid_orders(max_draft_age_hours=max_h)
+            self._audit_admin("cleanup_stale_orders", "orders", f"cancelled={rep['cancelled_count']},deleted={rep['deleted_count']}", rep)
+            self._send_json(200, {
+                **rep,
+                "message": f"Đã hủy {rep['cancelled_count']} đơn quá hạn & xóa {rep['deleted_count']} đơn nháp/rác!",
+            })
+            return
+
         # API Admin: Khóa / Mở khóa khách hàng
         if path == "/api/admin/toggle_ban":
             if not self._require_permission("users_ban", params=params, body=body, require_csrf=True):

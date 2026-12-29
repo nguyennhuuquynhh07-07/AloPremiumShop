@@ -1364,6 +1364,10 @@
                             class="px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition-all cursor-pointer shrink-0">
                             🔄 Làm Mới
                         </button>
+                        <button type="button" onclick="cleanupStaleOrders()"
+                            class="px-3 py-2 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-xs font-black text-rose-200 transition-all cursor-pointer shrink-0">
+                            🧹 Hủy &amp; Xóa Đơn Rác
+                        </button>
                         <button type="button" onclick="toggleBankReconcilePanel()"
                             class="px-3 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition-all cursor-pointer shrink-0">
                             🏦 Đối Soát AutoBank Live
@@ -4622,6 +4626,24 @@
                 }
             } catch (err) {
                 alert('Lỗi kết nối: ' + err.message);
+            }
+        }
+
+        async function cleanupStaleOrders() {
+            if (!confirm('Hủy toàn bộ đơn chờ quá 20 phút và xóa các đơn nháp/đã hủy chưa thanh toán (không đụng đơn Đã kích hoạt hoặc mã ALO*)?')) return;
+            try {
+                const res = await fetch('/api/admin/cleanup_stale_orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ max_age_hours: 0 })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Dọn đơn thất bại');
+                alert('✅ ' + (data.message || 'Đã dọn đơn rác xong!'));
+                loadOrders();
+                loadStats();
+            } catch (err) {
+                alert('❌ Lỗi: ' + err.message);
             }
         }
 

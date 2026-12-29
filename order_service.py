@@ -3169,28 +3169,93 @@ def _expire_admin_telegram_alerts(order: dict) -> None:
         pass
 
 
+def _is_purgeable_stale_draft(order_id: str, order: dict, now_ts: float, max_age_sec: float) -> bool:
+    """Chỉ cho phép xóa tự động đơn nháp (TMP... hoặc mã ngẫu nhiên cũ) chưa hoàn tất & không có TX thanh toán."""
+    if not isinstance(order, dict):
+        return False
+    oid_up = str(order_id or order.get("order_id") or "").strip().upper()
+    if oid_up.startswith(("ALO", "CTV_", "VIP_")):
+        return False
+    st = str(order.get("status") or "").strip().lower()
+    if st not in (*db.UNPAID_ORDER_STATUSES, "rejected", "cancelled", "expired", "failed"):
+        return False
+    if order.get("payment_tx_id") or order.get("tx_id"):
+        return False
+    ord_ts = _order_created_ts(order)
+    if ord_ts is None:
+        return True
+    return (now_ts - ord_ts) >= max_age_sec
+
+
 def cancel_expired_pending_orders() -> list[str]:
     expired_ids = []
+    purge_ids = []
     now = time.time()
     for order_id, order in db.get_orders().items():
-        if order.get("status") not in ("waiting_payment", "pending"):
+        if not isinstance(order, dict):
             continue
-        deadline = payment_deadline(order)
-        if deadline is not None and now >= deadline and db.update_order(
-            order_id,
-            expected_statuses=("waiting_payment", "pending"),
-            status="rejected",
-            cancel_reason="Tự động từ chối sau 20 phút chưa thanh toán",
-            rejected_at=datetime.now().isoformat(),
-        ):
-            expired_ids.append(order_id)
-            _expire_admin_telegram_alerts(order)
-            if order.get("admin_alert_messages"):
-                try:
-                    db.update_order(order_id, admin_alert_messages=[])
-                except Exception:
-                    pass
+        st = str(order.get("status") or "").strip().lower()
+        oid_up = str(order_id or "").strip().upper()
+        if st in db.UNPAID_ORDER_STATUSES:
+            deadline = payment_deadline(order)
+            is_expired = (deadline is None) or (now >= deadline)
+            if is_expired and db.update_order(
+                order_id,
+                expected_statuses=db.UNPAID_ORDER_STATUSES,
+                status="rejected",
+                cancel_reason="Tự động từ chối sau 20 phút chưa thanh toán",
+                rejected_at=datetime.now().isoformat(),
+            ):
+                expired_ids.append(order_id)
+                _expire_admin_telegram_alerts(order)
+                if order.get("admin_alert_messages"):
+                    try:
+                        db.update_order(order_id, admin_alert_messages=[])
+                    except Exception:
+                        pass
+                order = db.get_order(order_id) or order
+
+        # Dọn đơn nháp quá hạn: mã ngẫu nhiên đời cũ (>2h) hoặc TMP nháp (>24h) chưa thanh toán
+        draft_ttl = 7200.0 if not oid_up.startswith("TMP") else 86400.0
+        if _is_purgeable_stale_draft(order_id, order, now, draft_ttl):
+            purge_ids.append(order_id)
+
+    if purge_ids:
+        try:
+            db.delete_orders_by_ids(purge_ids)
+        except Exception as e_purge:
+            logger.warning("Auto purge stale drafts failed: %s", e_purge)
     return expired_ids
+
+
+def cleanup_stale_unpaid_orders(max_draft_age_hours: float = 0.0) -> dict:
+    """Hủy toàn bộ đơn chờ thanh toán đã quá hạn 20 phút và xóa các đơn nháp/đã hủy không có giao dịch bank."""
+    now = time.time()
+    before_keys = set((db.get_orders() or {}).keys())
+    cancelled = cancel_expired_pending_orders()
+    min_age_sec = max(0.0, float(max_draft_age_hours or 0.0) * 3600.0)
+    to_delete = []
+    for order_id, order in (db.get_orders() or {}).items():
+        if not isinstance(order, dict):
+            continue
+        st = str(order.get("status") or "").strip().lower()
+        if st in db.UNPAID_ORDER_STATUSES:
+            dl = payment_deadline(order)
+            if dl is not None and now < dl:
+                continue
+        if _is_purgeable_stale_draft(order_id, order, now, min_age_sec):
+            to_delete.append(order_id)
+    if to_delete:
+        db.delete_orders_by_ids(to_delete)
+    after_keys = set((db.get_orders() or {}).keys())
+    removed_ids = sorted(before_keys - after_keys)
+    return {
+        "ok": True,
+        "cancelled_count": len(cancelled),
+        "deleted_count": len(removed_ids),
+        "cancelled_ids": cancelled[:50],
+        "deleted_ids": removed_ids[:50],
+    }
 
 
 _pkg_sync_lock = threading.Lock()

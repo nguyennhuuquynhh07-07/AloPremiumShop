@@ -259,6 +259,61 @@ class MomoAndOrdersLifecycleTests(unittest.TestCase):
         }
         self.assertEqual(os_svc._find_unmatched_wallet_candidates(fresh_tx, cands, orders, now_ts), ["FRESH_WAIT"])
 
+    def test_cancel_and_purge_stale_legacy_and_draft_orders(self):
+        now_utc = datetime.now(timezone.utc)
+        db.create_order(
+            order_id="JH972SUY",
+            user_id=0,
+            username="web_iamkieu",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="iamkieu",
+            status="pending",
+            created_at=(now_utc - timedelta(days=5)).isoformat(),
+        )
+        db.create_order(
+            order_id="3VR7QEVQ",
+            user_id=0,
+            username="web_anhtran",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="Anhtran",
+            status="pending_approval",
+            created_at=(now_utc - timedelta(days=10)).isoformat(),
+        )
+        db.create_order(
+            order_id="TMPFRESH1",
+            user_id=0,
+            username="web_fresh",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="fresh_u",
+            status="waiting_payment",
+            created_at=(now_utc - timedelta(minutes=5)).isoformat(),
+        )
+        db.create_order(
+            order_id="ALO10",
+            user_id=0,
+            username="web_paid",
+            product="locket",
+            plan="6m",
+            price=40000,
+            uid="paid_u",
+            status="done",
+            created_at=(now_utc - timedelta(days=10)).isoformat(),
+        )
+
+        os_svc.cancel_expired_pending_orders()
+        orders_after = db.get_orders()
+        self.assertNotIn("JH972SUY", orders_after)
+        self.assertNotIn("3VR7QEVQ", orders_after)
+        self.assertIn("TMPFRESH1", orders_after)
+        self.assertEqual(orders_after["TMPFRESH1"]["status"], "waiting_payment")
+        self.assertIn("ALO10", orders_after)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
