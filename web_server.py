@@ -5710,16 +5710,28 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raw_oid = str(body.get("order_id", "")).strip()
             order_id = raw_oid if db.get_order(raw_oid) else utils.extract_order_id(raw_oid)
             reason = str(body.get("reason", "Admin hủy đơn thủ công")).strip()
+            force_reject = bool(body.get("force", False))
             order = db.get_order(order_id)
             if not order:
                 self._send_json(404, {"ok": False, "error": "Không tìm thấy đơn hàng"})
                 return
-            
+
+            cur_status = str(order.get("status") or "").strip().lower()
+            allowed_statuses = db.UNPAID_ORDER_STATUSES
+            is_force_paid_or_failed = cur_status in ("paid_review", "failed")
+            if force_reject and is_force_paid_or_failed:
+                allowed_statuses = (*db.UNPAID_ORDER_STATUSES, "paid_review", "failed")
+
             if not db.update_order(
-                order_id, expected_statuses=db.UNPAID_ORDER_STATUSES,
+                order_id, expected_statuses=allowed_statuses,
                 status="rejected", rejected_reason=reason, rejected_at=datetime.now().isoformat(),
+                admin_rejected=True,
+                admin_force_rejected=bool(force_reject and is_force_paid_or_failed),
             ):
-                self._send_json(409, {"ok": False, "error": "Đơn không còn chờ thanh toán hoặc duyệt. Hãy kiểm tra lại giao dịch trước khi xử lý."})
+                if is_force_paid_or_failed and not force_reject:
+                    self._send_json(409, {"ok": False, "error": "Đơn này đang ở trạng thái Đã nhận tiền / Lỗi kích hoạt. Vui lòng xác nhận hủy cưỡng bức từ giao diện Admin."})
+                else:
+                    self._send_json(409, {"ok": False, "error": "Đơn không còn chờ thanh toán hoặc duyệt. Hãy kiểm tra lại giao dịch trước khi xử lý."})
                 return
             memo_code = utils.format_bank_memo(order_id) or f"ORDER_{order_id}"
             self._audit_admin("reject_order", "orders", memo_code, {"reason": reason})

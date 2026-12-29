@@ -4423,7 +4423,7 @@
                             <button onclick="approveOrder('${safeOid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs shadow-sm transition-all cursor-pointer flex items-center gap-1">
                                 ${isFailed ? '🔄 Duyệt lại' : '⚡ Duyệt'}
                             </button>
-                            ${(o.status === 'paid_review' || isFailed) ? '' : `<button onclick="rejectOrder('${safeOid}')" class="px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-xs transition-all cursor-pointer">✕</button>`}
+                            <button onclick="rejectOrder('${safeOid}')" title="${(o.status === 'paid_review' || isFailed) ? 'Hủy đơn cưỡng bức' : 'Hủy đơn'}" class="px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-xs transition-all cursor-pointer">✕</button>
                             <button onclick="viewOrderDetail('${safeOid}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-all cursor-pointer">
                                 👁
                             </button>
@@ -4489,18 +4489,31 @@
         }
 
         async function rejectOrder(orderId) {
-            const reason = prompt('Nhập lý do từ chối/hủy đơn hàng:', 'Chưa nhận được thanh toán hợp lệ');
+            const order = cachedOrders.find(o => String(o.order_id) === String(orderId));
+            const curStatus = String(order?.status || '').toLowerCase();
+            const isPaidOrFailed = curStatus === 'paid_review' || curStatus === 'failed';
+            const dispCode = formatAdminOrderCode(orderId, order?.memo);
+            if (isPaidOrFailed) {
+                const statusWarn = curStatus === 'paid_review'
+                    ? `⚠️ CẢNH BÁO: Đơn ${dispCode} đang ở trạng thái "ĐÃ NHẬN TIỀN · ĐỐI SOÁT"!\n\nChỉ hủy nếu bạn đã xử lý thủ công xong, hoàn tiền, hoặc đây là đơn test cần dọn khỏi danh sách Chờ Duyệt.\n\nBạn chắc chắn muốn HỦY ĐƠN này không?`
+                    : `⚠️ Đơn ${dispCode} đang ở trạng thái "LỖI KÍCH HOẠT".\n\nBạn chắc chắn muốn HỦY ĐƠN này để dọn danh sách không?`;
+                if (!confirm(statusWarn)) return;
+            }
+            const defaultReason = curStatus === 'paid_review'
+                ? 'Đã xử lý / Dọn đơn đối soát'
+                : (curStatus === 'failed' ? 'Hủy đơn lỗi kích hoạt' : 'Chưa nhận được thanh toán hợp lệ');
+            const reason = prompt('Nhập lý do từ chối/hủy đơn hàng:', defaultReason);
             if (reason === null) return;
 
             try {
                 const res = await fetch('/api/admin/reject_order', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ order_id: orderId, reason })
+                    body: JSON.stringify({ order_id: orderId, reason, force: isPaidOrFailed })
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    alert('Đã hủy đơn hàng ' + formatAdminOrderCode(orderId));
+                    alert('Đã hủy đơn hàng ' + dispCode);
                     loadOrders();
                     loadStats();
                     closeOrderModal();
@@ -4621,7 +4634,7 @@
                     <button onclick="approveOrder('${safeOid}')" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs transition-all cursor-pointer">
                         ⚡ ${order.status === 'failed' ? 'Thử Kích Hoạt Lại' : 'Duyệt & Kích Hoạt Tự Động'}
                     </button>
-                    ${isPending ? `<button onclick="rejectOrder('${safeOid}')" class="py-2.5 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-xs transition-all cursor-pointer">Hủy Đơn</button>` : ''}
+                    <button onclick="rejectOrder('${safeOid}')" class="py-2.5 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-xs transition-all cursor-pointer">Hủy Đơn</button>
                 `;
             } else {
                 actions.innerHTML = `

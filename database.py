@@ -847,6 +847,8 @@ def register_order_payment(order_id: str, tx_id: str, amount: float, *, on_time:
         existing = get_used_tx_ids().get(tx_id)
         if existing and existing.get("order_id") not in (actual_oid, order_id, order.get("draft_order_id")):
             return None
+        if order.get("admin_force_rejected") or (existing and order.get("admin_rejected")):
+            return None
         official_oid = promote_order_to_official_id(actual_oid)
         if not existing:
             mark_tx_used(tx_id, official_oid)
@@ -863,7 +865,13 @@ def recover_order_payments() -> None:
         changed = False
         for payment in get_used_tx_ids().values():
             order = orders.get(payment.get("order_id"))
-            if order and order.get("status") in (*UNPAID_ORDER_STATUSES, "cancelled", "rejected"):
+            if (
+                order
+                and not order.get("admin_rejected")
+                and not order.get("admin_force_rejected")
+                and not order.get("rejected_reason")
+                and order.get("status") in (*UNPAID_ORDER_STATUSES, "cancelled", "rejected")
+            ):
                 order["status"] = "paid_review"
                 changed = True
         if changed:
