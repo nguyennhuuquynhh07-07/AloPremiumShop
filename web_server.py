@@ -3683,29 +3683,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"ok": False, "error": "Không tải được profile V2 từ máy chủ CTV"})
             return
 
-        # API Admin: Xem trạng thái Bật/Tắt từng App của UID hoặc toàn CTV (GET /api/uid/apps?scope=all)
-        if path == "/api/admin/uid/apps":
-            if not self._require_permission("api_ops", params=params):
-                return
-            scope_q = (params.get("scope", [""])[0] or "").strip().lower()
-            uid_q = (params.get("uidString", [""])[0] or params.get("uid", [""])[0]).strip()
-            if uid_q == "---":
-                uid_q = ""
-            tok_q = params.get("token", [""])[0].strip()
-            try:
-                res = api.get_uid_apps(uid_string=uid_q, token=tok_q, scope=scope_q)
-                self._send_json(200, {
-                    "ok": True,
-                    "scope": res.get("scope") or scope_q,
-                    "uidString": res.get("uidString") or uid_q,
-                    "apps": res.get("apps", []),
-                    "data": res.get("raw", {}),
-                })
-            except Exception as e_app:
-                sc = getattr(e_app, "status_code", None)
-                self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
-            return
-
         # API Admin: Lịch sử trừ / hoàn Coin trên Web Chính (locket.2707226.xyz)
         if path == "/api/admin/ctv/coin_history":
             if not self._require_permission("api_ops", params=params):
@@ -5388,16 +5365,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     sp_tok, sp_v2_url = api.extract_dns_v2_from_response(res_sp)
                     v2_tok = lk_tok or sp_tok
                     v2_url = lk_v2_url or sp_v2_url
-                    try:
-                        import order_service
-                        lk_u_obj = ((res_lk.get("data") or {}).get("uid") or {}) if isinstance(res_lk, dict) else {}
-                        lk_uid_s = str(lk_u_obj.get("uidString") or lk_u_obj.get("uid") or "").strip()
-                        if lk_uid_s or lk_tok:
-                            order_service.enable_uid_apps_preserving_existing(
-                                lk_uid_s, {"locket", "spotify", "wink"}, v2_tok=lk_tok, settle_delay=0.6
-                            )
-                    except Exception:
-                        pass
                     _log_admin_activation_coin(res_lk, "locket", lk_pkg, lk_target, f"Admin kích hoạt thủ công Combo ({lk_pkg})")
                     _log_admin_activation_coin(res_sp, "spotify", sp_pkg, sp_target, f"Admin kích hoạt thủ công Combo ({sp_pkg})")
                     self._audit_admin(
@@ -5424,19 +5391,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         note=note or f"Admin manual activation for {clean_target}"
                     )
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
-                    try:
-                        import order_service
-                        m_u_obj = ((res.get("data") or {}).get("uid") or {}) if isinstance(res, dict) else {}
-                        m_uid_s = str(m_u_obj.get("uidString") or m_u_obj.get("uid") or "").strip()
-                        if m_uid_s or v2_tok:
-                            ent_m = {"spotify"} if service == "spotify" else {"locket"}
-                            if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
-                                ent_m.add("wink")
-                            order_service.enable_uid_apps_preserving_existing(
-                                m_uid_s, ent_m, v2_tok=v2_tok, settle_delay=0.6
-                            )
-                    except Exception:
-                        pass
                     _log_admin_activation_coin(res, service, package_code, clean_target, note or f"Admin kích hoạt thủ công {package_code}")
                     self._audit_admin(
                         "manual_activate", "api_ops", clean_target,
@@ -5477,16 +5431,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     res = api.create_subscription(uname_final, pkg_code, service, note="Admin Slot Trial", uid_string=uid_final)
                     v2_tok, v2_url = api.extract_dns_v2_from_response(res)
                     api.invalidate_uid_cache(uid_final, service)
-                    try:
-                        import order_service
-                        ent_tr = {"spotify"} if service == "spotify" else {"locket"}
-                        if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
-                            ent_tr.add("wink")
-                        order_service.enable_uid_apps_preserving_existing(
-                            uid_final, ent_tr, v2_tok=v2_tok, settle_delay=0.6
-                        )
-                    except Exception:
-                        pass
                     _log_admin_activation_coin(res, service, pkg_code, dt.get("username") or target_raw, f"Admin cấp Slot Dùng Thử 3 Ngày ({pkg_code})", source="manual_admin")
                     self._audit_admin("uid_grant_trial_slot", "api_ops", uid_final, {"service": service, "package": pkg_code, "dns_v2_token": v2_tok})
                     self._send_json(200, {
@@ -5585,91 +5529,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 })
                 return
             self._send_json(400, {"ok": False, "error": "Hành động không hợp lệ"})
-            return
-
-        # API Admin: Bật / Tắt từng App hoặc hàng loạt App cho UID hoặc toàn CTV (POST /api/uid/apps)
-        if path == "/api/admin/uid/apps":
-            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
-                return
-            scope_str = str(body.get("scope") or "").strip().lower()
-            uid_str = str(body.get("uidString") or body.get("uid") or "").strip()
-            if uid_str == "---":
-                uid_str = ""
-            tok_str = str(body.get("token") or "").strip()
-            app_id = str(body.get("appId") or body.get("app_id") or "").strip()
-            apps_map = body.get("apps") if isinstance(body.get("apps"), dict) else None
-            raw_enabled = body.get("enabled") if "enabled" in body else None
-            if raw_enabled is None:
-                enabled_bool = None
-            elif isinstance(raw_enabled, str):
-                enabled_bool = raw_enabled.strip().lower() not in ("false", "0", "no", "off", "")
-            else:
-                enabled_bool = bool(raw_enabled)
-
-            try:
-                res = api.set_uid_apps(
-                    uid_string=uid_str,
-                    app_id=app_id,
-                    enabled=enabled_bool,
-                    apps=apps_map,
-                    token=tok_str,
-                    scope=scope_str,
-                )
-                target_audit = "scope=all" if (res.get("scope") == "all" or scope_str == "all") else (uid_str or tok_str)
-                self._audit_admin(
-                    "uid_toggle_apps",
-                    "api_ops",
-                    target_audit,
-                    {"scope": scope_str, "appId": app_id, "enabled": enabled_bool, "apps": apps_map},
-                )
-                self._send_json(200, {
-                    "ok": True,
-                    "scope": res.get("scope") or scope_str,
-                    "uidString": res.get("uidString") or uid_str,
-                    "apps": res.get("apps", []),
-                    "data": res.get("raw", {}),
-                    "message": "Đã cập nhật App mặc định cho toàn bộ UID (scope=all)!" if (res.get("scope") == "all" or scope_str == "all") else "Đã cập nhật trạng thái App trên DNS V2!",
-                })
-            except Exception as e_app:
-                self._audit_admin(
-                    "uid_toggle_apps",
-                    "api_ops",
-                    "scope=all" if scope_str == "all" else (uid_str or tok_str),
-                    {"scope": scope_str, "appId": app_id, "error": str(e_app)},
-                    result="error",
-                )
-                sc = getattr(e_app, "status_code", None)
-                self._send_json(sc if isinstance(sc, int) and 400 <= sc < 600 else 400, {"ok": False, "error": str(e_app)})
-            return
-
-        # API Admin: Rà soát & chuẩn hóa Bật/Tắt App hàng loạt dựa theo đơn Bot + Web + Web Chính
-        if path == "/api/admin/reconcile_uid_apps":
-            if not self._require_permission("api_ops", params=params, body=body, require_csrf=True):
-                return
-            dry_run = bool(body.get("dry_run", False))
-            active_only = bool(body.get("active_only", False))
-            expired_only = bool(body.get("expired_only", False))
-            try:
-                max_items = int(body.get("max_items", 0) or 0)
-            except (TypeError, ValueError):
-                max_items = 0
-            try:
-                import order_service
-                rep = order_service.reconcile_all_uid_apps(
-                    apply_changes=not dry_run,
-                    active_only=active_only,
-                    max_items=max_items,
-                    expired_only=expired_only,
-                )
-                self._audit_admin(
-                    "reconcile_uid_apps",
-                    "api_ops",
-                    "all_uids",
-                    {"dry_run": dry_run, "active_only": active_only, "expired_only": expired_only, "checked": rep.get("checked"), "fixed": rep.get("fixed"), "expired_turned_off": rep.get("expired_turned_off"), "failed": rep.get("failed")},
-                )
-                self._send_json(200, rep)
-            except Exception as e_rec:
-                self._send_json(500, {"ok": False, "error": str(e_rec)})
             return
 
         # API Admin: Duyệt đơn và kích hoạt tự động 1-chạm
@@ -8712,10 +8571,6 @@ def start_web_server(bot=None, loop=None, port=None):
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
 
-    # Khôi phục hành vi nguyên bản: KHÔNG tự chạy đồng bộ bật/tắt App nền lúc khởi động hay định kỳ
-    # để bảo toàn tuyệt đối các App (Locket, YouTube, Meitu...) mà Admin tự bật cho khách trên Web Chính.
-    if False:
-        pass
     # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng ThueAPIBank autobank dự phòng
     if bot is None and getattr(config, "THUEAPIBANK_TOKEN", ""):
         def _standalone_bank_worker():

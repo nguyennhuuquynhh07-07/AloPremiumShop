@@ -947,53 +947,6 @@ def get_uid_apps(uid_string: str = "", token: str = "", scope: str = "") -> dict
     return normalized
 
 
-def set_uid_apps(
-    uid_string: str = "",
-    app_id: str = "",
-    enabled: bool | None = None,
-    apps: dict | None = None,
-    token: str = "",
-    scope: str = "",
-) -> dict:
-    """
-    POST /api/uid/apps
-    Bật hoặc tắt 1 app (appId + enabled) hoặc nhiều app cùng lúc (apps: {...}) cho 1 UID hoặc toàn CTV (scope='all').
-    """
-    scope_clean = str(scope or "").strip().lower()
-    uid_clean = str(uid_string or "").strip()
-    tok_clean = str(token or "").strip()
-    payload: dict = {}
-    if scope_clean == "all" or uid_clean.lower() in ("all", "__all__"):
-        scope_clean = "all"
-        uid_clean = ""
-        payload["scope"] = "all"
-    elif uid_clean:
-        payload["uidString"] = uid_clean
-    elif tok_clean:
-        payload["token"] = tok_clean
-    else:
-        raise ValueError("Thiếu uidString, token DNS V2 hoặc scope=all.")
-
-    if isinstance(apps, dict) and apps:
-        cleaned_apps = {str(k).strip().lower(): bool(v) for k, v in apps.items() if str(k).strip()}
-        if not cleaned_apps:
-            raise ValueError("Danh sách apps không hợp lệ.")
-        payload["apps"] = cleaned_apps
-    elif app_id and str(app_id).strip() and enabled is not None:
-        payload["appId"] = str(app_id).strip().lower()
-        payload["enabled"] = bool(enabled)
-    else:
-        raise ValueError("Thiếu appId/enabled hoặc danh sách apps cần cập nhật.")
-
-    url = f"{API_BASE_URL}/api/uid/apps"
-    resp = _client.post(url, json=payload, headers=_headers(), timeout=15)
-    if resp.is_error:
-        _raise_api_error(resp)
-    normalized = _normalize_uid_apps_payload(resp.json(), fallback_uid=uid_clean)
-    normalized["scope"] = scope_clean
-    return normalized
-
-
 _uids_cache = []
 _uids_cache_time = 0.0
 
