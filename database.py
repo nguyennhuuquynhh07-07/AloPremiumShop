@@ -1771,6 +1771,35 @@ DEFAULT_SETTINGS = {
         "url": "",
         "qr_url": "",
     },
+    "zalo_group_section": {
+        "badge": "CỘNG ĐỒNG CHÍNH THỨC",
+        "title": "Nhóm Hỗ Trợ & Giao Lưu Zalo",
+        "subtitle": "Tham gia cộng đồng Zalo chính thức của AloPremium.Shop để nhận hỗ trợ kỹ thuật 24/7, cập nhật chứng chỉ DNS iOS mới nhất và nhận quà tặng voucher độc quyền!",
+        "group_url": "",
+        "qr_url": "",
+        "qr_title": "Zalo • Quét mã để vào nhóm",
+        "qr_note": "Dùng camera iPhone hoặc quét mã trong Zalo",
+        "join_btn_text": "Tham Gia Nhóm Zalo",
+        "cskh_text": "Chat CSKH: 0345.222.802",
+        "cskh_url": "https://zalo.me/0345222802",
+        "benefits": [
+            {
+                "icon": "⚡",
+                "title": "Hỗ Trợ Kỹ Thuật Siêu Tốc 24/7",
+                "desc": "Admin & kỹ thuật viên túc trực giải đáp, hướng dẫn kích hoạt Locket Gold & Spotify từng bước.",
+            },
+            {
+                "icon": "🔔",
+                "title": "Cập Nhật Chứng Chỉ & DNS Miễn Phí",
+                "desc": "Thông báo tức thời khi có bản nâng cấp cấu hình mới, đảm bảo dịch vụ thông suốt không gián đoạn.",
+            },
+            {
+                "icon": "🎁",
+                "title": "Voucher Ưu Đãi & GiveAway Định Kỳ",
+                "desc": "Thành viên trong nhóm được nhận mã giảm giá lên đến 50% và tham gia tặng gói VIP miễn phí.",
+            },
+        ],
+    },
     "custom_css": "",
     "custom_html": "",
     "brand_logo_url": "",
@@ -1869,7 +1898,7 @@ def get_system_settings() -> dict:
         merged[k] = list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)
     if isinstance(cfg, dict):
         for k, v in cfg.items():
-            if k in ("bot_auto_replies", "kb_locket", "welcome_popup", "post_purchase_gift", "addon_combo_discount", "product_cards_content", "vip_info_cards_content") and isinstance(v, dict):
+            if k in ("bot_auto_replies", "kb_locket", "zalo_group_section", "welcome_popup", "post_purchase_gift", "addon_combo_discount", "product_cards_content", "vip_info_cards_content") and isinstance(v, dict):
                 merged[k].update(v)
             else:
                 merged[k] = v
@@ -2725,6 +2754,32 @@ def update_system_settings(updates: dict) -> dict:
             if "qr_url" in kb:
                 cur_kb["qr_url"] = str(kb["qr_url"] or "").strip()[:500]
             cfg["kb_locket"] = cur_kb
+
+        if "zalo_group_section" in updates and isinstance(updates["zalo_group_section"], dict):
+            zg = updates["zalo_group_section"]
+            cur_zg = dict(cfg.get("zalo_group_section") or {})
+            text_limits = (
+                ("badge", 60), ("title", 120), ("subtitle", 400),
+                ("group_url", 400), ("qr_url", 500),
+                ("qr_title", 100), ("qr_note", 140),
+                ("join_btn_text", 60), ("cskh_text", 80), ("cskh_url", 300),
+            )
+            for fk, max_len in text_limits:
+                if fk in zg:
+                    cur_zg[fk] = str(zg.get(fk) or "").strip()[:max_len]
+            if isinstance(zg.get("benefits"), list):
+                clean_ben = []
+                for b_item in zg["benefits"][:5]:
+                    if not isinstance(b_item, dict):
+                        continue
+                    b_title = str(b_item.get("title") or "").strip()[:100]
+                    b_desc = str(b_item.get("desc") or "").strip()[:260]
+                    b_icon = str(b_item.get("icon") or "✨").strip()[:12] or "✨"
+                    if b_title or b_desc:
+                        clean_ben.append({"icon": b_icon, "title": b_title, "desc": b_desc})
+                if clean_ben:
+                    cur_zg["benefits"] = clean_ben
+            cfg["zalo_group_section"] = cur_zg
 
         if "welcome_popup" in updates and isinstance(updates["welcome_popup"], dict):
             wp = updates["welcome_popup"]

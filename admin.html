@@ -2884,6 +2884,105 @@
                 </div>
             </div>
 
+            <!-- CẤU HÌNH TRANG NHÓM HỖ TRỢ & GIAO LƯU ZALO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center justify-between gap-3 flex-wrap border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-white">👥 Cấu Hình Trang "Nhóm Hỗ Trợ &amp; Giao Lưu Zalo"</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Chỉnh ảnh QR nhóm Zalo, link tham gia, quyền lợi hiển thị và thông tin Chat CSKH ngay trên web.</p>
+                    </div>
+                    <button type="button" onclick="resetZaloGroupSectionDefaults()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">
+                        ↺ Đặt lại mặc định
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-xs">
+                    <div class="lg:col-span-9 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Nhãn trên cùng (Badge):</label>
+                                <input type="text" id="zgBadgeInput" placeholder="CỘNG ĐỒNG CHÍNH THỨC" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Tiêu đề mục Nhóm Zalo:</label>
+                                <input type="text" id="zgTitleInput" placeholder="Nhóm Hỗ Trợ & Giao Lưu Zalo" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Mô tả ngắn dưới tiêu đề:</label>
+                            <textarea id="zgSubtitleInput" rows="2" class="w-full px-3.5 py-2 rounded-xl border text-xs"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Link Nhóm Zalo (Nút Tham Gia &amp; Chia Sẻ):</label>
+                                <input type="text" id="zgGroupUrlInput" placeholder="https://zalo.me/g/..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Chữ nút tham gia:</label>
+                                <input type="text" id="zgJoinBtnTextInput" placeholder="Tham Gia Nhóm Zalo" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Ảnh QR Nhóm Zalo (URL hoặc tải ảnh QR mới lên):</label>
+                            <input type="text" id="zgQrUrlInput" oninput="updateZaloGroupQrPreview(this.value)" placeholder="/zalo_group_qr.png?v=2 hoặc /api/showcase_media/..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                <label class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">
+                                    📤 Tải ảnh QR Zalo lên
+                                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" onchange="uploadWebAssetImage(this, 'zgQrUrlInput', updateZaloGroupQrPreview)">
+                                </label>
+                                <button type="button" onclick="generateZaloGroupQrFromLink()" class="px-3.5 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 font-bold cursor-pointer">
+                                    ✨ Tạo QR từ Link Nhóm Zalo
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Chữ dưới mã QR:</label>
+                                <input type="text" id="zgQrTitleInput" placeholder="Zalo • Quét mã để vào nhóm" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Ghi chú phụ dưới mã QR:</label>
+                                <input type="text" id="zgQrNoteInput" placeholder="Dùng camera iPhone hoặc quét mã trong Zalo" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Chữ link CSKH riêng:</label>
+                                <input type="text" id="zgCskhTextInput" placeholder="Chat CSKH: 0345.222.802" class="w-full px-3.5 py-2.5 rounded-xl border text-xs">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Link CSKH (Zalo cá nhân):</label>
+                                <input type="text" id="zgCskhUrlInput" placeholder="https://zalo.me/0345222802" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-800 space-y-2.5">
+                            <div class="font-bold text-slate-300">3 Thẻ Quyền Lợi Nhóm Zalo:</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                                <input type="text" id="zgBenIcon0" placeholder="⚡" class="sm:col-span-2 px-3 py-2 rounded-lg border text-center text-sm">
+                                <input type="text" id="zgBenTitle0" placeholder="Tiêu đề thẻ 1" class="sm:col-span-4 px-3 py-2 rounded-lg border text-xs font-bold">
+                                <input type="text" id="zgBenDesc0" placeholder="Mô tả thẻ 1" class="sm:col-span-6 px-3 py-2 rounded-lg border text-xs">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                                <input type="text" id="zgBenIcon1" placeholder="🔔" class="sm:col-span-2 px-3 py-2 rounded-lg border text-center text-sm">
+                                <input type="text" id="zgBenTitle1" placeholder="Tiêu đề thẻ 2" class="sm:col-span-4 px-3 py-2 rounded-lg border text-xs font-bold">
+                                <input type="text" id="zgBenDesc1" placeholder="Mô tả thẻ 2" class="sm:col-span-6 px-3 py-2 rounded-lg border text-xs">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                                <input type="text" id="zgBenIcon2" placeholder="🎁" class="sm:col-span-2 px-3 py-2 rounded-lg border text-center text-sm">
+                                <input type="text" id="zgBenTitle2" placeholder="Tiêu đề thẻ 3" class="sm:col-span-4 px-3 py-2 rounded-lg border text-xs font-bold">
+                                <input type="text" id="zgBenDesc2" placeholder="Mô tả thẻ 3" class="sm:col-span-6 px-3 py-2 rounded-lg border text-xs">
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-black text-xs cursor-pointer">
+                            💾 Lưu Cấu Hình Nhóm Zalo
+                        </button>
+                    </div>
+                    <div class="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                        <img id="zaloGroupQrPreviewImg" src="/zalo_group_qr.png?v=2" alt="Zalo Group QR Preview" class="w-32 h-32 rounded-xl object-contain bg-white p-1.5">
+                        <span class="text-[11px] text-slate-400 mt-1.5">Xem trước QR Nhóm Zalo</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- LOGO WEB & LINK PREVIEW (ZALO / FACEBOOK / TELEGRAM) -->
             <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
                 <h3 class="text-base font-black text-white border-b border-slate-800 pb-3">🔗 Logo Web &amp; Link Preview (Zalo / Facebook / Telegram)</h3>
@@ -10808,6 +10907,31 @@
                 if (cbFr) cbFr.checked = w.customer_tab_frames_enabled !== false;
                 if (cbCp) cbCp.checked = w.customer_tab_captions_enabled !== false;
 
+                const zg = w.zalo_group_section || {};
+                const zgDefBens = [
+                    { icon: '⚡', title: 'Hỗ Trợ Kỹ Thuật Siêu Tốc 24/7', desc: 'Admin & kỹ thuật viên túc trực giải đáp, hướng dẫn kích hoạt Locket Gold & Spotify từng bước.' },
+                    { icon: '🔔', title: 'Cập Nhật Chứng Chỉ & DNS Miễn Phí', desc: 'Thông báo tức thời khi có bản nâng cấp cấu hình mới, đảm bảo dịch vụ thông suốt không gián đoạn.' },
+                    { icon: '🎁', title: 'Voucher Ưu Đãi & GiveAway Định Kỳ', desc: 'Thành viên trong nhóm được nhận mã giảm giá lên đến 50% và tham gia tặng gói VIP miễn phí.' },
+                ];
+                setVal('zgBadgeInput', zg.badge || 'CỘNG ĐỒNG CHÍNH THỨC');
+                setVal('zgTitleInput', zg.title || 'Nhóm Hỗ Trợ & Giao Lưu Zalo');
+                setVal('zgSubtitleInput', zg.subtitle || 'Tham gia cộng đồng Zalo chính thức của AloPremium.Shop để nhận hỗ trợ kỹ thuật 24/7, cập nhật chứng chỉ DNS iOS mới nhất và nhận quà tặng voucher độc quyền!');
+                setVal('zgGroupUrlInput', zg.group_url || w.default_zalo_group_url || '');
+                setVal('zgJoinBtnTextInput', zg.join_btn_text || 'Tham Gia Nhóm Zalo');
+                setVal('zgQrUrlInput', zg.qr_url || '');
+                updateZaloGroupQrPreview(zg.qr_url || '');
+                setVal('zgQrTitleInput', zg.qr_title || 'Zalo • Quét mã để vào nhóm');
+                setVal('zgQrNoteInput', zg.qr_note || 'Dùng camera iPhone hoặc quét mã trong Zalo');
+                setVal('zgCskhTextInput', zg.cskh_text || 'Chat CSKH: 0345.222.802');
+                setVal('zgCskhUrlInput', zg.cskh_url || 'https://zalo.me/0345222802');
+                const zgBens = Array.isArray(zg.benefits) && zg.benefits.length ? zg.benefits : zgDefBens;
+                [0, 1, 2].forEach(idx => {
+                    const b = zgBens[idx] || zgDefBens[idx];
+                    setVal(`zgBenIcon${idx}`, b.icon || '');
+                    setVal(`zgBenTitle${idx}`, b.title || '');
+                    setVal(`zgBenDesc${idx}`, b.desc || '');
+                });
+
                 setVal('webBrandLogoInput', w.brand_logo_url || '');
                 setVal('webOgImageInput', w.og_image_url || '');
                 setVal('webOgTitleInput', w.og_title || w.seo_title || 'AloPremium.Shop');
@@ -11097,6 +11221,50 @@
             } catch (err) { alert('❌ ' + err.message); }
         }
 
+        function updateZaloGroupQrPreview(val) {
+            const img = document.getElementById('zaloGroupQrPreviewImg');
+            if (!img) return;
+            const s = String(val || '').trim();
+            img.src = s || '/zalo_group_qr.png?v=2';
+        }
+
+        function resetZaloGroupSectionDefaults() {
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+            setVal('zgBadgeInput', 'CỘNG ĐỒNG CHÍNH THỨC');
+            setVal('zgTitleInput', 'Nhóm Hỗ Trợ & Giao Lưu Zalo');
+            setVal('zgSubtitleInput', 'Tham gia cộng đồng Zalo chính thức của AloPremium.Shop để nhận hỗ trợ kỹ thuật 24/7, cập nhật chứng chỉ DNS iOS mới nhất và nhận quà tặng voucher độc quyền!');
+            setVal('zgGroupUrlInput', '');
+            setVal('zgJoinBtnTextInput', 'Tham Gia Nhóm Zalo');
+            setVal('zgQrUrlInput', '');
+            updateZaloGroupQrPreview('');
+            setVal('zgQrTitleInput', 'Zalo • Quét mã để vào nhóm');
+            setVal('zgQrNoteInput', 'Dùng camera iPhone hoặc quét mã trong Zalo');
+            setVal('zgCskhTextInput', 'Chat CSKH: 0345.222.802');
+            setVal('zgCskhUrlInput', 'https://zalo.me/0345222802');
+            setVal('zgBenIcon0', '⚡'); setVal('zgBenTitle0', 'Hỗ Trợ Kỹ Thuật Siêu Tốc 24/7'); setVal('zgBenDesc0', 'Admin & kỹ thuật viên túc trực giải đáp, hướng dẫn kích hoạt Locket Gold & Spotify từng bước.');
+            setVal('zgBenIcon1', '🔔'); setVal('zgBenTitle1', 'Cập Nhật Chứng Chỉ & DNS Miễn Phí'); setVal('zgBenDesc1', 'Thông báo tức thời khi có bản nâng cấp cấu hình mới, đảm bảo dịch vụ thông suốt không gián đoạn.');
+            setVal('zgBenIcon2', '🎁'); setVal('zgBenTitle2', 'Voucher Ưu Đãi & GiveAway Định Kỳ'); setVal('zgBenDesc2', 'Thành viên trong nhóm được nhận mã giảm giá lên đến 50% và tham gia tặng gói VIP miễn phí.');
+            showAdminToast('↺ Đã điền mặc định (bấm Lưu Cấu Hình Nhóm Zalo để áp dụng).');
+        }
+
+        async function generateZaloGroupQrFromLink() {
+            const url = (document.getElementById('zgGroupUrlInput')?.value || '').trim();
+            if (!url) { alert('Vui lòng nhập Link Nhóm Zalo trước!'); return; }
+            try {
+                const res = await fetch('/api/admin/website/generate_qr', {
+                    method: 'POST',
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ url }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tạo được QR');
+                const qrInp = document.getElementById('zgQrUrlInput');
+                if (qrInp) qrInp.value = data.url;
+                updateZaloGroupQrPreview(data.url);
+                showAdminToast('✅ Đã tạo mã QR từ Link Nhóm Zalo!');
+            } catch (err) { alert('❌ ' + err.message); }
+        }
+
         async function generateKbQrFromLink() {
             const url = (document.getElementById('kbLocketUrlInput')?.value || '').trim();
             if (!url) { alert('Vui lòng nhập Link KB Locket trước!'); return; }
@@ -11171,6 +11339,23 @@
                     label: (document.getElementById('kbLocketLabelInput')?.value || 'KB Locket').trim(),
                     url: (document.getElementById('kbLocketUrlInput')?.value || '').trim(),
                     qr_url: (document.getElementById('kbLocketQrUrlInput')?.value || '').trim(),
+                },
+                zalo_group_section: {
+                    badge: (document.getElementById('zgBadgeInput')?.value || '').trim(),
+                    title: (document.getElementById('zgTitleInput')?.value || '').trim(),
+                    subtitle: (document.getElementById('zgSubtitleInput')?.value || '').trim(),
+                    group_url: (document.getElementById('zgGroupUrlInput')?.value || '').trim(),
+                    qr_url: (document.getElementById('zgQrUrlInput')?.value || '').trim(),
+                    qr_title: (document.getElementById('zgQrTitleInput')?.value || '').trim(),
+                    qr_note: (document.getElementById('zgQrNoteInput')?.value || '').trim(),
+                    join_btn_text: (document.getElementById('zgJoinBtnTextInput')?.value || '').trim(),
+                    cskh_text: (document.getElementById('zgCskhTextInput')?.value || '').trim(),
+                    cskh_url: (document.getElementById('zgCskhUrlInput')?.value || '').trim(),
+                    benefits: [0, 1, 2].map(idx => ({
+                        icon: (document.getElementById(`zgBenIcon${idx}`)?.value || '').trim() || '✨',
+                        title: (document.getElementById(`zgBenTitle${idx}`)?.value || '').trim(),
+                        desc: (document.getElementById(`zgBenDesc${idx}`)?.value || '').trim(),
+                    })).filter(b => b.title || b.desc),
                 },
                 customer_tab_frames_enabled: Boolean(document.getElementById('webCustomerFramesCb')?.checked),
                 customer_tab_captions_enabled: Boolean(document.getElementById('webCustomerCaptionsCb')?.checked),

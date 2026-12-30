@@ -330,6 +330,8 @@ def handle_admin_get(handler, path: str, params: dict) -> bool:
                 "disabled_plans": settings.get("disabled_plans", []),
                 "disabled_features": settings.get("disabled_features", []),
                 "kb_locket": settings.get("kb_locket", {"label": "KB Locket", "url": "", "qr_url": ""}),
+                "zalo_group_section": settings.get("zalo_group_section", {}),
+                "default_zalo_group_url": getattr(config, "ZALO_GROUP_URL", ""),
                 "custom_css": settings.get("custom_css", ""),
                 "custom_html": settings.get("custom_html", ""),
                 "brand_logo_url": settings.get("brand_logo_url", ""),
@@ -686,7 +688,7 @@ def handle_admin_post(handler, path: str, params: dict, body: dict) -> bool:
             "free_enabled", "website_enabled", "maintenance_mode", "maintenance_message",
             "seo_title", "seo_description", "seo_keywords", "footer_text",
             "hero_notice", "menu_links", "disabled_products", "disabled_plans", "disabled_features",
-            "kb_locket", "custom_css", "custom_html", "brand_logo_url",
+            "kb_locket", "zalo_group_section", "custom_css", "custom_html", "brand_logo_url",
             "og_image_url", "og_title", "og_description", "welcome_popup",
         )
         # Chỉ SUPER_ADMIN được thay đổi website_enabled hoặc maintenance_mode

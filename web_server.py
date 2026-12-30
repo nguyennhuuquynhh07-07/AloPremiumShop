@@ -2695,6 +2695,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "disabled_products": sys_cfg.get("disabled_products", []),
                     "disabled_features": sys_cfg.get("disabled_features", []),
                     "kb_locket": sys_cfg.get("kb_locket", {"label": "KB Locket", "url": "", "qr_url": ""}),
+                    "zalo_group_section": sys_cfg.get("zalo_group_section", {}),
                     "brand_logo_url": sys_cfg.get("brand_logo_url", ""),
                     "og_image_url": sys_cfg.get("og_image_url", ""),
                     "og_title": sys_cfg.get("og_title", ""),
@@ -2703,8 +2704,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "customer_tab_frames_enabled": "customer_frames" not in (sys_cfg.get("disabled_features") or []),
                     "customer_tab_captions_enabled": "customer_captions" not in (sys_cfg.get("disabled_features") or []),
                 },
-                "zalo_group_url": getattr(config, "ZALO_GROUP_URL", "").strip(),
-                "zalo_group_qr": "/zalo_group_qr.png?v=2",
+                "zalo_group_url": (
+                    str((sys_cfg.get("zalo_group_section") or {}).get("group_url") or "").strip()
+                    or getattr(config, "ZALO_GROUP_URL", "").strip()
+                ),
+                "zalo_group_qr": (
+                    str((sys_cfg.get("zalo_group_section") or {}).get("qr_url") or "").strip()
+                    or "/zalo_group_qr.png?v=2"
+                ),
                 "support_phone": getattr(config, "SUPPORT_PHONE", "0345222802"),
                 "support_telegram": getattr(config, "SUPPORT_TELEGRAM", "https://t.me/nguyennhuquynh28"),
                 **_get_bank_public_info(),

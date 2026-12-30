@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -114,6 +115,64 @@ class WebRoutesAndSecurityTests(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_website_config_zalo_group_section_roundtrip(self):
+        import os
+        import tempfile
+        import database as db
+        import admin_security as adm_sec
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            orig_settings = db.DB_SETTINGS
+            db.DB_SETTINGS = os.path.join(tmpdir, "settings.json")
+            try:
+                fake_actor = {"username": "superadmin", "role": adm_sec.ROLE_SUPER_ADMIN}
+                with patch.object(ws.WebAppHandler, "_require_permission", return_value=fake_actor):
+                    srv = HTTPServer(("127.0.0.1", 0), ws.WebAppHandler)
+                    port = srv.server_address[1]
+                    t = threading.Thread(target=srv.serve_forever, daemon=True)
+                    t.start()
+                    try:
+                        payload = {
+                            "zalo_group_section": {
+                                "badge": "ZALO VIP CLUB",
+                                "title": "Cộng Đồng AloPremium",
+                                "subtitle": "Hỗ trợ riêng 24/7",
+                                "group_url": "https://zalo.me/g/customvip99",
+                                "qr_url": "/api/showcase_media/custom_zg.png",
+                                "join_btn_text": "Vào Nhóm Ngay",
+                                "cskh_text": "CSKH: 0999.888.777",
+                                "cskh_url": "https://zalo.me/0999888777",
+                                "benefits": [
+                                    {"icon": "⚡", "title": "Nhanh", "desc": "Hỗ trợ 24/7"},
+                                ],
+                            }
+                        }
+                        req = urllib.request.Request(
+                            f"http://127.0.0.1:{port}/api/admin/website_config",
+                            data=json.dumps(payload).encode("utf-8"),
+                            headers={"Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        with urllib.request.urlopen(req, timeout=5) as r:
+                            self.assertEqual(r.status, 200)
+
+                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/packages", timeout=5) as rp:
+                            raw = rp.read()
+                            if rp.headers.get("Content-Encoding") == "gzip":
+                                raw = gzip.decompress(raw)
+                            pdata = json.loads(raw.decode("utf-8"))
+                        self.assertEqual(pdata["zalo_group_url"], "https://zalo.me/g/customvip99")
+                        self.assertEqual(pdata["zalo_group_qr"], "/api/showcase_media/custom_zg.png")
+                        zg = pdata["website_meta"]["zalo_group_section"]
+                        self.assertEqual(zg["badge"], "ZALO VIP CLUB")
+                        self.assertEqual(zg["cskh_text"], "CSKH: 0999.888.777")
+                        self.assertEqual(len(zg["benefits"]), 1)
+                    finally:
+                        srv.shutdown()
+                        srv.server_close()
+            finally:
+                db.DB_SETTINGS = orig_settings
 
 
 if __name__ == "__main__":
