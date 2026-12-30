@@ -5393,8 +5393,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         lk_u_obj = ((res_lk.get("data") or {}).get("uid") or {}) if isinstance(res_lk, dict) else {}
                         lk_uid_s = str(lk_u_obj.get("uidString") or lk_u_obj.get("uid") or "").strip()
                         if lk_uid_s or lk_tok:
-                            desired_cb = {aid: (aid in ("locket", "spotify", "wink")) for aid in order_service._controllable_app_ids()}
-                            order_service._enforce_uid_apps_blocking(lk_uid_s, desired_cb, {"locket", "spotify"}, v2_tok=lk_tok, settle_delay=0.6)
+                            order_service.enable_uid_apps_preserving_existing(
+                                lk_uid_s, {"locket", "spotify", "wink"}, v2_tok=lk_tok, settle_delay=0.6
+                            )
                     except Exception:
                         pass
                     _log_admin_activation_coin(res_lk, "locket", lk_pkg, lk_target, f"Admin kích hoạt thủ công Combo ({lk_pkg})")
@@ -5431,8 +5432,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                             ent_m = {"spotify"} if service == "spotify" else {"locket"}
                             if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
                                 ent_m.add("wink")
-                            desired_m = {aid: (aid in ent_m) for aid in order_service._controllable_app_ids()}
-                            order_service._enforce_uid_apps_blocking(m_uid_s, desired_m, ent_m, v2_tok=v2_tok, settle_delay=0.6)
+                            order_service.enable_uid_apps_preserving_existing(
+                                m_uid_s, ent_m, v2_tok=v2_tok, settle_delay=0.6
+                            )
                     except Exception:
                         pass
                     _log_admin_activation_coin(res, service, package_code, clean_target, note or f"Admin kích hoạt thủ công {package_code}")
@@ -5480,8 +5482,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         ent_tr = {"spotify"} if service == "spotify" else {"locket"}
                         if "wink" in getattr(config, "APPS_ADDON_MAP", {}):
                             ent_tr.add("wink")
-                        desired_tr = {aid: (aid in ent_tr) for aid in order_service._controllable_app_ids()}
-                        order_service._enforce_uid_apps_blocking(uid_final, desired_tr, ent_tr, v2_tok=v2_tok, settle_delay=0.6)
+                        order_service.enable_uid_apps_preserving_existing(
+                            uid_final, ent_tr, v2_tok=v2_tok, settle_delay=0.6
+                        )
                     except Exception:
                         pass
                     _log_admin_activation_coin(res, service, pkg_code, dt.get("username") or target_raw, f"Admin cấp Slot Dùng Thử 3 Ngày ({pkg_code})", source="manual_admin")
@@ -5500,11 +5503,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 uid_str = str(body.get("uid_string") or body.get("uid") or target_raw).strip()
                 try:
                     res = api.reactivate_uid(uid_str)
-                    try:
-                        import order_service
-                        order_service.reconcile_single_uid_apps(uid_string=uid_str, username=target_raw)
-                    except Exception:
-                        pass
                     self._audit_admin("uid_reactivate", "api_ops", uid_str, {"service": service})
                     msg = (res.get("message") if isinstance(res, dict) else "") or f"Đã kích hoạt lại miễn phí UID {uid_str}!"
                     self._send_json(200, {"ok": True, "data": res, "message": msg})
@@ -8714,32 +8712,10 @@ def start_web_server(bot=None, loop=None, port=None):
     except Exception as e_sync:
         logger.warning(f"Initial upstream sync failed: {e_sync}")
 
-    # Định kỳ kiểm tra các tài khoản ĐÃ HẾT HẠN để tắt toàn bộ app (KHÔNG ghi đè app của tài khoản ACTIVE khi restart)
-    def _startup_reconcile_uid_apps_once():
-        time.sleep(20.0)
-        try:
-            import order_service
-            rep_boot = order_service.reconcile_all_uid_apps(apply_changes=True, expired_only=True)
-            if int(rep_boot.get("expired_turned_off", 0) or 0) > 0:
-                logger.info(
-                    "🛡 [BOOT EXPIRED SWEEP] checked=%s turned_off=%s failed=%s",
-                    rep_boot.get("checked"), rep_boot.get("expired_turned_off"), rep_boot.get("failed"),
-                )
-        except Exception as e_rec_boot:
-            logger.warning("Startup expired sweep failed: %s", e_rec_boot)
-
-        # Luồng nền định kỳ mỗi 6 giờ: kiểm tra các tài khoản mới hết hạn và tắt toàn bộ app
-        while True:
-            time.sleep(6 * 3600)
-            try:
-                import order_service
-                rep_exp = order_service.reconcile_all_uid_apps(apply_changes=True, expired_only=True)
-                if int(rep_exp.get("expired_turned_off", 0) or 0) > 0:
-                    logger.info("🛡 [AUTO EXPIRED SWEEP] checked=%s turned_off=%s failed=%s", rep_exp.get("checked"), rep_exp.get("expired_turned_off"), rep_exp.get("failed"))
-            except Exception as e_exp_loop:
-                logger.warning("Periodic expired sweep failed: %s", e_exp_loop)
-
-    threading.Thread(target=_startup_reconcile_uid_apps_once, daemon=True).start()
+    # Khôi phục hành vi nguyên bản: KHÔNG tự chạy đồng bộ bật/tắt App nền lúc khởi động hay định kỳ
+    # để bảo toàn tuyệt đối các App (Locket, YouTube, Meitu...) mà Admin tự bật cho khách trên Web Chính.
+    if False:
+        pass
     # Nếu chạy web server độc lập không qua bot.py, tự khởi chạy luồng ThueAPIBank autobank dự phòng
     if bot is None and getattr(config, "THUEAPIBANK_TOKEN", ""):
         def _standalone_bank_worker():

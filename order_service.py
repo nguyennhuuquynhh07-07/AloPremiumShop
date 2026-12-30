@@ -313,6 +313,45 @@ def _controllable_app_ids() -> tuple[str, ...]:
     return tuple(dict.fromkeys(("locket",) + tuple(item["id"] for item in getattr(config, "APPS_ADDON_CATALOG", ()))))
 
 
+def enable_uid_apps_preserving_existing(
+    target_uid: str,
+    enable_ids: set[str] | list[str] | tuple[str, ...],
+    v2_tok: str = "",
+    settle_delay: float = 0.0,
+) -> dict:
+    """Chỉ BẬT thêm các appId trong enable_ids, tuyệt đối không tắt bất kỳ app nào đã bật sẵn trên UID."""
+    req_set = {str(x or "").strip().lower() for x in (enable_ids or []) if str(x or "").strip()}
+    if not req_set or (not target_uid and not v2_tok):
+        return {"apps_addon_synced": False, "apps_enabled": [], "apps_sync_error": "Thiếu thông tin UID/App"}
+    if settle_delay > 0:
+        time.sleep(settle_delay)
+    existing_on: set[str] = set()
+    try:
+        cur_state = api.get_uid_apps(uid_string=target_uid, token=v2_tok)
+        for item in (cur_state.get("apps") or []):
+            if isinstance(item, dict) and item.get("enabled"):
+                aid_on = str(item.get("appId") or "").strip().lower()
+                if aid_on:
+                    existing_on.add(aid_on)
+    except Exception:
+        existing_on = set()
+    need_to_enable = sorted(req_set - existing_on)
+    if not need_to_enable:
+        return {
+            "apps_addon_synced": True,
+            "apps_enabled": sorted(existing_on | req_set),
+            "apps_sync_error": "",
+        }
+    desired_only_on = {aid: True for aid in need_to_enable}
+    return _enforce_uid_apps_blocking(
+        target_uid=target_uid,
+        desired_apps=desired_only_on,
+        required_enable_ids=set(need_to_enable),
+        v2_tok=v2_tok,
+        settle_delay=0.0,
+    )
+
+
 def _is_order_still_active(od: dict, now_utc: datetime) -> bool:
     """Kiểm tra đơn hàng chưa hết hạn (ưu tiên expires_at; nếu thiếu ngày hết hạn vẫn coi là còn hiệu lực)."""
     exp_raw = str(od.get("expires_at") or "").strip()
@@ -514,12 +553,19 @@ def reconcile_single_uid_apps(
     if not entitled and not is_expired:
         return {"ok": False, "error": "Không tìm thấy gói cước hợp lệ cho tài khoản này"}
 
-    sync_res = _enforce_uid_apps_blocking(
-        target_uid=uid_clean,
-        desired_apps=desired_apps,
-        required_enable_ids={k for k, v in desired_apps.items() if v},
-        v2_tok=token,
-    )
+    if is_expired:
+        sync_res = _enforce_uid_apps_blocking(
+            target_uid=uid_clean,
+            desired_apps={aid: False for aid in _controllable_app_ids()},
+            required_enable_ids=set(),
+            v2_tok=token,
+        )
+    else:
+        sync_res = enable_uid_apps_preserving_existing(
+            target_uid=uid_clean,
+            enable_ids={k for k, v in desired_apps.items() if v},
+            v2_tok=token,
+        )
     for oid in matched_oids:
         try:
             db.update_order(
@@ -598,9 +644,14 @@ def reconcile_all_uid_apps(
             for k_act, v_act in actual_map.items():
                 if v_act is True and k_act not in desired_for_uid:
                     desired_for_uid[k_act] = False
+        else:
+            # Tài khoản đang ACTIVE: tuyệt đối giữ nguyên mọi app đang BẬT (tránh tắt nhầm app Admin bật tay)
+            for k_act, v_act in actual_map.items():
+                if v_act is True:
+                    desired_for_uid[k_act] = True
 
         need_on = [k for k, v in desired_for_uid.items() if v and actual_map.get(k) is not True]
-        need_off = [k for k, v in desired_for_uid.items() if not v and actual_map.get(k) is True]
+        need_off = [k for k, v in desired_for_uid.items() if not v and actual_map.get(k) is True] if is_exp else []
         if not need_on and not need_off:
             return {
                 "uid": uid_s,
@@ -625,13 +676,20 @@ def reconcile_all_uid_apps(
                 "matched_orders": matched_oids,
             }
 
-        sync_res = _enforce_uid_apps_blocking(
-            target_uid=uid_s,
-            desired_apps=desired_for_uid,
-            required_enable_ids={k for k, v in desired_for_uid.items() if v},
-            v2_tok=tok,
-            supported_ids=set(actual_map.keys()) if actual_map else None,
-        )
+        if is_exp:
+            sync_res = _enforce_uid_apps_blocking(
+                target_uid=uid_s,
+                desired_apps=desired_for_uid,
+                required_enable_ids=set(),
+                v2_tok=tok,
+                supported_ids=set(actual_map.keys()) if actual_map else None,
+            )
+        else:
+            sync_res = enable_uid_apps_preserving_existing(
+                target_uid=uid_s,
+                enable_ids=need_on,
+                v2_tok=tok,
+            )
         for oid in matched_oids:
             try:
                 db.update_order(
@@ -735,8 +793,17 @@ async def _sync_uid_apps_for_order(
 
     prior_apps = _customer_prior_app_privileges(candidate_accounts, target_uid, exclude_order_id=order_id)
     upstream_enabled_apps: set[str] = set()
-    if product_key == "apps_upgrade":
-        # Khi khách nâng cấp thêm app, đọc trạng thái hiện tại trên DNS V2 để bảo toàn mọi app đã bật trước đó
+    # Chỉ đọc app đang bật sẵn trước đó khi nâng cấp hoặc đơn gia hạn; nếu khách có đơn cũ, bảo toàn mọi app đã bật tay
+    has_prior_done_order = bool(prior_apps) or any(
+        od and od.get("status") == "done" and od.get("order_id") != order_id
+        and (
+            {str(c or "").strip().lower().lstrip("@") for c in (*(candidate_accounts or []), target_uid) if str(c or "").strip()}
+            & {str(od.get(k) or "").strip().lower().lstrip("@") for k in ("uid", "account_target", "display_name", "locket_uid", "upstream_uid") if od.get(k)}
+        )
+        for od in (db.get_orders() or {}).values()
+    )
+    if product_key == "apps_upgrade" or has_prior_done_order:
+        # Bảo toàn toàn bộ app Admin đã bật tay hoặc khách đã mở trước đó trên DNS V2
         try:
             cur_state = await asyncio.to_thread(api.get_uid_apps, uid_string=target_uid, token=v2_tok)
             for item in (cur_state.get("apps") or []):

@@ -166,6 +166,73 @@ class CtvApiAndUidAppsTests(unittest.TestCase):
         self.assertIn("SALE30", alert_txt)
         self.assertIn("LKG1Y · Wink 0 Coin", alert_txt)
 
+    def test_preserve_manually_enabled_apps_never_auto_turned_off(self):
+        set_calls = []
+
+        def fake_get_apps(uid_string="", token="", scope=""):
+            return {
+                "uidString": uid_string,
+                "apps": [
+                    {"appId": "locket", "enabled": True},
+                    {"appId": "youtube", "enabled": True},
+                    {"appId": "wink", "enabled": True},
+                    {"appId": "meitu", "enabled": False},
+                    {"appId": "spotify", "enabled": False},
+                    {"appId": "duolingo", "enabled": False},
+                ],
+            }
+
+        def fake_set_apps(uid_string="", app_id="", enabled=None, apps=None, token="", scope=""):
+            set_calls.append({"uid": uid_string, "app_id": app_id, "enabled": enabled, "apps": apps})
+            return {"uidString": uid_string, "apps": []}
+
+        # 1. enable_uid_apps_preserving_existing never sends False for youtube/locket
+        with patch.object(os_svc.api, "get_uid_apps", side_effect=fake_get_apps), \
+             patch.object(os_svc.api, "set_uid_apps", side_effect=fake_set_apps):
+            res = os_svc.enable_uid_apps_preserving_existing("uid_1", {"locket", "meitu", "wink"})
+        self.assertTrue(res.get("apps_addon_synced"))
+        for c in set_calls:
+            if c["apps"]:
+                self.assertNotIn("youtube", [k for k, v in c["apps"].items() if v is False])
+                self.assertNotIn("locket", [k for k, v in c["apps"].items() if v is False])
+            if c["app_id"]:
+                self.assertTrue(c["enabled"])
+
+        # 2. reconcile_all_uid_apps on ACTIVE UID never turns OFF manually enabled youtube/locket
+        set_calls.clear()
+        fut = (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()
+        with patch.object(os_svc.api, "get_activated_uids", return_value=[{
+                "uidString": "uid_1",
+                "username": "khach_tay",
+                "status": "ACTIVE",
+                "expiresAt": fut,
+                "service": "locket",
+                "package": {"code": "LKG6M"},
+                "dnsV2Token": "tok1",
+            }]), \
+             patch.object(os_svc.db, "get_orders", return_value={
+                 "ALO1": {
+                     "order_id": "ALO1",
+                     "status": "done",
+                     "product": "locket",
+                     "plan": "6m",
+                     "uid": "khach_tay",
+                     "standalone_app": "meitu",
+                     "apps_addon_apps": ["meitu", "wink"],
+                     "expires_at": fut,
+                 }
+             }), \
+             patch.object(os_svc.db, "update_order", return_value=True), \
+             patch.object(os_svc.api, "get_uid_apps", side_effect=fake_get_apps), \
+             patch.object(os_svc.api, "set_uid_apps", side_effect=fake_set_apps):
+            rep = os_svc.reconcile_all_uid_apps(apply_changes=True, active_only=False)
+        self.assertTrue(rep.get("ok"))
+        for row in (rep.get("details") or []):
+            self.assertEqual(row.get("turned_off") or [], [])
+        for c in set_calls:
+            if c["apps"]:
+                self.assertFalse(any(v is False for v in c["apps"].values()))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
