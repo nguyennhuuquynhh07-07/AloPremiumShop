@@ -2399,14 +2399,6 @@
                             class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold cursor-pointer">
                             🔄 Đồng Bộ Về DB Web
                         </button>
-                        <button type="button" onclick="openUidAppsModal('', '', 'Mặc định Toàn CTV (All UIDs)', 'all')" id="btnGlobalDefaultUidApps"
-                            class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold cursor-pointer">
-                            ⚙️ App Mặc Định (All UIDs)
-                        </button>
-                        <button type="button" onclick="reconcileAllUidApps()" id="btnReconcileUidApps"
-                            class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold cursor-pointer">
-                            🛡 Chuẩn Hóa Bật/Tắt App
-                        </button>
                         <span id="expiringSoonFilterBadge" onclick="toggleExpiringSoonFilter()"
                             class="hidden text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-pointer"
                             title="Bấm để tắt lọc sắp hết hạn">⏳ Đang lọc sắp hết hạn &le; 7N ✕</span>
@@ -3648,51 +3640,6 @@
             <div class="flex items-center gap-2 pt-2">
                 <button type="button" onclick="document.getElementById('dbRestoreModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
                 <button type="button" onclick="submitDbRestore()" id="btnSubmitDbRestore" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-black text-xs cursor-pointer">✅ Xác Nhận Khôi Phục</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL BẬT / TẮT APP CHO KHÁCH (DNS V2) -->
-    <div id="uidAppsModal" onclick="if(event.target===this) closeUidAppsModal()"
-        class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl p-5 sm:p-6 space-y-4 text-white">
-            <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
-                <div class="min-w-0">
-                    <h3 class="text-base font-black text-white flex items-center gap-2">
-                        <span>🎛</span> Bật / Tắt App cho khách
-                    </h3>
-                    <p id="uidAppsModalSubtitle" class="text-[11px] font-mono text-amber-300 mt-1 break-all">---</p>
-                </div>
-                <button type="button" onclick="closeUidAppsModal()"
-                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer shrink-0">
-                    Đóng
-                </button>
-            </div>
-
-            <div class="flex items-center justify-between gap-2 flex-wrap bg-slate-950/70 border border-slate-800 rounded-2xl p-2.5">
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="toggleAllUidApps(true)" id="btnUidAppsEnableAll"
-                        class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold cursor-pointer">
-                        ✅ Bật Tất Cả
-                    </button>
-                    <button type="button" onclick="toggleAllUidApps(false)" id="btnUidAppsDisableAll"
-                        class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold cursor-pointer">
-                        ⏸ Tắt Tất Cả
-                    </button>
-                </div>
-                <button type="button" onclick="refreshUidAppsModal()" id="btnUidAppsRefresh"
-                    class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-bold cursor-pointer">
-                    🔄 Làm mới
-                </button>
-            </div>
-
-            <div id="uidAppsModalList" class="space-y-2.5 max-h-[60vh] overflow-y-auto custom-scrollbar pr-0.5">
-                <div class="py-6 text-center text-xs text-slate-400">⏳ Đang tải trạng thái App...</div>
-            </div>
-
-            <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800 flex items-center justify-between gap-2">
-                <span id="uidAppsModalFooterNote">Áp dụng trực tiếp lên DNS V2 của khách hàng.</span>
-                <span id="uidAppsModalFooterEndpoint" class="font-mono text-slate-500">/api/uid/apps</span>
             </div>
         </div>
     </div>
@@ -9211,8 +9158,6 @@
                                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-[10px] font-bold cursor-pointer" title="Tải DNS V2 .mobileconfig">📥 Tải DNS</button>
                             ${v2Url ? `<button type="button" onclick="copyTextAdmin('${jsV2Url}', 'Đã copy Link DNS V2!')"
                                 class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 text-[10px] font-bold cursor-pointer" title="Copy Link cài DNS V2">🔗 Link DNS</button>` : ''}
-                            ${(rawUid !== '---' || v2Tok) ? `<button type="button" onclick="openUidAppsModal('${jsUid}', '${jsTok}', '${jsTarget}')"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-300 text-[10px] font-bold cursor-pointer" title="Bật / Tắt từng App trên DNS V2">🎛 App</button>` : ''}
                             ${isSleeping ? `<button type="button" onclick="reactivateUpstreamUid('${jsUid}', '${jsTarget}', '${jsSvc}')"
                                 class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold cursor-pointer" title="Kích hoạt lại miễn phí nếu SLEEPING còn hạn">⚡ Đánh thức</button>` : ''}
                             ${rawSvc === 'spotify' ? `<button type="button" onclick="adminResetSpotify('${jsUid}')"
@@ -9511,17 +9456,6 @@
             }
         }
 
-        let uidAppsModalState = {
-            uidString: '',
-            token: '',
-            scope: '',
-            label: '',
-            apps: [],
-            loading: false,
-            savingId: '',
-            error: '',
-        };
-
         const UID_APP_META = {
             'locket': { label: 'Locket Gold', icon: '💛' },
             'youtube': { label: 'YouTube Premium', icon: '🎬' },
@@ -9549,197 +9483,6 @@
             const feeStr = fee > 0 ? ` (+${formatVND(fee)})` : '';
             if (names.length) return `✨ +${names.join(', ')}${feeStr}`;
             return `✨ +Wink · Duolingo · Spotify (${fee > 0 ? '+' + formatVND(fee) : '+20k'})`;
-        }
-
-        function closeUidAppsModal() {
-            const modal = document.getElementById('uidAppsModal');
-            if (modal) modal.classList.add('hidden');
-            uidAppsModalState.savingId = '';
-        }
-
-        function openUidAppsModal(uidStr, tokenStr, labelStr, scopeStr = '') {
-            const scopeClean = String(scopeStr || '').trim().toLowerCase() === 'all' ? 'all' : '';
-            const uidClean = (!scopeClean && uidStr && uidStr !== '---') ? String(uidStr).trim() : '';
-            const tokClean = (!scopeClean && tokenStr) ? String(tokenStr).trim() : '';
-            if (!scopeClean && !uidClean && !tokClean) {
-                alert('Tài khoản này chưa có UID hoặc DNS V2 Token.');
-                return;
-            }
-            uidAppsModalState = {
-                uidString: uidClean,
-                token: tokClean,
-                scope: scopeClean,
-                label: String(labelStr || uidClean || tokClean || 'Khách').trim(),
-                apps: [],
-                loading: true,
-                savingId: '',
-                error: '',
-            };
-            const modal = document.getElementById('uidAppsModal');
-            const sub = document.getElementById('uidAppsModalSubtitle');
-            const footNote = document.getElementById('uidAppsModalFooterNote');
-            const footEp = document.getElementById('uidAppsModalFooterEndpoint');
-            if (sub) {
-                if (scopeClean === 'all') {
-                    sub.textContent = '🌐 Cấu hình mặc định Toàn CTV (scope=all) — áp dụng UID cũ & mới';
-                } else {
-                    const parts = [];
-                    if (uidAppsModalState.label) parts.push('@' + uidAppsModalState.label.replace(/^@+/, ''));
-                    if (uidClean) parts.push(uidClean);
-                    else if (tokClean) parts.push('Token: ' + tokClean);
-                    sub.textContent = parts.join(' • ');
-                }
-            }
-            if (footNote) {
-                footNote.textContent = scopeClean === 'all'
-                    ? 'Áp dụng mặc định cho tất cả UID hiện có và UID mới tạo của CTV.'
-                    : 'Áp dụng trực tiếp lên DNS V2 của khách hàng.';
-            }
-            if (footEp) {
-                footEp.textContent = scopeClean === 'all' ? '/api/uid/apps?scope=all' : '/api/uid/apps';
-            }
-            if (modal) modal.classList.remove('hidden');
-            refreshUidAppsModal();
-        }
-
-        async function refreshUidAppsModal() {
-            uidAppsModalState.loading = true;
-            uidAppsModalState.error = '';
-            renderUidAppsModalList();
-            try {
-                const qs = new URLSearchParams();
-                if (uidAppsModalState.scope === 'all') qs.set('scope', 'all');
-                else if (uidAppsModalState.uidString) qs.set('uidString', uidAppsModalState.uidString);
-                else if (uidAppsModalState.token) qs.set('token', uidAppsModalState.token);
-                const res = await fetch('/api/admin/uid/apps?' + qs.toString(), { headers: adminHeaders() });
-                const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Không tải được danh sách App');
-                if (data.uidString) uidAppsModalState.uidString = String(data.uidString).trim();
-                uidAppsModalState.apps = Array.isArray(data.apps) ? data.apps : [];
-                uidAppsModalState.loading = false;
-                renderUidAppsModalList();
-            } catch (err) {
-                uidAppsModalState.loading = false;
-                uidAppsModalState.error = err.message || 'Lỗi kết nối API';
-                renderUidAppsModalList();
-            }
-        }
-
-        function renderUidAppsModalList() {
-            const box = document.getElementById('uidAppsModalList');
-            if (!box) return;
-            const busyAll = uidAppsModalState.savingId === '__ALL__' || uidAppsModalState.loading;
-            ['btnUidAppsEnableAll', 'btnUidAppsDisableAll', 'btnUidAppsRefresh'].forEach(id => {
-                const b = document.getElementById(id);
-                if (b) b.disabled = busyAll || Boolean(uidAppsModalState.savingId);
-            });
-
-            if (uidAppsModalState.loading) {
-                box.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">⏳ Đang tải trạng thái App từ máy chủ DNS V2...</div>';
-                return;
-            }
-            if (uidAppsModalState.error) {
-                box.innerHTML = `
-                    <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 space-y-2">
-                        <div class="font-bold">❌ ${escapeAdminHtml(uidAppsModalState.error)}</div>
-                        <button type="button" onclick="refreshUidAppsModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">🔄 Thử lại</button>
-                    </div>
-                `;
-                return;
-            }
-            const apps = Array.isArray(uidAppsModalState.apps) ? uidAppsModalState.apps : [];
-            if (!apps.length) {
-                box.innerHTML = '<div class="py-6 text-center text-xs text-slate-400">Không có app nào được cấu hình cho UID này.</div>';
-                return;
-            }
-            box.innerHTML = apps.map(item => {
-                const aid = String(item.appId || item.id || '').trim().toLowerCase();
-                const meta = UID_APP_META[aid] || {};
-                const appLabel = String(item.name || meta.label || aid || 'App').trim();
-                const appIcon = meta.icon || '📱';
-                const isOn = Boolean(item.enabled);
-                const isEffective = item.effective !== undefined ? Boolean(item.effective) : isOn;
-                const isSaving = uidAppsModalState.savingId === aid || uidAppsModalState.savingId === '__ALL__';
-                const jsAid = escapeAdminJsAttr(aid);
-                const nextFlag = !isOn;
-                const effWarn = (isOn && !isEffective)
-                    ? '<div class="text-[10px] text-amber-400 mt-0.5">Hiệu lực thực tế: Đang TẮT (UID chưa Active hoặc tạm ngủ)</div>'
-                    : '';
-                const btnCls = isOn
-                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-black border border-amber-300 shadow-sm'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold border border-slate-600';
-                const btnTxt = isSaving ? '⏳ Đang lưu...' : (isOn ? 'Đang BẬT' : 'Đang TẮT');
-                return `
-                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 hover:border-slate-700 transition-colors">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2">
-                                <span class="text-base leading-none">${appIcon}</span>
-                                <span class="font-bold text-sm text-white">${escapeAdminHtml(appLabel)}</span>
-                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeAdminHtml(aid)}</span>
-                            </div>
-                            ${effWarn}
-                        </div>
-                        <button type="button" onclick="toggleSingleUidApp('${jsAid}', ${nextFlag ? 'true' : 'false'})" ${isSaving || uidAppsModalState.savingId ? 'disabled' : ''}
-                            class="px-3.5 py-2 rounded-xl text-xs whitespace-nowrap cursor-pointer transition-all shrink-0 disabled:opacity-60 ${btnCls}">
-                            ${btnTxt}
-                        </button>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        async function submitUidAppsUpdate(bodyFields, savingKey, toastMessage) {
-            if (uidAppsModalState.savingId) return;
-            uidAppsModalState.savingId = savingKey;
-            renderUidAppsModalList();
-            try {
-                const payload = Object.assign({}, bodyFields);
-                if (uidAppsModalState.scope === 'all') payload.scope = 'all';
-                else if (uidAppsModalState.uidString) payload.uidString = uidAppsModalState.uidString;
-                else if (uidAppsModalState.token) payload.token = uidAppsModalState.token;
-                const res = await fetch('/api/admin/uid/apps', {
-                    method: 'POST',
-                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify(payload),
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Cập nhật App thất bại');
-                if (Array.isArray(data.apps)) uidAppsModalState.apps = data.apps;
-                uidAppsModalState.savingId = '';
-                renderUidAppsModalList();
-                showAdminToast(toastMessage);
-            } catch (err) {
-                uidAppsModalState.savingId = '';
-                renderUidAppsModalList();
-                alert('❌ ' + err.message);
-            }
-        }
-
-        function toggleSingleUidApp(appId, nextEnabled) {
-            if (!appId) return;
-            const meta = UID_APP_META[appId] || {};
-            return submitUidAppsUpdate(
-                { appId, enabled: Boolean(nextEnabled) },
-                appId,
-                `${nextEnabled ? '✅ Đã BẬT' : '⏸ Đã TẮT'} ${meta.label || appId}!`
-            );
-        }
-
-        function toggleAllUidApps(nextEnabled) {
-            const list = (Array.isArray(uidAppsModalState.apps) && uidAppsModalState.apps.length)
-                ? uidAppsModalState.apps
-                : Object.keys(UID_APP_META).map(k => ({ appId: k }));
-            const appsMap = {};
-            list.forEach(it => {
-                const aid = String(it.appId || it.id || '').trim().toLowerCase();
-                if (aid) appsMap[aid] = Boolean(nextEnabled);
-            });
-            if (!Object.keys(appsMap).length) return;
-            return submitUidAppsUpdate(
-                { apps: appsMap },
-                '__ALL__',
-                nextEnabled ? '✅ Đã BẬT tất cả App!' : '⏸ Đã TẮT tất cả App!'
-            );
         }
 
         async function searchActivatedUidsRemote() {
@@ -10201,27 +9944,6 @@
                 alert('❌ ' + err.message);
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = '🔄 Đồng Bộ Về DB Web'; }
-            }
-        }
-
-        async function reconcileAllUidApps() {
-            const btn = document.getElementById('btnReconcileUidApps');
-            if (!confirm('Quét toàn bộ UID (ACTIVE + HẾT HẠN) trên Web Chính để bật đúng App đã mua và TẮT toàn bộ App của tài khoản hết hạn hoặc chưa mua?')) return;
-            if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang rà soát & sửa...'; }
-            try {
-                const res = await fetch('/api/admin/reconcile_uid_apps', {
-                    method: 'POST',
-                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({ dry_run: false, active_only: false }),
-                });
-                const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Chuẩn hóa thất bại');
-                showAdminToast(`✅ Đã quét ${data.checked} UID: đúng sẵn ${data.already_ok}, vừa sửa ${data.fixed}, lỗi ${data.failed}`);
-                syncApiData();
-            } catch (err) {
-                alert('❌ ' + err.message);
-            } finally {
-                if (btn) { btn.disabled = false; btn.textContent = '🛡 Chuẩn Hóa Bật/Tắt App'; }
             }
         }
 
