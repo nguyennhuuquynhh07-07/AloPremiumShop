@@ -138,6 +138,374 @@ def _find_customer_prior_locket_dns(candidate_accounts: list[str], uid_str: str 
     return "", "", ""
 
 
+_PLAN_TIER_ORDER = {"test": 0, "3d": 0, "6m": 1, "1y": 2, "ltm": 3}
+_PLAN_MIN_COVER_DAYS = {"test": 1, "3d": 1, "6m": 150, "1y": 330, "ltm": 3000}
+
+
+def _parse_iso_utc(raw_val: str) -> datetime | None:
+    s = str(raw_val or "").strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _is_order_trial_pkg(od: dict | None) -> bool:
+    if not isinstance(od, dict):
+        return False
+    plan_v = str(od.get("plan") or "").strip().lower()
+    pkg_v = str(od.get("package_code") or "").strip().upper()
+    return bool(config.is_test_trial_plan(plan_v, pkg_v) or plan_v in ("test", "3d") or pkg_v in ("LKGT3D", "SPT"))
+
+
+def _collect_order_enable_app_ids(order: dict, product_key: str) -> list[str]:
+    """Lấy danh sách appId cần BẬT trên DNS V2 cho đơn hàng (không bao giờ tắt app khác)."""
+    prod = str(product_key or order.get("product") or "").strip().lower()
+    pkg_code = str(order.get("package_code") or "").strip().upper()
+    is_trial = _is_order_trial_pkg(order)
+    order_addons = config.normalize_addon_apps(
+        order.get("apps_addon_apps"),
+        product=prod,
+        legacy_has_addon=bool(order.get("has_apps_addon") and not order.get("apps_addon_apps")),
+        plan=str(order.get("plan") or ""),
+        package_code=pkg_code,
+    )
+    has_wink_catalog = "wink" in getattr(config, "APPS_ADDON_MAP", {})
+    enable_set: set[str] = set()
+
+    if prod == "apps_upgrade":
+        enable_set.update(order_addons)
+    elif order.get("is_all_in_one") and isinstance(order.get("all_in_one_apps"), (list, tuple, set)):
+        for raw_aid in order.get("all_in_one_apps"):
+            aid = str(raw_aid or "").strip().lower()
+            if aid:
+                enable_set.add(aid)
+        enable_set.update(order_addons)
+        if has_wink_catalog and not is_trial:
+            enable_set.add("wink")
+    elif str(order.get("standalone_app") or "").strip():
+        st_aid = str(order.get("standalone_app") or "").strip().lower()
+        enable_set.add(st_aid)
+        enable_set.update(order_addons)
+        if has_wink_catalog and not is_trial:
+            enable_set.add("wink")
+    elif prod in ("combo", "locket_spotify"):
+        enable_set.update({"locket", "spotify"})
+        enable_set.update(order_addons)
+        if has_wink_catalog and not is_trial:
+            enable_set.add("wink")
+    elif prod == "locket":
+        enable_set.add("locket")
+        enable_set.update(order_addons)
+        if has_wink_catalog and not is_trial:
+            enable_set.add("wink")
+    elif prod == "spotify":
+        enable_set.add("spotify")
+        enable_set.update(order_addons)
+    return sorted(enable_set)
+
+
+def _order_primary_app_set(od: dict) -> set[str]:
+    """Tập app chính của một đơn để phân biệt mua gói mới khác vs gia hạn đúng gói cũ."""
+    prod = str(od.get("product") or "").strip().lower()
+    if od.get("is_all_in_one") and isinstance(od.get("all_in_one_apps"), (list, tuple, set)):
+        return {str(x or "").strip().lower() for x in od.get("all_in_one_apps") if str(x or "").strip()}
+    st = str(od.get("standalone_app") or "").strip().lower()
+    if st:
+        return {st}
+    if prod in ("combo", "locket_spotify"):
+        return {"locket", "spotify"}
+    if prod == "apps_upgrade":
+        return set(config.normalize_addon_apps(od.get("apps_addon_apps"), product="apps_upgrade"))
+    if prod in ("locket", "spotify"):
+        return {prod}
+    return set()
+
+
+def enable_uid_apps_only(
+    target_uid: str,
+    enable_ids: set[str] | list[str] | tuple[str, ...],
+    v2_tok: str = "",
+    settle_delay: float = 0.0,
+) -> dict:
+    """
+    Chỉ gọi POST /api/uid/apps để BẬT các app trong enable_ids.
+    Tuyệt đối không gửi enabled=False hay tắt bất kỳ app nào đang bật sẵn trên UID.
+    """
+    req_list = sorted({str(x or "").strip().lower() for x in (enable_ids or []) if str(x or "").strip()})
+    if not req_list:
+        return {"apps_addon_synced": True, "apps_enabled": [], "apps_sync_error": ""}
+    uid_clean = str(target_uid or "").strip()
+    tok_clean = str(v2_tok or "").strip()
+    if not uid_clean and not tok_clean:
+        return {"apps_addon_synced": False, "apps_enabled": [], "apps_sync_error": "Thiếu uidString/token DNS V2"}
+    if settle_delay > 0:
+        time.sleep(settle_delay)
+
+    existing_on: set[str] = set()
+    try:
+        cur_state = api.get_uid_apps(uid_string=uid_clean, token=tok_clean)
+        for item in (cur_state.get("apps") or []):
+            if isinstance(item, dict) and item.get("enabled"):
+                aid_on = str(item.get("appId") or "").strip().lower()
+                if aid_on:
+                    existing_on.add(aid_on)
+    except Exception:
+        existing_on = set()
+
+    need_on = [aid for aid in req_list if aid not in existing_on]
+    if not need_on:
+        return {
+            "apps_addon_synced": True,
+            "apps_enabled": sorted(existing_on | set(req_list)),
+            "apps_sync_error": "",
+        }
+
+    last_err = ""
+    enabled_after: set[str] = set(existing_on)
+    for attempt in range(3):
+        remaining = [aid for aid in req_list if aid not in enabled_after]
+        if not remaining:
+            break
+        try:
+            res = api.set_uid_apps(
+                uid_string=uid_clean,
+                apps={aid: True for aid in remaining},
+                token=tok_clean,
+            )
+            for item in (res.get("apps") or []):
+                if isinstance(item, dict) and item.get("enabled"):
+                    aid_on = str(item.get("appId") or "").strip().lower()
+                    if aid_on:
+                        enabled_after.add(aid_on)
+        except Exception as exc:
+            last_err = str(exc)
+            # Fallback bật lẻ từng app nếu backend không hỗ trợ batch dict cho 1 vài appId
+            for aid in remaining:
+                try:
+                    res_single = api.set_uid_apps(
+                        uid_string=uid_clean,
+                        app_id=aid,
+                        enabled=True,
+                        token=tok_clean,
+                    )
+                    for item in (res_single.get("apps") or []):
+                        if isinstance(item, dict) and item.get("enabled"):
+                            aid_on = str(item.get("appId") or "").strip().lower()
+                            if aid_on:
+                                enabled_after.add(aid_on)
+                except Exception as exc_s:
+                    last_err = str(exc_s)
+
+        missing_now = [aid for aid in req_list if aid not in enabled_after]
+        if not missing_now:
+            break
+        if attempt < 2:
+            time.sleep(0.6 * (attempt + 1))
+
+    missing_final = [aid for aid in req_list if aid not in enabled_after]
+    if missing_final:
+        return {
+            "apps_addon_synced": False,
+            "apps_enabled": sorted(enabled_after),
+            "apps_sync_error": last_err or f"Chưa bật được: {', '.join(missing_final)}",
+        }
+    return {
+        "apps_addon_synced": True,
+        "apps_enabled": sorted(enabled_after | set(req_list)),
+        "apps_sync_error": "",
+    }
+
+
+def _find_reusable_active_locket_profile(
+    order: dict,
+    order_id: str,
+    product_key: str,
+    plan_key: str,
+    candidate_accounts: list[str],
+) -> dict | None:
+    """
+    Kiểm tra xem ĐÚNG 1 khách hàng (khớp UID/username, không khớp theo display_name)
+    đã có tài khoản Locket DNS V2 đang ACTIVE & còn đủ hạn từ đơn trước chưa,
+    và đơn hiện tại là MUA GÓI KHÁC (không phải gia hạn chính gói cũ hay nâng từ bản Test 3 ngày).
+    Nếu hợp lệ -> trả về thông tin profile để KHÔNG gọi POST /api/uid/create (0 Coin) mà chỉ bật App mới.
+    """
+    if product_key not in ("locket", "combo", "locket_spotify") or _is_order_trial_pkg(order):
+        return None
+    if product_key in ("combo", "locket_spotify") and str(order.get("spotify_uid") or "").strip():
+        # Combo có chỉ định riêng Spotify UID cần gọi create cho Spotify; vẫn không reuse Locket tại đây
+        pass
+
+    strict_idents: set[str] = set()
+    for raw_k in (
+        order.get("locket_uid"),
+        order.get("upstream_uid"),
+        order.get("locket_username"),
+        order.get("account_target"),
+        order.get("uid"),
+    ):
+        v = str(raw_k or "").strip()
+        if v.startswith("web_"):
+            v = v[4:]
+        v_low = v.lstrip("@").lower()
+        if v_low:
+            strict_idents.add(v_low)
+
+    # Bổ sung Firebase UID chuẩn (nếu resolve được) để khớp chính xác 1 người dù đổi username
+    resolved_uid = ""
+    resolved_uname = ""
+    for cand in candidate_accounts:
+        if not cand or cand == str(order.get("display_name") or "").strip().lstrip("@"):
+            continue
+        try:
+            r_res = api.resolve_uid(cand, service="locket")
+            r_dt = r_res.get("data") if isinstance(r_res, dict) and isinstance(r_res.get("data"), dict) else r_res
+            if isinstance(r_dt, dict):
+                resolved_uid = str(r_dt.get("uid") or r_dt.get("uidString") or "").strip()
+                resolved_uname = str(r_dt.get("username") or "").strip().lstrip("@")
+                if resolved_uid:
+                    strict_idents.add(resolved_uid.lower())
+                if resolved_uname:
+                    strict_idents.add(resolved_uname.lower())
+                if resolved_uid:
+                    break
+        except Exception:
+            continue
+
+    if not strict_idents:
+        return None
+
+    prior_done: list[dict] = []
+    for od in sorted(
+        (db.get_orders() or {}).values(),
+        key=lambda o: (o.get("done_at") or o.get("created_at") or "") if isinstance(o, dict) else "",
+        reverse=True,
+    ):
+        if not isinstance(od, dict) or od.get("order_id") == order_id or od.get("status") != "done":
+            continue
+        od_prod = str(od.get("product") or "").strip().lower()
+        if od_prod not in ("locket", "combo", "locket_spotify", "apps_upgrade"):
+            continue
+        od_idents: set[str] = set()
+        for k in ("locket_uid", "upstream_uid", "locket_username", "account_target", "uid"):
+            ov = str(od.get(k) or "").strip()
+            if ov.startswith("web_"):
+                ov = ov[4:]
+            ov_low = ov.lstrip("@").lower()
+            if ov_low:
+                od_idents.add(ov_low)
+        if strict_idents & od_idents:
+            prior_done.append(od)
+
+    paid_priors = [od for od in prior_done if not _is_order_trial_pkg(od)]
+    # Phân biệt mua gói khác vs gia hạn đúng gói cũ
+    cur_primary = _order_primary_app_set(order)
+    cur_all_apps = set(_collect_order_enable_app_ids(order, product_key))
+    prior_primary_apps: set[str] = set()
+    prior_owned_apps: set[str] = set()
+    prior_max_tier = -1
+    prior_uid = ""
+    prior_tok = ""
+    prior_dns = ""
+    prior_exp = ""
+    prior_uname = ""
+
+    for od in paid_priors:
+        od_prim = _order_primary_app_set(od)
+        prior_primary_apps.update(od_prim)
+        prior_owned_apps.update(_collect_order_enable_app_ids(od, str(od.get("product") or "")))
+        t_val = _PLAN_TIER_ORDER.get(str(od.get("plan") or "").strip().lower(), 1)
+        if t_val > prior_max_tier:
+            prior_max_tier = t_val
+        prior_uid = prior_uid or str(od.get("locket_uid") or od.get("upstream_uid") or "").strip()
+        prior_tok = prior_tok or str(od.get("dns_v2_token_locket") or od.get("dns_v2_token") or "").strip()
+        prior_dns = prior_dns or str(od.get("dns_link_locket") or od.get("dns_link") or "").strip()
+        prior_exp = prior_exp or str(od.get("expires_at") or "").strip()
+        prior_uname = prior_uname or str(od.get("locket_username") or od.get("account_target") or od.get("uid") or "").strip().lstrip("@")
+
+    # Kiểm tra trạng thái sống thực tế trên Web Chính locket.2707226.xyz
+    looked = None
+    lookup_key = prior_uid or resolved_uid or resolved_uname or next((c for c in candidate_accounts if c), "")
+    if lookup_key:
+        try:
+            looked = api.lookup_dns_v2_for_customer(lookup_key, "locket", force_refresh=True)
+        except Exception:
+            looked = None
+
+    if looked and isinstance(looked, dict):
+        up_status = str(looked.get("status") or "").strip().upper()
+        if up_status and up_status not in ("ACTIVE", "ONLINE", "ENABLED"):
+            return None
+        prior_uid = str(looked.get("uid") or prior_uid).strip()
+        prior_tok = str(looked.get("dns_v2_token") or prior_tok).strip()
+        prior_dns = str(looked.get("dns_v2_profile_url") or prior_dns).strip()
+        prior_exp = str(looked.get("expires_at") or prior_exp).strip()
+        prior_uname = str(looked.get("username") or prior_uname).strip().lstrip("@")
+        up_pkg_code = str(((looked.get("package") or {}) if isinstance(looked.get("package"), dict) else {}).get("code") or "").strip().upper()
+        if up_pkg_code in ("LKGT3D", "SPT"):
+            return None
+    elif not paid_priors:
+        return None
+
+    if not prior_uid and not prior_tok:
+        return None
+
+    # Nếu không có đơn paid local (vd UID tạo từ web chính trước đó), đọc app đang bật từ /api/uid/apps để nhận diện gói khác
+    upstream_on: set[str] = set()
+    try:
+        up_apps_res = api.get_uid_apps(uid_string=prior_uid, token=prior_tok)
+        for a_it in (up_apps_res.get("apps") or []):
+            if isinstance(a_it, dict) and a_it.get("enabled"):
+                aid_on = str(a_it.get("appId") or "").strip().lower()
+                if aid_on:
+                    upstream_on.add(aid_on)
+    except Exception:
+        upstream_on = set()
+
+    if paid_priors:
+        has_new_package = bool(cur_primary - prior_primary_apps) or bool(cur_all_apps - prior_owned_apps)
+        if not has_new_package:
+            return None
+    else:
+        # Không có đơn cũ trong DB -> chỉ coi là gói khác nếu đang có ít nhất 1 app ON khác với gói mới hoặc gói mới có app đang OFF
+        if not upstream_on:
+            return None
+        if not ((cur_all_apps - upstream_on) or (cur_primary - upstream_on)):
+            return None
+
+    # Đảm bảo thời hạn hiện tại đang còn hiệu lực và đủ bao phủ gói mới (trừ trường hợp mua gói dài hơn hẳn)
+    now_utc = datetime.now(timezone.utc)
+    exp_dt = _parse_iso_utc(prior_exp)
+    needed_days = _PLAN_MIN_COVER_DAYS.get(str(plan_key or "").strip().lower(), 150)
+    if exp_dt is not None:
+        rem_days = (exp_dt - now_utc).total_seconds() / 86400.0
+        if rem_days <= 1.0:
+            return None
+        is_ltm_exp = exp_dt.year >= 2035
+        if not is_ltm_exp and rem_days < needed_days:
+            return None
+    elif paid_priors:
+        cur_tier = _PLAN_TIER_ORDER.get(str(plan_key or "").strip().lower(), 1)
+        if prior_max_tier < cur_tier:
+            return None
+    else:
+        return None
+
+    final_dns = _resolve_dns_url(dns_v2_token=prior_tok, dns_v2_profile_url=prior_dns)
+    return {
+        "uid": prior_uid,
+        "username": prior_uname or resolved_uname,
+        "dns_v2_token": prior_tok,
+        "dns_link": final_dns,
+        "expires_at": prior_exp,
+    }
+
+
 def resolve_order_product_meta(order: dict) -> tuple[dict, dict]:
     """Lấy metadata (name, emoji, label, price) an toàn cho mọi loại đơn (bao gồm studio_caption, filter_topup)."""
     product_key = order.get("product", "")
@@ -596,16 +964,23 @@ def _build_admin_success_alert_text(order: dict, product_key: str, pv: dict, pln
     has_free_wink = ("wink" in order_addons and order_standalone != "wink")
 
     apps_line = ""
+    if order.get("apps_addon_synced") is True:
+        apps_sync_tag = "✅ Đã tự động BẬT"
+    elif order.get("apps_sync_error"):
+        apps_sync_tag = f"⚠️ Lỗi tự bật: {_html_esc(str(order.get('apps_sync_error')))} — Chỉnh App tại locket.2707226.xyz"
+    else:
+        apps_sync_tag = "Chỉnh App tại locket.2707226.xyz"
+
     if order_standalone:
         non_wink_ids = [a for a in order_addons if a != "wink"] or [order_standalone]
         base_lbl = config.format_addon_apps_label(non_wink_ids) or order_standalone_name or order_standalone
         wink_suffix = " + Wink VIP (Tặng 0đ)" if has_free_wink else ""
-        apps_line = f"\n• Gói ứng dụng: <b>✨ {_html_esc(base_lbl + wink_suffix)}</b> (Chỉnh App tại locket.2707226.xyz)"
+        apps_line = f"\n• Gói ứng dụng: <b>✨ {_html_esc(base_lbl + wink_suffix)}</b> ({apps_sync_tag})"
     elif order_addons:
         addons_label = config.format_addon_apps_label(order_addons) or getattr(config, "APPS_ADDON_LABEL", "App VIP")
         addon_p_val = int(order.get("apps_addon_price") or 0)
         fee_note = f"+{utils.fmt_price(addon_p_val)}" if addon_p_val > 0 else "Trọn gói"
-        apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> (Chỉnh App tại locket.2707226.xyz)"
+        apps_line = f"\n• App đi kèm ({fee_note}): <b>✨ {_html_esc(addons_label)}</b> ({apps_sync_tag})"
 
     paid_price = int(order.get("price") or 0)
     orig_price = int(order.get("original_price") or order.get("orig_price") or paid_price)
@@ -622,7 +997,12 @@ def _build_admin_success_alert_text(order: dict, product_key: str, pv: dict, pln
 
     coin_val = order.get("ctv_cost_coin")
     if coin_val is not None:
-        coin_notes = [p for p in (pkg_code_disp, "Wink 0 Coin" if has_free_wink else "") if p]
+        if order.get("reused_existing_profile") and float(coin_val or 0) == 0:
+            coin_notes = ["Đã có gói · Chỉ bật App mới"]
+            if has_free_wink:
+                coin_notes.append("Wink 0 Coin")
+        else:
+            coin_notes = [p for p in (pkg_code_disp, "Wink 0 Coin" if has_free_wink else "") if p]
         coin_extra = f" <i>({' · '.join(coin_notes)})</i>" if coin_notes else ""
         coin_line = f"\n• Phí API: <b>{coin_val} Coin</b>{coin_extra}"
     else:
@@ -784,10 +1164,23 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 eff_dns = _resolve_dns_url()
             dns_link = eff_dns
 
+            upgrade_apps = _collect_order_enable_app_ids(order, product_key)
+            apps_sync_res = (
+                await asyncio.to_thread(enable_uid_apps_only, eff_uid, upgrade_apps, eff_tok, 0.0)
+                if upgrade_apps else {"apps_addon_synced": True, "apps_enabled": [], "apps_sync_error": ""}
+            )
+            if not apps_sync_res.get("apps_addon_synced"):
+                err_up = str(apps_sync_res.get("apps_sync_error") or "Không bật được app trên DNS V2")
+                db.update_order(order_id, apps_addon_synced=False, apps_sync_error=err_up)
+                return False, f"Lỗi tự động bật App nâng cấp: {err_up}"
+
             upgrade_upd = {
                 "status": "done",
                 "done_at": datetime.now().isoformat(),
                 "dns_link": eff_dns,
+                "ctv_cost_coin": 0,
+                "reused_existing_profile": True,
+                **apps_sync_res,
             }
             if eff_uid:
                 upgrade_upd["locket_uid"] = eff_uid
@@ -909,26 +1302,39 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
             }
             pkg_map = combo_map.get(plan_key, {"locket": "LKGVV", "spotify": "SPVV"})
 
-            # 1. Kích hoạt Locket trên web chính
+            # 1. Kích hoạt Locket trên web chính (trừ phi cùng khách hàng đã có profile ACTIVE đủ hạn & đang mua gói khác)
             locket_ok = False
             last_lk_err = None
             lk_res = None
+            reused_lk = None
             prefetched_lk_uid = str(order.get("locket_uid") or "").strip()
-            for acc in candidate_accounts:
-                try:
-                    lk_res = await _create_subscription_with_recovery(
-                        uid=acc,
-                        package_code=pkg_map["locket"],
-                        service="locket",
-                        note=f"Combo {order_id} Locket",
-                        uid_string=prefetched_lk_uid,
-                    )
-                    locket_ok = True
-                    target_account = acc
-                    break
-                except Exception as e_lk:
-                    last_lk_err = e_lk
-                    logger.warning(f"Combo Locket API ({acc}): {e_lk}")
+            reused_lk = await asyncio.to_thread(
+                _find_reusable_active_locket_profile,
+                order,
+                order_id,
+                product_key,
+                plan_key,
+                candidate_accounts,
+            )
+            if reused_lk:
+                locket_ok = True
+                target_account = reused_lk.get("username") or target_account
+            else:
+                for acc in candidate_accounts:
+                    try:
+                        lk_res = await _create_subscription_with_recovery(
+                            uid=acc,
+                            package_code=pkg_map["locket"],
+                            service="locket",
+                            note=f"Combo {order_id} Locket",
+                            uid_string=prefetched_lk_uid,
+                        )
+                        locket_ok = True
+                        target_account = acc
+                        break
+                    except Exception as e_lk:
+                        last_lk_err = e_lk
+                        logger.warning(f"Combo Locket API ({acc}): {e_lk}")
 
             # 2. Chỉ gọi API Spotify riêng khi đơn có kèm spotify_uid rõ ràng; Combo nâng qua UserLocket sẽ bật spotify trên DNS V2
             sp_raw = str(order.get("spotify_uid") or "").strip()
@@ -968,10 +1374,14 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 if not spotify_ok:
                     return False, str(last_lk_err or "Kích hoạt Combo thất bại")
 
-            lk_tok, lk_url = (
-                await asyncio.to_thread(_resolve_and_attach_dns_v2, lk_res, target_account, "locket")
-                if locket_ok else ("", "")
-            )
+            if reused_lk:
+                lk_tok = str(reused_lk.get("dns_v2_token") or "").strip()
+                lk_url = str(reused_lk.get("dns_link") or "").strip()
+            else:
+                lk_tok, lk_url = (
+                    await asyncio.to_thread(_resolve_and_attach_dns_v2, lk_res, target_account, "locket")
+                    if locket_ok else ("", "")
+                )
             sp_tok, sp_url = (
                 await asyncio.to_thread(_resolve_and_attach_dns_v2, sp_res, sp_target_ok, "spotify")
                 if (spotify_ok and (not lk_url or not lk_tok)) else api.extract_dns_v2_from_response(sp_res)
@@ -1034,10 +1444,46 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                     "note": f"Đơn Combo {order_id} ({sub_key})",
                     "tx_id": f"order:{order_id}:{sub_key}",
                 })
-            if total_coin > 0:
-                combo_update["ctv_cost_coin"] = total_coin
+            if reused_lk:
+                if reused_lk.get("uid"):
+                    combo_update["locket_uid"] = reused_lk["uid"]
+                    combo_update["upstream_uid"] = reused_lk["uid"]
+                if reused_lk.get("expires_at") and not combo_update.get("expires_at"):
+                    combo_update["expires_at"] = reused_lk["expires_at"]
+                combo_update["reused_existing_profile"] = True
+            combo_update["ctv_cost_coin"] = total_coin
+
+            enable_ids_cb = _collect_order_enable_app_ids(order, product_key)
+            lk_sync_uid = combo_update.get("locket_uid") or str(order.get("locket_uid") or "").strip()
+            lk_sync_tok = lk_tok or final_v2_tok
+            if enable_ids_cb and (lk_sync_uid or lk_sync_tok):
+                apps_sync_res = await asyncio.to_thread(
+                    enable_uid_apps_only,
+                    lk_sync_uid,
+                    enable_ids_cb,
+                    lk_sync_tok,
+                    0.0 if reused_lk else 0.5,
+                )
+                if reused_lk and not apps_sync_res.get("apps_addon_synced"):
+                    err_cb = str(apps_sync_res.get("apps_sync_error") or "Không bật được app mới trên DNS V2")
+                    return False, f"Lỗi tự động bật app gói mới: {err_cb}"
+                combo_update.update(apps_sync_res)
 
             db.update_order(order_id, **combo_update)
+            if reused_lk and not spotify_ok:
+                combo_coin_logs.append({
+                    "action": "free",
+                    "coin_delta": 0,
+                    "service": "locket",
+                    "package_code": pkg_map["locket"],
+                    "package_name": str((plnv or {}).get("label") or "").strip(),
+                    "uid": lk_sync_uid,
+                    "username": str(target_account or order.get("username") or "").strip(),
+                    "order_id": order_id,
+                    "source": "shop_order",
+                    "note": f"Đơn Combo {order_id} dùng lại gói cũ (0 Coin, chỉ bật App mới)",
+                    "tx_id": f"order:{order_id}:locket",
+                })
             for _cl in combo_coin_logs:
                 try:
                     db.record_coin_tx(**_cl)
@@ -1054,100 +1500,184 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
                 if utils.has_used_test_trial(product_key, trial_cands, exclude_order_id=order_id):
                     return False, "Mỗi tài khoản chỉ được dùng thử gói Test 3 Ngày 1 lần! Tài khoản này đã dùng thử trước đó."
 
-            # Gói Locket hoặc Spotify đơn lẻ: tự động fallback các candidate nếu dính 404
-            act_success = False
-            last_err = None
-            result = None
-            prefetched_single_uid = str(order.get("locket_uid") or "").strip() if pv.get("service") == "locket" else ""
-            for acc in candidate_accounts:
-                try:
-                    result = await _create_subscription_with_recovery(
-                        uid=acc,
-                        package_code=plnv["packageCode"],
-                        service=pv["service"],
-                        note=f"Order {order_id} via {order.get('source', 'Bot/Web')}",
-                        uid_string=prefetched_single_uid,
-                    )
-                    act_success = True
-                    target_account = acc
-                    if acc != order.get("uid"):
-                        db.update_order(order_id, uid=acc, account_target=acc)
-                    break
-                except Exception as e_act:
-                    last_err = e_act
-                    err_status = getattr(e_act, "status_code", None)
-                    err_str = str(e_act).lower()
-                    if err_status != 404 and "404" not in err_str and "không tồn tại" not in err_str:
-                        # Nếu không phải lỗi 404 không tồn tại (vd: hết coin 402, 401, 409...) thì ngắt ngay
-                        break
-            if not act_success:
-                return False, str(last_err or "Kích hoạt thất bại")
-
-            v2_tok, v2_url = await asyncio.to_thread(_resolve_and_attach_dns_v2, result, target_account, pv["service"])
-            dns_link = v2_url or _resolve_dns_url()
-            single_update = {
-                "status": "done",
-                "done_at": datetime.now().isoformat(),
-                "dns_link": dns_link,
-            }
-            if pkg_code:
-                single_update["package_code"] = pkg_code
-            if v2_tok:
-                single_update["dns_v2_token"] = v2_tok
-            single_coin_val = None
-            single_uid_val = ""
-            single_u_obj = {}
-            single_o_obj = {}
-            if isinstance(result, dict):
-                res_data = result.get("data") if isinstance(result.get("data"), dict) else result
-                u_obj = res_data.get("uid") if isinstance(res_data.get("uid"), dict) else {}
-                o_obj = res_data.get("order") if isinstance(res_data.get("order"), dict) else {}
-                single_u_obj = u_obj
-                single_o_obj = o_obj
-                resolved_pkg_code = str(o_obj.get("packageCode") or pkg_code or "").strip().upper()
-                if resolved_pkg_code:
-                    single_update["package_code"] = resolved_pkg_code
-                exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
-                if exp_val:
-                    single_update["expires_at"] = exp_val
-                uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
-                single_uid_val = uid_val
-                if uid_val:
-                    single_update["upstream_uid"] = uid_val
-                    if product_key == "locket" and not order.get("locket_uid"):
-                        single_update["locket_uid"] = uid_val
-                single_coin_val = o_obj.get("priceCoin")
-                if single_coin_val is None and pkg_code:
-                    try:
-                        p_map_cached = await asyncio.to_thread(api.get_package_map)
-                        single_coin_val = (p_map_cached.get(pkg_code) or {}).get("priceCoin")
-                    except Exception:
-                        single_coin_val = None
-                if single_coin_val is not None:
-                    single_update["ctv_cost_coin"] = single_coin_val
-
-            db.update_order(order_id, **single_update)
-            try:
-                _s_coin = float(single_coin_val or 0)
-            except (TypeError, ValueError):
-                _s_coin = 0.0
-            try:
-                db.record_coin_tx(
-                    action="deduct" if _s_coin > 0 else "free",
-                    coin_delta=-_s_coin if _s_coin > 0 else 0,
-                    service=str(pv.get("service") or product_key or "locket").strip().lower(),
-                    package_code=str(single_o_obj.get("packageCode") or pkg_code or "").strip().upper(),
-                    package_name=str((plnv or {}).get("label") or "").strip(),
-                    uid=single_uid_val,
-                    username=str(single_u_obj.get("username") or target_account or order.get("username") or "").strip(),
-                    order_id=order_id,
-                    source="shop_order",
-                    note=f"Đơn Web/Bot {order_id} ({str(order.get('source') or 'Shop').strip()})",
-                    tx_id=f"order:{order_id}:{str(pv.get('service') or product_key)}",
-                    extra_apps=list(order.get("apps_addon_apps") or []),
+            # Nếu đúng 1 khách hàng đã có tài khoản Locket DNS V2 ACTIVE & còn đủ hạn từ đơn trước,
+            # mà đơn này mua GÓI KHÁC (vd đã có Locket Gold -> mua thêm Meitu / YouTube / Wink / AIO),
+            # KHÔNG gọi POST /api/uid/create (tránh trừ Coin lần 2 & kéo dài hạn sai), chỉ bật tự động app mới lên!
+            reused_profile = None
+            if pv.get("service") == "locket" and not is_test_3d:
+                reused_profile = await asyncio.to_thread(
+                    _find_reusable_active_locket_profile,
+                    order,
+                    order_id,
+                    product_key,
+                    plan_key,
+                    candidate_accounts,
                 )
-            except Exception as e_coin_log:
-                logger.warning("Single record_coin_tx skipped (%s): %s", order_id, e_coin_log)
+
+            if reused_profile:
+                re_uid = str(reused_profile.get("uid") or "").strip()
+                re_tok = str(reused_profile.get("dns_v2_token") or "").strip()
+                re_dns = str(reused_profile.get("dns_link") or _resolve_dns_url(dns_v2_token=re_tok)).strip()
+                re_exp = str(reused_profile.get("expires_at") or "").strip()
+                re_uname = str(reused_profile.get("username") or target_account).strip().lstrip("@")
+                if re_uname:
+                    target_account = re_uname
+
+                enable_ids = _collect_order_enable_app_ids(order, product_key)
+                apps_sync_res = (
+                    await asyncio.to_thread(enable_uid_apps_only, re_uid, enable_ids, re_tok, 0.0)
+                    if enable_ids else {"apps_addon_synced": True, "apps_enabled": [], "apps_sync_error": ""}
+                )
+                if not apps_sync_res.get("apps_addon_synced"):
+                    err_reuse = str(apps_sync_res.get("apps_sync_error") or "Không tự động bật được app mới trên DNS V2")
+                    db.update_order(order_id, apps_addon_synced=False, apps_sync_error=err_reuse)
+                    return False, f"Lỗi tự động bật App mới (chưa trừ Coin): {err_reuse}"
+
+                dns_link = re_dns
+                reuse_update = {
+                    "status": "done",
+                    "done_at": datetime.now().isoformat(),
+                    "dns_link": re_dns,
+                    "ctv_cost_coin": 0,
+                    "reused_existing_profile": True,
+                    **apps_sync_res,
+                }
+                if pkg_code:
+                    reuse_update["package_code"] = pkg_code
+                if re_tok:
+                    reuse_update["dns_v2_token"] = re_tok
+                if re_exp:
+                    reuse_update["expires_at"] = re_exp
+                if re_uid:
+                    reuse_update["upstream_uid"] = re_uid
+                    reuse_update["locket_uid"] = re_uid
+                if re_uname and re_uname != order.get("uid"):
+                    reuse_update["uid"] = re_uname
+                    reuse_update["account_target"] = re_uname
+                db.update_order(order_id, **reuse_update)
+                try:
+                    db.record_coin_tx(
+                        action="free",
+                        coin_delta=0,
+                        service="locket",
+                        package_code=pkg_code,
+                        package_name=str((plnv or {}).get("label") or "").strip(),
+                        uid=re_uid,
+                        username=str(re_uname or target_account or order.get("username") or "").strip(),
+                        order_id=order_id,
+                        source="shop_order",
+                        note=f"Đơn {order_id} dùng lại gói cũ (0 Coin, bật app: {', '.join(enable_ids)})",
+                        tx_id=f"order:{order_id}:locket",
+                        extra_apps=list(order.get("apps_addon_apps") or []),
+                    )
+                except Exception as e_coin_log:
+                    logger.warning("Reuse record_coin_tx skipped (%s): %s", order_id, e_coin_log)
+            else:
+                # Gói Locket hoặc Spotify đơn lẻ: tự động fallback các candidate nếu dính 404
+                act_success = False
+                last_err = None
+                result = None
+                prefetched_single_uid = str(order.get("locket_uid") or "").strip() if pv.get("service") == "locket" else ""
+                for acc in candidate_accounts:
+                    try:
+                        result = await _create_subscription_with_recovery(
+                            uid=acc,
+                            package_code=plnv["packageCode"],
+                            service=pv["service"],
+                            note=f"Order {order_id} via {order.get('source', 'Bot/Web')}",
+                            uid_string=prefetched_single_uid,
+                        )
+                        act_success = True
+                        target_account = acc
+                        if acc != order.get("uid"):
+                            db.update_order(order_id, uid=acc, account_target=acc)
+                        break
+                    except Exception as e_act:
+                        last_err = e_act
+                        err_status = getattr(e_act, "status_code", None)
+                        err_str = str(e_act).lower()
+                        if err_status != 404 and "404" not in err_str and "không tồn tại" not in err_str:
+                            # Nếu không phải lỗi 404 không tồn tại (vd: hết coin 402, 401, 409...) thì ngắt ngay
+                            break
+                if not act_success:
+                    return False, str(last_err or "Kích hoạt thất bại")
+
+                v2_tok, v2_url = await asyncio.to_thread(_resolve_and_attach_dns_v2, result, target_account, pv["service"])
+                dns_link = v2_url or _resolve_dns_url()
+                single_update = {
+                    "status": "done",
+                    "done_at": datetime.now().isoformat(),
+                    "dns_link": dns_link,
+                }
+                if pkg_code:
+                    single_update["package_code"] = pkg_code
+                if v2_tok:
+                    single_update["dns_v2_token"] = v2_tok
+                single_coin_val = None
+                single_uid_val = ""
+                single_u_obj = {}
+                single_o_obj = {}
+                if isinstance(result, dict):
+                    res_data = result.get("data") if isinstance(result.get("data"), dict) else result
+                    u_obj = res_data.get("uid") if isinstance(res_data.get("uid"), dict) else {}
+                    o_obj = res_data.get("order") if isinstance(res_data.get("order"), dict) else {}
+                    single_u_obj = u_obj
+                    single_o_obj = o_obj
+                    resolved_pkg_code = str(o_obj.get("packageCode") or pkg_code or "").strip().upper()
+                    if resolved_pkg_code:
+                        single_update["package_code"] = resolved_pkg_code
+                    exp_val = u_obj.get("expiresAt") or o_obj.get("expiresAt")
+                    if exp_val:
+                        single_update["expires_at"] = exp_val
+                    uid_val = str(u_obj.get("uidString") or u_obj.get("uid") or u_obj.get("id") or "").strip()
+                    single_uid_val = uid_val
+                    if uid_val:
+                        single_update["upstream_uid"] = uid_val
+                        if product_key == "locket" and not order.get("locket_uid"):
+                            single_update["locket_uid"] = uid_val
+                    single_coin_val = o_obj.get("priceCoin")
+                    if single_coin_val is None and pkg_code:
+                        try:
+                            p_map_cached = await asyncio.to_thread(api.get_package_map)
+                            single_coin_val = (p_map_cached.get(pkg_code) or {}).get("priceCoin")
+                        except Exception:
+                            single_coin_val = None
+                    if single_coin_val is not None:
+                        single_update["ctv_cost_coin"] = single_coin_val
+
+                enable_ids = _collect_order_enable_app_ids(order, product_key)
+                if pv.get("service") in ("locket", "spotify") and enable_ids and (single_uid_val or v2_tok):
+                    apps_sync_res = await asyncio.to_thread(
+                        enable_uid_apps_only,
+                        single_uid_val,
+                        enable_ids,
+                        v2_tok,
+                        0.5,
+                    )
+                    single_update.update(apps_sync_res)
+
+                db.update_order(order_id, **single_update)
+                try:
+                    _s_coin = float(single_coin_val or 0)
+                except (TypeError, ValueError):
+                    _s_coin = 0.0
+                try:
+                    db.record_coin_tx(
+                        action="deduct" if _s_coin > 0 else "free",
+                        coin_delta=-_s_coin if _s_coin > 0 else 0,
+                        service=str(pv.get("service") or product_key or "locket").strip().lower(),
+                        package_code=str(single_o_obj.get("packageCode") or pkg_code or "").strip().upper(),
+                        package_name=str((plnv or {}).get("label") or "").strip(),
+                        uid=single_uid_val,
+                        username=str(single_u_obj.get("username") or target_account or order.get("username") or "").strip(),
+                        order_id=order_id,
+                        source="shop_order",
+                        note=f"Đơn Web/Bot {order_id} ({str(order.get('source') or 'Shop').strip()})",
+                        tx_id=f"order:{order_id}:{str(pv.get('service') or product_key)}",
+                        extra_apps=list(order.get("apps_addon_apps") or []),
+                    )
+                except Exception as e_coin_log:
+                    logger.warning("Single record_coin_tx skipped (%s): %s", order_id, e_coin_log)
 
         order = db.get_order(order_id) or order
         dns_link = order.get("dns_link") or dns_link
