@@ -6401,7 +6401,8 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#1E1B18]">$1</strong>');
+                .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#1E1B18]">$1</strong>')
+                .replace(/\*\*/g, '');
             const stripCenter = (s) => s.replace(/^\[center\]([\s\S]*)\[\/center\]$/i, '$1').trim();
             const isDivider = (s) => /^[_\-\u2500\u2501\u2014\u2013=]{4,}$/.test(s);
             const isNumberedHeading = (s) => /^(?:[\p{Emoji_Presentation}\p{Extended_Pictographic}\u2600-\u27BF]\uFE0F?\s*)?\d+[\.\)]\s+\S+/u.test(s.replace(/\*\*/g, '').trim());
@@ -6441,7 +6442,7 @@
                 }
                 if (isNumberedHeading(ln) || (isStandaloneBold(ln) && rawLines[i + 1] && isBullet(rawLines[i + 1]))) {
                     flushSection();
-                    currentSection = { type: 'section', title: ln.replace(/^\*\*|\*\*$/g, ''), items: [] };
+                    currentSection = { type: 'section', title: ln.replace(/\*\*/g, '').trim(), items: [] };
                     continue;
                 }
                 if (currentSection) {
@@ -6481,7 +6482,7 @@
                 }
                 flushFooter();
                 if (blk.type === 'badge') {
-                    const cleanBadge = blk.text.replace(/^\*\*|\*\*$/g, '');
+                    const cleanBadge = blk.text.replace(/\*\*/g, '').trim();
                     out.push(`<div class="flex justify-center"><span class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFE69A]/75 border border-[#EBC05A] text-[#784909] font-fredoka font-black text-[11.5px] tracking-wide shadow-2xs" style="text-wrap:balance;">${escText(cleanBadge)}</span></div>`);
                 } else if (blk.type === 'section') {
                     const itemsHtml = blk.items.map((it, idx) => `
