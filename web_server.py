@@ -8545,6 +8545,12 @@ def start_web_server(bot=None, loop=None, port=None):
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     logger.info(f"🌐 Web App & API Server đã khởi động thành công trên cổng {port}!")
+    try:
+        purged_cnt = db.purge_expired_codes()
+        if purged_cnt:
+            logger.info(f"🧹 Đã tự động xóa {purged_cnt} mã giảm giá đã hết hạn.")
+    except Exception as e_cp:
+        logger.warning(f"Startup purge expired codes failed: {e_cp}")
     # Tự động tắt 7N (7d), 1M (30d / ANDROID_1M), 3M (90d) trong cấu hình JayTeam đã lưu (chạy 1 lần)
     try:
         _jt_raw = dict(db.get_system_settings().get("jayteam_ext_package") or {})

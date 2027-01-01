@@ -314,6 +314,31 @@ class MomoAndOrdersLifecycleTests(unittest.TestCase):
         self.assertEqual(orders_after["TMPFRESH1"]["status"], "waiting_payment")
         self.assertIn("ALO10", orders_after)
 
+    def test_auto_purge_expired_discount_codes_preserves_valid_and_limit_reached(self):
+        now_vn = utils._now_vn_naive()
+        past_day = (now_vn - timedelta(days=2)).strftime("%Y-%m-%d")
+        future_day = (now_vn + timedelta(days=10)).strftime("%Y-%m-%d")
+
+        db.add_code("NOEL2026", 60, max_uses=0, expires_at=past_day)
+        db.add_code("DENBU", 30, max_uses=1, expires_at="")
+        db.use_code("DENBU", "testu")
+        db.add_code("TET2027", 20, max_uses=5, expires_at=future_day)
+
+        codes_after = db.get_codes()
+        self.assertNotIn("NOEL2026", codes_after)
+        self.assertIn("DENBU", codes_after)
+        self.assertIn("TET2027", codes_after)
+        self.assertFalse(utils.check_and_apply_coupon("NOEL2026", 60000)["ok"])
+
+        ctv2_file = os.path.join(self.tmp.name, "ctv2.json")
+        with patch.object(db, "_ctv2_path", return_value=ctv2_file):
+            db.save_ctv2_coupon({"code": "CTV_OLD", "discount_value": 10, "expires_at": past_day})
+            db.save_ctv2_coupon({"code": "CTV_LIVE", "discount_value": 10, "expires_at": future_day})
+            overview = db.get_ctv2_overview()
+            coupon_codes = [c["code"] for c in overview["coupons"]]
+            self.assertNotIn("CTV_OLD", coupon_codes)
+            self.assertIn("CTV_LIVE", coupon_codes)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

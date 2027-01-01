@@ -5874,11 +5874,12 @@
                     scopeHtml = parts.join('');
                 }
                 const usedTxt = Number(c.max_uses || 0) === 0 ? `${Number(c.used_count || 0)} / ∞` : `${Number(c.used_count || 0)} / ${Number(c.max_uses)}`;
+                const expTxt = c.expires_at ? `<div class="text-[10px] text-amber-300/90 mt-0.5">⏳ Hết: ${escapeAdminHtml(String(c.expires_at).slice(0, 16).replace('T', ' '))}</div>` : '';
                 return `<tr class="border-t border-slate-800 hover:bg-slate-800/40">
                     <td class="px-3 py-2.5 font-mono font-black text-amber-400">${escapeAdminHtml(c.code)}</td>
                     <td class="px-3 py-2.5 font-bold text-emerald-400">${dLbl}</td>
                     <td class="px-3 py-2.5 text-slate-300 text-[11px] space-y-0.5">${scopeHtml}</td>
-                    <td class="px-3 py-2.5 text-slate-300">${usedTxt}</td>
+                    <td class="px-3 py-2.5 text-slate-300"><div>${usedTxt}</div>${expTxt}</td>
                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
                         <div class="inline-flex items-center justify-end gap-1.5">
                             <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-[11px] cursor-pointer">✏️ Sửa mã</button>

@@ -315,8 +315,63 @@ def get_user_lang(user_id: int | str) -> str:
 
 # ── DISCOUNT CODES ────────────────────────────────────────────────────────────
 
-def get_codes() -> dict:
-    return _load(DB_CODES, {})
+def _is_coupon_expired(item: dict | None, now_dt=None) -> bool:
+    """Kiểm tra mã giảm giá đã quá hạn theo giờ Việt Nam (UTC+7) hay chưa."""
+    if not isinstance(item, dict):
+        return False
+    exp_raw = str(item.get("expires_at") or "").strip()
+    if not exp_raw:
+        return False
+    import utils
+    ex_dt = utils._parse_dt_bound(exp_raw, end_of_day=True)
+    if ex_dt is None:
+        return False
+    cur_dt = now_dt if now_dt is not None else utils._now_vn_naive()
+    return cur_dt > ex_dt
+
+
+def _purge_expired_code_map(code_map: dict, now_dt=None) -> int:
+    """Xóa tại chỗ các mã đã hết hạn trong dict; trả về số mã đã xóa."""
+    if not isinstance(code_map, dict) or not code_map:
+        return 0
+    import utils
+    cur_dt = now_dt if now_dt is not None else utils._now_vn_naive()
+    expired_keys = [k for k, v in code_map.items() if _is_coupon_expired(v, cur_dt)]
+    for k in expired_keys:
+        code_map.pop(k, None)
+    return len(expired_keys)
+
+
+def get_codes(auto_purge: bool = True) -> dict:
+    with _db_lock:
+        codes = _load(DB_CODES, {})
+        if not isinstance(codes, dict):
+            return {}
+        if auto_purge and codes and _purge_expired_code_map(codes) > 0:
+            save_codes(codes)
+        return codes
+
+
+def purge_expired_codes() -> int:
+    """Dọn sạch toàn bộ mã giảm giá & mã CTV2 đã hết hạn khỏi lưu trữ."""
+    import utils
+    now_dt = utils._now_vn_naive()
+    removed = 0
+    with _db_lock:
+        codes = _load(DB_CODES, {})
+        if isinstance(codes, dict) and codes:
+            n = _purge_expired_code_map(codes, now_dt)
+            if n > 0:
+                save_codes(codes)
+                removed += n
+        st = _load_ctv2()
+        ctv_coupons = st.get("coupons") if isinstance(st, dict) else None
+        if isinstance(ctv_coupons, dict) and ctv_coupons:
+            n_ctv = _purge_expired_code_map(ctv_coupons, now_dt)
+            if n_ctv > 0:
+                _save_ctv2(st)
+                removed += n_ctv
+    return removed
 
 
 def save_codes(codes: dict):
@@ -3652,6 +3707,8 @@ def _save_ctv2(state: dict) -> None:
 def get_ctv2_overview() -> dict:
     with _db_lock:
         st = _load_ctv2()
+        if _purge_expired_code_map(st.get("coupons")) > 0:
+            _save_ctv2(st)
         accounts = sorted(
             [dict(a) for a in st["accounts"].values() if isinstance(a, dict)],
             key=lambda x: str(x.get("created_at") or ""),
@@ -3863,9 +3920,11 @@ def check_ctv2_coupon(code: str, ctv2_id: str, orig_price: int) -> dict:
         return {"ok": False, "error": "Vui lòng nhập mã giảm giá CTV2."}
     with _db_lock:
         st = _load_ctv2()
+        if _purge_expired_code_map(st.get("coupons")) > 0:
+            _save_ctv2(st)
         c = st["coupons"].get(c_u)
         if not isinstance(c, dict) or not c.get("active", True):
-            return {"ok": False, "error": f"Mã '{c_u}' không tồn tại hoặc đang bị khóa."}
+            return {"ok": False, "error": f"Mã '{c_u}' không tồn tại, đã hết hạn hoặc đang bị khóa."}
         target = str(c.get("target_ctv2_id") or "").strip().upper()
         if target and target != cid:
             return {"ok": False, "error": f"Mã '{c_u}' chỉ áp dụng cho CTV2 {target}."}

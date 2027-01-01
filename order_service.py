@@ -3030,6 +3030,10 @@ def cancel_expired_pending_orders() -> list[str]:
             db.delete_orders_by_ids(purge_ids)
         except Exception as e_purge:
             logger.warning("Auto purge stale drafts failed: %s", e_purge)
+    try:
+        db.purge_expired_codes()
+    except Exception as e_code_purge:
+        logger.warning("Auto purge expired codes failed: %s", e_code_purge)
     return expired_ids
 
 
