@@ -3744,9 +3744,12 @@
                 </label>
                 <div id="editLimitErrorMsg" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold"></div>
             </div>
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="closeEditCodeLimitModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
-                <button type="button" onclick="saveEditCodeLimit()" id="btnSaveEditCodeLimit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Thay Đổi</button>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="deleteCode(document.getElementById('editLimitCodeHidden').value, true)" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs cursor-pointer border border-red-200">🗑 Xóa mã này</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeEditCodeLimitModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Hủy</button>
+                    <button type="button" onclick="saveEditCodeLimit()" id="btnSaveEditCodeLimit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">💾 Lưu Thay Đổi</button>
+                </div>
             </div>
         </div>
     </div>
@@ -5590,20 +5593,25 @@
             }
         }
 
-        async function deleteCode(code) {
-            if (!confirm(`Bạn có chắc chắn muốn xóa mã giảm giá "${code}" không?`)) return;
+        async function deleteCode(code, closeModalAfter = false) {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return;
+            if (!confirm(`Bạn có chắc chắn muốn xóa mã giảm giá "${cleanCode}" không?`)) return;
 
             try {
                 const res = await fetch('/api/admin/del_code', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ code })
+                    headers: adminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ code: cleanCode })
                 });
                 const data = await res.json();
-                if (data.ok) {
-                    loadCodes();
+                if (res.ok && data.ok) {
+                    if (closeModalAfter) closeEditCodeLimitModal();
+                    showAdminToast(`🗑️ Đã xóa mã giảm giá ${cleanCode}!`);
+                    await loadCodes();
+                    if (currentTab === 'sale' && typeof loadSaleHub === 'function') await loadSaleHub();
                 } else {
-                    alert('Lỗi: ' + data.error);
+                    alert('Lỗi: ' + (data.error || 'Không thể xóa mã giảm giá'));
                 }
             } catch (err) {
                 alert('Lỗi kết nối: ' + err.message);
@@ -5872,7 +5880,10 @@
                     <td class="px-3 py-2.5 text-slate-300 text-[11px] space-y-0.5">${scopeHtml}</td>
                     <td class="px-3 py-2.5 text-slate-300">${usedTxt}</td>
                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
-                        <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-[11px] cursor-pointer">✏️ Sửa mã</button>
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                            <button type="button" onclick="openEditCodeLimitModal('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-[11px] cursor-pointer">✏️ Sửa mã</button>
+                            <button type="button" onclick="deleteCode('${jsCode}')" class="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 font-bold text-[11px] cursor-pointer">🗑 Xóa</button>
+                        </div>
                     </td>
                 </tr>`;
             }).join('');
