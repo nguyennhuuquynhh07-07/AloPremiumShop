@@ -3038,45 +3038,76 @@
                     <span class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 group-open:hidden">Mở rộng ▾</span>
                     <span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-xs font-bold text-amber-300 hidden group-open:inline">Thu gọn ▴</span>
                 </summary>
-                <div class="mt-4 pt-3 border-t border-slate-800 space-y-3 text-xs">
-                    <div class="flex items-center justify-end">
-                        <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                <div class="mt-4 pt-3 border-t border-slate-800 text-xs">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="text-[11px] text-slate-400">Soạn bên trái và xem trước đúng tỉ lệ màn hình điện thoại ở bên phải. Hỗ trợ in đậm bằng <code class="px-1 py-0.5 rounded bg-slate-800 text-amber-300">**chữ đậm**</code>.</span>
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer shrink-0">
                             <input type="checkbox" id="wpEnabledCb" class="w-4 h-4 cursor-pointer">
                             <span>Bật Popup</span>
                         </label>
                     </div>
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Tiêu đề thông báo:</label>
-                        <input type="text" id="wpTitleInput" placeholder="VD: Thông báo khuyến mãi hôm nay!" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-300 mb-1">Nội dung thông báo:</label>
-                        <textarea id="wpContentInput" rows="3" placeholder="Nhập nội dung thông báo hiển thị cho khách..." class="w-full px-3.5 py-2.5 rounded-xl border text-xs"></textarea>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block font-bold text-slate-300 mb-1">Thời gian bắt đầu (tuỳ chọn):</label>
-                            <input type="datetime-local" id="wpStartAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block font-bold text-slate-300 mb-1">Tiêu đề thông báo:</label>
+                                <input type="text" id="wpTitleInput" oninput="updateWelcomePopupPreview()" placeholder="VD: Thông báo khuyến mãi hôm nay!" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <label class="block font-bold text-slate-300">Nội dung thông báo:</label>
+                                    <span id="wpContentCharCount" class="text-[10px] text-slate-400 font-mono">0 ký tự</span>
+                                </div>
+                                <textarea id="wpContentInput" rows="13" oninput="updateWelcomePopupPreview()" placeholder="Nhập nội dung thông báo hiển thị cho khách..." class="w-full min-h-[270px] px-3.5 py-2.5 rounded-xl border text-xs leading-relaxed resize-y"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block font-bold text-slate-300 mb-1">Thời gian bắt đầu (tuỳ chọn):</label>
+                                    <input type="datetime-local" id="wpStartAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-300 mb-1">Thời gian kết thúc (tuỳ chọn):</label>
+                                    <input type="datetime-local" id="wpEndAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-slate-300">Các nút bấm gắn link trong Popup (tuỳ chọn):</span>
+                                    <button type="button" onclick="addWelcomePopupButton()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold cursor-pointer">+ Thêm nút</button>
+                                </div>
+                                <div id="welcomePopupBtnsList" class="space-y-2 text-xs text-slate-400">Chưa có nút nào. Bấm "+ Thêm nút" để tạo nút gắn link trong Popup.</div>
+                            </div>
+                            <div class="flex items-center gap-2 pt-2">
+                                <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
+                                    💾 Lưu Popup Thông Báo
+                                </button>
+                                <button type="button" onclick="clearWelcomePopupSchedule()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer">
+                                    Xóa giờ hẹn
+                                </button>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block font-bold text-slate-300 mb-1">Thời gian kết thúc (tuỳ chọn):</label>
-                            <input type="datetime-local" id="wpEndAtInput" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-mono">
+
+                        <!-- Khung xem trước đúng chiều dọc màn hình điện thoại -->
+                        <div class="w-full max-w-[340px] mx-auto rounded-[28px] bg-slate-950 border-2 border-slate-700 p-3 shadow-xl">
+                            <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2 px-1">
+                                <span>📱 Xem trước điện thoại</span>
+                                <span>340px</span>
+                            </div>
+                            <div class="rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] p-4 space-y-3 text-[#1E1B18] shadow-lg">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <div class="w-8 h-8 rounded-xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-base shrink-0">📢</div>
+                                        <div id="wpPreviewTitle" class="font-bold text-sm text-[#1E1B18] leading-snug break-words">Thông báo từ AloPremium.Shop</div>
+                                    </div>
+                                    <span class="w-6 h-6 rounded-full bg-[#F5EAD2] text-[#1E1B18] font-black text-[10px] flex items-center justify-center shrink-0">✕</span>
+                                </div>
+                                <div id="wpPreviewBody" class="p-3 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0] text-[12px] text-[#423C32] leading-relaxed whitespace-pre-line break-words max-h-[340px] overflow-y-auto"></div>
+                                <div id="wpPreviewBtns" class="flex flex-col gap-1.5"></div>
+                                <div class="flex items-center justify-between pt-2 border-t border-[#F0E4C8] text-[11px]">
+                                    <span class="text-[#6E6659] underline">Không hiện lại hôm nay</span>
+                                    <span class="px-3 py-1 rounded-lg bg-[#1E1B18] text-white font-bold">Đóng</span>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-slate-300">Các nút bấm gắn link trong Popup (tuỳ chọn):</span>
-                            <button type="button" onclick="addWelcomePopupButton()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold cursor-pointer">+ Thêm nút</button>
-                        </div>
-                        <div id="welcomePopupBtnsList" class="space-y-2 text-xs text-slate-400">Chưa có nút nào. Bấm "+ Thêm nút" để tạo nút gắn link trong Popup.</div>
-                    </div>
-                    <div class="flex items-center gap-2 pt-2">
-                        <button type="button" onclick="saveWebsiteConfig()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">
-                            💾 Lưu Popup Thông Báo
-                        </button>
-                        <button type="button" onclick="clearWelcomePopupSchedule()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer">
-                            Xóa giờ hẹn
-                        </button>
                     </div>
                 </div>
             </details>
@@ -10947,6 +10978,7 @@
                 setVal('wpEndAtInput', wp.end_at || '');
                 cachedWelcomePopupButtons = Array.isArray(wp.buttons) ? wp.buttons.map(b => ({ label: b.label || '', url: b.url || '' })) : [];
                 renderWelcomePopupBtns();
+                updateWelcomePopupPreview();
 
                 cachedWebsiteDisabledProducts = Array.isArray(w.disabled_products) ? [...w.disabled_products] : [];
                 cachedWebsiteDisabledFeatures = Array.isArray(w.disabled_features) ? [...w.disabled_features] : [];
@@ -11283,20 +11315,49 @@
             } catch (err) { alert('❌ ' + err.message); }
         }
 
+        function formatWelcomePopupMarkup(rawText) {
+            const safe = escapeAdminHtml(String(rawText || ''));
+            return safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#1E1B18]">$1</strong>');
+        }
+
+        function updateWelcomePopupPreview() {
+            const titleVal = (document.getElementById('wpTitleInput')?.value || '').trim();
+            const contentVal = document.getElementById('wpContentInput')?.value || '';
+            const countEl = document.getElementById('wpContentCharCount');
+            if (countEl) countEl.textContent = `${contentVal.length} ký tự`;
+            const pvTitle = document.getElementById('wpPreviewTitle');
+            if (pvTitle) pvTitle.textContent = titleVal || 'Thông báo từ AloPremium.Shop';
+            const pvBody = document.getElementById('wpPreviewBody');
+            if (pvBody) {
+                pvBody.innerHTML = contentVal.trim()
+                    ? formatWelcomePopupMarkup(contentVal)
+                    : '<span class="text-[#8E8474] italic">Chưa có nội dung thông báo...</span>';
+            }
+            const pvBtns = document.getElementById('wpPreviewBtns');
+            if (pvBtns) {
+                const activeBtns = cachedWelcomePopupButtons.filter(b => b && b.label && b.label.trim());
+                pvBtns.innerHTML = activeBtns.map(b =>
+                    `<div class="py-2 px-3 rounded-xl bg-[#FFB800] text-[#1E1B18] font-bold text-xs text-center shadow-2xs">${escapeAdminHtml(b.label.trim())}</div>`
+                ).join('');
+            }
+        }
+
         function renderWelcomePopupBtns() {
             const box = document.getElementById('welcomePopupBtnsList');
             if (!box) return;
             if (!cachedWelcomePopupButtons.length) {
                 box.innerHTML = 'Chưa có nút nào. Bấm "+ Thêm nút" để tạo nút gắn link trong Popup.';
+                updateWelcomePopupPreview();
                 return;
             }
             box.innerHTML = cachedWelcomePopupButtons.map((b, idx) => `
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-xl bg-slate-950 border border-slate-800">
-                    <input type="text" value="${escapeAdminHtml(b.label)}" oninput="cachedWelcomePopupButtons[${idx}].label = this.value" placeholder="Tên nút (VD: Xem Bảng Giá)" class="sm:col-span-5 px-3 py-2 rounded-lg border text-xs font-bold">
+                    <input type="text" value="${escapeAdminHtml(b.label)}" oninput="cachedWelcomePopupButtons[${idx}].label = this.value; updateWelcomePopupPreview()" placeholder="Tên nút (VD: Xem Bảng Giá)" class="sm:col-span-5 px-3 py-2 rounded-lg border text-xs font-bold">
                     <input type="text" value="${escapeAdminHtml(b.url)}" oninput="cachedWelcomePopupButtons[${idx}].url = this.value" placeholder="Link URL (https://... hoặc #pricing)" class="sm:col-span-6 px-3 py-2 rounded-lg border text-xs font-mono">
                     <button type="button" onclick="removeWelcomePopupButton(${idx})" class="sm:col-span-1 py-2 rounded-lg bg-rose-500/20 text-rose-400 font-bold cursor-pointer">🗑</button>
                 </div>
             `).join('');
+            updateWelcomePopupPreview();
         }
 
         function addWelcomePopupButton() {

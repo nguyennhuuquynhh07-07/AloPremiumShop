@@ -3845,18 +3845,18 @@
     </div>
 
     <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB -->
-    <div id="welcomeNoticeModal" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-        <div class="w-full max-w-md rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-6 space-y-4">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xl shadow-sm shrink-0">📢</div>
-                    <h3 id="welcomePopupTitle" class="font-fredoka text-lg font-black text-[#1E1B18] leading-snug">Thông báo từ AloPremium.Shop</h3>
+    <div id="welcomeNoticeModal" onclick="if (event.target === this) closeWelcomePopup(false)" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-4">
+        <div class="w-full max-w-[92vw] sm:max-w-md max-h-[86dvh] flex flex-col rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-4 sm:p-6 space-y-3.5" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-lg sm:text-xl shadow-sm shrink-0">📢</div>
+                    <h3 id="welcomePopupTitle" class="font-fredoka text-base sm:text-lg font-black text-[#1E1B18] leading-snug break-words">Thông báo từ AloPremium.Shop</h3>
                 </div>
                 <button type="button" onclick="closeWelcomePopup(false)" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer shrink-0">✕</button>
             </div>
-            <div id="welcomePopupBody" class="p-4 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0] text-xs sm:text-sm text-[#423C32] leading-relaxed whitespace-pre-line"></div>
-            <div id="welcomePopupButtons" class="flex flex-col sm:flex-row flex-wrap gap-2"></div>
-            <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#F0E4C8] text-xs">
+            <div id="welcomePopupBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0] text-[13px] sm:text-sm text-[#423C32] leading-relaxed whitespace-pre-line break-words"></div>
+            <div id="welcomePopupButtons" class="flex flex-col sm:flex-row flex-wrap gap-2 shrink-0"></div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#F0E4C8] text-xs shrink-0">
                 <button type="button" onclick="closeWelcomePopup(true)" class="text-[#6E6659] hover:text-[#1E1B18] font-semibold underline cursor-pointer">Không hiện lại hôm nay</button>
                 <button type="button" onclick="closeWelcomePopup(false)" class="px-4 py-2 rounded-xl bg-[#1E1B18] text-white font-fredoka font-bold cursor-pointer">Đóng</button>
             </div>
@@ -6413,7 +6413,13 @@
             const bEl = document.getElementById('welcomePopupBody');
             const btnsEl = document.getElementById('welcomePopupButtons');
             if (tEl) tEl.textContent = wp.title || 'Thông báo từ AloPremium.Shop';
-            if (bEl) bEl.textContent = wp.content || '';
+            if (bEl) {
+                const rawEsc = String(wp.content || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                bEl.innerHTML = rawEsc.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#1E1B18]">$1</strong>');
+            }
             if (btnsEl) {
                 btnsEl.innerHTML = '';
                 (Array.isArray(wp.buttons) ? wp.buttons : []).forEach(btnCfg => {
