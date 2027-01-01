@@ -3844,19 +3844,21 @@
         </div>
     </div>
 
-    <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB (TẾT 2027 ĐỎ KIM SA) -->
-    <div id="welcomeNoticeModal" onclick="if (event.target === this) closeWelcomePopup(false)" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-3.5 sm:p-4">
-        <div class="w-full max-w-[92vw] sm:max-w-md max-h-[86dvh] flex flex-col rounded-[28px] bg-[#FFFDF8] border-2 border-[#D97706] shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
-            <div class="relative px-10 pt-4 pb-3.5 text-center text-white shrink-0 border-b-2 border-[#FBBF24]" style="background:linear-gradient(135deg,#991B1B 0%,#C81E1E 55%,#9A3412 100%);">
-                <button type="button" onclick="closeWelcomePopup(false)" aria-label="Đóng thông báo" class="absolute right-3.5 top-3.5 w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 text-amber-200 font-black text-xs flex items-center justify-center cursor-pointer transition-colors">✕</button>
-                <div class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-[#FDE68A] to-[#F59E0B] text-[#7F1D1D] text-xl shadow-md border border-amber-200/70 mb-1.5">🏮</div>
-                <h3 id="welcomePopupTitle" class="font-fredoka text-[15.5px] sm:text-lg font-black text-[#FEF3C7] leading-snug text-center break-words">Thông báo từ AloPremium.Shop</h3>
+    <!-- POPUP THÔNG BÁO KHI KHÁCH VÀO WEB -->
+    <div id="welcomeNoticeModal" onclick="if (event.target === this) closeWelcomePopup(false)" class="fixed inset-0 z-[96] hidden flex items-center justify-center bg-black/60 backdrop-blur-sm p-3.5 sm:p-4">
+        <div class="w-full max-w-[92vw] sm:max-w-[420px] max-h-[86dvh] flex flex-col rounded-[26px] bg-white border border-[#F0D38A] ring-4 ring-[#FFB800]/15 shadow-[0_24px_60px_rgba(30,27,24,0.28)] overflow-hidden" onclick="event.stopPropagation()">
+            <div class="relative px-10 pt-3.5 pb-3 text-center bg-gradient-to-b from-[#FFF8E4] to-white border-b border-[#F2E9D5] shrink-0">
+                <button type="button" onclick="closeWelcomePopup(false)" aria-label="Đóng thông báo" class="absolute right-3 top-3 w-7 h-7 rounded-full bg-[#F5EFE0] hover:bg-[#EAE0C8] text-[#5C5346] font-bold text-xs flex items-center justify-center cursor-pointer transition-colors">✕</button>
+                <div class="inline-flex items-center justify-center gap-2">
+                    <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-[#FFD24C] to-[#FFA800] text-[#1E1B18] flex items-center justify-center text-sm shadow-xs shrink-0">📢</span>
+                    <h3 id="welcomePopupTitle" class="font-fredoka text-[15.5px] sm:text-[17px] font-black text-[#1E1B18] leading-snug text-center break-words">Thông báo từ AloPremium.Shop</h3>
+                </div>
             </div>
-            <div id="welcomePopupBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-3.5 bg-[#FFF7ED] text-[13px] text-[#423C32] leading-relaxed text-center break-words space-y-2.5"></div>
-            <div id="welcomePopupButtons" class="empty:hidden px-3.5 pt-2.5 bg-[#FFF7ED] flex flex-col sm:flex-row flex-wrap gap-2 shrink-0"></div>
-            <div class="px-4 py-2.5 bg-white border-t border-[#FED7AA] flex items-center justify-between gap-2 text-xs shrink-0">
-                <button type="button" onclick="closeWelcomePopup(true)" class="text-[#78716C] hover:text-[#991B1B] font-semibold underline underline-offset-2 cursor-pointer">Không hiện lại hôm nay</button>
-                <button type="button" onclick="closeWelcomePopup(false)" class="px-5 py-2 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] text-white font-fredoka font-bold shadow-sm cursor-pointer transition-colors">Đóng</button>
+            <div id="welcomePopupBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-3.5 bg-[#FAF6EC] text-[12.5px] text-[#4B453C] leading-relaxed text-center break-words space-y-2 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#E2CFA3]"></div>
+            <div id="welcomePopupButtons" class="empty:hidden px-3.5 pt-2 bg-[#FAF6EC] flex flex-col sm:flex-row flex-wrap gap-2 shrink-0"></div>
+            <div class="px-4 py-2.5 bg-white border-t border-[#F2E9D5] flex items-center justify-between gap-2 text-xs shrink-0">
+                <button type="button" onclick="closeWelcomePopup(true)" class="text-[#7A7163] hover:text-[#1E1B18] font-medium underline underline-offset-2 cursor-pointer">Không hiện lại hôm nay</button>
+                <button type="button" onclick="closeWelcomePopup(false)" class="px-5 py-2 rounded-xl bg-[#FFB800] hover:bg-[#F5AE00] text-[#1E1B18] font-fredoka font-black shadow-xs cursor-pointer transition-colors">Đóng</button>
             </div>
         </div>
     </div>
@@ -6399,7 +6401,7 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#7F1D1D]">$1</strong>')
+                .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-extrabold text-[#1E1B18]">$1</strong>')
                 .replace(/\*\*/g, '');
             const stripCenter = (s) => s.replace(/^\[center\]([\s\S]*)\[\/center\]$/i, '$1').trim();
             const isDivider = (s) => /^[_\-\u2500\u2501\u2014\u2013=]{4,}$/.test(s);
@@ -6464,10 +6466,10 @@
             let footerBuffer = [];
             const flushFooter = () => {
                 if (!footerBuffer.length) return;
-                out.push(`<div class="rounded-xl bg-gradient-to-r from-red-50 via-amber-50 to-red-50 border border-amber-200 px-3 py-2 text-center space-y-0.5">${footerBuffer.map((t, idx) => {
+                out.push(`<div class="pt-0.5 pb-0.5 space-y-0.5 text-center">${footerBuffer.map((t, idx) => {
                     const cls = idx > 0 && /•/.test(t)
-                        ? 'text-[11.5px] font-bold text-[#B45309]'
-                        : 'text-[12.5px] text-[#7F1D1D] leading-relaxed';
+                        ? 'text-[11px] font-bold text-[#B47808]'
+                        : 'text-[12px] text-[#574F44] leading-relaxed';
                     return `<div class="${cls}" style="text-wrap:balance;">${escText(t)}</div>`;
                 }).join('')}</div>`);
                 footerBuffer = [];
@@ -6481,25 +6483,25 @@
                 flushFooter();
                 if (blk.type === 'badge') {
                     const cleanBadge = blk.text.replace(/\*\*/g, '').trim();
-                    out.push(`<div class="flex justify-center"><span class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#991B1B] to-[#B91C1C] border border-[#F59E0B] text-[#FDE68A] font-fredoka font-black text-[11px] tracking-wider shadow-xs" style="text-wrap:balance;">${escText(cleanBadge).replace('text-[#7F1D1D]', 'text-[#FEF3C7]')}</span></div>`);
+                    out.push(`<div class="flex justify-center"><span class="inline-flex items-center justify-center gap-1 px-3 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F3D27A] text-[#92400E] font-fredoka font-extrabold text-[11px] tracking-wide" style="text-wrap:balance;">${escText(cleanBadge)}</span></div>`);
                 } else if (blk.type === 'section') {
                     const itemsHtml = blk.items.map((it, idx) => `
-                        <div class="${idx > 0 ? 'pt-1.5 mt-1.5 border-t border-dashed border-[#FEE2E2]' : ''} text-[12.5px] text-[#4A4236] leading-relaxed" style="text-wrap:balance;">
+                        <div class="${idx > 0 ? 'pt-1.5 mt-1.5 border-t border-[#F5EFE0]' : ''} text-[12.5px] text-[#4B453C] leading-[1.5]" style="text-wrap:balance;">
                             ${escText(it.text)}
                         </div>
                     `).join('');
                     out.push(`
-                        <div class="rounded-2xl bg-white border border-[#FED7AA] shadow-[0_2px_10px_rgba(185,28,28,0.06)] px-3.5 py-3 text-center">
-                            <div class="font-fredoka font-black text-[13.5px] text-[#991B1B] ${blk.items.length ? 'pb-2 mb-2 border-b border-[#FFEDD5]' : ''}" style="text-wrap:balance;">${escText(blk.title)}</div>
+                        <div class="rounded-2xl bg-white border border-[#EFE6D2] shadow-[0_1px_4px_rgba(30,27,24,0.04)] px-3.5 py-2.5 text-center">
+                            <div class="font-fredoka font-extrabold text-[13px] text-[#1E1B18] ${blk.items.length ? 'pb-1.5 mb-1.5 border-b border-[#F5EFE0]' : ''}" style="text-wrap:balance;">${escText(blk.title)}</div>
                             ${itemsHtml}
                         </div>
                     `);
                 } else if (blk.type === 'tip') {
-                    out.push(`<div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[12px] text-[#92400E] leading-relaxed text-center" style="text-wrap:balance;">${escText(blk.text)}</div>`);
+                    out.push(`<div class="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-[12px] text-[#78530E] leading-relaxed text-center" style="text-wrap:balance;">${escText(blk.text)}</div>`);
                 } else if (blk.type === 'divider') {
-                    out.push(`<div class="flex items-center justify-center gap-2.5 my-0.5 w-4/5 mx-auto"><span class="flex-1 h-px bg-gradient-to-r from-transparent to-[#F59E0B]"></span><span class="text-[#B91C1C] text-[11px] leading-none">🧧</span><span class="flex-1 h-px bg-gradient-to-l from-transparent to-[#F59E0B]"></span></div>`);
+                    out.push(`<div class="h-px w-3/4 mx-auto bg-gradient-to-r from-transparent via-[#E5D5B0] to-transparent my-0.5"></div>`);
                 } else {
-                    out.push(`<div class="rounded-xl bg-white border border-[#FED7AA] px-3 py-2 text-[12.5px] text-[#4A4236] leading-relaxed text-center" style="text-wrap:balance;">${escText(blk.text)}</div>`);
+                    out.push(`<div class="rounded-xl bg-white border border-[#EFE6D2] px-3 py-2 text-[12.5px] text-[#4B453C] leading-relaxed text-center" style="text-wrap:balance;">${escText(blk.text)}</div>`);
                 }
             }
             flushFooter();
