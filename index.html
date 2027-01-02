@@ -2899,11 +2899,11 @@
                     <h2 class="font-fredoka text-xl sm:text-2xl font-black text-[#1E1B18]">Tra Cứu Lịch Sử & Tải Lại Cấu Hình DNS</h2>
                 </div>
                 <p class="text-xs sm:text-sm text-[#6E6659] mb-6">
-                    Dành cho khách hàng đã mua: Khi bạn đổi iPhone mới, lỡ tay xóa cấu hình hoặc app bị mất Gold, chỉ cần nhập <b>Username</b> hoặc <b>Mã đơn</b> để tải lại cấu hình DNS VIP trọn đời miễn phí!
+                    Dành cho khách hàng đã mua: Nhập <b>Username</b> để kiểm tra gói &amp; hạn dùng, hoặc nhập <b>Mã đơn hàng (VD: ALO86)</b> để tải lại cấu hình DNS VIP bảo mật miễn phí!
                 </p>
 
                 <div class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-                    <input type="text" id="lookupQueryInput" placeholder="Nhập Username Locket, Spotify hoặc Mã đơn (VD: ALO1)..."
+                    <input type="text" id="lookupQueryInput" placeholder="Nhập Mã đơn (ALO86) để tải DNS hoặc Username để xem hạn..."
                            onkeydown="if(event.key === 'Enter') performLookup();"
                            class="flex-1 px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#E8D8B0] text-[#1E1B18] text-base sm:text-sm font-semibold focus:outline-none focus:border-[#FFB800] placeholder-[#A09685]">
                     <button type="button" onclick="performLookup()" class="px-7 py-3 rounded-2xl bg-[#FFB800] hover:bg-[#FFA500] text-[#1E1B18] font-fredoka font-black text-sm locket-btn-glow locket-btn-interactive cursor-pointer shrink-0">
@@ -10792,6 +10792,7 @@
 
         function saveProfileLocally(od) {
             try {
+                if (od && od.requires_order_id_for_dns) return;
                 const list = getSavedProfiles();
                 const key = (od.display_name || od.username || od.order_id || '').toLowerCase();
                 const idx = list.findIndex(item => (item.display_name || item.username || item.order_id || '').toLowerCase() === key);
@@ -10853,7 +10854,10 @@
             const list = getSavedProfiles();
             const item = list[idx];
             if (!item) return;
-            document.getElementById('lookupQueryInput').value = item.display_name;
+            const qVal = (item.order_id && !String(item.order_id).includes('*') && item.order_id !== 'VIP')
+                ? item.order_id
+                : item.display_name;
+            document.getElementById('lookupQueryInput').value = qVal;
             performLookup(item);
         }
 
@@ -10901,6 +10905,7 @@
                     const isLocketSpotify = od.product === 'locket_spotify';
                     const isJayteamExt = od.product === 'jayteam_ext';
                     const isJtAndroid = isJayteamExt && Boolean(od.is_android || od.jayteam_platform === 'android');
+                    const isLockedDns = Boolean(od.requires_order_id_for_dns);
                     const comboDns = safeHttpUrl(od.direct_safari_url || od.download_url || od.dns_link, '#');
                     let prodName = od.standalone_app_name || 'Locket Gold VIP';
                     if (isAppsUpgrade) prodName = `Nâng Cấp Thêm App Đi Kèm (${od.plan_label || 'App VIP'})`;
@@ -10911,7 +10916,7 @@
                     else if (isAiProd) prodName = 'VIP ALL-IN-ONE (Locket & AI)';
                     else if (isJayteamExt) prodName = isJtAndroid ? 'Locket Gold Android (APK)' : 'VIP Đa Ứng Dụng iOS (Gói Mở Rộng)';
                     const prodEmoji = isJayteamExt ? (isJtAndroid ? '🤖' : '🚀') : (isAppsUpgrade ? '📱' : (isCaptionPack ? '💬' : (isFilterTopup ? '🎭' : (od.product === 'spotify' ? '🎵' : ((isCombo || isLocketSpotify) ? '👑' : (isAiProd ? '✨' : '💛'))))));
-                    const fallbackProfileUrl = (!isJayteamExt && od.order_id) ? `/api/download_profile?order_id=${encodeURIComponent(od.order_id)}` : '';
+                    const fallbackProfileUrl = (!isLockedDns && !isJayteamExt && od.order_id) ? `/api/download_profile?order_id=${encodeURIComponent(od.order_id)}` : '';
                     const rawDlRel = safeHttpUrl((isCombo || isLocketSpotify) ? comboDns : (od.download_url || fallbackProfileUrl), '#');
                     const rawSafariRel = safeHttpUrl(od.direct_safari_url || ((isCombo || isLocketSpotify) ? comboDns : (od.download_url || fallbackProfileUrl)), '#');
                     const dlUrl = rawDlRel.startsWith('/') ? (window.location.origin + rawDlRel) : rawDlRel;
@@ -11035,6 +11040,21 @@
                                         </a>
                                     </div>
                                 </div>
+                            </div>
+                            ` : isLockedDns ? `
+                            <div class="space-y-3">
+                                <div class="p-4 rounded-2xl bg-[#FFF8E5] border-2 border-[#FFB800]/75 space-y-2">
+                                    <div class="flex items-center gap-2 text-xs font-fredoka font-black text-[#92400E]">
+                                        <span>🔒</span> Link tải cấu hình DNS được bảo mật theo Mã đơn hàng
+                                    </div>
+                                    <p class="text-[11px] text-[#5C5346] leading-relaxed">
+                                        Tài khoản <b>@${safeDisp}</b> đang hoạt động bình thường. Để bảo vệ cấu hình VIP tránh bị người khác tải trộm khi chỉ biết username, vui lòng nhập đúng <b>Mã đơn hàng</b> (VD: <code class="px-1 py-0.5 rounded bg-white border font-bold">ALO86</code>) vào ô tìm kiếm phía trên để mở nút tải lại DNS &amp; QR.
+                                    </p>
+                                    <p class="text-[11px] text-[#6E6659]">
+                                        Quên mã đơn? Nhắn <a href="https://zalo.me/0345222802" target="_blank" class="text-blue-700 font-bold underline">Zalo CSKH</a> hoặc <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] font-bold underline">Telegram Admin</a> để được cấp lại ngay.
+                                    </p>
+                                </div>
+                                ${upgradeCtaHtml}
                             </div>
                             ` : `
                             <div class="space-y-3">
