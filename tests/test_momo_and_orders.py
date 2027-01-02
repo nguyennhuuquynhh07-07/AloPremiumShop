@@ -125,6 +125,9 @@ class MomoAndOrdersLifecycleTests(unittest.TestCase):
             self.assertTrue(data["ok"])
             ids = [o["order_id"] for o in data["orders"]]
             self.assertEqual(ids, ["ALO2"])
+            self.assertIn("order_id=ALO2", data["orders"][0]["download_url"])
+            self.assertEqual(data["orders"][0]["dns_v2_token"], "")
+            self.assertIsNone(data["orders"][0]["price"])
         finally:
             srv.shutdown()
             srv.server_close()

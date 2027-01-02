@@ -2143,6 +2143,20 @@ class WebAppHandler(BaseHTTPRequestHandler):
             if not allowed:
                 self._send_json(429, {"ok": False, "error": reason})
                 return
+        elif path in ("/api/lookup", "/api/jayteam/public-lookup"):
+            allowed, reason = check_ip_rate_limit(f"lookup:{client_ip}", max_requests=20, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
+        elif path == "/api/download_profile" or (
+            lower_raw.endswith(".mobileconfig")
+            and not lower_raw.endswith("free.mobileconfig")
+            and not lower_raw.endswith("locketngon.mobileconfig")
+        ):
+            allowed, reason = check_ip_rate_limit(f"dl_profile:{client_ip}", max_requests=12, window_secs=60)
+            if not allowed:
+                self._send_json(429, {"ok": False, "error": reason})
+                return
         elif not path.startswith(("/health", "/ping")) and not lower_raw.endswith(static_exts_check):
             try:
                 rl_get = int(db.get_system_settings().get("rate_limit_get_per_min", 60) or 60)
@@ -3370,14 +3384,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         "standalone_app_name": od.get("standalone_app_name") or "",
                         "plan": od.get("plan") or "VIP",
                         "plan_label": od.get("plan_label"),
-                        "price": od.get("price", 0),
+                        "price": None,
                         "status": od.get("status"),
                         "uid": od.get("uid"),
                         "display_name": u_disp,
                         "avatar": lookup_avatar,
                         "created_at": od.get("created_at"),
                         "expires_at": exp_val,
-                        "dns_v2_token": (od.get("dns_v2_token") or "") if is_done else "",
+                        "dns_v2_token": "",
                         "dns_v2_url": od.get("dns_link") if (is_done and "/combo-profile/" in str(od.get("dns_link") or "")) else None,
                         "download_url": exact_dl,
                         "direct_safari_url": exact_safari,
