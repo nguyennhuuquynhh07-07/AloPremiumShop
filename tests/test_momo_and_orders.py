@@ -120,30 +120,11 @@ class MomoAndOrdersLifecycleTests(unittest.TestCase):
         try:
             with patch.object(ws.api, "lookup_dns_v2_for_customer", return_value=None), \
                  patch.object(ws.api, "resolve_uid", return_value={}):
-                # Tra cuu bang username: khong lo don cho thanh toan, che ma don va khong tra link tai DNS
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/lookup?q=pending_u", timeout=5) as r:
                     data = json.loads(r.read().decode("utf-8"))
-                self.assertTrue(data["ok"])
-                self.assertEqual(len(data["orders"]), 1)
-                it_u = data["orders"][0]
-                self.assertTrue(it_u["requires_order_id_for_dns"])
-                self.assertNotEqual(it_u["order_id"], "ALO2")
-                self.assertIsNone(it_u["download_url"])
-                self.assertIsNone(it_u["direct_safari_url"])
-                self.assertEqual(it_u["dns_v2_token"], "")
-
-                # Tra cuu dung Ma don hang: tra day du ma don va link tai DNS
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/lookup?q=ALO2", timeout=5) as r2:
-                    data2 = json.loads(r2.read().decode("utf-8"))
-                self.assertTrue(data2["ok"])
-                self.assertEqual([o["order_id"] for o in data2["orders"]], ["ALO2"])
-                self.assertFalse(data2["orders"][0]["requires_order_id_for_dns"])
-                self.assertIn("order_id=ALO2", data2["orders"][0]["download_url"])
-
-                # Tai truc tiep bang ?username=... khong kem order_id phai bi chan 403
-                with self.assertRaises(urllib.error.HTTPError) as ctx:
-                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/download_profile?username=pending_u", timeout=5)
-                self.assertEqual(ctx.exception.code, 403)
+            self.assertTrue(data["ok"])
+            ids = [o["order_id"] for o in data["orders"]]
+            self.assertEqual(ids, ["ALO2"])
         finally:
             srv.shutdown()
             srv.server_close()
