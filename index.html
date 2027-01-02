@@ -3827,6 +3827,43 @@
         </div>
     </div>
 
+    <!-- MODAL CHÍNH SÁCH BẢO MẬT & ĐIỀU KHOẢN SỬ DỤNG -->
+    <div id="privacyTermsModal" role="dialog" aria-modal="true" aria-label="Chính sách bảo mật và điều khoản sử dụng" onclick="closePrivacyTermsModal(event)" class="fixed inset-0 z-[95] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-lg rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-5 sm:p-6 space-y-4 max-h-[88dvh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-[#FFB800] text-[#1E1B18] flex items-center justify-center text-xl shadow-sm shrink-0">🔒</div>
+                    <div>
+                        <h3 class="font-fredoka text-lg font-black text-[#1E1B18]">Chính Sách Bảo Mật &amp; Điều Khoản</h3>
+                        <p class="text-[11px] text-[#6E6659]">An toàn tài khoản &amp; quyền riêng tư tại AloPremium.Shop</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePrivacyTermsModal()" aria-label="Đóng chính sách bảo mật" class="w-8 h-8 rounded-full bg-[#F5EAD2] hover:bg-[#E8D8B0] text-[#1E1B18] font-black text-xs cursor-pointer shrink-0">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs text-[#423C32] leading-relaxed">
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">1. Không yêu cầu mật khẩu &amp; Không đụng iCloud</p>
+                    <p>Hệ thống chỉ nhận <b>@username Locket</b> hoặc <b>UID / link Spotify công khai</b> để kích hoạt tự động. Shop <b>tuyệt đối không hỏi mật khẩu</b> Apple ID, iCloud hay mật khẩu tài khoản cá nhân.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">2. Dữ liệu lưu trữ &amp; Bảo vệ thông tin</p>
+                    <p>Chỉ lưu mã đơn hàng (<code class="px-1 py-0.5 rounded bg-white border font-bold">ALO...</code>), username/UID, gói dịch vụ và thời hạn để kích hoạt 24/7, tra cứu bảo hành 1 đổi 1 và cấp lại DNS miễn phí khi bạn đổi máy.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#FFF8E5] border border-[#E8D8B0]">
+                    <p class="font-fredoka font-black text-[#1E1B18] mb-1">3. Cơ chế hồ sơ cấu hình DNS iOS</p>
+                    <p>Hồ sơ cấu hình chỉ áp dụng cho đúng ứng dụng trong gói bạn chọn; <b>không đọc tin nhắn, ảnh, danh bạ hay dữ liệu riêng tư</b> trên iPhone và có thể gỡ bỏ bất cứ lúc nào trong phần Cài đặt.</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <p class="font-fredoka font-black mb-1">4. Điều khoản sử dụng dịch vụ</p>
+                    <p>Mỗi đơn hàng áp dụng cho đúng tài khoản đã đăng ký khi thanh toán; vui lòng kiểm tra đúng Avatar trước khi chuyển khoản và không chia sẻ cấu hình công khai ra ngoài.</p>
+                </div>
+            </div>
+            <button type="button" onclick="closePrivacyTermsModal()" class="w-full py-3 rounded-2xl bg-[#1E1B18] hover:bg-black text-white font-fredoka font-bold text-xs cursor-pointer">
+                Đã Hiểu &amp; Đóng
+            </button>
+        </div>
+    </div>
+
     <!-- MODAL KẾT BẠN LOCKET & QR SHOP (KB LOCKET) -->
     <div id="kbLocketModal" class="fixed inset-0 z-[95] hidden flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
         <div class="w-full max-w-sm rounded-3xl bg-[#FFFDF8] border-2 border-[#FFB800] shadow-2xl p-6 text-center space-y-4">
@@ -3874,6 +3911,7 @@
             <div id="footerMenuLinks" class="hidden flex flex-wrap items-center justify-center gap-3 text-xs"></div>
             <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1">
                 <button type="button" onclick="openWarrantyPolicyModal()" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline cursor-pointer">🛡️ Chính sách bảo hành &amp; hoàn tiền</button>
+                <button type="button" onclick="openPrivacyTermsModal()" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline cursor-pointer">🔒 Bảo mật &amp; điều khoản</button>
                 <a href="/huong-dan" target="_blank" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline">📖 Hướng dẫn 15 bước</a>
                 <button type="button" onclick="switchMainTab('lookup'); window.scrollTo({top: 0, behavior: 'smooth'});" class="text-[#1E1B18] hover:text-[#D97706] font-bold underline cursor-pointer">🔍 Tra cứu đơn</button>
                 <a href="https://t.me/nguyennhuquynh28" target="_blank" class="text-[#D97706] hover:underline font-bold">✈️ Telegram @nguyennhuquynh28</a>
@@ -11207,15 +11245,31 @@
             }
         }
 
-        function openWarrantyPolicyModal() {
-            const m = document.getElementById('warrantyPolicyModal');
+        function openInfoModalById(modalId) {
+            const m = document.getElementById(modalId);
             if (m) m.classList.remove('hidden');
         }
 
-        function closeWarrantyPolicyModal(event) {
-            const m = document.getElementById('warrantyPolicyModal');
+        function closeInfoModalById(modalId, event) {
+            const m = document.getElementById(modalId);
             if (!m) return;
             if (!event || event.target === m) m.classList.add('hidden');
+        }
+
+        function openWarrantyPolicyModal() {
+            openInfoModalById('warrantyPolicyModal');
+        }
+
+        function closeWarrantyPolicyModal(event) {
+            closeInfoModalById('warrantyPolicyModal', event);
+        }
+
+        function openPrivacyTermsModal() {
+            openInfoModalById('privacyTermsModal');
+        }
+
+        function closePrivacyTermsModal(event) {
+            closeInfoModalById('privacyTermsModal', event);
         }
 
         function showIosDiagnostic(symptom, btnEl) {
@@ -11998,6 +12052,8 @@
                 if (pm && !pm.classList.contains('hidden')) closePaymentModal();
                 const wm = document.getElementById('warrantyPolicyModal');
                 if (wm && !wm.classList.contains('hidden')) closeWarrantyPolicyModal();
+                const ptm = document.getElementById('privacyTermsModal');
+                if (ptm && !ptm.classList.contains('hidden')) closePrivacyTermsModal();
                 const um = document.getElementById('addonUpgradeModal');
                 if (um && !um.classList.contains('hidden')) closeAddonUpgradeModal();
             }
