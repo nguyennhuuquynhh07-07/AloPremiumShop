@@ -709,6 +709,25 @@ def _mask_client_ip(ip_str: str) -> str:
     return s
 
 
+_INTERNAL_ERROR_RE = re.compile(
+    r"(https?://|HTTPSConnectionPool|HTTPConnectionPool|Max retries exceeded|"
+    r"NameResolutionError|WinError|Errno\s+\d+|Traceback|File\s+\"|"
+    r"psycopg|sqlite3|JSONDecodeError|KeyError|TypeError|AttributeError)",
+    re.I,
+)
+
+
+def _safe_public_error(
+    err: Exception | str,
+    default_msg: str = "Không thể xử lý yêu cầu lúc này. Vui lòng thử lại sau.",
+) -> str:
+    """Làm sạch thông báo lỗi trả về client công khai: che secret và ẩn chi tiết hạ tầng."""
+    raw = adm_sec._mask_inline_secrets(str(err or "").strip())
+    if not raw or _INTERNAL_ERROR_RE.search(raw):
+        return default_msg
+    return raw[:260]
+
+
 def _format_expiry_vn(exp_str: str | None) -> str:
     if not exp_str:
         return ""
@@ -2445,7 +2464,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self._write_body(img_bytes)
             except Exception as e_sc:
-                self._send_json(500, {"ok": False, "error": str(e_sc)})
+                logger.warning(f"Serve showcase media failed: {e_sc}")
+                self._send_json(500, {"ok": False, "error": "Không thể tải tệp phương tiện."})
             return
 
         # 1.3 Phục vụ Static Files trong danh sách thư mục cho phép (Bảo mật Whitelist & Path Traversal)
@@ -2912,7 +2932,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         })
                 self._send_json(200, {"ok": True, "captions": public_caps, "total": len(public_caps)})
             except Exception as e_bc:
-                self._send_json(502, {"ok": False, "error": str(e_bc)})
+                logger.warning(f"Fetch brand captions failed: {e_bc}")
+                self._send_json(502, {"ok": False, "error": _safe_public_error(e_bc, "Không thể tải danh sách Caption mẫu.")})
             return
 
         # 3.1 API Danh sách đơn hàng vừa kích hoạt thành công (Lấy từ đơn thật & đồng bộ CTV, che tên/UID bảo mật)
@@ -4628,7 +4649,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._audit_admin("ctv2_create", "api_ops", acc["id"], {"name": acc["name"]})
                 self._send_json(200, {"ok": True, "account": acc})
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"CTV2 create error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không tạo được tài khoản CTV Cấp 2.")})
             return
 
         if path == "/api/admin/ctv2/update":
@@ -4650,7 +4672,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._audit_admin("ctv2_update", "api_ops", acc["id"], {"balance_vnd": acc.get("balance_vnd"), "active": acc.get("active")})
                 self._send_json(200, {"ok": True, "account": acc})
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"CTV2 update error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không cập nhật được tài khoản CTV Cấp 2.")})
             return
 
         if path == "/api/admin/ctv2/delete":
@@ -4672,7 +4695,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 self._audit_admin("ctv2_coupon_save", "api_ops", cp["code"], {"discount_type": cp["discount_type"], "discount_value": cp["discount_value"]})
                 self._send_json(200, {"ok": True, "coupon": cp})
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"CTV2 coupon save error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không lưu được mã giảm giá CTV2.")})
             return
 
         if path == "/api/admin/ctv2/coupon/toggle":
@@ -5309,7 +5333,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     data_lk["avatarUrl"] = lk_av_prox
                     self._send_json(200, {"ok": True, "data": {"ok": True, "data": data_lk}})
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"Admin check_uid error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không kiểm tra được tài khoản trên API.")})
             return
 
         # API Admin: Giải phóng phiên IP Spotify trực tiếp từ trang Quản Trị
@@ -5330,7 +5355,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "message": res.get("message") or f"Đã giải phóng phiên IP Spotify cho UID {sp_uid}!",
                 })
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"Admin reset_spotify error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không giải phóng được phiên Spotify lúc này.")})
             return
 
         # API Admin: Kích hoạt gói thủ công trực tiếp lên máy chủ API CTV
@@ -6506,7 +6532,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "frame_limit": 1,
                 })
             except Exception as e_af:
-                self._send_json(400, {"ok": False, "error": str(e_af)})
+                logger.warning(f"Apply frame error: {e_af}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e_af, "Không thể nạp khung lúc này.")})
             return
 
         # 1.2b API Khách hàng VIP xóa khung cá nhân của chính mình trên locket.2707226.xyz
@@ -6551,7 +6578,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 api.ctv_delete_frame(frame_id)
                 self._send_json(200, {"ok": True, "message": "Đã xóa khung cá nhân khỏi tài khoản Locket!"})
             except Exception as e_df:
-                self._send_json(400, {"ok": False, "error": str(e_df)})
+                logger.warning(f"Delete frame error: {e_df}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e_df, "Không thể xóa khung lúc này.")})
             return
 
         # 1.2c API Dọn khung cá nhân bị trùng trên locket.2707226.xyz (giữ khung mới nhất hoặc khung chỉ định)
@@ -6624,7 +6652,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "message": f"Đã giữ lại khung '{kept_fr.get('name') or 'mới nhất'}' và dọn sạch {deleted_cnt} khung cũ bị trùng!",
                 })
             except Exception as e_cf:
-                self._send_json(400, {"ok": False, "error": str(e_cf)})
+                logger.warning(f"Cleanup frames error: {e_cf}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e_cf, "Không thể dọn khung lúc này.")})
             return
 
         # 1.3 API Khách hàng VIP lưu & gửi Caption SF Symbol lên tài khoản Locket của chính mình
@@ -6737,7 +6766,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     },
                 })
             except Exception as e_sc:
-                self._send_json(400, {"ok": False, "error": str(e_sc)})
+                logger.warning(f"Save caption error: {e_sc}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e_sc, "Không thể lưu Caption lúc này.")})
             return
 
         # 1.3b API Khách hàng VIP xóa Caption cá nhân của chính mình trên locket.2707226.xyz
@@ -6812,7 +6842,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     },
                 })
             except Exception as e_dc:
-                self._send_json(400, {"ok": False, "error": str(e_dc)})
+                logger.warning(f"Delete caption error: {e_dc}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e_dc, "Không thể xóa Caption lúc này.")})
             return
 
         # 1. API Kiểm tra tài khoản Locket / Spotify trước khi mua (TÁCH BIỆT NGHIÊM NGẶT)
@@ -6968,7 +6999,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 logger.warning(f"Error checking account: {e}")
                 status_err = getattr(e, "status_code", 400) or 400
-                self._send_json(status_err if status_err in (400, 404, 409, 429) else 400, {"ok": False, "error": str(e)})
+                self._send_json(status_err if status_err in (400, 404, 409, 429) else 400, {"ok": False, "error": _safe_public_error(e, "Không thể kiểm tra tài khoản lúc này.")})
                 return
 
         # 1.05 API Lấy số tiền lẻ định danh cho thanh toán Ví MoMo / ZaloPay (tự khớp 100% khi MoMo làm mất nội dung)
@@ -8372,9 +8403,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "message": res.get("message") or "Reset phiên IP thiết bị Spotify thành công! Bạn có thể kết nối ngay trên thiết bị mới."
                 })
             except Exception as e:
+                logger.warning(f"Spotify reset error: {e}")
                 with _spotify_reset_lock:
                     _spotify_reset_cooldowns.pop(sp_clean, None)
-                self._send_json(400, {"ok": False, "error": str(e)})
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không thể reset phiên Spotify lúc này.")})
             return
 
         # 3.1. API Reset / Đổi máy Locket Gold & Các App DNS (BẢO MẬT: BẮT BUỘC ĐÃ TỪNG MUA GÓI BẢN QUYỀN)
@@ -8524,7 +8556,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     "message": f"Tài khoản @{display_name}{' (' + pkg_label + ')' if pkg_label else ''} đã sẵn sàng cài đặt DNS sang iPhone mới!"
                 })
             except Exception as e:
-                self._send_json(400, {"ok": False, "error": str(e)})
+                logger.warning(f"Locket reset error: {e}")
+                self._send_json(400, {"ok": False, "error": _safe_public_error(e, "Không thể đổi máy / reset DNS lúc này.")})
             return
 
         self._send_json(404, {"ok": False, "error": "Endpoint not found"})

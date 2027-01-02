@@ -135,7 +135,7 @@ PRODUCTS = {
     },
 }
 
-VIP_DOWNLOAD_URL = "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1"
+VIP_DOWNLOAD_URL = os.getenv("VIP_DOWNLOAD_URL", "").strip()
 STUDIO_CAPTION_BASE_URL = "https://locket.jayteam.click/caption.html?u="
 STUDIO_CAPTION_PRICE = 10000
 JAYTEAM_API_BASE_URL = (os.getenv("JAYTEAM_API_BASE_URL", "https://locket.jayteam.click") or "https://locket.jayteam.click").strip().rstrip("/")

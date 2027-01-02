@@ -1100,7 +1100,7 @@ async def _execute_order_activation(bot, order_id: str) -> tuple[bool, str]:
 
         if product_key == "locket_ai":
             # Cấu hình VIP All-in-One độc lập, tự động cấp kèm luôn Link Studio cá nhân
-            vip_url = getattr(config, "VIP_DOWNLOAD_URL", "https://locket.jayteam.click/download.php?token=jt_8b08db1702f75cc06d1c4516989913a0&server=1")
+            vip_url = (getattr(config, "VIP_DOWNLOAD_URL", "") or "").strip() or dns_link
             username_target = utils.clean_input(str(order.get("uid") or order.get("username") or order.get("account_target") or order.get("display_name") or "")).lstrip("@")
             studio_url = f"https://locket.jayteam.click/caption.html?u={username_target}"
             db.update_order(

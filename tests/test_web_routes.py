@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from http.server import HTTPServer
 
 import tests._test_env as test_env
+import config
 import web_server as ws
 
 
@@ -173,6 +174,16 @@ class WebRoutesAndSecurityTests(unittest.TestCase):
                         srv.server_close()
             finally:
                 db.DB_SETTINGS = orig_settings
+
+    def test_safe_public_error_and_no_hardcoded_vip_token(self):
+        self.assertNotIn("jt_8b08db1702f75cc06d1c4516989913a0", config.VIP_DOWNLOAD_URL)
+        leaked = ws._safe_public_error(
+            "HTTPSConnectionPool(host='locket.2707226.xyz', port=443): Max retries exceeded",
+            default_msg="Lỗi kết nối máy chủ",
+        )
+        self.assertEqual(leaked, "Lỗi kết nối máy chủ")
+        biz = ws._safe_public_error("Tài khoản không tồn tại")
+        self.assertEqual(biz, "Tài khoản không tồn tại")
 
 
 if __name__ == "__main__":
