@@ -8616,6 +8616,19 @@ def start_web_server(bot=None, loop=None, port=None):
             db.update_system_settings({"jayteam_ext_package": _jt_after})
     except Exception as e_jt_mig:
         logger.warning(f"JayTeam short durations migration failed: {e_jt_mig}")
+    try:
+        _jt_raw2 = dict(db.get_system_settings().get("jayteam_ext_package") or {})
+        if not _jt_raw2.get("_android_6m_49k_20270102"):
+            _jt_cur2 = db.get_jayteam_ext_config(public_only=False)
+            _and_pkgs2 = {pk: dict(pv) for pk, pv in (_jt_cur2.get("android_packages") or {}).items()}
+            if "ANDROID_180D" in _and_pkgs2:
+                _and_pkgs2["ANDROID_180D"]["price"] = 49000
+                db.save_jayteam_ext_config({"android_packages": _and_pkgs2})
+            _jt_after2 = dict(db.get_system_settings().get("jayteam_ext_package") or {})
+            _jt_after2["_android_6m_49k_20270102"] = True
+            db.update_system_settings({"jayteam_ext_package": _jt_after2})
+    except Exception as e_and_mig:
+        logger.warning(f"JayTeam Android 6M 49k migration failed: {e_and_mig}")
 
     try:
         from order_service import sync_all_upstream_features

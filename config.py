@@ -173,7 +173,7 @@ JAYTEAM_IOS_PACKAGE_MAP = {
 }
 JAYTEAM_ANDROID_PACKAGES = (
     {"id": "ANDROID_1M", "label": "Locket Android 1 Tháng", "days": 30, "default_price": 49000, "default_enabled": False},
-    {"id": "ANDROID_180D", "label": "Locket Android 6 Tháng", "days": 180, "default_price": 69000, "default_enabled": True},
+    {"id": "ANDROID_180D", "label": "Locket Android 6 Tháng", "days": 180, "default_price": 49000, "default_enabled": True},
     {"id": "ANDROID_365D", "label": "Locket Android 1 Năm", "days": 365, "default_price": 99000, "default_enabled": True},
     {"id": "ANDROID_LIFETIME", "label": "Locket Android Vĩnh Viễn", "days": 0, "default_price": 199000, "default_enabled": False},
 )
